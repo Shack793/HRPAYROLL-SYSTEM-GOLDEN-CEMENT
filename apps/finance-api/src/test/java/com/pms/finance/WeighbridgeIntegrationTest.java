@@ -266,7 +266,8 @@ class WeighbridgeIntegrationTest {
         byte[] pdf = mvc.perform(get(path + "/ticket.pdf").param("download", "true").with(portalUser(c))).andExpect(status().isOk())
                 .andExpect(header().string("Content-Disposition", "attachment; filename=\"Weighbridge ticket " + no + ".pdf\""))
                 .andExpect(header().string("Cache-Control", "no-store")).andReturn().getResponse().getContentAsByteArray();
-        assertThat(pdfText(pdf)).contains(no, reg, c.name(), slip.slipNo(), "30,000", "Check this ticket");
+        // The name's random ending can hold "ff" or "fi", which the PDF sets as one joined letter that text extraction drops.
+        assertThat(pdfText(pdf)).contains(no, reg, "Weighbridge distributor", slip.slipNo(), "30,000", "Check this ticket");
         assertThat(pdf).isEqualTo(as(OPERATOR, () -> ticketDocuments.pdf(in.id())));
         assertThat(issuedTickets(in.id())).isEqualTo(1);
         byte[] page = mvc.perform(get(path + "/ticket.png").param("dpi", "60").with(portalUser(c))).andExpect(status().isOk())
