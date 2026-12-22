@@ -107,6 +107,12 @@ class ProcurementIntegrationTest {
     @org.junit.jupiter.api.AfterEach
     void restoreAppointmentPolicy() {
         as(SYSTEM, () -> businessSettings.update(com.pms.finance.platform.settings.SettingKey.OPS_SUPPLIER_APPOINTMENTS_REQUIRED.key(),"true"));
+        billApproval(false);
+    }
+
+    /** By default a bill Procurement matched posts at once; these tests follow it through the finance manager's approval instead. */
+    private void billApproval(boolean on) {
+        as(SYSTEM, () -> businessSettings.update(com.pms.finance.platform.settings.SettingKey.PAYABLES_PROCUREMENT_BILL_APPROVAL.key(), String.valueOf(on)));
     }
 
     @Test
@@ -234,8 +240,8 @@ class ProcurementIntegrationTest {
         assertThat(recorded.billNo()).startsWith("SB-");
         assertThat(recorded.netTotal()).isEqualByComparingTo("9300.00");
         assertThat(recorded.vatTotal()).isEqualByComparingTo("1860.00");
-        assertThat(recorded.billStatus()).isEqualTo("PENDING_APPROVAL");
-        assertThat(jdbc.sql("SELECT posted_entry_id IS NULL AND approval_request_id IS NOT NULL FROM payables.bills WHERE bill_no = :n").param("n", recorded.billNo())
+        assertThat(recorded.billStatus()).isEqualTo("POSTED");
+        assertThat(jdbc.sql("SELECT posted_entry_id IS NOT NULL AND approval_request_id IS NULL FROM payables.bills WHERE bill_no = :n").param("n", recorded.billNo())
                 .query(Boolean.class).single()).isTrue();
         assertThat(recorded.billStatusWords()).isNotBlank();
         assertThat(recorded.matchNote()).contains(order.poNo());
@@ -258,8 +264,7 @@ class ProcurementIntegrationTest {
             as(GM, () -> settings.update(new PurchaseSettingsInput(limits.smallPurchaseLimit(), limits.quotesRequired(), limits.poTolerancePct(), limits.priceTolerancePct())));
         }
         assertThat(last.status()).isEqualTo("RECORDED");
-        approveBill(last.billId());
-        assertThat(as(FINANCE, () -> invoices.forBill(last.billId())).orElseThrow().billStatus()).isEqualTo("POSTED");
+        assertThat(last.billStatus()).isEqualTo("POSTED");
         assertThat(last.billId()).isNotEqualTo(recorded.billId());
         assertThat(as(BUYER, () -> invoices.list("RECORDED")).recorded()).extracting(PurchaseInvoiceView::billNo).contains(recorded.billNo(), last.billNo());
         assertThat(as(FINANCE, () -> invoices.list("TO_RECORD")).toRecord()).noneMatch(o -> o.orderId().equals(order.id()));
@@ -400,6 +405,7 @@ class ProcurementIntegrationTest {
 
     @Test
     void rawMaterialFlowsFromRequisitionThroughTwoWeightsToFinancePaymentAndBankMatch() {
+        billApproval(true);
         var tiesBefore = financePayables.tieOut(clock.today());
         as(SYSTEM, () -> businessSettings.update(com.pms.finance.platform.settings.SettingKey.OPS_SUPPLIER_APPOINTMENTS_REQUIRED.key(),"true"));
         var gypsum = item("RAW_MATERIAL", "TONNE", "TPFULL");
@@ -425,6 +431,13 @@ class ProcurementIntegrationTest {
                 supplierCode, gypsum.code(), "Gypsum", "WB-" + tag, new BigDecimal("5000"), null, null, null, null, "Test scale", "Test operator")));
         waitFor(() -> jdbc.sql("SELECT count(*) FROM procurement.receipts WHERE order_id = :o").param("o", po.id()).query(Long.class).single() == 1);
         waitFor(() -> jdbc.sql("SELECT count(*) FROM payables.goods_received WHERE grn_no = :g").param("g", "GRN-" + ticketNo).query(Long.class).single() == 1);
+        // Linked to its priced order, the weighed load is accrued at once: Dr raw materials / Cr GRNI at 5 t x 400.
+        waitFor(() -> jdbc.sql("SELECT count(*) FROM payables.goods_received WHERE grn_no = :g AND posted_entry_id IS NOT NULL AND base_total = 2000")
+                .param("g", "GRN-" + ticketNo).query(Long.class).single() == 1);
+        assertThat(jdbc.sql("""
+                SELECT coalesce(sum(l.credit - l.debit), 0) FROM ledger.journal_lines l JOIN payables.goods_received g ON g.posted_entry_id = l.entry_id
+                WHERE g.grn_no = :g AND l.account_code = (SELECT code FROM ledger.accounts WHERE purpose = 'grni')
+                """).param("g", "GRN-" + ticketNo).query(BigDecimal.class).single()).isEqualByComparingTo("2000");
         assertThat(ledger.balance(gypsum.id(), InventoryApi.RAW_MATERIALS)).isEqualByComparingTo("5");
         assertThat(as(BUYER, () -> orders.get(po.id())).status()).isEqualTo("RECEIVED");
         assertThat(as(BUYER,()->orders.get(earlierPo.id())).lines().get(0).accepted()).isEqualByComparingTo("0");
@@ -599,7 +612,6 @@ class ProcurementIntegrationTest {
                 .param("s", s2).param("n", "PK-" + tag).query(Long.class).single()).isZero();
         jdbc.sql("UPDATE payables.suppliers SET vat_registered = false WHERE id = :s").param("s", s2).update();
         var billed = as(FINANCE, () -> invoices.record(order.id(), invoice("PK-" + tag, "2000.00", null, line.receiptLineId())));
-        approveBill(billed.billId());
         assertThat(jdbc.sql("SELECT count(*) FROM payables.bill_lines WHERE bill_id = :b AND grn_no = :g").param("b", billed.billId()).param("g", grn).query(Long.class)
                 .single()).isEqualTo(1);
         assertThat(jdbc.sql("""
@@ -621,7 +633,6 @@ class ProcurementIntegrationTest {
             var line = as(FINANCE, () -> invoices.list("TO_RECORD")).toRecord().stream().filter(o -> o.orderId().equals(order.id())).findFirst().orElseThrow().lines().get(0);
             var billed = as(FINANCE, () -> invoices.record(order.id(), invoice("PD-" + c[0] + "-" + tag, c[1], c[0], line.receiptLineId())));
             assertThat(billed.status()).isEqualTo("RECORDED");
-            approveBill(billed.billId());
             assertThat(jdbc.sql("""
                     SELECT coalesce(sum(l.debit - l.credit), 0) FROM ledger.journal_lines l JOIN ledger.journal_entries e ON e.id = l.entry_id
                     WHERE l.account_code = (SELECT code FROM ledger.accounts WHERE purpose = 'grni')
@@ -632,6 +643,7 @@ class ProcurementIntegrationTest {
 
     @Test
     void multiMaterialReceiptKeepsItsSkuAndFinanceCreditsRemainVisibleToProcurement() {
+        billApproval(true);
         var first = item("PACKAGING", "PIECE", "TPM1");
         var second = item("PACKAGING", "PIECE", "TPM2");
         var req = as(STAFF, () -> requisitions.create(requisition("WAREHOUSE", "PACKAGING", "NORMAL",
@@ -659,6 +671,7 @@ class ProcurementIntegrationTest {
 
     @Test
     void rejectedProcurementInvoicesReleaseTheirDeliveriesWithoutLosingTheirHistory() {
+        billApproval(true);
         var sacks = item("PACKAGING", "PIECE", "TPFIX");
         var req = approvedRequisition("WAREHOUSE", "PACKAGING", "NORMAL", sacks, "PIECE", "10", "2.00");
         var order = as(BUYER, () -> orders.direct(req.id(), new PurchaseDirectInput(s2, null, terms(price(req, "2.00")))));
@@ -778,12 +791,6 @@ class ProcurementIntegrationTest {
     private long statusAudits(UUID orderId) {
         return jdbc.sql("SELECT count(*) FROM platform.audit_log WHERE entity_id = :id AND action = 'procurement.order_delivery_status'").param("id", orderId.toString())
                 .query(Long.class).single();
-    }
-
-    /** Bills recorded in Procurement wait for the finance manager by default (payables.procurement_bill_approval). */
-    private void approveBill(UUID billId) {
-        UUID request = jdbc.sql("SELECT approval_request_id FROM payables.bills WHERE id = :b").param("b", billId).query(UUID.class).single();
-        as(FINANCE_MANAGER, () -> financeApprovals.decide(request, true, "Matched to the order and the delivery"));
     }
 
     private String decideRequisition(UUID id, boolean approve) {

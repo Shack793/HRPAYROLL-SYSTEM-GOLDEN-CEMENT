@@ -43,8 +43,8 @@ public enum SettingKey {
 
     PAYABLES_PRICE_TOLERANCE("payables", "Bill price may differ from the received cost by (%)", Type.DECIMAL, "1.00",
             "A bill outside this, or billing more than was received, is held until it is resolved."),
-    PAYABLES_PROCUREMENT_BILL_APPROVAL("payables", "Bills recorded in Procurement wait for the finance manager", Type.BOOLEAN, "true",
-            "Off: a bill Procurement matched to its order posts at once."),
+    PAYABLES_PROCUREMENT_BILL_APPROVAL("payables", "Bills recorded in Procurement wait for the finance manager", Type.BOOLEAN, "false",
+            "Off (default): a bill Procurement matched to its order and delivery posts at once. On: it waits for the finance manager."),
 
     COLLECTIONS_REMINDERS_ENABLED("collections", "Send payment reminders", Type.BOOLEAN, "true", ""),
     NOTIFY_EMAIL_ENABLED("notifications", "Send e-mail", Type.BOOLEAN, "false", "Off: messages are kept in the outbox."),

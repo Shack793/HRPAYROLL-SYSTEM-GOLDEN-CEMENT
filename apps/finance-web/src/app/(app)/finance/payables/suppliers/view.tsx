@@ -39,6 +39,7 @@ const WHT = [{ v: "GOODS", l: "Goods (3%)" }, { v: "SERVICES", l: "Services (7.5
 /** What is withheld from this supplier's payments, in words. */
 function withholding(s: Supplier): string {
   if (s.wht_exempt && !s.wht_exemption_expired) return s.wht_exempt_expires_on ? `Exempt until ${date(s.wht_exempt_expires_on)}` : "Exempt";
+  if (s.wht_rate_override != null) return `${humanize(s.wht_type)}, ${Number(s.wht_rate_override)}% for this supplier`;
   if (!s.resident) return s.wht_type === "GOODS" ? "None on imported goods" : `${humanize(s.wht_type)}, 20% non-resident`;
   return humanize(s.wht_type);
 }
@@ -163,7 +164,7 @@ function SupplierForm({ open, onClose, supplier }: { open: boolean; onClose: () 
   // be entered with a withholding type and residence, but only the finance manager records an exemption.
   const taxLocked = !manager && !!supplier;
   const blank = { name: "", tin: "", category: "RAW_MATERIAL", currency: "GHS", termsDays: "30", whtType: "GOODS", resident: true, vatRegistered: true, email: "", phone: "+233 ", address: "", bankName: "", bankAccount: "", momoNumber: "", defaultExpenseAccount: "", status: "ACTIVE",
-    whtExempt: false, whtExemptCertNo: "", whtExemptExpiresOn: "" };
+    whtExempt: false, whtExemptCertNo: "", whtExemptExpiresOn: "", whtRate: "" };
   const [f, setF] = React.useState(blank);
   React.useEffect(() => {
     if (!open) return;
@@ -172,15 +173,20 @@ function SupplierForm({ open, onClose, supplier }: { open: boolean; onClose: () 
       resident: supplier.resident, vatRegistered: supplier.vat_registered, email: supplier.email ?? "", phone: supplier.phone ?? "", address: supplier.address ?? "",
       bankName: supplier.bank_name ?? "", bankAccount: supplier.bank_account ?? "", momoNumber: supplier.momo_number ?? "", defaultExpenseAccount: supplier.default_expense_account ?? "", status: supplier.status,
       whtExempt: !!supplier.wht_exempt, whtExemptCertNo: supplier.wht_exempt_cert_no ?? "", whtExemptExpiresOn: supplier.wht_exempt_expires_on ?? "",
+      whtRate: supplier.wht_rate_override != null ? String(Number(supplier.wht_rate_override)) : "",
     } : blank);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, supplier]);
   const set = (k: keyof typeof blank) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value });
-  const tax = taxLocked ? { whtType: null, resident: null, vatRegistered: null, whtExempt: null, whtExemptCertNo: null, whtExemptExpiresOn: null }
-    : manager ? { whtExempt: f.whtExempt, whtExemptCertNo: f.whtExempt ? f.whtExemptCertNo || null : null, whtExemptExpiresOn: f.whtExempt ? f.whtExemptExpiresOn || null : null }
-    : { whtExempt: null, whtExemptCertNo: null, whtExemptExpiresOn: null };
+  // The supplier's own withholding rate (blank: its type's rate) is the finance manager's too.
+  const tax = taxLocked ? { whtType: null, resident: null, vatRegistered: null, whtExempt: null, whtExemptCertNo: null, whtExemptExpiresOn: null, whtRate: null, whtRateDefault: null }
+    : manager ? { whtExempt: f.whtExempt, whtExemptCertNo: f.whtExempt ? f.whtExemptCertNo || null : null, whtExemptExpiresOn: f.whtExempt ? f.whtExemptExpiresOn || null : null,
+        whtRate: f.whtRate.trim() ? f.whtRate.trim() : null, whtRateDefault: !f.whtRate.trim() }
+    : { whtExempt: null, whtExemptCertNo: null, whtExemptExpiresOn: null, whtRate: null, whtRateDefault: null };
   const body = { ...f, termsDays: Number(f.termsDays), tin: f.tin || null, email: f.email || null, phone: f.phone.trim() === "+233" ? null : f.phone, address: f.address || null, bankName: f.bankName || null, bankAccount: f.bankAccount || null, momoNumber: f.momoNumber || null, defaultExpenseAccount: f.defaultExpenseAccount || null, ...tax };
-  const exemptionIncomplete = manager && f.whtExempt && (!f.whtExemptCertNo.trim() || !f.whtExemptExpiresOn);
+  const ownRate = f.whtRate.trim() ? Number(f.whtRate) : null;
+  const exemptionIncomplete = manager && ((f.whtExempt && (!f.whtExemptCertNo.trim() || !f.whtExemptExpiresOn))
+    || (ownRate != null && (!Number.isFinite(ownRate) || ownRate < 0 || ownRate > 30)));
   const m = useAction(() => supplier ? api(`/api/v1/payables/suppliers/${supplier.id}`, { method: "PATCH", body }) : api("/api/v1/payables/suppliers", { body }), {
     success: supplier ? "Supplier saved" : "Supplier added", invalidate: ["/api/v1/payables"], onSuccess: onClose,
   });
@@ -203,6 +209,9 @@ function SupplierForm({ open, onClose, supplier }: { open: boolean; onClose: () 
         <Field label="Address"><Input value={f.address} onChange={set("address")} /></Field>
         </div></FormSection><FormSection number="03" title="Tax and compliance" description="Exemptions and tax treatment are maintained by the finance manager."><div className="grid gap-4 sm:grid-cols-2">
         <Field label="Withholding tax"><NativeSelect value={f.whtType} onChange={set("whtType")} disabled={taxLocked}>{WHT.map((w) => <option key={w.v} value={w.v}>{w.l}</option>)}</NativeSelect></Field>
+        {manager || supplier?.wht_rate_override != null ? <Field label="Own rate (%)" hint="Blank: the type's rate">
+          <Input value={f.whtRate} onChange={set("whtRate")} disabled={!manager} inputMode="decimal" placeholder={WHT.find((w) => w.v === f.whtType)?.l.match(/\(([^)]+)\)/)?.[1] ?? ""} className="tabular" />
+        </Field> : null}
         <div className="flex flex-wrap gap-5 sm:col-span-2">
           <label className={cn("flex items-center gap-2 text-[13.5px]", taxLocked && "opacity-60")}><input type="checkbox" checked={f.resident} disabled={taxLocked} onChange={set("resident")} className="size-4 accent-[var(--accent)]" />Resident in Ghana</label>
           <label className={cn("flex items-center gap-2 text-[13.5px]", taxLocked && "opacity-60")}><input type="checkbox" checked={f.vatRegistered} disabled={taxLocked} onChange={set("vatRegistered")} className="size-4 accent-[var(--accent)]" />VAT registered (input VAT claimable)</label>

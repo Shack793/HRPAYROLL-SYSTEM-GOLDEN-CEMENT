@@ -6,6 +6,6 @@ export type Supplier = {
   resident: boolean; vat_registered: boolean; email: string | null; phone: string | null; address: string | null; bank_name: string | null;
   bank_account: string | null; momo_number: string | null; default_expense_account: string | null; status: string; balance?: string; overdue?: string;
   wht_exempt?: boolean; wht_exempt_cert_no?: string | null; wht_exempt_expires_on?: string | null; wht_exemption_expired?: boolean;
-  wht_rate_now?: string; advances?: string; advances_open?: string;
+  wht_rate_now?: string; wht_rate_override?: string | null; advances?: string; advances_open?: string;
   wht_certificate?: { id: string; file_name: string; content_type: string; uploaded_name: string; uploaded_at: string } | null;
 };

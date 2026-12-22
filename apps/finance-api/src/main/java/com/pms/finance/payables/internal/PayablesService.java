@@ -146,13 +146,17 @@ public class PayablesService implements PayablesApi {
         if (in.whtExemptExpiresOn() != null && Boolean.TRUE.equals(in.whtExempt()) && in.whtExemptExpiresOn().isBefore(clock.today())) {
             throw new BusinessRuleException("EXEMPTION_EXPIRED", "That exemption certificate has already expired.");
         }
+        BigDecimal whtRate = Boolean.TRUE.equals(in.whtRateDefault()) ? null : in.whtRate();
+        if (whtRate != null && (whtRate.signum() < 0 || whtRate.compareTo(new BigDecimal("30")) > 0 || whtRate.stripTrailingZeros().scale() > 2)) {
+            throw new BusinessRuleException("WHT_RATE", "Enter a withholding rate from 0% to 30%, with at most two decimals.");
+        }
         if (id == null) {
             jdbc.sql("""
                     INSERT INTO payables.suppliers (id, code, name, tin, category, currency, terms_days, wht_type, vat_registered,
                         email, phone, address, bank_name, bank_account, momo_number, default_expense_account, resident, status,
-                        wht_exempt, wht_exempt_cert_no, wht_exempt_expires_on)
+                        wht_exempt, wht_exempt_cert_no, wht_exempt_expires_on, wht_rate_override)
                     VALUES (:id, :code, :name, :tin, :cat, :cur, :terms, :wht, :vat, :email, :phone, :addr, :bank, :acct, :momo,
-                        :exp, :res, 'ACTIVE', :exempt, :cert, :expires)
+                        :exp, :res, 'ACTIVE', :exempt, :cert, :expires, :whtRate)
                     """).param("id", key).param("code", numbers.nextPlain("SUP")).param("name", in.name().trim())
                     .param("tin", in.tin()).param("cat", in.category() == null ? "OTHER" : in.category())
                     .param("cur", in.currency() == null ? "GHS" : in.currency().toUpperCase())
@@ -162,7 +166,7 @@ public class PayablesService implements PayablesApi {
                     .param("bank", in.bankName()).param("acct", in.bankAccount()).param("momo", in.momoNumber())
                     .param("exp", in.defaultExpenseAccount()).param("res", in.resident() == null || in.resident())
                     .param("exempt", Boolean.TRUE.equals(in.whtExempt())).param("cert", blank(in.whtExemptCertNo()))
-                    .param("expires", in.whtExemptExpiresOn()).update();
+                    .param("expires", in.whtExemptExpiresOn()).param("whtRate", whtRate).update();
         } else {
             jdbc.sql("""
                     UPDATE payables.suppliers SET name = coalesce(:name, name), tin = coalesce(:tin, tin),
@@ -171,14 +175,16 @@ public class PayablesService implements PayablesApi {
                       address = coalesce(:addr, address), bank_name = coalesce(:bank, bank_name), bank_account = coalesce(:acct, bank_account),
                       momo_number = coalesce(:momo, momo_number), default_expense_account = coalesce(:exp, default_expense_account),
                       resident = coalesce(:res, resident), status = coalesce(:status, status), wht_exempt = coalesce(:exempt, wht_exempt),
-                      wht_exempt_cert_no = coalesce(:cert, wht_exempt_cert_no), wht_exempt_expires_on = coalesce(:expires, wht_exempt_expires_on)
+                      wht_exempt_cert_no = coalesce(:cert, wht_exempt_cert_no), wht_exempt_expires_on = coalesce(:expires, wht_exempt_expires_on),
+                      wht_rate_override = CASE WHEN :whtDefault THEN NULL ELSE coalesce(CAST(:whtRate AS numeric), wht_rate_override) END
                     WHERE id = :id
                     """).param("name", in.name()).param("tin", in.tin()).param("cat", in.category()).param("terms", in.termsDays())
                     .param("wht", in.whtType()).param("vat", in.vatRegistered()).param("email", in.email()).param("phone", in.phone())
                     .param("addr", in.address()).param("bank", in.bankName()).param("acct", in.bankAccount())
                     .param("momo", in.momoNumber()).param("exp", in.defaultExpenseAccount()).param("res", in.resident())
                     .param("status", in.status()).param("exempt", in.whtExempt()).param("cert", blank(in.whtExemptCertNo()))
-                    .param("expires", in.whtExemptExpiresOn()).param("id", key).update();
+                    .param("expires", in.whtExemptExpiresOn()).param("whtDefault", Boolean.TRUE.equals(in.whtRateDefault()))
+                    .param("whtRate", whtRate).param("id", key).update();
         }
         Map<String, Object> after = supplier(key);
         audit.record(id == null ? "supplier.created" : "supplier.updated", "supplier", key, before, after);
@@ -195,17 +201,21 @@ public class PayablesService implements PayablesApi {
         }
         boolean changes;
         if (before == null) {
-            changes = Boolean.TRUE.equals(in.whtExempt()) || blank(in.whtExemptCertNo()) != null || in.whtExemptExpiresOn() != null;
+            changes = Boolean.TRUE.equals(in.whtExempt()) || blank(in.whtExemptCertNo()) != null || in.whtExemptExpiresOn() != null
+                    || in.whtRate() != null;
         } else {
             changes = differs(in.whtType(), before.get("wht_type")) || differs(in.resident(), before.get("resident"))
                     || differs(in.vatRegistered(), before.get("vat_registered")) || differs(in.whtExempt(), before.get("wht_exempt"))
                     || differs(blank(in.whtExemptCertNo()), before.get("wht_exempt_cert_no"))
                     || (in.whtExemptExpiresOn() != null && !in.whtExemptExpiresOn().equals(before.get("wht_exempt_expires_on") == null ? null
-                    : ((java.sql.Date) before.get("wht_exempt_expires_on")).toLocalDate()));
+                    : ((java.sql.Date) before.get("wht_exempt_expires_on")).toLocalDate()))
+                    || (in.whtRate() != null && !Boolean.TRUE.equals(in.whtRateDefault())
+                        && (before.get("wht_rate_override") == null || in.whtRate().compareTo((BigDecimal) before.get("wht_rate_override")) != 0))
+                    || (Boolean.TRUE.equals(in.whtRateDefault()) && before.get("wht_rate_override") != null);
         }
         if (changes) {
             throw new BusinessRuleException("TAX_PROFILE_MANAGER_ONLY",
-                    "Only the finance manager changes a supplier's tax profile: withholding type, residence, VAT registration and exemption.");
+                    "Only the finance manager changes a supplier's tax profile: withholding type and rate, residence, VAT registration and exemption.");
         }
     }
 
@@ -321,6 +331,9 @@ public class PayablesService implements PayablesApi {
                         + (days == 0 ? " (today)" : " (in " + days + (days == 1 ? " day)" : " days)")) + ": ask for the new certificate."));
             }
         }
+        if (s.get("wht_rate_override") instanceof BigDecimal own && !Boolean.TRUE.equals(s.get("wht_exempt"))) {
+            out.add(check("OWN_WHT_RATE", "info", "Withholding at " + own.stripTrailingZeros().toPlainString() + "% for this supplier, set by the finance manager."));
+        }
         if (Boolean.FALSE.equals(s.get("resident"))) {
             out.add(check("NON_RESIDENT", "info", "GOODS".equals(s.get("wht_type")) ? "Non-resident goods supplier: no withholding on physical imports." : "Non-resident services or works: the configured non-resident withholding rate applies."));
         }
@@ -357,6 +370,7 @@ public class PayablesService implements PayablesApi {
         Optional<UUID> existing = jdbc.sql("SELECT id FROM payables.goods_received WHERE grn_no = :n").param("n", g.grnNo())
                 .query(UUID.class).optional();
         if (existing.isPresent()) {
+            valueWeighed(existing.get(), g);
             return existing.get();
         }
         Map<String, Object> s = supplierByRef(g.supplierRef()).orElseThrow(() -> new BusinessRuleException("UNKNOWN_SUPPLIER",
@@ -388,6 +402,56 @@ public class PayablesService implements PayablesApi {
                 .update();
         audit.record("goods.received", "goods_received", id, null, Map.of("grnNo", g.grnNo(), "total", baseTotal.toPlainString()));
         return id;
+    }
+
+    /**
+     * A load weighed in arrives as an unvalued GRN (GRN-&lt;ticket&gt;). When Procurement links it to its purchase order, the
+     * order's price values it like any priced delivery: Dr inventory / Cr GRNI, dated the day it was weighed. Nothing
+     * changes once it is voided, valued, on a bill or partly returned: the bill then values it, as before.
+     */
+    private void valueWeighed(UUID id, GoodsReceived g) {
+        BigDecimal txnTotal = Amounts.sum(g.lines(), l -> Amounts.extend(l.quantity(), l.unitCost()));
+        if (txnTotal.signum() <= 0) {
+            return;
+        }
+        Map<String, Object> row = jdbc.sql("""
+                SELECT supplier_id, received_on, posted_entry_id, voided_at, lines::text AS lines FROM payables.goods_received WHERE id = :id FOR UPDATE
+                """).param("id", id).query().singleRow();
+        Optional<UUID> supplier = supplierByRef(g.supplierRef()).map(s -> (UUID) s.get("id"));
+        boolean used = jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM payables.bill_lines bl JOIN payables.bills b ON b.id = bl.bill_id
+                               WHERE bl.grn_no = :n AND b.status NOT IN ('REJECTED','VOID'))
+                    OR EXISTS (SELECT 1 FROM payables.grn_returns WHERE grn_id = :id)
+                """).param("n", g.grnNo()).param("id", id).query(Boolean.class).single();
+        if (row.get("posted_entry_id") != null || row.get("voided_at") != null || used || supplier.isEmpty() || !supplier.get().equals(row.get("supplier_id"))) {
+            return;
+        }
+        // The weighed quantity and its ticket wording stay; the order supplies the price.
+        List<GoodsReceived.ReceivedLine> weighed = json.read((String) row.get("lines"), new tools.jackson.core.type.TypeReference<List<GoodsReceived.ReceivedLine>>() { });
+        List<GoodsReceived.ReceivedLine> lines = weighed.size() == 1 && g.lines().size() == 1
+                ? List.of(new GoodsReceived.ReceivedLine(weighed.getFirst().sku() != null ? weighed.getFirst().sku() : g.lines().getFirst().sku(),
+                        weighed.getFirst().description(), weighed.getFirst().quantity(), weighed.getFirst().uom(), g.lines().getFirst().unitCost()))
+                : g.lines();
+        txnTotal = Amounts.sum(lines, l -> Amounts.extend(l.quantity(), l.unitCost()));
+        String currency = g.currency() == null ? properties.baseCurrency() : g.currency().toUpperCase();
+        LocalDate date = row.get("received_on") instanceof java.sql.Date d ? d.toLocalDate() : (LocalDate) row.get("received_on");
+        BigDecimal rate = ledger.fxRate(currency, date);
+        BigDecimal baseTotal = Amounts.money(txnTotal.multiply(rate));
+        String inventory = g.inventory() != null && g.inventory().matches("[0-9]{3,8}") ? g.inventory()
+                : "PACKAGING".equalsIgnoreCase(g.inventory()) ? AccountPurpose.INVENTORY_PACKAGING
+                : "FINISHED".equalsIgnoreCase(g.inventory()) ? AccountPurpose.INVENTORY_FINISHED : AccountPurpose.INVENTORY_RAW;
+        Map<String, Object> s = supplierByRef(g.supplierRef()).orElseThrow();
+        UUID entry = ledger.post(JournalRequest.on(date).source("goods_received", id, g.grnNo())
+                .memo("Goods received " + g.grnNo() + " · " + s.get("name") + (g.poRef() != null ? " · " + g.poRef() : ""))
+                .debit(inventory, baseTotal).foreign(currency, txnTotal, rate)
+                .credit(AccountPurpose.GRNI, baseTotal).supplier(supplier.get()).foreign(currency, txnTotal, rate)
+                .build()).id();
+        jdbc.sql("""
+                UPDATE payables.goods_received SET po_ref = coalesce(:po, po_ref), currency = :cur, fx_rate = :rate, txn_total = :txn, base_total = :base,
+                    inventory_account = :inv, lines = CAST(:lines AS jsonb), posted_entry_id = :e WHERE id = :id
+                """).param("po", g.poRef()).param("cur", currency).param("rate", rate).param("txn", txnTotal).param("base", baseTotal).param("inv", inventory)
+                .param("lines", json.write(lines)).param("e", entry).param("id", id).update();
+        audit.record("goods.valued", "goods_received", id, null, Map.of("grnNo", g.grnNo(), "poRef", String.valueOf(g.poRef()), "total", baseTotal.toPlainString()));
     }
 
     /**
@@ -508,6 +572,12 @@ public class PayablesService implements PayablesApi {
         }
         BigDecimal whtRate = whtRateFor(s, billDate);
         BigDecimal wht = Amounts.percentOf(withheldOn, whtRate);
+        // Lines under a GRA import relief licence carry no VAT or levies: the bill keeps the licence they rely on.
+        boolean relieved = lineRows.stream().anyMatch(r -> "RELIEF".equals(r.get("tax_code")));
+        String licence = relieved ? blank(in.reliefLicenceNo()) : null;
+        if (relieved && (licence == null || licence.length() < 3 || licence.length() > 60)) {
+            throw new BusinessRuleException("RELIEF_LICENCE", "Enter the GRA import relief licence number for the import relief lines.");
+        }
         // Serialize receipt reservations against bills and returns; lock in a stable order for multi-receipt bills.
         for (String grn : lineRows.stream().map(r -> (String) r.get("grn_no")).filter(java.util.Objects::nonNull).distinct().sorted().toList()) {
             Map<String, Object> receipt = jdbc.sql("SELECT supplier_id, lines::text AS lines FROM payables.goods_received WHERE grn_no = :g FOR UPDATE")
@@ -533,16 +603,16 @@ public class PayablesService implements PayablesApi {
         jdbc.sql("""
                 INSERT INTO payables.bills (id, bill_no, supplier_invoice_no, supplier_id, bill_date, due_date, currency, fx_rate,
                     subtotal, tax_total, total, wht_rate, wht_amount, status, match_status, match_notes, po_ref, notes, created_by, created_name,
-                    hold_reason, held_at)
+                    hold_reason, held_at, relief_licence_no)
                 VALUES (:id, :no, :sin, :s, :bd, :due, :cur, :rate, :sub, :tax, :total, :whtRate, :wht, :status, :ms, :mn, :po, :notes, :by, :name,
-                    :hold, CASE WHEN :held THEN now() END)
+                    :hold, CASE WHEN :held THEN now() END, :licence)
                 """).param("id", id).param("no", no).param("sin", in.supplierInvoiceNo().trim()).param("s", in.supplierId())
                 .param("bd", billDate).param("due", in.dueDate() != null ? in.dueDate() : billDate.plusDays(((Number) s.get("terms_days")).longValue()))
                 .param("cur", currency).param("rate", rate).param("sub", subtotal).param("tax", taxTotal)
                 .param("total", subtotal.add(taxTotal)).param("whtRate", whtRate).param("wht", wht)
                 .param("status", held ? "ON_HOLD" : "DRAFT").param("ms", match.status())
                 .param("mn", match.notes()).param("po", in.poRef()).param("notes", in.notes()).param("by", u.id()).param("name", u.label())
-                .param("hold", held ? match.notes() : null).param("held", held)
+                .param("hold", held ? match.notes() : null).param("held", held).param("licence", licence)
                 .update();
         for (Map<String, Object> r : lineRows) {
             jdbc.sql("""
@@ -592,6 +662,10 @@ public class PayablesService implements PayablesApi {
     BigDecimal whtRateFor(Map<String, Object> s, LocalDate on) {
         if (exemptOn(s, on)) {
             return BigDecimal.ZERO;
+        }
+        // The finance manager's rate for this supplier, where its type's rate does not fit.
+        if (s.get("wht_rate_override") instanceof BigDecimal own) {
+            return own;
         }
         String type = (String) s.get("wht_type");
         if (!Boolean.TRUE.equals(s.get("resident"))) {
@@ -1390,20 +1464,29 @@ public class PayablesService implements PayablesApi {
     public record SupplierInput(String name, String tin, String category, String currency, Integer termsDays, String whtType,
                                 Boolean vatRegistered, String email, String phone, String address, String bankName,
                                 String bankAccount, String momoNumber, String defaultExpenseAccount, Boolean resident,
-                                String status, Boolean whtExempt, String whtExemptCertNo, LocalDate whtExemptExpiresOn) {
+                                String status, Boolean whtExempt, String whtExemptCertNo, LocalDate whtExemptExpiresOn,
+                                BigDecimal whtRate, Boolean whtRateDefault) {
 
         public SupplierInput(String name, String tin, String category, String currency, Integer termsDays, String whtType,
                              Boolean vatRegistered, String email, String phone, String address, String bankName,
                              String bankAccount, String momoNumber, String defaultExpenseAccount, Boolean resident, String status) {
             this(name, tin, category, currency, termsDays, whtType, vatRegistered, email, phone, address, bankName, bankAccount,
-                    momoNumber, defaultExpenseAccount, resident, status, null, null, null);
+                    momoNumber, defaultExpenseAccount, resident, status, null, null, null, null, null);
+        }
+
+        public SupplierInput(String name, String tin, String category, String currency, Integer termsDays, String whtType,
+                             Boolean vatRegistered, String email, String phone, String address, String bankName,
+                             String bankAccount, String momoNumber, String defaultExpenseAccount, Boolean resident, String status,
+                             Boolean whtExempt, String whtExemptCertNo, LocalDate whtExemptExpiresOn) {
+            this(name, tin, category, currency, termsDays, whtType, vatRegistered, email, phone, address, bankName, bankAccount,
+                    momoNumber, defaultExpenseAccount, resident, status, whtExempt, whtExemptCertNo, whtExemptExpiresOn, null, null);
         }
 
         /** "Exempt" was once a withholding type: it is the exemption flag now. */
         SupplierInput normalised() {
             return "EXEMPT".equals(whtType) ? new SupplierInput(name, tin, category, currency, termsDays, null, vatRegistered, email, phone,
                     address, bankName, bankAccount, momoNumber, defaultExpenseAccount, resident, status, Boolean.TRUE, whtExemptCertNo,
-                    whtExemptExpiresOn) : this;
+                    whtExemptExpiresOn, whtRate, whtRateDefault) : this;
         }
     }
 
@@ -1425,7 +1508,12 @@ public class PayablesService implements PayablesApi {
     }
 
     public record BillInput(UUID supplierId, String supplierInvoiceNo, LocalDate billDate, LocalDate dueDate, String currency,
-                            BigDecimal fxRate, String poRef, String notes, List<BillLine> lines) {
+                            BigDecimal fxRate, String poRef, String notes, List<BillLine> lines, String reliefLicenceNo) {
+
+        public BillInput(UUID supplierId, String supplierInvoiceNo, LocalDate billDate, LocalDate dueDate, String currency,
+                         BigDecimal fxRate, String poRef, String notes, List<BillLine> lines) {
+            this(supplierId, supplierInvoiceNo, billDate, dueDate, currency, fxRate, poRef, notes, lines, null);
+        }
     }
 
     public record RunInput(LocalDate runDate, LocalDate dueBy, List<UUID> billIds) {

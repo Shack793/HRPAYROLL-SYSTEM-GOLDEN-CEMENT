@@ -29,7 +29,7 @@ type Bill = {
   advance_applications?: { advance_no: string; amount: string }[];
   landed?: { grn_no: string; method: string; base_amount: string; to_stock?: string; to_cost_of_sales?: string }[];
   status: string; match_status: string; match_notes: string | null; po_ref: string | null; created_name: string; created_at: string; days_overdue?: number;
-  approval_request_id?: string | null; in_open_run?: boolean; credit_pending?: boolean; approved_name?: string | null; approved_at?: string | null; wht_rate?: string; notes?: string | null; posted_entry_id?: string | null;
+  approval_request_id?: string | null; in_open_run?: boolean; credit_pending?: boolean; approved_name?: string | null; approved_at?: string | null; wht_rate?: string; notes?: string | null; relief_licence_no?: string | null; posted_entry_id?: string | null;
   lines?: { line_no: number; description: string; account_code: string; grn_no: string | null; sku: string | null; quantity: string; unit_price: string; net_amount: string; tax_code: string; tax_amount: string; withhold?: boolean; ppv?: string; fx_difference?: string; landed_method?: string }[];
   taxes?: { component: string; rate: string; amount: string }[];
   payments?: { run_no?: string; payout_ref?: string; amount?: string; paid_at?: string }[];
@@ -117,7 +117,7 @@ function BillSheet({ id, onClose }: { id: string | null; onClose: () => void }) 
           {m && b.match_status !== "NOT_REQUIRED" && b.status !== "ON_HOLD" ? <div className="flex items-center gap-2 px-1 text-[12px] text-muted"><FileCheck2 className="size-4 text-accent" />{m.label}{b.match_notes ? ` · ${b.match_notes}` : ""}</div> : null}
           {b.status === "DRAFT" && can("PAYABLES_EDIT") ? <Button className="justify-self-start" variant="ghost" onClick={() => setAction("void")}><Trash2 />Void draft</Button> : null}
           {b.release_ref ? <p className="text-sm text-muted">Hold resolved: {b.release_ref}</p> : null}
-          <Facts items={[["Bill date", date(b.bill_date)], ["Due", date(b.due_date)], ["PO", b.po_ref ?? "—"], ["Withholding", `${b.currency} ${money(b.wht_amount, { symbol: false })}`], ["Entered by", b.created_name], ["Approved by", b.approved_name ? `${b.approved_name}, ${dateTime(b.approved_at)}` : "—"], ["Ledger", b.posted_entry_id ? <Link key="l" href={`/finance/ledger/journals?open=${b.posted_entry_id}`} className="text-accent hover:underline">View entry</Link> : "Not posted"]]} />
+          <Facts items={[["Bill date", date(b.bill_date)], ["Due", date(b.due_date)], ["PO", b.po_ref ?? "—"], ...(b.relief_licence_no ? [["Relief licence", b.relief_licence_no] as [string, string]] : []), ["Withholding", `${b.currency} ${money(b.wht_amount, { symbol: false })}`], ["Entered by", b.created_name], ["Approved by", b.approved_name ? `${b.approved_name}, ${dateTime(b.approved_at)}` : "—"], ["Ledger", b.posted_entry_id ? <Link key="l" href={`/finance/ledger/journals?open=${b.posted_entry_id}`} className="text-accent hover:underline">View entry</Link> : "Not posted"]]} />
           {!!b.supplier_checks?.length ? <ContextNote title="Supplier details to review" tone="warn" icon={CircleAlert}><ul className="grid gap-1">{b.supplier_checks.map(w => <li key={w.code}>{w.message}</li>)}</ul></ContextNote> : null}
           <BillDocuments billId={b.id} status={b.status} files={b.files} />
           <Section title="Lines">
@@ -168,6 +168,7 @@ function BillDialog({ open, onClose, suppliers, onCreated }: { open: boolean; on
   const [fx, setFx] = React.useState("");
   const [po, setPo] = React.useState("");
   const [notes, setNotes] = React.useState("");
+  const [licence, setLicence] = React.useState("");
   const [lines, setLines] = React.useState<LineForm[]>([blankLine()]);
   const taxes = useApi<TaxCode[]>(open ? "/api/v1/pricing/tax-codes" : null);
   const accounts = useApi<Account[]>(open ? "/api/v1/ledger/accounts" : null);
@@ -184,19 +185,22 @@ function BillDialog({ open, onClose, suppliers, onCreated }: { open: boolean; on
   };
   React.useEffect(() => { if (s) setLines((ls) => ls.map((l) => ({ ...l, accountCode: l.accountCode || s.default_expense_account || "" , taxCode: s.vat_registered ? l.taxCode : "EXEMPT" }))); }, [s]);
   const net = lines.reduce((sum, l) => sum + toNumber(l.quantity) * toNumber(l.unitPrice), 0);
+  /** Import relief lines carry no VAT or levies, so the bill keeps the GRA licence they rely on. */
+  const relieved = lines.some((l) => l.taxCode === "RELIEF");
   const set = (i: number, k: keyof LineForm, v: string | boolean) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, [k]: v } : l)));
 
   const create = (submit: boolean) => api<{ id: string; status: string }>("/api/v1/payables/bills", {
     body: {
       supplierId, supplierInvoiceNo: ref, billDate, dueDate: null, currency: s?.currency ?? "GHS", fxRate: s && s.currency !== "GHS" ? fx : null, poRef: po || null, notes: notes || null,
+      reliefLicenceNo: relieved ? licence.trim() || null : null,
       lines: lines.filter((l) => l.description && toNumber(l.unitPrice) > 0).map((l) => ({ description: l.description, accountCode: l.accountCode, grnNo: l.landedMethod ? null : l.grnNo || null, sku: l.sku || null, quantity: l.quantity, unitPrice: l.unitPrice, taxCode: l.taxCode, withhold: l.withhold, landedMethod: l.landedMethod || null, landedGrnNos: l.landedMethod ? l.landedGrns.split(",").map((x) => x.trim()).filter(Boolean) : [] })),
     },
   }).then(async (b) => { if (submit && b.status === "DRAFT") await api(`/api/v1/payables/bills/${b.id}/submit`, { method: "POST" }); return b; });
   const save = useAction((submit: boolean) => create(submit), {
     success: (b, submit) => b.status === "ON_HOLD" ? "Bill saved on hold: resolve the matching difference" : submit ? "Bill entered and sent for approval" : "Bill saved as draft", invalidate: ["/api/v1/payables", "/api/v1/approvals"],
-    onSuccess: (b) => { onClose(); onCreated(b.id); setLines([blankLine()]); setRef(""); setPo(""); setNotes(""); },
+    onSuccess: (b) => { onClose(); onCreated(b.id); setLines([blankLine()]); setRef(""); setPo(""); setNotes(""); setLicence(""); },
   });
-  const valid = supplierId && ref.trim() && lines.some((l) => l.description && toNumber(l.unitPrice) > 0 && l.accountCode) && (!s || s.currency === "GHS" || toNumber(fx) > 0);
+  const valid = supplierId && ref.trim() && lines.some((l) => l.description && toNumber(l.unitPrice) > 0 && l.accountCode) && (!s || s.currency === "GHS" || toNumber(fx) > 0) && (!relieved || licence.trim().length >= 3);
   const postable = (accounts.data ?? []).filter((a) => a.isActive && !a.isControl && (a.type === "EXPENSE" || a.type === "ASSET"));
 
   return (
@@ -216,6 +220,7 @@ function BillDialog({ open, onClose, suppliers, onCreated }: { open: boolean; on
           <Field label="Bill date"><Input type="date" value={billDate} onChange={(e) => setBillDate(e.target.value)} /></Field>
           {s && s.currency !== "GHS" ? <Field label={`GH₵ per ${s.currency}`}><Input value={fx} inputMode="decimal" onChange={(e) => setFx(e.target.value)} placeholder="e.g. 11.6018" /></Field> : null}
           <Field label="PO reference"><Input value={po} onChange={(e) => setPo(e.target.value)} className="font-mono" /></Field>
+          {relieved ? <Field label="GRA relief licence no."><Input value={licence} onChange={(e) => setLicence(e.target.value)} className="font-mono" /></Field> : null}
         </div>
         </FormSection>
         {!!s?.checks?.length ? <ContextNote title="Supplier details to review" tone="warn" icon={CircleAlert}><ul className="grid gap-1">{s.checks.map(w => <li key={w.code}>{w.message}</li>)}</ul></ContextNote> : null}

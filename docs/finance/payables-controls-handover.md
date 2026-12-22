@@ -40,7 +40,7 @@ Navigate to Payables > Suppliers and open a supplier. The profile displays resid
 
 Upload a PDF, JPEG or PNG exemption certificate, up to 3 MB, from the supplier drawer. Files are stored against the supplier and served through authenticated endpoints with private/no-store headers. The profile shows when no attachment exists and warns about expired or soon-expiring certificates.
 
-Configured defaults are goods 3%, works 5%, resident services 7.5%, non-resident services/works 20%, and non-resident physical goods 0%. These values implement the supplied business rules; this report is not a statutory tax opinion. Existing tax settings remain configurable. This implementation uses supplier category and global rate settings rather than a separate arbitrary rate override for every supplier.
+Configured defaults are goods 3%, works 5%, resident services 7.5%, non-resident services/works 20%, and non-resident physical goods 0%. These values implement the supplied business rules; this report is not a statutory tax opinion. Existing tax settings remain configurable. Rates follow the supplier's withholding type and the global rate settings; since 22 December the finance manager can also set a supplier's own rate (section 13).
 
 A bill’s withholding is calculated for its invoice date. An exemption no longer covers bills dated after its expiry. Previously calculated/posted bills are not retrospectively recalculated on a later payment date. Legacy exemptions without an expiry remain valid until the finance manager updates the profile; they should be reviewed during rollout.
 
@@ -102,14 +102,13 @@ Aged payables, supplier balances and executive payable metrics now subtract appr
 
 Procurement ownership remains unchanged. The following need coordination before claiming the full end-to-end proposal is delivered:
 
-- Priced GRNs from all receiving paths: weighed receipts can remain unpriced. Finance cannot create a receipt-time GRNI accrual without a supplied accepted cost. Procurement must provide approved PO cost, currency and material mapping at the receiving handoff. Multi-material bill/receipt handoffs must also identify the exact material code; the existing procurement purchase-bill line contract does not supply it, so ambiguous multi-material bills fail closed until that handoff is extended.
-- Procurement invoice approval switch: PAYABLES_PROCUREMENT_BILL_APPROVAL defaults OFF to retain the current procurement API behavior. With it OFF, matched procurement bills post immediately. Turn it ON only after validating procurement’s pending/held status display and downstream handling. Finance’s ordinary bill-entry workflow always uses approval.
-- Procurement can reject a mismatch before calling finance. A finance ON_HOLD register therefore cannot display invoices procurement never hands over. Procurement needs its own exception/handoff work if all mismatches must appear there.
-- Procurement’s status labels need ON_HOLD support; otherwise a raw status may appear. Finance does not amend procurement POs when accepting a documented amendment reference.
+- Priced GRNs from all receiving paths: resolved on 22 December (section 13). Store deliveries and weighed loads linked to a priced PO now accrue GRNI at the PO price; procurement bill lines carry the material code.
+- Procurement invoice approval switch: PAYABLES_PROCUREMENT_BILL_APPROVAL defaults OFF, Procurement's design. With it OFF, matched procurement bills post immediately; a mismatch is still saved On hold. Turn it ON (Finance → Settings → Payables) to have them wait for the finance manager; Procurement's invoice list shows the pending and held states. Finance’s ordinary bill-entry workflow always uses approval.
+- Procurement now saves a mismatched invoice On hold with its reasons, and offers Check again and Reject; the Bills on hold report and Procurement's Invoices on hold report cover both sides. Finance does not amend procurement POs when accepting a documented amendment reference.
 - Physical returns, warehouse bin movements, per-receipt consumed quantities and weighted-average valuation require inventory-owner integration. Finance returns currently affect payables quantities and GL only.
 - Finance implements the mapped-stock landed-cost split. Purchase-order short close/cancellation, blind counts, QC quarantine, receiving approvals and open-PO controls remain with procurement/operations/inventory.
 - Invoice packs are implemented: invoice, waybill, weighbridge-ticket and other supporting PDF/JPEG/PNG uploads up to 3 MB. AP can remove a mistaken attachment only while a bill is draft or held; submitted documents stay with the record. Approval summaries state whether an invoice copy is attached.
-- No supplier-specific arbitrary WHT-rate override was added. Rates follow supplier type/residence and existing tax settings. No retrospective payment-date exemption recalculation or automatic supplier-wide advance block was added.
+- A supplier-specific withholding rate is now available (section 13). No retrospective payment-date exemption recalculation or automatic supplier-wide advance block was added.
 
 ## 10. Technical delivery and rollout
 
@@ -142,3 +141,16 @@ Tax reconciliation independently compares posted tax controls with transaction s
 Landed-cost allocation uses the current mapped material stock pool at posting. A GHS 1,000 cost for a pool 40% on hand produces GHS 400 inventory and GHS 600 cost of sales. Unmapped receipt material retains inventory treatment; no physical stock or weighted-average master valuation is changed.
 
 V88 adds bill document storage, bank-payment match records, landed-cost posting splits and the supplier-payment FX rate. The generated OpenAPI contract and client include the additions. Browser checks cover the invoice pack, supplier warnings, new reports and money-out picker on desktop/mobile; backend tests cover documents locking, warning summaries, duplicate/currency matching, payment-day WHT and stock/COGS allocation.
+
+## 13. Additions — 22 December 2026
+
+**Procurement bills post at once by default.** `PAYABLES_PROCUREMENT_BILL_APPROVAL` is back to OFF, as Procurement designed it: a bill matched to its order and delivery posts immediately, and a mismatch is saved On hold. Turn the setting on to require the finance manager's approval for these bills too.
+
+**Weighed loads accrue on arrival.** When Procurement links a weighbridge ticket to a priced PO line in tonnes (automatically for a booked truck, or by Link ticket), Finance values that load's goods received note, GRN-<ticket no>, at the PO price per tonne: Dr raw materials / Cr GRNI, dated the day it was weighed. The supplier's bill then clears GRNI, with any price difference to PPV and any exchange difference to FX gain/loss, as for store deliveries. A load that is voided, unlinked, already on a bill or partly returned is left unpriced and is valued by its bill as before.
+
+**A supplier's own withholding rate.** Payables → Suppliers → Edit → Tax and compliance → Own rate (%). Only the finance manager sets or clears it (0% to 30%, up to two decimals). Blank means the rate for the supplier's withholding type. A valid GRA exemption still means nothing is withheld; after it expires, the supplier's own rate applies. The supplier shows "Withholding at X% for this supplier, set by the finance manager" on bill entry.
+
+**Import relief tax code.** Bill lines can use RELIEF, Import relief (0%), for imports under a GRA import relief licence (VAT Act 2025, Third Schedule): no VAT, NHIL or GETFund. A bill with a relief line needs the licence number (3 to 60 characters); it is shown in the bill details. The VAT return adds a memo line with the value of relieved imports in the period and their licence numbers. Duties and levies on those imports still go through landed cost.
+
+Database migration V93 adds the supplier rate, the RELIEF tax code and the bill's licence number. API and web types are regenerated.
+

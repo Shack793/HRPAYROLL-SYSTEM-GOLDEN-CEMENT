@@ -86,7 +86,7 @@ for i,(tag,title,body) in enumerate(steps):
  r,k=divmod(i,4);xx=44+k*304;yy=341+r*141
  card(xx,yy,280,124,tag,title,body,GREEN if i>=4 else GOLD)
  if k<3:arrow(xx+282,yy+61,xx+301,yy+61)
-strip('The handoff to remember','ISSUED PO → APPOINTMENT → GATE → ACCEPTED RECEIPT → INVOICE → APPROVAL → PAYMENT → BANK MATCH')
+strip('The handoff to remember','ISSUED PO → APPOINTMENT → GATE → ACCEPTED RECEIPT (GRNI) → MATCHED INVOICE → POSTED BILL → PAYMENT → BANK MATCH')
 end()
 # 02
 base(2,'OWNERSHIP MAP','Who hands the work to whom?','Follow the numbered path. Roles change at the handoff; the purchase references remain connected.')
@@ -184,7 +184,7 @@ screen('/finance/payables/purchase-invoices','Finance → Payables → Purchase 
 strip('Duplicate / tax safeguards','Existing active supplier invoice numbers and already invoiced delivery lines are refused. A supplier tax-profile change must not silently produce a different Finance liability.')
 end()
 # 11
-base(13,'STAGE 08  /  BILL REVIEW','Finance approval turns the bill into a liability','The current default sends matched Procurement bills to Finance approval. An explicit installation setting can change this behavior.')
+base(13,'STAGE 08  /  BILL REVIEW','The matched bill becomes the liability','A bill Procurement matched to its order and delivery posts at once; a mismatch is held. Bills entered in Finance wait for the finance manager, and Procurement bills do too when that setting is on.')
 card(44,212,382,324,'Finance officer','Review the bill pack','Check supplier and invoice reference, PO / GRN links, accepted quantities, account mapping, currency / FX, tax and attachments. Follow Open approval request from the bill.',BLUE,ICE)
 card(449,212,382,324,'Finance manager','Approve or reject','Approve the supported liability or reject with an explanation. The requester cannot approve their own request. Approval posts the bill to the ledger; it does not itself pay the supplier.',GREEN,MINT)
 card(854,212,382,324,'Matching exception','Resolve an on-hold bill','Use a corrected invoice, supplier credit note, or manager-approved PO-amendment reference as applicable. A held bill must be resolved before normal approval.',RED,BLUSH)
@@ -256,7 +256,7 @@ table(['TIME','SIGN IN / PAGE','WHAT TO SHOW AND SAY'],[
 ['6–9 min','procurement → Purchase orders','“Issue the PO, book the supplier truck and share its QR reference. Issued is not Received.”'],
 ['9–13 min','weighbridge / warehouse → Operations','“Gate checks the appointment. Both weights produce a receipt on its booked PO line.”'],
 ['13–16 min','officer → Purchase invoices','“Only accepted, uninvoiced delivery lines appear. Record the actual supplier invoice here.”'],
-['16–19 min','manager → Supplier bill / Approvals','“Check the invoice pack and match. Approval posts the supplier liability.”'],
+['16–19 min','manager → Supplier bill / Approvals','“A matched Procurement bill is already posted: check its pack and match. Bills entered in Finance post when approved here.”'],
 ['19–23 min','officer / manager / executive → Payment runs','“Prepare the batch, obtain both signatures, then record payment evidence.”'],
 ['23–28 min','officer → Banking / Reports','“Match the cash movement to the statement, then verify balances and tax schedules.”'],
 ],[104,351,737],rowh=50)
@@ -273,8 +273,8 @@ end()
 # 20
 base(22,'VERIFICATION & OPERATING CONTROLS','What was checked—and what completion means','The guide follows the implemented local application. It does not assume that an issued PO has been delivered or a recorded payment has appeared on a bank statement.')
 card(44,212,382,337,'Automated checks','Connected transaction test','An isolated integration test follows requisition approval → PO issue → supplier appointment → gate entry → both weights → stock and booked PO receipt → gate exit → Finance approval → two signatures → payment → bank match.<br/><br/>The test checks no second journal is created by bank matching.',GREEN,MINT)
-card(449,212,382,337,'Controls checked','Recovery and permissions','Checks passed: 330 backend tests, 193 frontend tests, TypeScript and production build.<br/><br/>Coverage includes booking reservations, timing / exception approval, supplier / material identity, raw and store receipts, cancellations, duplicates, tax / FX and module boundaries.<br/><br/>All seven workflow role logins were checked in the browser.',BLUE,ICE)
-card(854,212,382,337,'Accounting policy','Read the current behavior','Weighed raw-material GRNs are unpriced until invoiced. Packaging receipts create valued GRNI. Other categories use the configured mapping.<br/><br/>Approval rules and supplier tax profiles remain configurable. Physical returns, PO amendments and period close must follow their operational controls.')
+card(449,212,382,337,'Controls checked','Recovery and permissions','Checks passed: 333 backend tests, 193 frontend tests, TypeScript and production build.<br/><br/>Coverage includes booking reservations, timing / exception approval, supplier / material identity, raw and store receipts, cancellations, duplicates, tax / FX and module boundaries.<br/><br/>All seven workflow role logins were checked in the browser.',BLUE,ICE)
+card(854,212,382,337,'Accounting policy','Read the current behavior','Priced store deliveries and weighed loads linked to a priced PO line post Dr inventory / Cr GRNI at the PO price; the bill clears GRNI with any PPV or FX difference. Other categories use the configured mapping.<br/><br/>Approval rules and supplier tax profiles remain configurable. Physical returns, PO amendments and period close must follow their operational controls.')
 box(44,570,1192,73,INK,INK);para('Completion checklist',65,582,1120,16,WHITE,True);para('Booking and gate visit linked  •  Receipt accepted  •  Invoice approved  •  Settlement recorded  •  Statement matched  •  Ledger reconciled',65,611,1130,12,'#D9E4DC',maxh=26)
 strip('Share this guide; demonstrate with labelled data','The local demo contains simulated invoices and payment references. Passwords are excluded. For live operation, use actual supplier documents and bank evidence.')
 end()

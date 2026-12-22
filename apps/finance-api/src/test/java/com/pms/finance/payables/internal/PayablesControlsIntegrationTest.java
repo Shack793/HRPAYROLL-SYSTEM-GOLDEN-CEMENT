@@ -604,6 +604,56 @@ class PayablesControlsIntegrationTest {
 
     /* ================================================================ helpers */
 
+    @Test
+    void aSuppliersOwnWithholdingRateIsSetByTheManagerAndGivesWayToAValidExemption() {
+        UUID s = supplier("SERVICES", true, false);
+        BigDecimal typeRate = payables.whtRateFor(payables.supplier(s), clock.today());
+        assertThatThrownBy(() -> as(OFFICER, () -> payables.saveSupplier(s, ownRate(new BigDecimal("5"), null))))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("Only the finance manager");
+        assertThatThrownBy(() -> as(MANAGER, () -> payables.saveSupplier(s, ownRate(new BigDecimal("31"), null))))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("0% to 30%");
+
+        as(MANAGER, () -> payables.saveSupplier(s, ownRate(new BigDecimal("5"), null)));
+        UUID own = as(OFFICER, () -> payables.createBill(bill(s, "INV-" + tag(), "GHS", BigDecimal.ONE, expense("1000.00"))));
+        assertThat((BigDecimal) payables.bill(own).get("wht_rate")).isEqualByComparingTo("5");
+        assertThat((BigDecimal) payables.bill(own).get("wht_amount")).isEqualByComparingTo("50.00");
+        assertThat(PayablesService.supplierChecks(payables.supplier(s), clock.today())).extracting(c -> c.get("code")).contains("OWN_WHT_RATE");
+
+        as(MANAGER, () -> payables.saveSupplier(s, exemption(true, "GRA-EX-" + tag(), clock.today().plusDays(90))));
+        UUID exempt = as(OFFICER, () -> payables.createBill(bill(s, "INV-" + tag(), "GHS", BigDecimal.ONE, expense("1000.00"))));
+        assertThat((BigDecimal) payables.bill(exempt).get("wht_amount")).as("a valid exemption still means nothing is withheld").isEqualByComparingTo("0");
+
+        as(MANAGER, () -> payables.saveSupplier(s, exemption(false, null, null)));
+        as(MANAGER, () -> payables.saveSupplier(s, ownRate(null, true)));
+        assertThat(payables.supplier(s).get("wht_rate_override")).isNull();
+        UUID back = as(OFFICER, () -> payables.createBill(bill(s, "INV-" + tag(), "GHS", BigDecimal.ONE, expense("1000.00"))));
+        assertThat((BigDecimal) payables.bill(back).get("wht_rate")).as("cleared: the type's rate again").isEqualByComparingTo(typeRate);
+    }
+
+    @Test
+    void importReliefLinesCarryNoTaxAndKeepTheirLicenceOnTheBillAndTheVatReturn() {
+        UUID s = supplier("GOODS", false, false);
+        String g = receive(s, "GHS", clock.today(), "CLINKER", "100", "TONNE", "500.00");
+        PayablesService.BillLine relieved = new PayablesService.BillLine("Imported clinker", null, g, "CLINKER", new BigDecimal("100"), new BigDecimal("500.00"), "RELIEF");
+        assertThatThrownBy(() -> as(OFFICER, () -> payables.createBill(bill(s, "INV-" + tag(), "GHS", BigDecimal.ONE, relieved))))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("relief licence");
+
+        String licence = "GRA-RL-" + tag();
+        UUID b = as(OFFICER, () -> payables.createBill(new PayablesService.BillInput(s, "INV-" + tag(), null, null, "GHS", BigDecimal.ONE, null, null,
+                List.of(relieved), licence)));
+        Map<String, Object> bill = payables.bill(b);
+        assertThat(bill).containsEntry("relief_licence_no", licence);
+        assertThat((BigDecimal) bill.get("tax_total")).isEqualByComparingTo("0");
+        approve(as(OFFICER, () -> payables.submitBill(b)).id(), MANAGER);
+        assertThat(reports.run("vat-return", clock.today(), clock.today(), clock.today(), null).rows())
+                .anySatisfy(r -> assertThat(String.valueOf(r.get("line"))).startsWith("Memo: imports under GRA relief").contains(licence));
+
+        // A bill with no relief line keeps no licence.
+        UUID plain = as(OFFICER, () -> payables.createBill(new PayablesService.BillInput(s, "INV-" + tag(), null, null, "GHS", BigDecimal.ONE, null, null,
+                List.of(expense("100.00")), "GRA-RL-UNUSED")));
+        assertThat(payables.bill(plain).get("relief_licence_no")).isNull();
+    }
+
     private void assertTieOutUnchanged(List<PayablesApi.SubLedgerTie> before) {
         List<PayablesApi.SubLedgerTie> after = accruals.tieOut(clock.today());
         for (int i = 0; i < before.size(); i++) {
@@ -647,6 +697,11 @@ class PayablesControlsIntegrationTest {
     private static PayablesService.SupplierInput exemption(boolean exempt, String cert, LocalDate expires) {
         return new PayablesService.SupplierInput(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
                 exempt, cert, expires);
+    }
+
+    private static PayablesService.SupplierInput ownRate(BigDecimal rate, Boolean typeRate) {
+        return new PayablesService.SupplierInput(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null, rate, typeRate);
     }
 
     private static String tag() {

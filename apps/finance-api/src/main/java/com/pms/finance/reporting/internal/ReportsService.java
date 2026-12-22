@@ -409,6 +409,22 @@ public class ReportsService {
         wh.put("input", null);
         wh.put("net", withheld.negate());
         rows.add(wh);
+        // Imports under a GRA relief licence carry no input tax; the return notes their value and licences for the record.
+        Map<String, Object> relief = jdbc.sql("""
+                SELECT coalesce(sum(round(l.net_amount * b.fx_rate, 2)), 0) AS value, count(DISTINCT b.id) AS bills,
+                       string_agg(DISTINCT b.relief_licence_no, ', ') AS licences
+                FROM payables.bill_lines l JOIN payables.bills b ON b.id = l.bill_id
+                WHERE l.tax_code = 'RELIEF' AND b.status IN ('POSTED','PART_PAID','PAID') AND b.bill_date BETWEEN :f AND :t
+                """).param("f", f).param("t", t).query().singleRow();
+        if (((Number) relief.get("bills")).longValue() > 0) {
+            Map<String, Object> r = new LinkedHashMap<>();
+            r.put("line", "Memo: imports under GRA relief, GHS " + Amounts.money((BigDecimal) relief.get("value")).toPlainString() + " on "
+                    + relief.get("bills") + " bill" + (((Number) relief.get("bills")).longValue() == 1 ? "" : "s") + " (licence " + relief.get("licences") + "): no input tax");
+            r.put("output", null);
+            r.put("input", null);
+            r.put("net", null);
+            rows.add(r);
+        }
         Map<String, Object> totals = new LinkedHashMap<>();
         totals.put("net", Amounts.money(netPayable.subtract(withheld)));
         return new Report("vat-return", "VAT, NHIL and GETFund return", fmt(f) + " to " + fmt(t) + " · taxable sales GHS "

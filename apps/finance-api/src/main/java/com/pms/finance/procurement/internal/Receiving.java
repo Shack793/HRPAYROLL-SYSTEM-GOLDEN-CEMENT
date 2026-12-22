@@ -190,6 +190,28 @@ class Receiving {
         }
     }
 
+    /**
+     * A weighed load linked to a priced order is valued in Finance at once, as a store delivery is: Dr inventory / Cr GRNI
+     * at the order's price per tonne, on the weighbridge's goods received note (GRN-&lt;ticket&gt;) that the bill later clears.
+     */
+    private void accrueWeighed(Orders.Row o, PurchaseOrderLineView ol, String ticketNo, BigDecimal tonnes, LocalDate on) {
+        if (ol.unitPrice() == null || ol.unitPrice().signum() <= 0 || !"TONNE".equalsIgnoreCase(ol.unit())) {
+            return;
+        }
+        String account = settings.accountFor(o.category());
+        String sku = ol.itemCode();
+        if (ol.itemId() != null) {
+            InventoryApi.Item item = inventory.item(ol.itemId()).orElseThrow(() -> NotFoundException.of("Stock item", ol.itemId()));
+            sku = item.code();
+            account = "RAW_MATERIAL".equals(item.kind()) ? "RAW" : "PACKAGING".equals(item.kind()) ? "PACKAGING" : account;
+        }
+        if (account != null) {
+            payables.receiveGoods(new PayablesApi.GoodsReceived("GRN-" + ticketNo, o.poNo(), o.supplierId().toString(), on, o.currency(), account,
+                    List.of(new PayablesApi.GoodsReceived.ReceivedLine(sku, ol.description() + ", weighbridge ticket " + ticketNo, tonnes, "TONNE", ol.unitPrice())),
+                    ticketNo));
+        }
+    }
+
     private void stockIn(UUID receiptId, String grn, Orders.Row o, LocalDate on, List<Object[]> rows) {
         Map<String, InventoryApi.Posting.Line> stock = new LinkedHashMap<>();
         for (Object[] r : rows) {
@@ -275,6 +297,8 @@ class Receiving {
                 .param("by", me.id()).param("name", me.label()).update();
         jdbc.sql("UPDATE procurement.receipts SET delivery_appointment_id=:a WHERE id=:id").param("a",appointmentId).param("id",id).update();
         insertLine(id, line, tonnes.setScale(3, RoundingMode.HALF_UP), BigDecimal.ZERO, null);
+        accrueWeighed(o, orders.lines(orderId).stream().filter(l -> l.id().equals(line)).findFirst().orElseThrow(), ticketNo,
+                tonnes.setScale(3, RoundingMode.HALF_UP), receivedOn);
         audit.record("procurement.ticket_attached", "procurement_receipt", id, null, Map.of("grn", grn, "ticket", ticketNo, "order", o.poNo(), "tonnes", tonnes));
         orders.refresh(orderId);
         return id;

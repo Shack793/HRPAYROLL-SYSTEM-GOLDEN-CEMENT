@@ -31612,6 +31612,12 @@
           "whtExemptExpiresOn": {
             "type": "string",
             "format": "date"
+          },
+          "whtRate": {
+            "type": "number"
+          },
+          "whtRateDefault": {
+            "type": "boolean"
           }
         }
       },
@@ -31723,6 +31729,9 @@
             "items": {
               "$ref": "#/components/schemas/BillLine"
             }
+          },
+          "reliefLicenceNo": {
+            "type": "string"
           }
         }
       },

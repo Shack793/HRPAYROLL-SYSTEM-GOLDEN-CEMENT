@@ -12526,6 +12526,8 @@ export interface components {
             whtExemptCertNo?: string;
             /** Format: date */
             whtExemptExpiresOn?: string;
+            whtRate?: number;
+            whtRateDefault?: boolean;
         };
         RunInput: {
             /** Format: date */
@@ -12565,6 +12567,7 @@ export interface components {
             poRef?: string;
             notes?: string;
             lines?: components["schemas"]["BillLine"][];
+            reliefLicenceNo?: string;
         };
         BillLine: {
             description?: string;
