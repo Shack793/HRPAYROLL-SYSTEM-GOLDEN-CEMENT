@@ -2,7 +2,7 @@
 # Keycloak for production: an optimised build (PostgreSQL, health and metrics on the management port),
 # the Golden Cement Ghana Ltd. sign-in theme, the blocked-password list and the production realm.
 #   docker build -f infra/keycloak/Dockerfile -t golden-cement/keycloak infra/keycloak
-FROM quay.io/keycloak/keycloak:26.8.2 AS keycloak
+FROM quay.io/keycloak/keycloak:26.8.4 AS keycloak
 
 FROM maven:3.9.11-eclipse-temurin-21 AS enrollment
 WORKDIR /extension
