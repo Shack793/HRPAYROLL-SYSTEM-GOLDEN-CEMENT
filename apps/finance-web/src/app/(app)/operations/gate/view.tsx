@@ -62,11 +62,11 @@ export default function Gate() {
     ) },
     { accessorKey: "purpose", header: "Here for", cell: ({ row: { original: p } }) => (
       <div><p className="text-fg">{p.purpose === "CEMENT_DISPATCH" ? p.party : p.party ?? GATE_PURPOSE[p.purpose]}</p>
-        <p className="text-[11.5px] text-faint">{p.purpose === "CEMENT_DISPATCH" ? `Slip ${p.slipNo} · ${p.orderNo}` : p.note ?? GATE_PURPOSE[p.purpose]}</p></div>
+        <p className="text-[11.5px] text-faint">{p.purpose === "CEMENT_DISPATCH" ? p.brokeDownAt ? `Slip ${p.slipNo} back with the distributor` : `Slip ${p.slipNo} · ${p.orderNo}` : p.note ?? GATE_PURPOSE[p.purpose]}</p></div>
     ) },
     { accessorKey: "ticketNo", header: "Weighbridge", cell: ({ row: { original: p } }) => (
       <div className="flex flex-col items-start gap-1">
-        {p.purpose === "CEMENT_DISPATCH" && p.slipStatus ? <OpsBadge status={p.slipStatus} context="slip" /> : p.ticketStatus ? (p.ticketStatus === "ONE_WEIGHT" ? p.purpose === "SUPPLIER_DELIVERY" && p.grossKg && !p.tareKg
+        {p.brokeDownAt ? <Badge tone="bad">Broke down</Badge> : p.purpose === "CEMENT_DISPATCH" && p.slipStatus ? <OpsBadge status={p.slipStatus} context="slip" /> : p.ticketStatus ? (p.ticketStatus === "ONE_WEIGHT" ? p.purpose === "SUPPLIER_DELIVERY" && p.grossKg && !p.tareKg
           ? p.offloadedAt ? <Badge tone="good">Offloaded: weigh empty</Badge> : <Badge tone="warn">At the warehouse</Badge>
           : <Badge tone="warn">Weighed once</Badge> : <OutcomeBadge t={{ outcome: p.ticketStatus as Outcome, voidedAt: null }} />) : <span className="text-[12px] text-faint">Not weighed</span>}
         {p.ticketNo ? <span className="font-mono text-[11.5px] text-faint">{p.ticketNo}</span> : null}
@@ -392,9 +392,11 @@ function LetOut({ pass, onClose }: { pass: GatePass | null; onClose: () => void 
   const [ref, setRef] = React.useState("");
   React.useEffect(() => { if (pass) setRef(""); }, [pass]);
   const cement = pass?.purpose === "CEMENT_DISPATCH";
+  // A broken-down truck gave its slip back: it leaves empty, and the slip's details belong to the replacement now.
+  const broke = !!pass?.brokeDownAt;
   const exit = useApi<GateExitCheck>(pass ? `${OPS}/gate/passes/${pass.id}/exit-check` : null, undefined, { refetchInterval: 5_000 });
   const dispatched = exit.data?.documentRequired === true;
-  const check = useApi<GateSlipCheck>(pass && cement ? `${OPS}/gate/check` : null, { ref: pass?.slipNo ?? "" });
+  const check = useApi<GateSlipCheck>(pass && cement && !broke ? `${OPS}/gate/check` : null, { ref: pass?.slipNo ?? "" });
   const save = useAction(() => api<GatePass>(`${OPS}/gate/passes/${pass!.id}/exit`, { body: { reference: ref.trim() || null } }),
     { success: (p) => `${p.vehicleReg} has left`, invalidate, onSuccess: onClose });
   const slip = check.data?.slip;
@@ -405,7 +407,7 @@ function LetOut({ pass, onClose }: { pass: GatePass | null; onClose: () => void 
   const driver = slip?.driverName ?? pass?.driverName;
   return (
     <Dialog open={!!pass} onOpenChange={(o) => !o && onClose()} title={pass ? `Let ${pass.vehicleReg} out` : "Let out"}
-      description={dispatched ? "Match the driver's invoice or waybill." : "Record the vehicle leaving."}
+      description={dispatched ? "Match the driver's invoice or waybill." : broke ? "Broke down: it leaves empty, towed or repaired." : "Record the vehicle leaving."}
       footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!ok} loading={save.isPending} onClick={() => save.mutate(undefined)}><LogOut />Let out</Button></>}>
       {pass ? (
         <div className="grid gap-5">
@@ -418,7 +420,7 @@ function LetOut({ pass, onClose }: { pass: GatePass | null; onClose: () => void 
             <div className="gt-check"><span className="gt-check-label"><UserRound />Driver</span><b>{driver ?? "Not recorded"}</b></div>
             <div className="gt-check">
               <span className="gt-check-label"><Package />{cement ? "Load" : "Here for"}</span>
-              <b>{cement ? (slip ? qty(slip.bagsLoaded ?? slip.quantity, slip.uom) : "—") : pass.party ?? GATE_PURPOSE[pass.purpose]}</b>
+              <b>{broke ? "Empty" : cement ? (slip ? qty(slip.bagsLoaded ?? slip.quantity, slip.uom) : "—") : pass.party ?? GATE_PURPOSE[pass.purpose]}</b>
               {cement && pass.netKg ? <small>{kg(pass.netKg)} net</small> : !cement ? <small>{pass.ticketNo ?? "Not weighed"}</small> : null}
             </div>
           </div>

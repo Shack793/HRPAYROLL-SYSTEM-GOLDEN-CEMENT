@@ -37,6 +37,10 @@ export type SlipView = {
   receivedAt: string | null; invoiceId: string | null; invoiceNo: string | null; scheduledDate: string | null; customerName: string;
   /** When the gate let the truck in on this slip. */
   enteredAt?: string | null;
+  /** A truck that broke down at the plant before loading gave this slip back for another truck. */
+  brokeDownReg?: string | null; brokeDownAt?: string | null; breakdownReason?: string | null;
+  /** The distributor's truck broke down on the road after it left with the cement. */
+  roadBreakdownAt?: string | null; roadBreakdownNote?: string | null; roadBreakdownReg?: string | null;
 };
 
 export type EventView = { id: number; at: string; actorName: string | null; kind: string; fromStatus: string | null; toStatus: string | null; note: string | null };
@@ -161,7 +165,8 @@ export const EVENT_LABEL: Record<string, string> = {
   CLAIM_REJECTED: "Claim not accepted", PAYMENT_NOTICE: "Payment reported", PAYMENT_CONFIRMED: "Accounts found the payment",
   PAYMENT_NOT_FOUND: "Accounts could not find the payment", WALLET_PAYMENT: "Paid from the wallet",
   SENT_FOR_REVIEW: "Sent to the distributor for approval", REVIEW_APPROVED: "Approved by the distributor", REVIEW_DECLINED: "Declined by the distributor",
-  PICKUP_DEADLINE_SET: "Paid in full: 48 hours to collect",
+  PICKUP_DEADLINE_SET: "Paid in full: 48 hours to collect", TRUCK_BROKE_DOWN: "Truck broke down at the plant",
+  PICKUP_DEADLINE_EXTENDED: "More time to collect", ROAD_BREAKDOWN: "Truck broke down on the road",
 };
 
 /** The order was cancelled by its 48-hour collection deadline, not by a person. */

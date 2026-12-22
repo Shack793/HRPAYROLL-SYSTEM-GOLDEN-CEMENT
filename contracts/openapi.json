@@ -10401,7 +10401,7 @@
           "Driver"
         ],
         "summary": "The truck broke down on this trip",
-        "operationId": "breakdown",
+        "operationId": "breakdown_1",
         "parameters": [
           {
             "name": "id",
@@ -18295,7 +18295,7 @@
         "tags": [
           "Fleet and appointments"
         ],
-        "operationId": "breakdown_1",
+        "operationId": "breakdown_2",
         "parameters": [
           {
             "name": "id",
@@ -28935,6 +28935,90 @@
           }
         }
       }
+    },
+    "/api/v1/portal/slips/{slipId}/road-breakdown": {
+      "post": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "summary": "A truck broke down on the road after it left the plant: say what happened and the truck that took the load on",
+        "operationId": "roadBreakdown",
+        "parameters": [
+          {
+            "name": "slipId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoadBreakdown"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlipView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/gate/passes/{id}/breakdown": {
+      "post": {
+        "tags": [
+          "Gate"
+        ],
+        "summary": "A cement truck broke down inside the plant before it was loaded: its empty weight is set aside and its loading slip goes back to the distributor to name another truck. The truck stays on site until it is towed or repaired and let out",
+        "operationId": "breakdown",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Breakdown"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassView"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -30760,6 +30844,26 @@
           "enteredAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "brokeDownReg": {
+            "type": "string"
+          },
+          "brokeDownAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "breakdownReason": {
+            "type": "string"
+          },
+          "roadBreakdownAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "roadBreakdownNote": {
+            "type": "string"
+          },
+          "roadBreakdownReg": {
+            "type": "string"
           }
         }
       },
@@ -32778,6 +32882,16 @@
           "refusedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "brokeDownAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "breakdownReason": {
+            "type": "string"
+          },
+          "brokeDownName": {
+            "type": "string"
           }
         }
       },
@@ -44180,6 +44294,25 @@
         }
       },
       "RefuseInput": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "RoadBreakdown": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string"
+          },
+          "replacementReg": {
+            "type": "string"
+          }
+        }
+      },
+      "Breakdown": {
         "type": "object",
         "properties": {
           "reason": {

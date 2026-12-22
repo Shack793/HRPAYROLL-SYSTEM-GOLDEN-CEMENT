@@ -209,6 +209,22 @@ class SalesNotices {
                 + (s.invoiceNo() != null ? ". Invoice " + s.invoiceNo() : "") + ". Track it: " + portal(o), "truck-left:" + s.slipNo());
     }
 
+    /** The distributor's truck broke down at the plant before it was loaded: they name another truck for the slip. */
+    void truckBrokeDown(OrderView o, String slipNo, String truck, String reason, String collectBy) {
+        String until = collectBy == null ? "" : " Collect by " + collectBy + ".";
+        sms(o, "Golden Cement: truck " + truck + " broke down at the plant before loading (slip " + slipNo + "). Name a replacement truck: "
+                + portal(o) + until, "breakdown:" + slipNo + ":" + truck);
+        officer(o, "Truck broke down: " + slipNo, o.customerName() + "'s truck " + truck + " broke down at the plant before it was loaded: " + reason
+                + ".\n\nThe slip is back with the distributor to name a replacement truck." + until, "breakdown:" + slipNo + ":" + truck);
+    }
+
+    /** The distributor reported their truck broke down on the road after it left with the cement. */
+    void roadBreakdown(OrderView o, String slipNo, String truck, String note, String replacementReg) {
+        officer(o, "Truck broke down on the road: " + slipNo, o.customerName() + "'s truck " + truck + " broke down after it left the plant"
+                + (replacementReg == null ? "" : ". The load moved to " + replacementReg) + ".\n\n" + note
+                + "\n\nThe cement is billed and theirs, so nothing changes in the books.", "road-breakdown:" + slipNo + ":" + note.hashCode());
+    }
+
     void held(OrderView o, String slipNo, String reason) {
         String body = "Truck on slip " + slipNo + " (order " + o.orderNo() + ", " + o.customerName() + ") is held at the weighbridge.\n\n"
                 + reason + "\n\nRelease or cancel it here: " + link("/sales/plan");

@@ -143,6 +143,15 @@ public class PortalSalesController {
         return orders.assignTrucks(id, in);
     }
 
+    @Operation(summary = "A truck broke down on the road after it left the plant: say what happened and the truck that took the load on")
+    @PostMapping("/slips/{slipId}/road-breakdown")
+    public Sales.SlipView roadBreakdown(@PathVariable UUID slipId, @RequestBody RoadBreakdown in) {
+        return loading.roadBreakdown(slipId, in == null ? null : in.note(), in == null ? null : in.replacementReg());
+    }
+
+    public record RoadBreakdown(String note, String replacementReg) {
+    }
+
     @Operation(summary = "Confirm the cement arrived")
     @PostMapping("/orders/{id}/received")
     public OrderView received(@PathVariable UUID id) {

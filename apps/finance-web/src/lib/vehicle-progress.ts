@@ -16,7 +16,12 @@ export function gateJourney(p: GatePass, slip?: LoadingSlip): JourneyStop[] {
   const left = p.status === "LEFT";
   const stop = (label: string, pending: string, at: string | null | undefined, done: boolean, sub?: string | null): JourneyStop => ({ label, pending, at: at ?? null, done, sub });
   let stages: JourneyStop[];
-  if (p.purpose === "CEMENT_DISPATCH") {
+  if (p.purpose === "CEMENT_DISPATCH" && p.brokeDownAt) {
+    // Broke down before loading: its slip went back to the distributor, and it leaves when it's towed or repaired.
+    stages = [stop("Admitted", "Awaiting admission", p.enteredAt, true),
+      { ...stop("Broke down", "", p.brokeDownAt, true, p.breakdownReason), bad: true },
+      stop("Left plant", "Awaiting exit", p.exitedAt, left)];
+  } else if (p.purpose === "CEMENT_DISPATCH") {
     const out = positive(p.grossKg) || state === "DISPATCHED";
     const loaded = out || state === "LOADED";
     stages = [stop("Admitted", "Awaiting admission", p.enteredAt, true),

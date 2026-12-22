@@ -80,6 +80,12 @@ public interface LoadingApi {
      */
     Slip loaded(String ref, BigDecimal bagsLoaded);
 
+    /**
+     * The distributor's truck broke down inside the plant before it was loaded: the slip goes back to them without a truck or
+     * its empty weight, with a new code for the replacement's driver, and the order has 24 more hours to collect.
+     */
+    Slip truckBrokeDown(String ref, String vehicleReg, String reason);
+
     /** The bay marked the truck loaded by mistake: it is back to waiting for loading, without its count. */
     Slip loadUndone(String ref, String reason);
 

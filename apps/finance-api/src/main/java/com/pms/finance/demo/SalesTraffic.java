@@ -82,7 +82,7 @@ public class SalesTraffic {
         }
         List<Map<String, Object>> next = jdbc.sql("""
                 SELECT l.id, l.slip_no, l.status, l.tonnes, l.vehicle_reg, l.tare_kg AS slip_tare,
-                       (SELECT p.id FROM weighbridge.gate_passes p WHERE p.slip_id = l.id) AS pass,
+                       (SELECT p.id FROM weighbridge.gate_passes p WHERE p.slip_id = l.id AND p.broke_down_at IS NULL) AS pass,
                        (SELECT t.id FROM weighbridge.tickets t WHERE t.slip_id = l.id AND t.voided_at IS NULL AND t.gross_kg IS NULL
                           AND t.outcome = 'WEIGHED_IN' ORDER BY t.weighed_at DESC LIMIT 1) AS ticket,
                        (SELECT t.tare_kg FROM weighbridge.tickets t WHERE t.slip_id = l.id AND t.voided_at IS NULL AND t.gross_kg IS NULL

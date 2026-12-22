@@ -3,7 +3,7 @@ import * as React from "react";
 import Link from "next/link";
 import {
   ArrowRight, BadgeCheck, Ban, Bookmark, CalendarClock, Check, CheckCheck, ChevronDown, CircleAlert, Copy, Factory, FileCheck2, FilePlus2, FileText,
-  HandCoins, Hourglass, LayoutGrid, type LucideIcon, PackageCheck, PencilLine, RefreshCw, Rows3, Scale, Send, Tag, Timer, Trash2, Truck, Undo2, Wallet,
+  HandCoins, Hourglass, LayoutGrid, type LucideIcon, PackageCheck, PencilLine, RefreshCw, Rows3, Scale, Send, Tag, Timer, Trash2, Truck, Undo2, Wallet, Wrench,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button, cn, type ColumnDef, compactMoney, DataTable, Dialog, EmptyState, Field, Input, money, Pagination, relative, Segmented, Skeleton, toNumber, dateTime, usePaged } from "@pms/ui";
@@ -17,6 +17,7 @@ import { ChangeRows, OrderBadge, SlipBadge } from "@/components/sales/bits";
 import { kg, tonnesOfKg, weighedFull } from "@/components/sales/weights";
 import { SearchBox } from "@/components/toolbar";
 import { hasWeighing, TicketButton } from "@/components/portal/weighbridge-ticket";
+import { BreakdownNote, RoadBreakdownButton } from "@/components/sales/breakdown";
 
 export function TruckArt({ bulk = false, kind }: { bulk?: boolean; kind?: string }) {
   const tanker = kind ? kind === "TANKER" : bulk;
@@ -132,12 +133,14 @@ export function TruckBoard({ compact = false }: { compact?: boolean }) {
     { id: 'load', header: 'Load', accessorFn: s => toNumber(s.tonnes), cell: ({ row: { original: s } }) => <div className="whitespace-nowrap"><p className="font-medium text-fg">{truckLoad(s)}</p>{s.uom !== 'TONNE' ? <p className="text-[11.5px] text-faint tabular">{toNumber(s.tonnes).toLocaleString('en-GH')} t</p> : null}</div> },
     { id: 'weighbridge', header: 'Weights and times', enableSorting: false, cell: ({ row: { original: s } }) => <div className="min-w-60">
       <TruckLog s={s} />
-      {s.holdReason ? <p className="mt-1 max-w-64 truncate text-[11.5px] text-warn" title={s.holdReason}>{s.holdReason}</p> : null}</div> },
+      {s.holdReason ? <p className="mt-1 max-w-64 truncate text-[11.5px] text-warn" title={s.holdReason}>{s.holdReason}</p> : null}
+      <BreakdownNote s={s} className="mt-1.5 max-w-72" /></div> },
     { id: 'scheduled', header: 'Scheduled', accessorFn: s => s.scheduledDate ?? '', cell: ({ row: { original: s } }) => <div className="whitespace-nowrap"><p className="font-medium text-fg">{shortDay(s.scheduledDate)}</p><p className="text-[11.5px] text-faint">{s.loadingPoint ? `Loading point ${s.loadingPoint}` : 'No loading point yet'}</p></div> },
     { id: 'order', header: 'Order', accessorFn: s => s.orderNo, cell: ({ row: { original: s } }) => <div className="whitespace-nowrap"><Link href={slipHref(s)} onClick={e => e.stopPropagation()} className="font-mono text-[12.5px] font-medium text-accent-ink hover:underline">{s.orderNo}</Link>{s.invoiceNo ? <p className="font-mono text-[11.5px] text-faint">{s.invoiceNo}</p> : null}</div> },
     { id: 'actions', header: () => <span className="sr-only">Actions</span>, enableSorting: false, meta: { align: 'right' }, cell: ({ row: { original: s } }) => <span className="inline-flex items-center justify-end gap-1.5" onClick={e => e.stopPropagation()}>
       <Button asChild size="sm" variant="ghost" className="h-7 px-2"><a href={`/api/bff/api/v1/portal/slips/${s.id}/pdf`} target="_blank" rel="noopener" aria-label={`Loading slip ${s.slipNo}`} title="Loading slip"><FileText /></a></Button>
       {hasWeighing(s) ? <TicketButton s={s} icon /> : null}
+      <RoadBreakdownButton s={s} icon />
       {!retailer && s.vehicleReg && s.status !== 'CANCELLED' ? <MessageMenu portal compact options={truckChats(s.id)} className="h-7 px-2" /> : null}</span> },
   ], [retailer]);
 
@@ -176,6 +179,8 @@ function TruckCard({ s, retailer }: { s: SlipView; retailer: boolean }) {
     <dl className="portal-facts"><div><dt>Driver</dt><dd>{s.driverName || 'Awaiting assignment'}</dd></div><div><dt>Load</dt><dd>{truckLoad(s)}</dd></div>{gone ? <div><dt>Invoice</dt><dd className="font-mono">{s.invoiceNo ?? 'Being issued'}</dd></div> : <div><dt>Scheduled</dt><dd>{shortDay(s.scheduledDate)}</dd></div>}<div><dt>Weighing</dt><dd className="font-mono">{s.weighbridgeTicket ?? '—'}</dd></div></dl>
     <TruckLog s={s} />
     {s.holdReason ? <p className="rounded-lg bg-warn-soft p-3 text-xs text-warn">{s.holdReason}</p> : null}
+    <BreakdownNote s={s} className="portal-truck-above" />
+    <RoadBreakdownButton s={s} className="portal-truck-above justify-self-start" />
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"><Link className="portal-truck-above text-xs font-medium text-accent-ink" href={slipHref(s)}>{s.orderNo} →</Link><span className="flex items-center gap-3"><a className="portal-truck-above text-xs text-muted hover:text-ink" href={`/api/bff/api/v1/portal/slips/${s.id}/pdf`} target="_blank" rel="noopener"><FileText className="inline size-3 mr-1" />Loading slip</a>{hasWeighing(s) ? <TicketButton s={s} className="portal-truck-above" /> : null}{!retailer && s.vehicleReg && s.status !== 'CANCELLED' ? <MessageMenu portal options={truckChats(s.id)} className="portal-truck-above h-7 px-2 text-xs" /> : null}</span></div>
     <p className="text-[10px] text-faint">{truckNote(s)}</p>
   </article>;
@@ -186,11 +191,11 @@ const EVENT_ICON: Record<string, LucideIcon> = {
   REJECTED: Ban, REVIEW_DECLINED: Ban, CANCELLED: Ban, CREDIT_HOLD: Hourglass, CONFIRMED: FileCheck2, TRUCKS_ASSIGNED: Truck, RESCHEDULED: CalendarClock,
   PAYMENT_NOTICE: HandCoins, PAYMENT_CONFIRMED: BadgeCheck, PAYMENT_NOT_FOUND: CircleAlert, WALLET_PAYMENT: Wallet, PICKUP_DEADLINE_SET: Timer,
   SENT_FOR_LOADING: Factory, LOADING: Factory, LOADING_STARTED: Scale, WEIGHED_IN: Scale, LOADED: PackageCheck, MARKED_LOADED: PackageCheck,
-  TRUCK_HELD: CircleAlert, TRUCK_RELEASED: Check, TRUCK_REWEIGH: RefreshCw, TRUCK_DISPATCHED: Scale, TRUCK_LEFT: Truck, DISPATCHED: Scale, DELIVERED: PackageCheck,
+  TRUCK_HELD: CircleAlert, TRUCK_RELEASED: Check, TRUCK_BROKE_DOWN: Wrench, ROAD_BREAKDOWN: Wrench, PICKUP_DEADLINE_EXTENDED: Timer, TRUCK_REWEIGH: RefreshCw, TRUCK_DISPATCHED: Scale, TRUCK_LEFT: Truck, DISPATCHED: Scale, DELIVERED: PackageCheck,
   CLOSED: BadgeCheck, INVOICED: FileText, CLAIM_RAISED: CircleAlert, CLAIM_ACCEPTED: Check, CLAIM_REJECTED: Ban, SENT_FOR_REVIEW: Send,
 };
 const BAD_EVENTS = new Set(["REJECTED", "REVIEW_DECLINED", "CANCELLED", "PAYMENT_NOT_FOUND", "TRUCK_HELD", "CLAIM_REJECTED"]);
-const WARN_EVENTS = new Set(["CHANGED", "RETURNED", "CREDIT_HOLD", "CLAIM_RAISED", "TRUCK_REWEIGH"]);
+const WARN_EVENTS = new Set(["CHANGED", "RETURNED", "CREDIT_HOLD", "CLAIM_RAISED", "TRUCK_REWEIGH", "TRUCK_BROKE_DOWN", "ROAD_BREAKDOWN"]);
 const FOLD_AFTER = 4;
 
 /**

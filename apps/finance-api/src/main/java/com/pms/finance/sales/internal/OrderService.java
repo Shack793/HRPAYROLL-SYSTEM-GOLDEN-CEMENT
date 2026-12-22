@@ -681,6 +681,15 @@ public class OrderService {
         }
     }
 
+    /** More time to collect, never less: a truck broke down at the plant. */
+    void extendPickup(OrderView o, java.time.OffsetDateTime due, String note) {
+        int changed = jdbc.sql("UPDATE sales.orders SET pickup_deadline = :due WHERE id = :id AND pickup_expired_at IS NULL AND pickup_deadline < :due")
+                .param("due", due).param("id", o.id()).update();
+        if (changed > 0) {
+            event(o.id(), "PICKUP_DEADLINE_EXTENDED", o.status(), o.status(), note, Map.of("deadline", due.toString()));
+        }
+    }
+
     /** Called by the scheduler with one locked order per transaction. In-flight trucks are never cancelled. */
     public OrderView expirePickup(UUID id) {
         OrderView o = lock(id);
@@ -783,7 +792,7 @@ public class OrderService {
             if (!"ISSUED".equals(slip.get("status"))) {
                 throw new BusinessRuleException("SLIP_IN_USE", "That truck is already at the plant; its details can't change.");
             }
-            if (jdbc.sql("SELECT count(*) FROM weighbridge.gate_passes WHERE slip_id = :s").param("s", a.slipId()).query(Long.class).single() > 0) {
+            if (jdbc.sql("SELECT count(*) FROM weighbridge.gate_passes WHERE slip_id = :s AND broke_down_at IS NULL").param("s", a.slipId()).query(Long.class).single() > 0) {
                 throw new BusinessRuleException("TRUCK_ALREADY_ADMITTED", "This truck has entered the gate. Its plate cannot be changed.");
             }
             String reg = trim(a.vehicleReg());

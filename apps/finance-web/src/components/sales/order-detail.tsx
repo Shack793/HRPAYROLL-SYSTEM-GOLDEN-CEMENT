@@ -33,6 +33,7 @@ const CLAIM_FILES = { ...PROOF_RULES, max: 6 };
 import { type PortalPreferences } from "@/lib/portal";
 import { PayFromWalletDialog, type WalletPayment } from "@/components/portal/wallet-pay";
 import { WeighbridgeTickets } from "@/components/portal/weighbridge-ticket";
+import { BreakdownNote, RoadBreakdownButton } from "@/components/sales/breakdown";
 
 type Mode = "portal" | "staff";
 
@@ -159,7 +160,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
               </p>
             ) : (
               <div className="grid gap-2.5 md:grid-cols-2">
-                {openSlips.map((s) => <SlipCard key={s.id} s={s} base={base} canRelease={!portal && can.reschedule} chat={portal && !retailer} />)}
+                {openSlips.map((s) => <SlipCard key={s.id} s={s} base={base} canRelease={!portal && can.reschedule} chat={portal && !retailer} portal={portal} />)}
               </div>
             )}
           </Section>
@@ -377,7 +378,7 @@ function TruckTrack({ slips }: { slips: SlipView[] }) {
   );
 }
 
-function SlipCard({ s, base, canRelease, chat = false }: { s: SlipView; base: string; canRelease: boolean; chat?: boolean }) {
+function SlipCard({ s, base, canRelease, chat = false, portal = false }: { s: SlipView; base: string; canRelease: boolean; chat?: boolean; portal?: boolean }) {
   const [open, setOpen] = React.useState<null | "release" | "reweigh">(null);
   const act = useAction((a: { path: string; note: string }) => api(`/api/v1/sales/slips/${s.id}/${a.path}`, { body: { note: a.note } }), {
     success: (_o, a) => a.path === "release" ? "Truck released" : "Truck sent back to reload", invalidate: ["/api/v1/sales"],
@@ -394,8 +395,10 @@ function SlipCard({ s, base, canRelease, chat = false }: { s: SlipView; base: st
         : leftUnweighed(s) ? <p className="text-[12px] text-warn">Not weighed: left at the planned {toNumber(s.tonnes).toLocaleString("en-GH")} t{s.invoiceNo ? ` · ${s.invoiceNo}` : ""}</p>
         : s.tareKg != null ? <p className="text-[12px] text-muted">Weighed empty at <span className="tabular">{kg(s.tareKg)}</span>: loading now</p> : null}
       {s.holdReason && s.status === "HELD" ? <p className="rounded-lg bg-bad-soft px-2.5 py-1.5 text-[12px] text-bad">{s.holdReason}</p> : null}
+      <BreakdownNote s={s} />
       <div className="flex flex-wrap gap-2">
         {s.status !== "CANCELLED" ? <a className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-accent hover:underline" href={`/api/bff${base}/slips/${s.id}/pdf`} target="_blank" rel="noopener"><FileText className="size-3.5" />View loading slip</a> : null}
+        {portal ? <RoadBreakdownButton s={s} className="h-7 px-2" /> : null}
         {chat && s.vehicleReg && s.status !== "CANCELLED" ? <MessageMenu portal options={truckChats(s.id)} className="ml-auto" /> : null}
         {s.status === "HELD" && canRelease ? (
           <>

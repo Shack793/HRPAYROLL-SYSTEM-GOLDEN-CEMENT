@@ -2,17 +2,17 @@
 
 import { Button, cn, dateTime, relative, Sheet, time, toast, toNumber } from "@pms/ui";
 import {
-  Check, ChevronLeft, ChevronRight, Copy, DoorOpen, ExternalLink, Factory, FileText, LogOut, type LucideIcon, Package, Phone, Scale, ShieldAlert, Timer, Truck, UserRound,
+  Check, ChevronLeft, ChevronRight, Copy, DoorOpen, ExternalLink, Factory, FileText, LogOut, type LucideIcon, Package, Phone, Scale, ShieldAlert, Timer, Truck, UserRound, Wrench,
 } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { HistoryFold } from "@/components/history-fold";
-import { OpsBadge } from "@/components/operations/bits";
+import { ConfirmDialog, OpsBadge } from "@/components/operations/bits";
 import { copy, Gauge, Kbd, TicketSheet, useArrived, useCountUp } from "@/components/operations/ticket-sheet";
 import { JourneyRoad, RecordIssues } from "./journey-road";
 import { durationText, gateJourney, gateRecordIssues, type JourneyStop } from "@/lib/vehicle-progress";
 import { canAccessPage } from "@/lib/access";
-import { url, useApi } from "@/lib/api";
+import { api, url, useAction, useApi } from "@/lib/api";
 import { useCan, useMe } from "@/lib/me";
 import { MessageMenu } from "@/components/chat/drawer";
 import { slipChats } from "@/lib/chat";
@@ -53,7 +53,11 @@ export function GateSheet({ pass: board, siblings, record, onClose, onNavigate, 
   const [ticketOpen, setTicketOpen] = React.useState(false);
   const lookup = useApi<GateSlipCheck>(board?.slipNo ? `${OPS}/gate/check` : null, { ref: board?.slipNo ?? "" }, { refetchInterval: board?.status === "ON_SITE" ? 10_000 : undefined });
   const p = board && lookup.data?.pass?.id === board.id ? lookup.data.pass : board;
-  const slip = p && lookup.data?.slip.id === p.slipId ? lookup.data.slip : undefined;
+  // A truck that broke down gave its slip back: the slip now belongs to the replacement truck.
+  const slip = p && !p.brokeDownAt && lookup.data?.slip.id === p.slipId ? lookup.data.slip : undefined;
+  const [breakdown, setBreakdown] = React.useState(false);
+  const brokeDown = useAction((reason: string) => api<GatePass>(`${OPS}/gate/passes/${p!.id}/breakdown`, { body: { reason } }),
+    { success: (x) => `${x.vehicleReg}: breakdown recorded. The slip is back with the distributor.`, invalidate: [OPS] });
   const minutes = useMinutesOnSite(p);
 
   const at = p ? siblings.findIndex((x) => x.id === p.id) : -1;
@@ -80,6 +84,9 @@ export function GateSheet({ pass: board, siblings, record, onClose, onNavigate, 
   }, [p, ticketOpen, prev, next, mayLetOut, onNavigate, onExit]);
 
   const ticketReader = can("WEIGHBRIDGE_RECORD") || can("RAW_MATERIALS_MANAGE") || can("OPERATIONS_OVERSIGHT");
+  // A cement truck still inside and not yet gone out on its papers can be recorded as broken down; the server says if it's loaded.
+  const mayBreakDown = !!p && record && p.status === "ON_SITE" && p.purpose === "CEMENT_DISPATCH" && !p.brokeDownAt
+    && !["DISPATCHED", "CANCELLED"].includes(p.slipStatus ?? "");
   const orderHref = slip && canAccessPage(me, "/sales/orders") ? `/sales/orders/${slip.orderId}` : null;
   const live = p?.status === "ON_SITE";
 
@@ -114,6 +121,7 @@ export function GateSheet({ pass: board, siblings, record, onClose, onNavigate, 
             {orderHref ? <Link className="gt-action" href={orderHref}><ExternalLink />Order</Link> : null}
             {slip?.driverPhone ? <a className="gt-action" href={`tel:${slip.driverPhone.replace(/\s/g, "")}`}><Phone />Call driver</a> : null}
             <button type="button" className="gt-action" onClick={() => copy(p.passNo, "Pass number")}><Copy />Pass number<Kbd>C</Kbd></button>
+            {mayBreakDown ? <button type="button" className="gt-action text-bad" onClick={() => setBreakdown(true)}><Wrench />Truck broke down</button> : null}
           </div>
 
           {p.purpose !== "OTHER" ? <Weights p={p} onTicket={p.ticketId && ticketReader ? () => setTicketOpen(true) : undefined} /> : null}
@@ -127,6 +135,15 @@ export function GateSheet({ pass: board, siblings, record, onClose, onNavigate, 
             </div>
           ) : null}
           {p.ticketId && ticketReader ? <TicketSheet id={ticketOpen ? p.ticketId : null} onClose={() => setTicketOpen(false)} /> : null}
+          <ConfirmDialog open={breakdown} onClose={() => setBreakdown(false)} danger action="Record breakdown" title={`${p.vehicleReg} broke down`}
+            note="required" noteLabel="What happened" noteMax={300} placeholder="Gearbox failed on the bay" onConfirm={(reason) => brokeDown.mutateAsync(reason)}>
+            <ul className="grid gap-1.5 text-[13px] text-muted">
+              <li>Its empty weight is set aside.</li>
+              <li>Slip {p.slipNo} goes back to {p.party ?? "the distributor"} to name another truck, with 24 more hours to collect.</li>
+              <li>It stays on site. Let it out when it's towed or repaired.</li>
+              <li>Loaded already? The warehouse undoes the loading first.</li>
+            </ul>
+          </ConfirmDialog>
         </div>
       ) : null}
     </Sheet>
@@ -247,6 +264,10 @@ function nextFor(p: GatePass, s?: LoadingSlip): Step {
   if (p.status === "LEFT") return {
     tone: "neutral", icon: DoorOpen, eyebrow: "Done", title: `Left at ${p.exitedAt ? time(p.exitedAt) : "—"}`,
     sub: [p.exitRef ? `With ${p.exitRef}` : "No document", p.exitedName ? `by ${p.exitedName}` : null].filter(Boolean).join(" · "),
+  };
+  if (p.brokeDownAt) return {
+    tone: "bad", icon: Wrench, eyebrow: "Broke down", title: "Let out when towed or repaired",
+    sub: [p.breakdownReason, "Slip back with the distributor"].filter(Boolean).join(" · "),
   };
   if (ex.ready) return { tone: "good", icon: DoorOpen, eyebrow: "Now", title: "Ready to leave", sub: ex.why };
   if (heldAt(p)) return {

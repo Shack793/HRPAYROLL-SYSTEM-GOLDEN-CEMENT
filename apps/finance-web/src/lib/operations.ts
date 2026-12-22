@@ -193,6 +193,8 @@ export type GatePass = {
   tareBridge?: Bridge | null; grossBridge?: Bridge | null; tareNote?: string | null; loadingPoint?: number | null; expectedKg?: string | null;
   /** A delivery's warehouse step: offloaded into a bay, or its load refused. */
   offloadedAt?: string | null; offloadBay?: OffloadBay | null; refusedAt?: string | null;
+  /** A cement truck that broke down inside the plant: its slip went back to the distributor; it leaves when towed or repaired. */
+  brokeDownAt?: string | null; breakdownReason?: string | null; brokeDownName?: string | null;
 };
 
 export type GateExitCheck = { mayExit: boolean; code: string | null; reason: string; documentRequired: boolean; invoiceNo: string | null; waybills: string[] };

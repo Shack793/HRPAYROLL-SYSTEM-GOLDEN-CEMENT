@@ -99,6 +99,17 @@ class GateController {
         return gate.exit(id, in == null ? null : in.reference());
     }
 
+    @Operation(summary = "A cement truck broke down inside the plant before it was loaded: its empty weight is set aside and its loading slip goes back "
+            + "to the distributor to name another truck. The truck stays on site until it is towed or repaired and let out")
+    @PostMapping("/passes/{id}/breakdown")
+    @PreAuthorize("hasAuthority('PERM_GATE_RECORD')")
+    PassView breakdown(@PathVariable UUID id, @RequestBody Breakdown in) {
+        return gate.brokeDown(id, in == null ? null : in.reason());
+    }
+
+    record Breakdown(String reason) {
+    }
+
     record SlipRef(String ref) {
     }
 

@@ -154,3 +154,33 @@ test('a weighed truck carries its weighbridge ticket: view, download and print, 
   expect(errors).toEqual([]);
 });
 
+
+test('a truck that broke down says so, and the distributor reports a breakdown on the road with the truck that took the load', async ({ page }) => {
+  test.setTimeout(120000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const road = { ...trucks[4], id: '77777777-7777-4777-8777-777777777791', slipNo: 'LS-ROAD-01', vehicleReg: 'GR 5005-26' };
+  // At the plant: its truck broke down before loading, and the slip waits for another one.
+  const back = { ...trucks[0], id: '77777777-7777-4777-8777-777777777792', slipNo: 'LS-BACK-01', vehicleReg: null, driverName: null,
+    brokeDownReg: 'GR 6006-26', brokeDownAt: at, breakdownReason: 'Gearbox failed' };
+  let sent: { note?: string; replacementReg?: string | null } | null = null;
+  const board = () => [sent ? { ...road, roadBreakdownAt: at, roadBreakdownNote: sent.note, roadBreakdownReg: sent.replacementReg } : road, back];
+  await login(page);
+  await page.route('**/api/bff/api/v1/portal/tracking*', (r) => r.fulfill({ json: board() }));
+  await page.route(`**/api/bff/api/v1/portal/slips/${road.id}/road-breakdown`, (r) => { sent = r.request().postDataJSON(); return r.fulfill({ json: board()[0] }); });
+  await page.goto('/portal/tracking');
+  await expect(page.getByText('GR 6006-26 broke down at the plant.')).toBeVisible();
+  await expect(page.getByText('Name a replacement truck for this slip.', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Report a breakdown' }).click();
+  const dialog = page.getByRole('dialog', { name: 'GR 5005-26 broke down' });
+  const report = dialog.getByRole('button', { name: 'Report a breakdown' });
+  await expect(report).toBeDisabled();
+  await dialog.getByLabel('What happened').fill('Tyre burst at Ashaiman');
+  await dialog.getByLabel('Truck that took the load (optional)').fill('gr 7777-22');
+  await report.click();
+  await expect.poll(() => sent).toEqual({ note: 'Tyre burst at Ashaiman', replacementReg: 'GR 7777-22' });
+  await expect(dialog).not.toBeVisible();
+  await expect(page.getByText('Broke down on the road, load moved to GR 7777-22.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Update breakdown' })).toBeVisible();
+  expect(errors).toEqual([]);
+});

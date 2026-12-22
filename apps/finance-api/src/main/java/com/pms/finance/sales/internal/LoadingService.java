@@ -47,10 +47,13 @@ public class LoadingService {
                    l.truck_id, l.vehicle_reg, l.driver_name, l.driver_phone, l.loading_point, l.tare_kg, l.gross_kg, l.net_kg,
                    l.bags_loaded, l.weighbridge_ticket, l.hold_reason, l.weighed_in_at, l.loaded_at, l.dispatched_at,
                    l.received_at, l.invoice_id, l.invoice_no, o.scheduled_date, c.name AS customer_name, l.pickup_at, l.left_at,
-                   l.loaded_by_name AS loaded_by, l.entered_at
+                   l.loaded_by_name AS loaded_by, l.entered_at, bd.vehicle_reg AS broke_down_reg, bd.broke_down_at, bd.breakdown_reason,
+                   l.road_breakdown_at, l.road_breakdown_note, l.road_breakdown_reg
             FROM sales.loading_slips l
             JOIN sales.orders o ON o.id = l.order_id
             JOIN customers.customers c ON c.id = o.customer_id
+            LEFT JOIN LATERAL (SELECT p.vehicle_reg, p.broke_down_at, p.breakdown_reason FROM weighbridge.gate_passes p
+                               WHERE p.slip_id = l.id AND p.broke_down_at IS NOT NULL ORDER BY p.broke_down_at DESC LIMIT 1) bd ON true
             """;
 
     private final JdbcClient jdbc;
@@ -203,6 +206,85 @@ public class LoadingService {
                 """).param("id", s.id()).update();
         orders.event(s.orderId(), "WEIGH_IN_WITHDRAWN", null, null, s.slipNo() + " is open again: " + reason, Map.of("slip", s.slipNo()));
         audit.record("loading_slip.weigh_in_withdrawn", "loading_slip", s.id(), Map.of("status", s.status()), Map.of("status", "ISSUED", "reason", reason));
+        orders.slipChanged(s.id());
+        return get(s.id());
+    }
+
+    /**
+     * The distributor's truck broke down inside the plant before it was loaded (the gate recorded it). The slip goes back to
+     * them without a truck and without its empty weight, with a new code for the replacement's driver, and the order has
+     * 24 more hours to collect.
+     */
+    public SlipView truckBrokeDown(String ref, String vehicleReg, String reason) {
+        SlipView s = lockSlip(ref);
+        if (!Set.of("ISSUED", "WEIGHED_IN").contains(s.status())) {
+            throw new BusinessRuleException("SLIP_NOT_OPEN", "Slip " + s.slipNo() + " is " + OrderService.label(s.status()) + ".");
+        }
+        OrderView o = orders.lock(s.orderId());
+        String truck = vehicleReg != null ? vehicleReg : s.vehicleReg();
+        jdbc.sql("""
+                UPDATE sales.loading_slips SET status = 'ISSUED', truck_id = NULL, vehicle_reg = NULL, driver_name = NULL, driver_phone = NULL,
+                    tare_kg = NULL, weighed_in_at = NULL, weighbridge_ticket = NULL, bags_loaded = NULL, loaded_at = NULL, loaded_by_name = NULL,
+                    entered_at = NULL, pickup_at = NULL, token = :token WHERE id = :id
+                """).param("token", com.pms.finance.platform.Ids.newToken()).param("id", s.id()).update();
+        orders.event(o.id(), "TRUCK_BROKE_DOWN", o.status(), o.status(),
+                s.slipNo() + ": truck " + truck + " broke down at the plant before loading (" + reason + "). The distributor names a replacement truck.",
+                Map.of("slip", s.slipNo(), "truck", String.valueOf(truck)));
+        OffsetDateTime due = null;
+        if (o.pickupDeadline() != null && o.pickupExpiredAt() == null) {
+            OffsetDateTime now = clock.now();
+            due = (o.pickupDeadline().isAfter(now) ? o.pickupDeadline() : now).plusHours(24);
+            orders.extendPickup(o, due, "24 more hours to collect, to " + when(due) + ": truck " + truck + " broke down at the plant.");
+        }
+        audit.record("loading_slip.truck_broke_down", "loading_slip", s.id(), Map.of("status", s.status(), "vehicleReg", String.valueOf(truck)),
+                Map.of("status", "ISSUED", "reason", reason));
+        notices.truckBrokeDown(orders.get(o.id()), s.slipNo(), truck, reason, due == null ? null : when(due));
+        orders.slipChanged(s.id());
+        return get(s.id());
+    }
+
+    /**
+     * The distributor's truck broke down on the road after it left the plant, and another truck took the load on. Noted on the
+     * slip and the order for everyone to see. The cement is billed and theirs, so nothing about money or stock changes.
+     */
+    public SlipView roadBreakdown(UUID slipId, String note, String replacementReg) {
+        if (!access.isPortal()) {
+            throw new BusinessRuleException("DISTRIBUTOR_TRUCKS", "Distributors report their own trucks' breakdowns on the portal.");
+        }
+        SlipView s = lockSlip(slipId);
+        OrderView o = orders.get(s.orderId());
+        if (!o.customerId().equals(access.portalCustomer())) {
+            throw NotFoundException.of("Loading slip", slipId);
+        }
+        access.requireOwnOrder(o.id(), o.createdBy());
+        if (!"DISPATCHED".equals(s.status())) {
+            throw new BusinessRuleException("NOT_ON_THE_ROAD", "This truck hasn't left the plant. A breakdown at the plant is recorded at the gate.");
+        }
+        if (!Set.of("LOADING", "DISPATCHED").contains(o.status())) {
+            throw new BusinessRuleException("ORDER_" + o.status(), "Order " + o.orderNo() + " is " + OrderService.label(o.status()) + ".");
+        }
+        String what = note == null ? "" : note.strip().replaceAll("\\s+", " ");
+        if (what.length() < 3) throw new BusinessRuleException("NOTE_REQUIRED", "Say what happened to the truck.");
+        if (what.length() > 300) throw new BusinessRuleException("NOTE_TOO_LONG", "Keep it under 300 characters.");
+        String reg = replacementReg == null || replacementReg.isBlank() ? null : replacementReg.strip().toUpperCase(java.util.Locale.ROOT).replaceAll("\\s+", " ");
+        if (reg != null && !reg.matches("[A-Z0-9][A-Z0-9 -]{1,18}[A-Z0-9]")) {
+            throw new BusinessRuleException("REG_INVALID", "Enter the other truck's registration, for example GR 1234-24.");
+        }
+        if (reg != null && s.vehicleReg() != null && reg.replaceAll("[ -]", "").equals(s.vehicleReg().toUpperCase(java.util.Locale.ROOT).replaceAll("[ -]", ""))) {
+            throw new BusinessRuleException("SAME_TRUCK", "That's the truck that broke down. Enter the one that took the load.");
+        }
+        var u = access.user();
+        jdbc.sql("""
+                UPDATE sales.loading_slips SET road_breakdown_at = :at, road_breakdown_note = :n, road_breakdown_reg = :r,
+                    road_breakdown_by = :by, road_breakdown_name = :name WHERE id = :id
+                """).param("at", clock.now()).param("n", what).param("r", reg).param("by", u.id()).param("name", u.label()).param("id", s.id()).update();
+        String truck = s.vehicleReg() != null ? s.vehicleReg() : s.slipNo();
+        orders.event(o.id(), "ROAD_BREAKDOWN", o.status(), o.status(),
+                s.slipNo() + ": truck " + truck + " broke down on the road" + (reg == null ? "" : ", load moved to " + reg) + ". " + what,
+                reg == null ? Map.of("slip", s.slipNo(), "truck", truck) : Map.of("slip", s.slipNo(), "truck", truck, "to", reg));
+        audit.record("loading_slip.road_breakdown", "loading_slip", s.id(), null,
+                reg == null ? Map.of("note", what) : Map.of("note", what, "replacement", reg));
+        notices.roadBreakdown(o, s.slipNo(), truck, what, reg);
         orders.slipChanged(s.id());
         return get(s.id());
     }

@@ -864,6 +864,139 @@ class WeighbridgeIntegrationTest {
         }
     }
 
+    @Test
+    void aTruckThatBreaksDownAtThePlantBeforeLoadingHandsItsSlipBackForAnotherTruck() {
+        CustomerView c = distributor();
+        jdbc.sql("UPDATE customers.customers SET phone = '+233244000997' WHERE id = :id").param("id", c.id()).update();
+        String reg = reg("GB");
+        Sales.OrderView o = confirmedOrder(c, reg);
+        Sales.SlipView slip = loading.forOrder(o.id()).get(0);
+        jdbc.sql("UPDATE sales.orders SET pickup_deadline = now() + interval '2 hours' WHERE id = :id").param("id", o.id()).update();
+        Gate.PassView pass = as(GATE, () -> gate.admitCement(slip.token()));
+        TicketView in = scale(scaleNo(), reg, "DISPATCH", null, "15000", null);
+        assertThat(loading.get(slip.id()).status()).isEqualTo("WEIGHED_IN");
+
+        assertRule(() -> as(OFFICER, () -> gate.brokeDown(pass.id(), "Gearbox")), "FORBIDDEN");
+        assertRule(() -> as(GATE, () -> gate.brokeDown(pass.id(), "  ")), "REQUIRED");
+        Gate.PassView broke = as(GATE, () -> gate.brokeDown(pass.id(), "Gearbox failed on the bay"));
+        assertThat(broke.brokeDownAt()).isNotNull();
+        assertThat(broke.breakdownReason()).isEqualTo("Gearbox failed on the bay");
+        assertThat(broke.status()).as("still inside until it is towed").isEqualTo("ON_SITE");
+        assertThat(broke.mayExit()).isTrue();
+        assertThat(broke.exitReason()).contains("towed");
+        assertThat(as(GATE, () -> gate.brokeDown(pass.id(), "Again")).brokeDownAt()).as("said again, nothing changes").isEqualTo(broke.brokeDownAt());
+        assertThatThrownBy(() -> jdbc.sql("UPDATE weighbridge.gate_passes SET breakdown_reason = 'Other' WHERE id = :id").param("id", pass.id()).update())
+                .hasMessageContaining("stays as written");
+
+        // Its empty weight is set aside, though the scale recorded it; the slip is back with the distributor, without a truck.
+        assertThat(tickets.get(in.id()).voidedAt()).isNotNull();
+        Sales.SlipView back = loading.get(slip.id());
+        assertThat(back.status()).isEqualTo("ISSUED");
+        assertThat(back.vehicleReg()).isNull();
+        assertThat(back.tareKg()).isNull();
+        assertThat(back.enteredAt()).isNull();
+        assertThat(back.token()).isNotEqualTo(slip.token());
+        assertThat(back.brokeDownReg()).isEqualTo(reg);
+        assertThat(back.breakdownReason()).isEqualTo("Gearbox failed on the bay");
+        // 24 more hours to collect, and the distributor and their sales officer hear of it.
+        assertThat(jdbc.sql("SELECT pickup_deadline > now() + interval '25 hours' FROM sales.orders WHERE id = :id").param("id", o.id())
+                .query(Boolean.class).single()).isTrue();
+        assertThat(jdbc.sql("SELECT kind FROM sales.order_events WHERE order_id = :o ORDER BY id").param("o", o.id()).query(String.class).list())
+                .containsSubsequence("TRUCK_BROKE_DOWN", "PICKUP_DEADLINE_EXTENDED");
+        assertThat(sent(o, "sms:breakdown:" + slip.slipNo())).isEqualTo(1);
+
+        // The distributor names another truck for the same slip, and it comes in, loads and leaves on it.
+        String other = reg("GB");
+        as(owner(o), () -> orders.assignTrucks(o.id(), List.of(new Sales.TruckAssignment(slip.id(), null, other, "Yaw Mensah", "+233244000112"))));
+        Sales.SlipView named = loading.get(slip.id());
+        Gate.PassView replacement = as(GATE, () -> gate.admitCement(named.token()));
+        assertThat(replacement.vehicleReg()).isEqualTo(other);
+        assertRule(() -> as(GATE, () -> gate.admitCement(named.token())), "ALREADY_IN");
+        String no = scaleNo();
+        scale(no, other, "DISPATCH", null, "14000", null);
+        as(PACKING, () -> bay.confirm(slip.id(), new BigDecimal("600")));
+        assertThat(scale(no, other, "DISPATCH", "44000", null, null).outcome()).isEqualTo("DISPATCHED");
+        assertThat(billed(o)).isEqualTo(1);
+
+        // The broken-down truck leaves when it is towed out: nothing is billed for it.
+        Gate.PassView towed = as(GATE, () -> gate.exit(pass.id(), null));
+        assertThat(towed.status()).isEqualTo("LEFT");
+        assertThat(towed.exitRef()).isEqualTo("Broke down");
+        assertThat(billed(o)).isEqualTo(1);
+        assertThat(loading.get(slip.id()).vehicleReg()).isEqualTo(other);
+    }
+
+    @Test
+    void aLoadedTruckIsUnloadedAtTheWarehouseBeforeItsBreakdownIsRecorded() {
+        CustomerView c = distributor();
+        String reg = reg("GL");
+        Sales.OrderView o = confirmedOrder(c, reg);
+        Sales.SlipView slip = loading.forOrder(o.id()).get(0);
+        as(FINANCE, () -> settings.update("sales.weighbridge.dispatch", "false"));
+        try {
+            Gate.PassView pass = as(GATE, () -> gate.admitCement(slip.token()));
+            as(PACKING, () -> bay.confirm(slip.id(), new BigDecimal("600")));
+            assertRule(() -> as(GATE, () -> gate.brokeDown(pass.id(), "Engine fire")), "LOADED_FIRST");
+            as(PACKING, () -> bay.undo(slip.id(), "Truck broke down"));
+            assertThat(as(GATE, () -> gate.brokeDown(pass.id(), "Engine fire")).brokeDownAt()).isNotNull();
+            assertThat(loading.get(slip.id())).satisfies(s -> {
+                assertThat(s.status()).isEqualTo("ISSUED");
+                assertThat(s.bagsLoaded()).isNull();
+                assertThat(s.vehicleReg()).isNull();
+            });
+            // The bay no longer counts the slip as inside: its truck is gone from it.
+            assertRule(() -> as(PACKING, () -> bay.confirm(slip.id(), null)), "NOT_IN_YET");
+
+            // A visitor's truck has no slip to hand back: it is simply let out when towed.
+            Gate.PassView visitor = as(GATE, () -> gate.admitOther(new Gate.OtherEntry("OTHER", reg("GV"), "Visitor", "Driver", "Fuel")));
+            assertRule(() -> as(GATE, () -> gate.brokeDown(visitor.id(), "Flat tyre")), "NOT_A_CEMENT_TRUCK");
+        } finally {
+            as(FINANCE, () -> settings.update("sales.weighbridge.dispatch", "true"));
+        }
+    }
+
+    @Test
+    void theDistributorReportsATruckThatBrokeDownOnTheRoadAndTheLoadItMovedTo() {
+        CustomerView c = distributor();
+        CustomerView stranger = distributor();
+        String reg = reg("GR");
+        Sales.OrderView o = confirmedOrder(c, reg);
+        Sales.SlipView slip = loading.forOrder(o.id()).get(0);
+        as(FINANCE, () -> settings.update("sales.weighbridge.dispatch", "false"));
+        try {
+            Gate.PassView pass = as(GATE, () -> gate.admitCement(slip.token()));
+            assertRule(() -> as(owner(o), () -> loading.roadBreakdown(slip.id(), "Tyre burst", null)), "NOT_ON_THE_ROAD");
+            assertRule(() -> as(GATE, () -> gate.brokeDown(pass.id(), "x")), "REASON_REQUIRED");
+            as(PACKING, () -> bay.confirm(slip.id(), new BigDecimal("600")));
+            as(GATE, () -> gate.exit(pass.id(), null));
+            assertThat(billed(o)).isEqualTo(1);
+            assertRule(() -> as(GATE, () -> gate.brokeDown(pass.id(), "Tyre burst")), "ALREADY_LEFT");
+
+            assertRule(() -> as(OFFICER, () -> loading.roadBreakdown(slip.id(), "Tyre burst", null)), "DISTRIBUTOR_TRUCKS");
+            assertThatThrownBy(() -> as(portalOwner(stranger), () -> loading.roadBreakdown(slip.id(), "Tyre burst", null)))
+                    .isInstanceOf(com.pms.finance.platform.error.NotFoundException.class);
+            assertRule(() -> as(owner(o), () -> loading.roadBreakdown(slip.id(), "Tyre burst", reg)), "SAME_TRUCK");
+            assertRule(() -> as(owner(o), () -> loading.roadBreakdown(slip.id(), "", null)), "NOTE_REQUIRED");
+            Sales.SlipView reported = as(owner(o), () -> loading.roadBreakdown(slip.id(), " Tyre burst  at Ashaiman ", "gr 7777-22"));
+            assertThat(reported.roadBreakdownAt()).isNotNull();
+            assertThat(reported.roadBreakdownNote()).isEqualTo("Tyre burst at Ashaiman");
+            assertThat(reported.roadBreakdownReg()).isEqualTo("GR 7777-22");
+            assertThat(reported.status()).as("billed and theirs: nothing changes").isEqualTo("DISPATCHED");
+            assertThat(billed(o)).isEqualTo(1);
+            assertThat(jdbc.sql("SELECT note FROM sales.order_events WHERE order_id = :o AND kind = 'ROAD_BREAKDOWN'").param("o", o.id())
+                    .query(String.class).single()).contains(reg, "GR 7777-22", "Tyre burst at Ashaiman");
+        } finally {
+            as(FINANCE, () -> settings.update("sales.weighbridge.dispatch", "true"));
+        }
+    }
+
+    /** Another distributor's owner on the portal. */
+    private static CurrentUser portalOwner(CustomerView c) {
+        Set<String> roles = Set.of(Roles.DISTRIBUTOR);
+        String id = "t-owner-" + c.id();
+        return new CurrentUser(id, id, "Owner of " + c.name(), null, roles, RoleGrants.permissionsFor(roles), Set.of(), c.id(), "finance-web", "1", false);
+    }
+
     /** A truck as the loading bay shows it. */
     private Map<String, Object> bayTruck(UUID slipId) {
         return as(PACKING, () -> rows(bay.board(null).get("lanes")).stream().flatMap(l -> rows(l.get("trucks")).stream())

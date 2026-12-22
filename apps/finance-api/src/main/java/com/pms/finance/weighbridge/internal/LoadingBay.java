@@ -59,7 +59,7 @@ public class LoadingBay {
         if (!slips.isEmpty()) {
             jdbc.sql("""
                     SELECT DISTINCT ON (slip_id) slip_id, pass_no, status, entered_at, exited_at FROM weighbridge.gate_passes
-                    WHERE slip_id IN (:ids) ORDER BY slip_id, entered_at DESC
+                    WHERE slip_id IN (:ids) AND broke_down_at IS NULL ORDER BY slip_id, entered_at DESC
                     """).param("ids", slips.stream().map(LoadingApi.Slip::id).toList()).query().listOfRows()
                     .forEach(r -> passes.put((UUID) r.remove("slip_id"), r));
             jdbc.sql("""
@@ -168,7 +168,7 @@ public class LoadingBay {
             if (!Set.of("ISSUED", "WEIGHED_IN").contains(s.status())) {
                 throw new BusinessRuleException("NOT_ON_BAY", truck(s) + " is " + Tickets.label(s.status()) + ": it can't be loaded now.");
             }
-            boolean inside = jdbc.sql("SELECT count(*) FROM weighbridge.gate_passes WHERE slip_id = :s AND status = 'ON_SITE'")
+            boolean inside = jdbc.sql("SELECT count(*) FROM weighbridge.gate_passes WHERE slip_id = :s AND status = 'ON_SITE' AND broke_down_at IS NULL")
                     .param("s", s.id()).query(Long.class).single() > 0;
             if (!inside) {
                 throw new BusinessRuleException("NOT_IN_YET", truck(s) + " hasn't come in through the gate yet: the gate records it in first.");

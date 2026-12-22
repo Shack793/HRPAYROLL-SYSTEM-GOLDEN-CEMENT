@@ -3689,7 +3689,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** The truck broke down on this trip */
-        post: operations["breakdown"];
+        post: operations["breakdown_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7206,7 +7206,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["breakdown_1"];
+        get: operations["breakdown_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11502,6 +11502,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portal/slips/{slipId}/road-breakdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A truck broke down on the road after it left the plant: say what happened and the truck that took the load on */
+        post: operations["roadBreakdown"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/gate/passes/{id}/breakdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A cement truck broke down inside the plant before it was loaded: its empty weight is set aside and its loading slip goes back to the distributor to name another truck. The truck stays on site until it is towed or repaired and let out */
+        post: operations["breakdown"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -12227,6 +12261,14 @@ export interface components {
             loadedBy?: string;
             /** Format: date-time */
             enteredAt?: string;
+            brokeDownReg?: string;
+            /** Format: date-time */
+            brokeDownAt?: string;
+            breakdownReason?: string;
+            /** Format: date-time */
+            roadBreakdownAt?: string;
+            roadBreakdownNote?: string;
+            roadBreakdownReg?: string;
         };
         WeighOutResult: {
             slip?: components["schemas"]["SlipView"];
@@ -12978,6 +13020,10 @@ export interface components {
             offloadBay?: string;
             /** Format: date-time */
             refusedAt?: string;
+            /** Format: date-time */
+            brokeDownAt?: string;
+            breakdownReason?: string;
+            brokeDownName?: string;
         };
         OtherEntry: {
             purpose?: string;
@@ -17297,6 +17343,13 @@ export interface components {
             note?: string;
         };
         RefuseInput: {
+            reason?: string;
+        };
+        RoadBreakdown: {
+            note?: string;
+            replacementReg?: string;
+        };
+        Breakdown: {
             reason?: string;
         };
     };
@@ -24284,7 +24337,7 @@ export interface operations {
             };
         };
     };
-    breakdown: {
+    breakdown_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -29853,7 +29906,7 @@ export interface operations {
             };
         };
     };
-    breakdown_1: {
+    breakdown_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -36891,6 +36944,58 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     }[];
+                };
+            };
+        };
+    };
+    roadBreakdown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoadBreakdown"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlipView"];
+                };
+            };
+        };
+    };
+    breakdown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Breakdown"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassView"];
                 };
             };
         };

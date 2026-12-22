@@ -47,7 +47,8 @@ public class Gate {
                    false AS may_exit, NULL::text AS exit_reason, NULL::text AS exit_code, false AS document_required,
                    round(extract(epoch FROM (coalesce(p.exited_at, now()) - p.entered_at)) / 60)::int AS minutes_on_site,
                    t.id AS ticket_id, t.tare_kg, t.gross_kg, t.net_kg, t.tare_at, t.gross_at, t.tare_bridge, t.gross_bridge, t.tare_note,
-                   l.loading_point, l.tonnes * 1000 AS expected_kg, t.offloaded_at, t.offload_bay, t.refused_at
+                   l.loading_point, l.tonnes * 1000 AS expected_kg, t.offloaded_at, t.offload_bay, t.refused_at,
+                   p.broke_down_at, p.breakdown_reason, p.broke_down_name
             FROM weighbridge.gate_passes p
             LEFT JOIN LATERAL (SELECT x.id, x.ticket_no, CASE WHEN x.refused_at IS NOT NULL THEN 'REFUSED' WHEN (x.gross_kg IS NULL) <> (x.tare_kg IS NULL) THEN 'ONE_WEIGHT' ELSE x.outcome END AS outcome,
                                       x.tare_kg, x.gross_kg, x.net_kg, x.tare_at, x.gross_at, x.tare_bridge, x.gross_bridge, x.tare_note,
@@ -127,7 +128,7 @@ public class Gate {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("slip", slip);
         LoadingApi.GateCheck clearance = loading.gate(slip.slipNo());
-        Optional<PassView> pass = jdbc.sql(SELECT + " WHERE p.slip_id = :s").param("s", slip.id()).query(PassView.class).optional();
+        Optional<PassView> pass = jdbc.sql(SELECT + " WHERE p.slip_id = :s AND p.broke_down_at IS NULL").param("s", slip.id()).query(PassView.class).optional();
         Optional<LateEntry> late = pass.isPresent() ? Optional.empty() : lateEntry(slip);
         if (late.isPresent()) {
             // Weighed in before the gate recorded it: the gate records its entry now, on its own slip.
@@ -168,7 +169,7 @@ public class Gate {
                 .param("k", key).query(PassView.class).optional().orElse(null);
         List<LoadingApi.Slip> open = loading.openSlipsForVehicle(reg);
         // A slip that has let its truck in once is never offered again, even if it is somehow still open.
-        Set<UUID> used = open.isEmpty() ? Set.of() : Set.copyOf(jdbc.sql("SELECT slip_id FROM weighbridge.gate_passes WHERE slip_id IN (:ids)")
+        Set<UUID> used = open.isEmpty() ? Set.of() : Set.copyOf(jdbc.sql("SELECT slip_id FROM weighbridge.gate_passes WHERE slip_id IN (:ids) AND broke_down_at IS NULL")
                 .param("ids", open.stream().map(LoadingApi.Slip::id).toList()).query(UUID.class).list());
 
         LoadingApi.Slip slip;
@@ -214,7 +215,7 @@ public class Gate {
         }
         loading.search(q.isEmpty() ? q : LoadingApi.reference(q), 8).forEach(s -> found.putIfAbsent(s.id(), s));
         return found.values().stream().map(slip -> {
-            PassView pass = jdbc.sql(SELECT + " WHERE p.slip_id = :s ORDER BY p.entered_at DESC LIMIT 1").param("s", slip.id())
+            PassView pass = jdbc.sql(SELECT + " WHERE p.slip_id = :s AND p.broke_down_at IS NULL ORDER BY p.entered_at DESC LIMIT 1").param("s", slip.id())
                     .query(PassView.class).optional().map(p -> "ON_SITE".equals(p.status()) ? withExit(p) : p).orElse(null);
             if (pass != null || !Set.of("ISSUED", "WEIGHED_IN", "LOADED", "HELD").contains(slip.status())) {
                 return new SlipMatch(slip, false, null, null, pass);
@@ -289,7 +290,7 @@ public class Gate {
         jdbc.sql("SELECT id FROM sales.loading_slips WHERE id=:id FOR UPDATE").param("id", slip.id()).query(UUID.class).single();
         LoadingApi.Slip latest = loading.find(ref).orElseThrow(() -> new NotFoundException("Loading slip " + ref));
         if (!java.util.Objects.equals(latest.vehicleReg(), slip.vehicleReg())) throw new BusinessRuleException("TRUCK_CHANGED", "The registration changed. Scan the updated slip.");
-        jdbc.sql(SELECT + " WHERE p.slip_id = :s").param("s", slip.id()).query(PassView.class).optional().ifPresent(p -> {
+        jdbc.sql(SELECT + " WHERE p.slip_id = :s AND p.broke_down_at IS NULL").param("s", slip.id()).query(PassView.class).optional().ifPresent(p -> {
             throw new BusinessRuleException("ALREADY_IN", p.vehicleReg() + " came in on slip " + slip.slipNo() + " at "
                     + p.enteredAt().atZoneSameInstant(clock.zone()).toLocalTime().withNano(0) + ("LEFT".equals(p.status()) ? " and has left." : "."));
         });
@@ -385,6 +386,54 @@ public class Gate {
      * or waybill) has been checked; no truck while it has been weighed only once. Without the weighbridge dispatching,
      * a truck the loading bay marked loaded is dispatched and billed as it is let out.
      */
+    /**
+     * A distributor's truck broke down inside the plant before it was loaded. Its unfinished weighing is set aside, its loading
+     * slip goes back to the distributor to name another truck (with 24 more hours to collect), and its visit stays open until it
+     * is towed or repaired and let out. A loaded truck is unloaded at the warehouse first; a company truck has Fleet's breakdowns.
+     */
+    public PassView brokeDown(UUID id, String reason) {
+        access.require(Permission.GATE_RECORD, "record a breakdown");
+        String why = OperationsAccess.requiredText(reason, 300, "Say what happened to the truck.");
+        if (why.length() < 3) throw new BusinessRuleException("REASON_REQUIRED", "Say what happened to the truck.");
+        PassView before = raw(id);
+        lockVehicle(before.vehicleReg());
+        jdbc.sql("SELECT id FROM weighbridge.gate_passes WHERE id = :id FOR UPDATE").param("id", id).query(UUID.class).single();
+        PassView p = raw(id);
+        if (p.brokeDownAt() != null) return withExit(p);
+        if (!"ON_SITE".equals(p.status())) throw new BusinessRuleException("ALREADY_LEFT", p.vehicleReg() + " has already left.");
+        if (!"CEMENT_DISPATCH".equals(p.purpose()) || p.slipId() == null) {
+            throw new BusinessRuleException("NOT_A_CEMENT_TRUCK", "Only a cement truck's loading slip goes back for another truck. Let this one out when it's towed or repaired.");
+        }
+        jdbc.sql("SELECT id FROM sales.loading_slips WHERE id=:id FOR UPDATE").param("id", p.slipId()).query(UUID.class).single();
+        LoadingApi.Slip slip = loading.slip(p.slipId()).orElseThrow(() -> NotFoundException.of("Loading slip", p.slipId()));
+        if ("DELIVERY".equals(slip.collection())) {
+            throw new BusinessRuleException("COMPANY_TRUCK", "A company truck: record the breakdown in Fleet, Breakdowns, where a relief truck takes the load.");
+        }
+        switch (slip.status()) {
+            case "LOADED" -> throw new BusinessRuleException("LOADED_FIRST", p.vehicleReg()
+                    + " is loaded. The warehouse undoes the loading first (Warehouse, Loading, Undo loading), so the bags go back into stock.");
+            case "HELD" -> throw new BusinessRuleException("HELD", "Held at the weighbridge. The sales manager resolves the hold first.");
+            case "DISPATCHED" -> throw new BusinessRuleException("DISPATCHED", "Already dispatched and billed. The distributor reports a breakdown on the road from the portal.");
+            case "CANCELLED" -> throw new BusinessRuleException("SLIP_CANCELLED", "The slip was cancelled. Let the truck out.");
+            default -> { /* ISSUED or WEIGHED_IN: nothing is on the truck */ }
+        }
+        List<VisitTicket> visit = visitTickets(p);
+        for (VisitTicket t : visit) {
+            if (t.grossKg() != null && t.tareKg() != null) {
+                throw new BusinessRuleException("WEIGHED_LOADED", "Weighed loaded on " + t.ticketNo() + ". Resolve it at the weighbridge first.");
+            }
+        }
+        CurrentUser u = access.user();
+        for (VisitTicket t : visit) tickets.withdrawnForBreakdown(t.id(), "Truck broke down: " + why);
+        jdbc.sql("""
+                UPDATE weighbridge.gate_passes SET broke_down_at = :at, broke_down_by = :by, broke_down_name = :name, breakdown_reason = :r WHERE id = :id
+                """).param("at", clock.now()).param("by", u.id()).param("name", u.label()).param("r", why).param("id", id).update();
+        loading.truckBrokeDown(slip.slipNo(), p.vehicleReg(), why);
+        audit.record("gate.truck_broke_down", "gate_pass", id, Map.of("slip", slip.slipNo(), "status", slip.status()),
+                Map.of("truck", p.vehicleReg(), "reason", why));
+        return get(id);
+    }
+
     public PassView exit(UUID id, String reference) {
         access.require(Permission.GATE_RECORD, "let trucks out");
         PassView before = raw(id);
@@ -399,7 +448,8 @@ public class Gate {
         ExitCheck state = eligibility(p);
         if (!state.mayExit()) throw new BusinessRuleException(state.code(),state.reason());
         String ref = OperationsAccess.text(reference, 512, "The document reference");
-        LoadingApi.Slip slip = p.slipId() == null ? null : loading.slip(p.slipId()).orElseThrow();
+        // A broken-down truck's slip went back to the distributor: its replacement carries the load, so nothing is billed here.
+        LoadingApi.Slip slip = p.slipId() == null || p.brokeDownAt() != null ? null : loading.slip(p.slipId()).orElseThrow();
         if (state.documentRequired()) {
             if (ref == null) throw new BusinessRuleException("DOCUMENT_REQUIRED", "Check this truck's invoice or issued waybill and enter its number.");
             String normalized = LoadingApi.reference(ref);
@@ -416,6 +466,7 @@ public class Gate {
         } else {
             ref=OperationsAccess.text(reference,120,"The document reference");
         }
+        if (p.brokeDownAt() != null && ref == null) ref = "Broke down";
         CurrentUser u = access.user();
         OffsetDateTime now = clock.now();
         boolean billNow = slip != null && billedAtExit(slip);
@@ -466,6 +517,7 @@ public class Gate {
     /** One rule for the board, scanner, exit dialog and final API mutation. */
     private ExitCheck eligibility(PassView p) {
         if (!"ON_SITE".equals(p.status())) return blocked("ALREADY_LEFT","This gate pass is closed; the vehicle has already left.");
+        if (p.brokeDownAt()!=null) return new ExitCheck(true,null,"Broke down: let it out when it's towed or repaired",false,null,List.of());
         LoadingApi.Slip slip=p.slipId()==null?null:loading.slip(p.slipId()).orElse(null);
         if (p.slipId()!=null && slip==null) return blocked("SLIP_MISSING","The loading slip could not be found. Ask sales to resolve it.");
         List<VisitTicket> tickets=visitTickets(p);
@@ -526,7 +578,7 @@ public class Gate {
         return new PassView(p.id(),p.passNo(),p.purpose(),p.vehicleReg(),p.slipId(),p.slipNo(),p.orderNo(),p.party(),p.driverName(),p.note(),p.status(),
             p.enteredAt(),p.enteredName(),p.exitedAt(),p.exitedName(),p.exitRef(),p.ticketNo(),p.ticketStatus(),p.slipStatus(),p.minutesOnSite(),e.mayExit(),e.reason(),e.code(),e.documentRequired(),
             p.ticketId(),p.tareKg(),p.grossKg(),p.netKg(),p.tareAt(),p.grossAt(),p.tareBridge(),p.grossBridge(),p.tareNote(),p.loadingPoint(),p.expectedKg(),
-            p.offloadedAt(),p.offloadBay(),p.refusedAt());
+            p.offloadedAt(),p.offloadBay(),p.refusedAt(),p.brokeDownAt(),p.breakdownReason(),p.brokeDownName());
     }
     public record ExitCheck(boolean mayExit,String code,String reason,boolean documentRequired,String invoiceNo,List<String> waybills) {}
 
@@ -566,6 +618,7 @@ public class Gate {
                            String slipStatus, int minutesOnSite, boolean mayExit, String exitReason, String exitCode, boolean documentRequired,
                            UUID ticketId, BigDecimal tareKg, BigDecimal grossKg, BigDecimal netKg, OffsetDateTime tareAt, OffsetDateTime grossAt,
                            String tareBridge, String grossBridge, String tareNote, Integer loadingPoint, BigDecimal expectedKg,
-                           OffsetDateTime offloadedAt, String offloadBay, OffsetDateTime refusedAt) {
+                           OffsetDateTime offloadedAt, String offloadBay, OffsetDateTime refusedAt,
+                           OffsetDateTime brokeDownAt, String breakdownReason, String brokeDownName) {
     }
 }

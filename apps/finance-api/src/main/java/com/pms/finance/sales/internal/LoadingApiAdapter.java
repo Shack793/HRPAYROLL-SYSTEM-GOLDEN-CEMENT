@@ -181,6 +181,12 @@ class LoadingApiAdapter implements LoadingApi {
     }
 
     @Override
+    public Slip truckBrokeDown(String ref, String vehicleReg, String reason) {
+        Sales.SlipView s = loading.truckBrokeDown(ref, vehicleReg, reason);
+        return slip(s.id()).orElseThrow();
+    }
+
+    @Override
     public Slip loadUndone(String ref, String reason) {
         Sales.SlipView s = loading.loadUndone(ref, reason);
         return slip(s.id()).orElseThrow();
@@ -266,7 +272,7 @@ class LoadingApiAdapter implements LoadingApi {
         if (!"ISSUED".equals(s.status()) || s.vehicleReg() == null || !key(s.vehicleReg()).equals(key(vehicleReg))) {
             return; // already used, or another truck: leave it
         }
-        if (jdbc.sql("SELECT count(*) FROM weighbridge.gate_passes WHERE slip_id=:id").param("id",slipId).query(Long.class).single()>0)
+        if (jdbc.sql("SELECT count(*) FROM weighbridge.gate_passes WHERE slip_id=:id AND broke_down_at IS NULL").param("id",slipId).query(Long.class).single()>0)
             throw new BusinessRuleException("TRUCK_ALREADY_ADMITTED", "This truck has entered the gate. Its appointment cannot be changed.");
         jdbc.sql("UPDATE sales.loading_slips SET vehicle_reg = NULL, driver_name = NULL, driver_phone = NULL, token=encode(gen_random_bytes(16),'hex'), pickup_at=NULL WHERE id = :id AND status = 'ISSUED'")
                 .param("id", slipId).update();

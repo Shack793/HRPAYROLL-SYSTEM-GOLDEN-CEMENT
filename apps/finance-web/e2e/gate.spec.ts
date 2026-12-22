@@ -134,6 +134,36 @@ test("exit requires a document and a mismatched document stops the exit until it
   await ref.fill(slip.invoiceNo);await expect(dialog.getByText("Matches the invoice.",{exact:true})).toBeVisible();await exit.click();await expect(dialog).not.toBeVisible();expect(exited).toBe(true);
 });
 
+test("a cement truck that breaks down before loading hands its slip back, then leaves empty when it's towed",async({page})=>{
+  const inside={...pass,slipStatus:"WEIGHED_IN",mayExit:false,exitCode:"NOT_DISPATCHED",exitReason:"At the loading bay",tareKg:"15000"};
+  const broken={...inside,tareKg:null,brokeDownAt:ago(1),breakdownReason:"Gearbox failed on the bay",brokeDownName:"Kofi Boakye",mayExit:true,exitCode:null,exitReason:"Broke down: let it out when it's towed or repaired"};
+  let broke=false;let reason="";let exitBody:{reference?:string|null}|null=null;
+  const now=()=>broke?broken:inside;
+  await page.route(`**${ROOT}/on-site`,r=>r.fulfill({json:[now()]}));await page.route(`**${ROOT}/passes?*`,r=>r.fulfill({json:[now()]}));await page.route(`**${ROOT}/slips*`,r=>r.fulfill({json:[]}));
+  await page.route(`**${ROOT}/check?*`,r=>r.fulfill({json:{slip:{...slip,status:broke?"ISSUED":"WEIGHED_IN",vehicleReg:broke?null:slip.vehicleReg},gate:{mayEnter:false,problems:[],cleared:true},pass:broke?null:inside}}));
+  await page.route(`**${ROOT}/passes/${pass.id}/breakdown`,r=>{reason=r.request().postDataJSON().reason;broke=true;return r.fulfill({json:broken});});
+  await page.route(`**${ROOT}/passes/${pass.id}/exit-check`,r=>r.fulfill({json:{mayExit:true,code:null,reason:broken.exitReason,documentRequired:false,invoiceNo:null,waybills:[]}}));
+  await page.route(`**${ROOT}/passes/${pass.id}/exit`,r=>{exitBody=r.request().postDataJSON();return r.fulfill({json:{...broken,status:"LEFT",exitRef:"Broke down"}});});
+  await login(page);
+  await page.getByRole("row",{name:new RegExp(pass.vehicleReg)}).click();
+  await page.getByRole("button",{name:"Truck broke down"}).click();
+  const dialog=page.getByRole("dialog",{name:`${pass.vehicleReg} broke down`});
+  await expect(dialog).toContainText(`Slip ${pass.slipNo} goes back to ${pass.party}`);
+  const record=dialog.getByRole("button",{name:"Record breakdown"});await expect(record).toBeDisabled();
+  await dialog.getByLabel("What happened").fill("Gearbox failed on the bay");await record.click();
+  await expect.poll(()=>reason).toBe("Gearbox failed on the bay");await expect(dialog).not.toBeVisible();
+  await expect(page.getByText("Let out when towed or repaired",{exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Truck broke down"})).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  const row=page.getByRole("row",{name:new RegExp(pass.vehicleReg)});
+  await expect(row.getByText("Broke down",{exact:true})).toBeVisible();await expect(row).toContainText(`Slip ${pass.slipNo} back with the distributor`);
+  await row.getByRole("button",{name:"Let out",exact:true}).click();
+  const out=page.getByRole("dialog",{name:`Let ${pass.vehicleReg} out`});
+  await expect(out).toContainText("Broke down: it leaves empty, towed or repaired.");await expect(out).toContainText("Empty");
+  await out.getByRole("button",{name:"Let out",exact:true}).click();await expect(out).not.toBeVisible();
+  expect(exitBody).toEqual({reference:null});
+});
+
 test("oversight remains read-only and gate screens fit a phone in both themes",async({page})=>{
   await board(page,[pass]);await login(page,"opsupervisor");
   await expect(page.getByRole("button",{name:"Other vehicle in",exact:true})).toHaveCount(0);await expect(page.getByRole("button",{name:"Let out",exact:true})).toHaveCount(0);

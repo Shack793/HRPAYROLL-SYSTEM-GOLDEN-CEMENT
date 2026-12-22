@@ -1086,6 +1086,19 @@ public class Tickets {
         return get(id);
     }
 
+    /** The truck broke down at the plant before it was loaded: its unfinished weighing is set aside, whether a scale or a person recorded it. */
+    void withdrawnForBreakdown(UUID id, String why) {
+        TicketView t = jdbc.sql(SELECT + " WHERE t.id = :id FOR UPDATE OF t").param("id", id).query(TicketView.class).optional()
+                .orElseThrow(() -> NotFoundException.of("Weighbridge ticket", id));
+        if (t.voidedAt() != null) return;
+        if (t.grossKg() != null && t.tareKg() != null) {
+            throw new BusinessRuleException("WEIGHED_LOADED", "Weighed loaded on " + t.ticketNo() + ". Resolve it at the weighbridge first.");
+        }
+        withdraw(t, access.user(), why);
+        log(id, "void", why, Map.of("voided", "no"), Map.of("voided", "yes"));
+        audit.record("weighbridge.ticket_voided", "weighbridge_ticket", id, Map.of("outcome", t.outcome()), Map.of("voided", why));
+    }
+
     private void mayWithdraw(TicketView t, CurrentUser u, String doing) {
         if (t.reviewStatus() == null) {
             throw new BusinessRuleException("SCALE_TICKET", "Only a manual entry can be " + (doing.equals("void") ? "voided" : "corrected")
@@ -1299,7 +1312,7 @@ public class Tickets {
         if (slips.size() < 2 || !"ISSUED".equals(slips.getFirst().status())) {
             return slips;
         }
-        Optional<UUID> admitted = jdbc.sql("SELECT slip_id FROM weighbridge.gate_passes WHERE vehicle_key = :k AND status = 'ON_SITE' AND slip_id IS NOT NULL")
+        Optional<UUID> admitted = jdbc.sql("SELECT slip_id FROM weighbridge.gate_passes WHERE vehicle_key = :k AND status = 'ON_SITE' AND slip_id IS NOT NULL AND broke_down_at IS NULL")
                 .param("k", OperationsAccess.regKey(reg)).query(UUID.class).optional();
         if (admitted.isEmpty() || slips.getFirst().id().equals(admitted.get())) {
             return slips;
@@ -1318,7 +1331,7 @@ public class Tickets {
         jdbc.sql("""
                 SELECT p.id, p.pass_no, p.slip_id FROM weighbridge.tickets t JOIN weighbridge.gate_passes p ON p.id = t.gate_pass_id
                 WHERE t.id = :t AND p.status = 'ON_SITE' AND p.slip_id IS NOT NULL AND p.slip_id <> :s
-                  AND NOT EXISTS (SELECT 1 FROM weighbridge.gate_passes q WHERE q.slip_id = :s)
+                  AND NOT EXISTS (SELECT 1 FROM weighbridge.gate_passes q WHERE q.slip_id = :s AND q.broke_down_at IS NULL)
                 FOR UPDATE OF p""").param("t", ticketId).param("s", slip.id()).query().listOfRows().stream().findFirst().ifPresent(row -> {
             LoadingApi.Slip came = loading.slip((UUID) row.get("slip_id")).orElse(null);
             if (came == null || !"ISSUED".equals(came.status()) || slip.vehicleReg() == null || came.vehicleReg() == null
