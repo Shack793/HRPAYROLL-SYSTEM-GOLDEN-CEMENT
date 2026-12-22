@@ -4498,7 +4498,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Undo: at once the same day, through Approvals for an earlier day */
-        post: operations["undo_1"];
+        post: operations["undo_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6785,7 +6785,7 @@ export interface paths {
             cookie?: never;
         };
         /** The day's cement trucks by loading point and bulk spout, with their weighbridge tickets */
-        get: operations["board_1"];
+        get: operations["board_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6836,7 +6836,7 @@ export interface paths {
             cookie?: never;
         };
         /** The day's loading: cement (finished goods officer) and raw material loads (raw materials officer); oversight sees both */
-        get: operations["board_2"];
+        get: operations["board_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10423,7 +10423,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Undoes a truck marked loaded by mistake, until it is weighed out or let out: it waits to be loaded again */
-        post: operations["undo"];
+        post: operations["undo_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11418,6 +11418,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/warehouse/offloads/{ticketId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a delivery offloaded into a bay: the exit bridge may then weigh the truck empty */
+        post: operations["offload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/warehouse/offloads/{ticketId}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo an offload or a refusal, while the truck is still here and not weighed empty */
+        post: operations["undo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/warehouse/offloads/{ticketId}/refuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refuse a delivery's load: the truck leaves with it and nothing is received */
+        post: operations["refuse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/warehouse/offloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Trucks weighed loaded and waiting to offload, and what the warehouse confirmed or refused today */
+        get: operations["board_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/banking/unpresented": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["unpresented"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -11893,6 +11977,15 @@ export interface components {
             usualTareKg?: number;
             tareNote?: string;
             gateNote?: string;
+            /** Format: date-time */
+            offloadedAt?: string;
+            offloadedName?: string;
+            offloadBay?: string;
+            offloadNote?: string;
+            /** Format: date-time */
+            refusedAt?: string;
+            refusedName?: string;
+            refusalReason?: string;
         };
         ProductMessage: {
             name?: string;
@@ -12880,6 +12973,11 @@ export interface components {
             /** Format: int32 */
             loadingPoint?: number;
             expectedKg?: number;
+            /** Format: date-time */
+            offloadedAt?: string;
+            offloadBay?: string;
+            /** Format: date-time */
+            refusedAt?: string;
         };
         OtherEntry: {
             purpose?: string;
@@ -13082,6 +13180,9 @@ export interface components {
             /** Format: uuid */
             bulkId?: string;
             bulkNo?: string;
+            /** Format: int32 */
+            loadBags?: number;
+            loadTonnes?: number;
         };
         BreakdownDetail: {
             breakdown?: components["schemas"]["BreakdownView"];
@@ -17122,6 +17223,8 @@ export interface components {
             amount?: number;
             /** Format: date */
             paidOn?: string;
+            /** Format: date-time */
+            paidAt?: string;
         };
         PurchaseDeliveryRef: {
             /** Format: uuid */
@@ -17170,6 +17273,9 @@ export interface components {
             /** Format: date-time */
             exceptionApprovedAt?: string;
             cancellationReason?: string;
+            refusalReason?: string;
+            /** Format: date-time */
+            refusedAt?: string;
         };
         SupplierDeliveryBooking: {
             /** Format: uuid */
@@ -17185,6 +17291,13 @@ export interface components {
             /** Format: date-time */
             arrivalTo?: string;
             exceptionReason?: string;
+        };
+        OffloadInput: {
+            bay?: string;
+            note?: string;
+        };
+        RefuseInput: {
+            reason?: string;
         };
     };
     responses: never;
@@ -25766,7 +25879,7 @@ export interface operations {
             };
         };
     };
-    undo_1: {
+    undo_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -29179,7 +29292,7 @@ export interface operations {
             };
         };
     };
-    board_1: {
+    board_2: {
         parameters: {
             query?: {
                 date?: string;
@@ -29253,7 +29366,7 @@ export interface operations {
             };
         };
     };
-    board_2: {
+    board_3: {
         parameters: {
             query?: {
                 date?: string;
@@ -35080,7 +35193,7 @@ export interface operations {
             };
         };
     };
-    undo: {
+    undo_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -36658,6 +36771,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseInvoiceView"];
+                };
+            };
+        };
+    };
+    offload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OffloadInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketView"];
+                };
+            };
+        };
+    };
+    undo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketView"];
+                };
+            };
+        };
+    };
+    refuse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefuseInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketView"];
+                };
+            };
+        };
+    };
+    board_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    unpresented: {
+        parameters: {
+            query?: {
+                bankAccountId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
                 };
             };
         };

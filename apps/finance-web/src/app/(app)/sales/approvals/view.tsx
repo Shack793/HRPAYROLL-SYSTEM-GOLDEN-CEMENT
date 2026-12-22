@@ -89,7 +89,7 @@ export default function ApprovalsView() {
           onClick={() => pick("review")} active={show === "review"} />
       </StatGrid>
 
-      {stock.data?.length ? <StockNow lines={stock.data} link={can("SALES_APPROVE")} /> : null}
+      {stock.data?.length ? <StockNow lines={stock.data} link={can("SALES_APPROVE")} unpaid={!can("SALES_APPROVE")} /> : null}
 
       {items.length ? (
         <div className="mb-4 flex flex-wrap items-center gap-2.5">

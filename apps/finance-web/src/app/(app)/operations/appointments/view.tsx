@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, Card, cn, type ColumnDef, DataTable, date, dateTime, Dialog, EmptyState, Field, Input, Menu, NativeSelect, PageHeader, relative, Segmented, Sheet, Textarea, time, toNumber } from "@pms/ui";
+import { Badge, Button, Card, cn, type ColumnDef, DataTable, date, dateTime, Dialog, EmptyState, Field, Input, Menu, NativeSelect, number, PageHeader, relative, Segmented, Sheet, Textarea, time, toNumber } from "@pms/ui";
 import {
   CalendarCheck, Check, ChevronLeft, ChevronRight, CircleCheck, CircleX, Clock, Copy, DoorOpen, Ellipsis, ExternalLink, FileText, Flag, Fuel, LogOut, type LucideIcon,
   MapPin, Navigation, Package, Pencil, Phone, Plus, Printer, Repeat, Route as RouteIcon, Scale, ShieldAlert, Truck, UserRound, Wrench,
@@ -78,6 +78,10 @@ export default function Appointments() {
       <p className="flex flex-wrap gap-x-2 text-[11.5px] text-faint">{a.tripsPlanned > 1 ? <span className="font-medium text-accent">Loads received: {a.tripsDone} of {a.tripsPlanned}</span> : null}
         {a.routeStatus ? <span>Route {ROUTE_STATUS[a.routeStatus][0].toLowerCase()}</span> : a.status === "SCHEDULED" ? <span className="text-warn">No route yet</span> : null}
         {a.dischargeNo ? <span>{a.dischargeNo}</span> : null}</p></div> },
+    { accessorKey: "loadBags", header: "Bags", meta: { align: "right" }, sortUndefined: "last",
+      cell: ({ row: { original: a } }) => <span className="tabular text-fg">{a.loadBags != null ? number(a.loadBags) : "—"}</span> },
+    { id: "loadTonnes", accessorFn: (a) => (a.loadTonnes == null ? undefined : toNumber(a.loadTonnes)), header: "Tonnes", meta: { align: "right" }, sortUndefined: "last",
+      cell: ({ row: { original: a } }) => <span className="tabular font-medium text-ink">{a.loadTonnes != null ? tonnesOf(a.loadTonnes) : "—"}</span> },
     { accessorKey: "status", header: "Status", cell: ({ row: { original: a } }) => <Badge tone={appointmentState(a).overdue ? "warn" : a.status === "COMPLETED" ? "good" : "neutral"}>{appointmentState(a).label}{appointmentState(a).overdue ? " · Overdue" : ""}</Badge> },
   ], []);
   return (

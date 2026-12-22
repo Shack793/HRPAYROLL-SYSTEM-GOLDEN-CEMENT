@@ -286,6 +286,9 @@ class FleetTripsIntegrationTest {
         AppointmentView booking = as(APPOINTMENTS, () -> appointments.book(new BookingInput("RAW_MATERIAL_PICKUP", truck, driver, leave,
                 leave.plusHours(10), m.supplierId(), m.itemCode(), new BigDecimal("28"), "Quarry", null, null, null, null, 3, null, null)));
         assertThat(booking.tripsPlanned()).isEqualTo(3);
+        // The appointments list shows the load: no bags for bulk material, its tonnes for every load booked.
+        assertThat(booking.loadBags()).isNull();
+        assertThat(booking.loadTonnes()).isEqualByComparingTo("84");
         approvedRoute(booking.id());
         String outPass = jdbc.sql("SELECT outbound_token FROM fleet.appointments WHERE id = :id").param("id", booking.id()).query(String.class).single();
 
@@ -433,6 +436,10 @@ class FleetTripsIntegrationTest {
         OffsetDateTime leave = OffsetDateTime.now().plusMinutes(30);
         AppointmentView trip = as(APPOINTMENTS, () -> appointments.book(new BookingInput("FINISHED_PRODUCT_DELIVERY", truck, driver, leave,
                 leave.plusHours(6), null, null, null, null, o.id(), null, null, null)));
+        // The appointments list shows the slip's load: its bags and tonnes.
+        AppointmentView booked = as(APPOINTMENTS, () -> appointments.get(trip.id()));
+        assertThat(booked.loadBags()).isEqualTo(slip.quantity().intValue());
+        assertThat(booked.loadTonnes()).isEqualByComparingTo(slip.tonnes());
         Gate.PassView pass = as(GATE, () -> gate.admitCement(slip.slipNo()));
         String no = scaleNo();
         dispatch(no, reg, null, "14000");

@@ -70,13 +70,23 @@ public class Appointments implements FleetApi {
                    a.discharge_id, a.discharge_no, a.finished_note, a.delivered_at, a.received_by, a.receiver_phone, a.delivery_note,
                    a.delivered_lat, a.delivered_lng,
                    EXISTS (SELECT 1 FROM fleet.delivery_photos ph WHERE ph.appointment_id = a.id) AS delivery_photo,
-                   tr.id AS route_id, tr.status AS route_status, tr.name AS route_name, tt.last_seen_at AS tracked_at, a.bulk_id, a.bulk_no
+                   tr.id AS route_id, tr.status AS route_status, tr.name AS route_name, tt.last_seen_at AS tracked_at, a.bulk_id, a.bulk_no,
+                   -- The load: the delivery's slip (weighed if it has been), or one truck's share of the order for a booking
+                   -- not yet on a slip; a pickup's tonnes for every load booked. Bags only for bagged cement.
+                   CASE WHEN ls.id IS NOT NULL THEN CASE WHEN ls.uom = 'BAG' THEN coalesce(ls.bags_loaded, ls.quantity)::int END
+                        WHEN a.purpose = 'FINISHED_PRODUCT_DELIVERY' THEN (SELECT round(sum(l.quantity) / greatest(max(o.trucks), 1))::int
+                             FROM sales.order_lines l JOIN sales.orders o ON o.id = l.order_id
+                             WHERE l.order_id = a.order_id AND l.kind = 'PRODUCT' AND l.uom = 'BAG') END AS load_bags,
+                   CASE a.purpose WHEN 'FINISHED_PRODUCT_DELIVERY' THEN coalesce(round(ls.net_kg / 1000, 3), ls.tonnes,
+                             (SELECT round(o.tonnes / greatest(o.trucks, 1), 3) FROM sales.orders o WHERE o.id = a.order_id))
+                                  WHEN 'RAW_MATERIAL_PICKUP' THEN a.expected_tonnes * greatest(a.trips_planned, 1) END AS load_tonnes
             FROM fleet.appointments a
             JOIN fleet.vehicles v ON v.id = a.vehicle_id
             JOIN fleet.drivers d ON d.id = a.driver_id
             LEFT JOIN fleet.places p ON p.id = a.place_id
             LEFT JOIN fleet.trip_routes tr ON tr.appointment_id = a.id AND tr.status IN ('PROPOSED','APPROVED')
             LEFT JOIN fleet.trip_tracking tt ON tt.appointment_id = a.id
+            LEFT JOIN sales.loading_slips ls ON ls.slip_no = a.trip_ref AND a.purpose = 'FINISHED_PRODUCT_DELIVERY'
             """;
 
     private final JdbcClient jdbc;
@@ -1376,7 +1386,7 @@ public class Appointments implements FleetApi {
                                   Double placeLng, UUID dischargeId, String dischargeNo, String finishedNote, OffsetDateTime deliveredAt,
                                   String receivedBy, String receiverPhone, String deliveryNote, Double deliveredLat, Double deliveredLng,
                                   boolean deliveryPhoto, UUID routeId, String routeStatus, String routeName, OffsetDateTime trackedAt,
-                                  UUID bulkId, String bulkNo) {
+                                  UUID bulkId, String bulkNo, Integer loadBags, BigDecimal loadTonnes) {
 
         /** A relief trip: it took over a trip whose truck broke down. */
         public boolean relief() {

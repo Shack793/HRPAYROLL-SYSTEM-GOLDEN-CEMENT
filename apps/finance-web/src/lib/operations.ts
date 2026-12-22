@@ -307,6 +307,8 @@ export type Appointment = {
   receiverPhone: string | null; deliveryNote: string | null; deliveredLat: number | null; deliveredLng: number | null; deliveryPhoto: boolean;
   routeId: string | null; routeStatus: "PROPOSED" | "APPROVED" | null; routeName: string | null; trackedAt: string | null;
   bulkId: string | null; bulkNo: string | null;
+  /** The load: bags on the delivery's slip (bagged cement only) and tonnes (the slip's, weighed if it has been; a pickup's expected tonnes × loads). */
+  loadBags: number | null; loadTonnes: string | null;
 };
 
 export type Candidate = { id: string; label: string; detail: string; kind: string | null; capacityT: string | null; fits: boolean; reason: string | null };

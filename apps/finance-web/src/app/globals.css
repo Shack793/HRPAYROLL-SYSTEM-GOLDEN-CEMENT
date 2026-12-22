@@ -758,8 +758,8 @@ td .portal-truck-log { padding:0; border:0; background:none; gap:2px; font-size:
 .stock-swatch-unpaid { background:transparent; box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--muted) 70%, transparent); }
 .stock-swatch-way { background:repeating-linear-gradient(-45deg, color-mix(in srgb, var(--accent) 50%, transparent) 0 1.5px, transparent 1.5px 4px); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
 /* The stock key beside the approvals queue: one colour per number, in the bar and beside it. Checked for colour-blind separation on both themes. */
-:root { --key-store:#22b07a; --key-paid:#c8323a; --key-unpaid:#eea400; }
-.dark { --key-store:#2bb37d; --key-paid:#cf3e47; --key-unpaid:#cb8f0d; }
+:root { --key-store:#22b07a; --key-paid:#c8323a; --key-unpaid:#3a6fd8; }
+.dark { --key-store:#2bb37d; --key-paid:#cf3e47; --key-unpaid:#5b8def; }
 .key-store { --k:var(--key-store); } .key-paid { --k:var(--key-paid); } .key-unpaid { --k:var(--key-unpaid); }
 .stock-now-tile { box-shadow:1px 0 0 var(--border), 0 1px 0 var(--border); }
 .stock-bar { display:flex; align-items:center; gap:2px; height:12px; animation:stock-bar-in .9s cubic-bezier(.2,.8,.2,1) backwards; animation-delay:calc(var(--i, 0) * 90ms + 100ms); }
@@ -1552,10 +1552,20 @@ a.shop-chip:hover { border-color:var(--accent); color:var(--accent-ink); }
 .scrollbar-none { scrollbar-width:none; }
 .scrollbar-none::-webkit-scrollbar { display:none; }
 
-.chat-launcher { color:#fffaf0; background:linear-gradient(135deg,#b07f28,#7a5212 60%,#5e3e0b);
-  box-shadow:0 14px 30px -12px rgba(94,62,11,.85), 0 2px 6px rgba(61,42,11,.2), inset 0 1px 0 rgba(255,231,176,.4); transition:transform .2s, box-shadow .2s; }
+/* See-through at rest, so the page behind it stays readable; solid when pointed at, focused, open or holding unread messages. */
+.chat-launcher { color:#fffaf0; text-shadow:0 1px 2px rgba(40,26,4,.55);
+  background:linear-gradient(135deg,rgba(176,127,40,.5),rgba(122,82,18,.5) 60%,rgba(94,62,11,.56));
+  border:1px solid rgba(255,231,176,.5); box-shadow:0 8px 20px -14px rgba(94,62,11,.6), inset 0 1px 0 rgba(255,231,176,.3);
+  transition:background .2s, transform .2s, box-shadow .2s, border-color .2s; }
+.chat-launcher:hover, .chat-launcher:focus-visible, .chat-launcher[aria-expanded="true"], .chat-launcher[data-unread="true"] {
+  border-color:transparent; background:linear-gradient(135deg,#b07f28,#7a5212 60%,#5e3e0b);
+  box-shadow:0 14px 30px -12px rgba(94,62,11,.85), 0 2px 6px rgba(61,42,11,.2), inset 0 1px 0 rgba(255,231,176,.4); }
 .chat-launcher:hover { transform:translateY(-2px); box-shadow:0 18px 34px -12px rgba(94,62,11,.9), 0 2px 6px rgba(61,42,11,.2), inset 0 1px 0 rgba(255,231,176,.4); }
-.dark .chat-launcher { color:#1d1406; background:linear-gradient(135deg,#f6dc93,#e2b553 55%,#c18f33); box-shadow:0 14px 30px -12px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,250,230,.6); }
+.dark .chat-launcher { color:#1d1406; text-shadow:0 1px 1px rgba(255,240,200,.35);
+  background:linear-gradient(135deg,rgba(246,220,147,.62),rgba(226,181,83,.62) 55%,rgba(193,143,51,.66));
+  border-color:rgba(255,236,180,.45); box-shadow:0 8px 20px -14px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,250,230,.4); }
+.dark .chat-launcher:hover, .dark .chat-launcher:focus-visible, .dark .chat-launcher[aria-expanded="true"], .dark .chat-launcher[data-unread="true"] {
+  border-color:transparent; background:linear-gradient(135deg,#f6dc93,#e2b553 55%,#c18f33); box-shadow:0 14px 30px -12px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,250,230,.6); }
 .chat-launcher-badge { color:#fff; background:var(--bad); box-shadow:0 0 0 2px var(--bg); }
 @media (prefers-reduced-motion:no-preference) {
   .chat-launcher[data-unread="true"]::before { content:""; position:absolute; inset:-5px; border-radius:inherit; border:2px solid color-mix(in srgb,var(--accent) 60%,transparent); animation:chat-ping 2.2s cubic-bezier(0,0,.2,1) infinite; pointer-events:none; }

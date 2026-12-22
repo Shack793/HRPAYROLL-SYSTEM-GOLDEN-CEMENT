@@ -94,6 +94,10 @@
       "description": "Sign-ins for staff and customer portal users (Keycloak)"
     },
     {
+      "name": "Warehouse offloading",
+      "description": "The warehouse confirms each delivery offloaded into a bay, or refuses the load"
+    },
+    {
       "name": "Weighbridge",
       "description": "Weighbridge tickets: from the weighbridge software and by Manual Entry"
     },
@@ -12620,7 +12624,7 @@
           "Cash allocation"
         ],
         "summary": "Undo: at once the same day, through Approvals for an earlier day",
-        "operationId": "undo_1",
+        "operationId": "undo_2",
         "parameters": [
           {
             "name": "id",
@@ -17479,7 +17483,7 @@
           "Loading bay"
         ],
         "summary": "The day's cement trucks by loading point and bulk spout, with their weighbridge tickets",
-        "operationId": "board_1",
+        "operationId": "board_2",
         "parameters": [
           {
             "name": "date",
@@ -17618,7 +17622,7 @@
           "Warehouse loading"
         ],
         "summary": "The day's loading: cement (finished goods officer) and raw material loads (raw materials officer); oversight sees both",
-        "operationId": "board_2",
+        "operationId": "board_3",
         "parameters": [
           {
             "name": "date",
@@ -26412,7 +26416,7 @@
           "Loading bay"
         ],
         "summary": "Undoes a truck marked loaded by mistake, until it is weighed out or let out: it waits to be loaded again",
-        "operationId": "undo",
+        "operationId": "undo_1",
         "parameters": [
           {
             "name": "id",
@@ -28758,6 +28762,179 @@
           }
         }
       }
+    },
+    "/api/v1/operations/warehouse/offloads/{ticketId}": {
+      "post": {
+        "tags": [
+          "Warehouse offloading"
+        ],
+        "summary": "Mark a delivery offloaded into a bay: the exit bridge may then weigh the truck empty",
+        "operationId": "offload",
+        "parameters": [
+          {
+            "name": "ticketId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OffloadInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/warehouse/offloads/{ticketId}/undo": {
+      "post": {
+        "tags": [
+          "Warehouse offloading"
+        ],
+        "summary": "Undo an offload or a refusal, while the truck is still here and not weighed empty",
+        "operationId": "undo",
+        "parameters": [
+          {
+            "name": "ticketId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/warehouse/offloads/{ticketId}/refuse": {
+      "post": {
+        "tags": [
+          "Warehouse offloading"
+        ],
+        "summary": "Refuse a delivery's load: the truck leaves with it and nothing is received",
+        "operationId": "refuse",
+        "parameters": [
+          {
+            "name": "ticketId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefuseInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/warehouse/offloads": {
+      "get": {
+        "tags": [
+          "Warehouse offloading"
+        ],
+        "summary": "Trucks weighed loaded and waiting to offload, and what the warehouse confirmed or refused today",
+        "operationId": "board_1",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/banking/unpresented": {
+      "get": {
+        "tags": [
+          "Banking"
+        ],
+        "operationId": "unpresented",
+        "parameters": [
+          {
+            "name": "bankAccountId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -29930,6 +30107,29 @@
             "type": "string"
           },
           "gateNote": {
+            "type": "string"
+          },
+          "offloadedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "offloadedName": {
+            "type": "string"
+          },
+          "offloadBay": {
+            "type": "string"
+          },
+          "offloadNote": {
+            "type": "string"
+          },
+          "refusedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "refusedName": {
+            "type": "string"
+          },
+          "refusalReason": {
             "type": "string"
           }
         }
@@ -32567,6 +32767,17 @@
           },
           "expectedKg": {
             "type": "number"
+          },
+          "offloadedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "offloadBay": {
+            "type": "string"
+          },
+          "refusedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -33051,6 +33262,13 @@
           },
           "bulkNo": {
             "type": "string"
+          },
+          "loadBags": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "loadTonnes": {
+            "type": "number"
           }
         }
       },
@@ -43780,6 +43998,10 @@
           "paidOn": {
             "type": "string",
             "format": "date"
+          },
+          "paidAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -43900,6 +44122,13 @@
           },
           "cancellationReason": {
             "type": "string"
+          },
+          "refusalReason": {
+            "type": "string"
+          },
+          "refusedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -43935,6 +44164,25 @@
             "format": "date-time"
           },
           "exceptionReason": {
+            "type": "string"
+          }
+        }
+      },
+      "OffloadInput": {
+        "type": "object",
+        "properties": {
+          "bay": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "RefuseInput": {
+        "type": "object",
+        "properties": {
+          "reason": {
             "type": "string"
           }
         }
