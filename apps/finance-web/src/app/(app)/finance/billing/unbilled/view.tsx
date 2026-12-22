@@ -9,7 +9,7 @@ import { AccessLink as Link } from "@/components/access-link";
 import { parseAsBoolean, parseAsInteger, parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { SearchBox, Toolbar } from "@/components/toolbar";
-import { type Paged, useApi } from "@/lib/api";
+import { api, type Paged, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 
 type Summary = { unbilled: number; unbilled_value: string; price_errors: number; on_draft: number; customers: number; oldest: string | null; unbilled_tonnes: string };
@@ -24,6 +24,10 @@ export default function UnbilledPage() {
   const summary = useApi<Summary>("/api/v1/billing/items/summary");
   const list = useApi<Paged<ItemView>>("/api/v1/billing/items", { status, q, priceErrors: problems || undefined, page, size }, { keepPrevious: true });
   const s = summary.data;
+  // A truck whose invoice failed at dispatch waits at the gate: invoiced here once the cause is fixed, it can leave.
+  const invoiceNow = useAction((slipNo: string) => api<{ invoiceNo?: string }>(`/api/v1/billing/deliveries/${encodeURIComponent(slipNo)}/invoice`, { method: "POST" }),
+    { success: (r) => `Invoiced${r.invoiceNo ? ` as ${r.invoiceNo}` : ""}: the gate can let the truck out`, invalidate: ["/api/v1/billing"] });
+  const mayIssue = can("INVOICE_ISSUE");
 
   const columns = React.useMemo<ColumnDef<ItemView, unknown>[]>(() => [
     { accessorKey: "sourceRef", header: "Delivery", cell: ({ row: { original: r } }) => (
@@ -44,7 +48,14 @@ export default function UnbilledPage() {
       : r.invoiceNo ? <Link textOnly href={`/finance/billing/invoices?open=${r.invoiceId}`} onClick={(e) => e.stopPropagation()} className="font-mono text-[12px] text-accent hover:underline">{r.invoiceNo}</Link>
       : <StatusBadge status={r.status} /> },
     { accessorKey: "estimatedTotal", header: "Estimate", meta: { align: "right" }, cell: ({ row: { original: r } }) => <span className="font-medium tabular">{r.priceError ? "—" : money(r.estimatedTotal)}</span> },
-  ], []);
+    { id: "act", header: "", cell: ({ row: { original: r } }) => r.sourceType === "LOADING_SLIP" && r.status === "UNBILLED" && mayIssue ? (
+      <div className="text-right">
+        <Button size="sm" variant="primary" loading={invoiceNow.isPending && invoiceNow.variables === r.sourceRef}
+          onClick={(e) => { e.stopPropagation(); invoiceNow.mutate(r.sourceRef!); }}>Invoice now</Button>
+        <p className="mt-1 text-[11px] text-warn">Truck waits at the gate</p>
+      </div>
+    ) : null },
+  ], [invoiceNow, mayIssue]);
 
   return (
     <>

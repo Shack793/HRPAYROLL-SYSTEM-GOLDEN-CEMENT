@@ -378,7 +378,12 @@ public class LoadingService {
                 kg = kg.multiply(s.bagsLoaded()).divide(s.quantity(), 1, RoundingMode.HALF_UP);
             }
             jdbc.sql("UPDATE sales.loading_slips SET net_kg = coalesce(net_kg, :n) WHERE id = :id").param("n", kg).param("id", s.id()).update();
-            dispatch(get(s.id()), at, null);
+            WeighOutResult billed = dispatch(get(s.id()), at, null);
+            if (billed.invoiceNo() == null) {
+                // Everything rolls back: the truck stays inside, loaded, until its invoice can be issued.
+                throw new BusinessRuleException("NOT_INVOICED", s.vehicleReg() + " can't leave yet: its invoice couldn't be issued. "
+                        + String.join(" ", billed.warnings()).trim());
+            }
         }
         left(s.slipNo(), at);
         return get(s.id());

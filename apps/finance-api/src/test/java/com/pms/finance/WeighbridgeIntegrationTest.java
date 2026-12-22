@@ -112,6 +112,12 @@ class WeighbridgeIntegrationTest {
 
     UUID priceList;
     LocalDate today = LocalDate.now();
+    @Autowired
+    com.pms.finance.billing.internal.InvoiceService invoiceService;
+    @Autowired
+    com.pms.finance.reporting.internal.ReportsService reports;
+    @Autowired
+    com.pms.finance.ledger.LedgerApi ledgerApi;
 
     @BeforeEach
     void setUp() {
@@ -862,6 +868,132 @@ class WeighbridgeIntegrationTest {
         } finally {
             as(FINANCE, () -> settings.update("sales.weighbridge.dispatch", "true"));
         }
+    }
+
+    @Test
+    void aCreditCustomersTruckIsInvoicedAsItIsWeighedOutAndOneWhoseInvoiceFailsWaitsAtTheGateUntilFinanceIssuesIt() {
+        // A monthly account customer: before, its trucks waited for the month-end billing run.
+        CustomerView c = distributor();
+        jdbc.sql("UPDATE customers.customers SET billing_policy = 'MONTHLY' WHERE id = :id").param("id", c.id()).update();
+        String reg = reg("GC");
+        Sales.OrderView o = confirmedOrder(c, reg);
+        Sales.SlipView slip = loading.forOrder(o.id()).get(0);
+        Gate.PassView pass = as(GATE, () -> gate.admitCement(slip.token()));
+        String no = scaleNo();
+        scale(no, reg, "DISPATCH", null, "15000", null);
+        as(PACKING, () -> bay.confirm(slip.id(), new BigDecimal("600")));
+
+        // The invoice can't be issued at weigh-out (E-VAT unreachable, say): the weighing is kept, the truck waits.
+        refuseInvoices(c);
+        TicketView out;
+        try {
+            out = scale(no, reg, "DISPATCH", "45000", null, null);
+        } finally {
+            allowInvoices();
+        }
+        assertThat(out.outcome()).isEqualTo("DISPATCHED");
+        assertThat(loading.get(slip.id()).invoiceNo()).isNull();
+        Gate.ExitCheck waiting = as(GATE, () -> gate.exitCheck(pass.id()));
+        assertThat(waiting.mayExit()).isFalse();
+        assertThat(waiting.code()).isEqualTo("NOT_INVOICED");
+        assertRule(() -> as(GATE, () -> gate.exit(pass.id(), slip.slipNo())), "NOT_INVOICED");
+        assertThat(reconciliation(o)).containsEntry("check", "Waiting for its invoice");
+
+        // Finance fixes the cause and invoices it from the billing desk; the gate then lets it out on that invoice.
+        com.pms.finance.billing.BillingApi.IntakeResult invoiced = as(FINANCE, () -> invoiceService.invoiceDispatch(slip.slipNo()));
+        assertThat(invoiced.status()).isEqualTo("INVOICED");
+        assertThat(as(FINANCE, () -> invoiceService.invoiceDispatch(slip.slipNo())).status()).as("invoiced once").isEqualTo("DUPLICATE");
+        waitFor(() -> loading.get(slip.id()).invoiceNo() != null);
+        assertThat(loading.get(slip.id()).invoiceNo()).isEqualTo(invoiced.invoiceNo());
+        Gate.ExitCheck ready = as(GATE, () -> gate.exitCheck(pass.id()));
+        assertThat(ready.mayExit()).isTrue();
+        assertThat(ready.invoiceNo()).isEqualTo(invoiced.invoiceNo());
+        assertThat(as(GATE, () -> gate.exit(pass.id(), invoiced.invoiceNo())).status()).isEqualTo("LEFT");
+        assertThat(reconciliation(o)).containsEntry("check", "Matched").containsEntry("invoice_no", invoiced.invoiceNo());
+
+        // A second truck for the same monthly customer is invoiced the moment it is weighed out, with no billing run.
+        String reg2 = reg("GC");
+        Sales.OrderView o2 = confirmedOrder(c, reg2);
+        Sales.SlipView slip2 = loading.forOrder(o2.id()).get(0);
+        as(GATE, () -> gate.admitCement(slip2.token()));
+        String no2 = scaleNo();
+        scale(no2, reg2, "DISPATCH", null, "15000", null);
+        as(PACKING, () -> bay.confirm(slip2.id(), new BigDecimal("600")));
+        scale(no2, reg2, "DISPATCH", "45000", null, null);
+        assertThat(loading.get(slip2.id()).invoiceNo()).isNotNull();
+        assertThat(jdbc.sql("SELECT status FROM billing.invoices WHERE invoice_no = :n").param("n", loading.get(slip2.id()).invoiceNo())
+                .query(String.class).single()).isEqualTo("ISSUED");
+    }
+
+    @Test
+    void withoutTheWeighbridgeAGateExitWhoseInvoiceFailsKeepsTheTruckInsideLoaded() {
+        CustomerView c = distributor();
+        String reg = reg("GV");
+        Sales.OrderView o = confirmedOrder(c, reg);
+        Sales.SlipView slip = loading.forOrder(o.id()).get(0);
+        as(FINANCE, () -> settings.update("sales.weighbridge.dispatch", "false"));
+        try {
+            Gate.PassView pass = as(GATE, () -> gate.admitCement(slip.token()));
+            as(PACKING, () -> bay.confirm(slip.id(), new BigDecimal("600")));
+            refuseInvoices(c);
+            try {
+                assertRule(() -> as(GATE, () -> gate.exit(pass.id(), null)), "NOT_INVOICED");
+            } finally {
+                allowInvoices();
+            }
+            // Nothing happened: still loaded, still inside, nothing billed.
+            assertThat(loading.get(slip.id()).status()).isEqualTo("LOADED");
+            assertThat(as(GATE, () -> gate.exitCheck(pass.id())).mayExit()).isTrue();
+            assertThat(billed(o)).isZero();
+            assertThat(as(GATE, () -> gate.exit(pass.id(), null)).status()).isEqualTo("LEFT");
+            assertThat(loading.get(slip.id()).invoiceNo()).isNotNull();
+        } finally {
+            as(FINANCE, () -> settings.update("sales.weighbridge.dispatch", "true"));
+        }
+    }
+
+    @Test
+    void aWeighingCanNotBeDatedIntoAClosedMonth() {
+        LocalDate lastMonth = today.minusMonths(1).withDayOfMonth(10);
+        String period = lastMonth.toString().substring(0, 7);
+        ledgerApi.periodStatus(lastMonth); // makes sure the month exists
+        String before = jdbc.sql("SELECT status FROM ledger.fiscal_periods WHERE period = :p").param("p", period).query(String.class).single();
+        jdbc.sql("UPDATE ledger.fiscal_periods SET status = 'CLOSED' WHERE period = :p").param("p", period).update();
+        try {
+            OffsetDateTime then = lastMonth.atTime(10, 0).atZone(java.time.ZoneId.of("Africa/Accra")).toOffsetDateTime();
+            if (then.isAfter(OffsetDateTime.now().minusDays(7))) {
+                assertRule(() -> as(OPERATOR, () -> tickets.manual(new Tickets.ManualEntry(reg("GX"), "RECEIPT", new BigDecimal("40000"), null, null,
+                        null, null, null, null, null, null, null, "Scale down", "Supervisor", null, null, null, null, null, then))), "PERIOD_CLOSED");
+            }
+            if (then.isAfter(OffsetDateTime.now().minusDays(30))) {
+                assertRule(() -> scaleAt(scaleNo(), reg("GX"), then), "PERIOD_CLOSED");
+            }
+        } finally {
+            jdbc.sql("UPDATE ledger.fiscal_periods SET status = :s WHERE period = :p").param("s", before).param("p", period).update();
+        }
+    }
+
+    /** Makes issuing this customer's invoices fail, as an unreachable E-VAT service would. */
+    private void refuseInvoices(CustomerView c) {
+        jdbc.sql("""
+                CREATE OR REPLACE FUNCTION billing.test_refuse_issue() RETURNS trigger LANGUAGE plpgsql AS $f$
+                BEGIN
+                  IF NEW.status = 'ISSUED' AND NEW.customer_id = '%s' THEN RAISE EXCEPTION 'E-VAT unreachable (test)'; END IF;
+                  RETURN NEW;
+                END $f$
+                """.formatted(c.id())).update();
+        jdbc.sql("DROP TRIGGER IF EXISTS test_refuse_issue ON billing.invoices").update();
+        jdbc.sql("CREATE TRIGGER test_refuse_issue BEFORE UPDATE ON billing.invoices FOR EACH ROW EXECUTE FUNCTION billing.test_refuse_issue()").update();
+    }
+
+    private void allowInvoices() {
+        jdbc.sql("DROP TRIGGER IF EXISTS test_refuse_issue ON billing.invoices").update();
+        jdbc.sql("DROP FUNCTION IF EXISTS billing.test_refuse_issue()").update();
+    }
+
+    private Map<String, Object> reconciliation(Sales.OrderView o) {
+        var report = as(FINANCE, () -> reports.run("dispatch-invoicing", today.minusDays(1), today.plusDays(1), null));
+        return report.rows().stream().filter(r -> o.orderNo().equals(r.get("order_no"))).findFirst().orElseThrow();
     }
 
     @Test
@@ -1728,6 +1860,11 @@ class WeighbridgeIntegrationTest {
         return as(SOFTWARE, () -> tickets.ingest(new ScaleTicket(no, null, reg, operation, gross == null ? null : new BigDecimal(gross),
                 tare == null ? null : new BigDecimal(tare), gross != null ? "EXITED" : "PENDING", slipRef, null, null, null, null, null, null, null,
                 null, null, "Tsopoli", null)));
+    }
+
+    private TicketView scaleAt(String no, String reg, OffsetDateTime at) {
+        return as(SOFTWARE, () -> tickets.ingest(new ScaleTicket(no, at, reg, "RECEIPT", new BigDecimal("40000"), null, "PENDING", null, null, null,
+                null, null, null, null, null, null, null, "Tsopoli", null)));
     }
 
     private TicketView bridge(String bridge, String no, String reg, String operation, String gross, String tare, String scaleName) {

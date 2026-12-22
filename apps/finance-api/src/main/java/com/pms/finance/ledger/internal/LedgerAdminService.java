@@ -233,6 +233,14 @@ public class LedgerAdminService {
             if (!a.active()) {
                 throw new BusinessRuleException("INACTIVE_ACCOUNT", "Account " + a.code() + " is not active.");
             }
+            if (AccountPurpose.RECEIVABLES.equals(a.purpose())) {
+                throw new BusinessRuleException("RECEIVABLES_CONTROL",
+                        a.code() + " " + a.name() + " is kept by invoices, receipts, credit notes and write-offs only: record one of those instead of a journal.");
+            }
+            if (AccountPurpose.INVENTORY_FINISHED.equals(a.purpose())) {
+                throw new BusinessRuleException("INVENTORY_CONTROL",
+                        a.code() + " " + a.name() + " is kept by production, dispatches, returns and stock counts only: record one of those instead of a journal.");
+            }
             if (AccountPurpose.PAYABLES.equals(a.purpose())) {
                 throw new BusinessRuleException("PAYABLES_CONTROL",
                         a.code() + " " + a.name() + " is kept by supplier bills, credit notes, advances and payments only: record one of those instead of a journal.");

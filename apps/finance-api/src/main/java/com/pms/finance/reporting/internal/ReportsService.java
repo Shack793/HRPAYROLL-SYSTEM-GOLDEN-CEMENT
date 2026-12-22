@@ -56,6 +56,8 @@ public class ReportsService {
             new Definition("revenue-customers", "Revenue by customer", "Sales", "Net revenue and tonnes by customer.", List.of("from", "to")),
             new Definition("tonnage", "Tonnage reconciliation", "Sales", "Tonnes dispatched against tonnes invoiced, by day.", List.of("from", "to")),
             new Definition("unbilled", "Unbilled deliveries", "Sales", "Deliveries received but not invoiced.", List.of("asAt")),
+            new Definition("dispatch-invoicing", "Dispatch and invoicing reconciliation", "Sales",
+                    "Every truck dispatched, with its gate pass, weighing and tax invoice; any truck without an invoice is flagged.", List.of("from", "to")),
             new Definition("trial-balance", "Trial balance", "Accounting", "Debit and credit balance of every account.", List.of("asAt")),
             new Definition("income-statement", "Income statement", "Accounting", "Revenue, cost of sales and expenses for the period.", List.of("from", "to")),
             new Definition("balance-sheet", "Balance sheet", "Accounting", "Assets, liabilities and equity at a date.", List.of("asAt")),
@@ -235,6 +237,33 @@ public class ReportsService {
                     FROM billing.billable_items b JOIN customers.customers c ON c.id = b.customer_id
                     WHERE b.status IN ('UNBILLED','ON_DRAFT') AND b.delivery_date <= :at ORDER BY b.received_at DESC, b.id DESC
                     """, Map.of("at", at), List.of("quantity", "estimated_total"));
+            case "dispatch-invoicing" -> table("Dispatch and invoicing reconciliation", period, List.of(
+                    date("day", "Dispatched"), col("time", "Time"), col("slip_no", "Loading slip"), col("order_no", "Order"), col("customer", "Customer"),
+                    col("vehicle_reg", "Truck"), col("pass_no", "Gate pass"), col("ticket", "Weighing"), col("quantity", "Loaded"),
+                    tonnes("tonnes", "Tonnes"), col("invoice_no", "Invoice"), money("invoice_total", "Invoice total"), col("evat", "E-VAT"),
+                    col("left_at", "Left the plant"), col("check", "Check")), """
+                    SELECT (s.dispatched_at AT TIME ZONE 'Africa/Accra')::date AS day, to_char(s.dispatched_at AT TIME ZONE 'Africa/Accra', 'HH24:MI') AS time,
+                           s.slip_no, o.order_no, c.name AS customer, s.vehicle_reg, p.pass_no, s.weighbridge_ticket AS ticket,
+                           CASE WHEN s.uom = 'BAG' THEN coalesce(s.bags_loaded, s.quantity)::bigint || ' bags' ELSE round(coalesce(s.net_kg / 1000, s.tonnes), 3) || ' t' END AS quantity,
+                           round(coalesce(s.net_kg / 1000, s.tonnes), 3) AS tonnes, i.invoice_no, i.total AS invoice_total,
+                           CASE WHEN i.id IS NULL THEN NULL ELSE initcap(replace(i.evat_status, '_', ' ')) END AS evat,
+                           to_char(s.left_at AT TIME ZONE 'Africa/Accra', 'DD Mon HH24:MI') AS left_at,
+                           CASE WHEN i.id IS NULL AND s.left_at IS NOT NULL THEN 'Left without an invoice'
+                                WHEN i.id IS NULL THEN 'Waiting for its invoice'
+                                WHEN i.status IN ('VOID','DISCARDED') THEN 'Invoice voided'
+                                WHEN round(coalesce(s.net_kg / 1000, s.tonnes), 3) <> round(coalesce((SELECT sum(l.tonnes) FROM billing.invoice_lines l
+                                     WHERE l.invoice_id = i.id AND l.source_ref = s.slip_no AND l.tonnes IS NOT NULL), 0), 3) THEN 'Tonnes differ from the invoice'
+                                WHEN s.left_at IS NULL THEN 'Invoiced, still inside'
+                                ELSE 'Matched' END AS check
+                    FROM sales.loading_slips s
+                    JOIN sales.orders o ON o.id = s.order_id
+                    JOIN customers.customers c ON c.id = o.customer_id
+                    LEFT JOIN billing.invoices i ON i.id = s.invoice_id
+                    LEFT JOIN LATERAL (SELECT g.pass_no FROM weighbridge.gate_passes g WHERE g.slip_id = s.id AND g.broke_down_at IS NULL
+                                       ORDER BY g.entered_at DESC LIMIT 1) p ON true
+                    WHERE s.status = 'DISPATCHED' AND (s.dispatched_at AT TIME ZONE 'Africa/Accra')::date BETWEEN :f AND :t
+                    ORDER BY s.dispatched_at DESC
+                    """, Map.of("f", f, "t", t), List.of("tonnes", "invoice_total"));
             case "trial-balance" -> table("Trial balance", "As at " + fmt(at), List.of(
                     col("code", "Account"), col("name", "Name"), col("type", "Type"), money("debit", "Debit"), money("credit", "Credit")), """
                     SELECT a.code, a.name, a.type,

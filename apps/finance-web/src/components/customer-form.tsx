@@ -13,7 +13,15 @@ export const REGIONS = [
   "Greater Accra", "Ashanti", "Western", "Western North", "Central", "Eastern", "Volta", "Oti", "Northern", "Savannah",
   "North East", "Upper East", "Upper West", "Bono", "Bono East", "Ahafo",
 ];
-const POLICIES = ["PER_DELIVERY", "PER_ORDER", "ORDER_ELSE_DAILY", "DAILY", "WEEKLY", "MONTHLY"];
+/**
+ * Every cement truck is invoiced as it leaves, so this no longer says when a customer is invoiced: it says how often their
+ * statement is e-mailed. The older per-order settings read as "Never".
+ */
+const STATEMENTS: { value: string; label: string }[] = [
+  { value: "PER_DELIVERY", label: "Never" }, { value: "DAILY", label: "Daily" },
+  { value: "WEEKLY", label: "Weekly, on Mondays" }, { value: "MONTHLY", label: "Monthly, on the 1st" },
+];
+const statementOf = (p?: string | null) => (p === "DAILY" || p === "WEEKLY" || p === "MONTHLY" ? p : "PER_DELIVERY");
 
 type Form = {
   name: string; tin: string; segment: string; accountType: string; termsDays: string; creditLimit: string; billingPolicy: string;
@@ -22,7 +30,7 @@ type Form = {
 };
 
 const blank: Form = {
-  name: "", tin: "", segment: "DISTRIBUTOR", accountType: "ACCOUNT", termsDays: "30", creditLimit: "", billingPolicy: "ORDER_ELSE_DAILY",
+  name: "", tin: "", segment: "DISTRIBUTOR", accountType: "ACCOUNT", termsDays: "30", creditLimit: "", billingPolicy: "MONTHLY",
   priceListId: "", vatRegistered: true, whtAgent: false, vatWithholdingAgent: false, email: "", phone: "+233 ", address: "", region: "Greater Accra",
   externalRef: "", walletLowThreshold: "20000.00", status: "ACTIVE",
 };
@@ -39,7 +47,7 @@ export function CustomerForm({ open, onClose, customer }: { open: boolean; onClo
     if (customer) {
       setF({
         name: customer.name ?? "", tin: customer.tin ?? "", segment: customer.segment ?? "DISTRIBUTOR", accountType: customer.accountType ?? "ACCOUNT",
-        termsDays: String(customer.termsDays ?? 30), creditLimit: String(customer.creditLimit ?? ""), billingPolicy: customer.billingPolicy ?? "ORDER_ELSE_DAILY",
+        termsDays: String(customer.termsDays ?? 30), creditLimit: String(customer.creditLimit ?? ""), billingPolicy: statementOf(customer.billingPolicy),
         priceListId: customer.priceListId ?? "", vatRegistered: !!customer.vatRegistered, whtAgent: !!customer.whtAgent,
         vatWithholdingAgent: !!customer.vatWithholdingAgent, email: customer.email ?? "", phone: customer.phone ?? "", address: customer.address ?? "",
         region: customer.region ?? "", externalRef: customer.externalRef ?? "", walletLowThreshold: String(customer.walletLowThreshold ?? ""), status: customer.status ?? "ACTIVE",
@@ -88,8 +96,8 @@ export function CustomerForm({ open, onClose, customer }: { open: boolean; onClo
           </>
         ) : null}
         {f.accountType === "PREPAID" ? <Field label="Warn when the wallet falls below"><MoneyInput id="cf-low" value={f.walletLowThreshold} onChange={set("walletLowThreshold")} /></Field> : null}
-        <Field label="Billing">
-          <NativeSelect value={f.billingPolicy} onChange={(e) => set("billingPolicy")(e.target.value)}>{POLICIES.map((p) => <option key={p} value={p}>{humanize(p)}</option>)}</NativeSelect>
+        <Field label="Statement e-mailed" hint="Cement is invoiced as each truck leaves.">
+          <NativeSelect value={f.billingPolicy} onChange={(e) => set("billingPolicy")(e.target.value)}>{STATEMENTS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</NativeSelect>
         </Field>
         <Field label="Price list">
           <NativeSelect value={f.priceListId} onChange={(e) => set("priceListId")(e.target.value)}>

@@ -1930,7 +1930,19 @@ public class Tickets {
         if (given.isAfter(now.plusMinutes(5)) || given.isBefore(now.minusDays(30))) {
             throw new BusinessRuleException("BAD_TIME", "The ticket time is out of range; check the weighbridge PC's clock.");
         }
+        notInClosedMonth(given);
         return given;
+    }
+
+    /** A weighing, and so the waybill and invoice built on it, is never dated into a month finance has closed. */
+    private void notInClosedMonth(OffsetDateTime at) {
+        java.time.LocalDate day = at.atZoneSameInstant(clock.zone()).toLocalDate();
+        if (day.withDayOfMonth(1).isBefore(clock.today().withDayOfMonth(1))
+                && jdbc.sql("SELECT count(*) FROM ledger.fiscal_periods WHERE start_date <= :d AND end_date >= :d AND status = 'CLOSED'")
+                        .param("d", day).query(Long.class).single() > 0) {
+            throw new BusinessRuleException("PERIOD_CLOSED", day.getMonth().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.UK)
+                    + " " + day.getYear() + " is closed: a weighing can't be dated into it. Log it with today's time.");
+        }
     }
 
     /** An entry queued on a tablet while offline keeps the time it was logged; up to a week back. */
@@ -1942,6 +1954,7 @@ public class Tickets {
         if (given.isBefore(now.minusDays(7))) {
             throw new BusinessRuleException("BAD_TIME", "This entry was queued more than a week ago. Log it again with today's details.");
         }
+        notInClosedMonth(given);
         return given;
     }
 

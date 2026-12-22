@@ -359,6 +359,21 @@ class PayablesControlsIntegrationTest {
     }
 
     @Test
+    void manualJournalsCannotTouchTradeReceivablesOrFinishedCement() {
+        UUID customer = jdbc.sql("SELECT id FROM customers.customers ORDER BY created_at LIMIT 1").query(UUID.class).single();
+        assertThatThrownBy(() -> as(OFFICER, () -> ledgerAdmin.requestManualJournal(new LedgerAdminService.ManualJournalInput(clock.today(),
+                "Clear a customer balance", List.of(
+                        new LedgerAdminService.ManualLine("1100", null, new BigDecimal("100.00"), customer, null, null, null),
+                        new LedgerAdminService.ManualLine("6300", new BigDecimal("100.00"), null, null, null, null, null))))))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("invoices, receipts, credit notes");
+        assertThatThrownBy(() -> as(OFFICER, () -> ledgerAdmin.requestManualJournal(new LedgerAdminService.ManualJournalInput(clock.today(),
+                "Write stock up", List.of(
+                        new LedgerAdminService.ManualLine("1220", new BigDecimal("100.00"), null, null, null, null, null),
+                        new LedgerAdminService.ManualLine("6300", null, new BigDecimal("100.00"), null, null, null, null))))))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("production, dispatches");
+    }
+
+    @Test
     void thePayablesReportsRun() {
         UUID s = supplier("GOODS", true, false);
         String g = receive(s, "GHS", clock.today(), "SACK-50", "1000", "EACH", "2.00");

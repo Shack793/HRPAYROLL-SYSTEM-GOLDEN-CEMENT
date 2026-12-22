@@ -45,6 +45,8 @@ public enum SettingKey {
             "A bill outside this, or billing more than was received, is held until it is resolved."),
 
     COLLECTIONS_REMINDERS_ENABLED("collections", "Send payment reminders", Type.BOOLEAN, "true", ""),
+    COLLECTIONS_STATEMENTS_ENABLED("collections", "E-mail customer statements", Type.BOOLEAN, "true",
+            "Daily, weekly or monthly, as each customer's statement setting says."),
     NOTIFY_EMAIL_ENABLED("notifications", "Send e-mail", Type.BOOLEAN, "false", "Off: messages are kept in the outbox."),
     NOTIFY_SMS_ENABLED("notifications", "Send SMS", Type.BOOLEAN, "false", "Off: messages are kept in the outbox."),
     NOTIFY_SMS_SENDER_ID("notifications", "SMS sender ID", Type.TEXT, "CEMENTCO", ""),

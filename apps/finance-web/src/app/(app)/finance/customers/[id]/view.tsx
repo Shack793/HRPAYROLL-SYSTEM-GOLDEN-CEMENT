@@ -85,7 +85,7 @@ export default function CustomerPage() {
           <StatusBadge status={c.status} />
           {data.holds.length ? <Badge tone="warn">On credit hold</Badge> : null}
         </>}
-        subtitle={`${humanize(String(c.segment))} · ${c.region ?? "—"} · billed ${humanize(String(c.billing_policy)).toLowerCase()}`}>
+        subtitle={`${humanize(String(c.segment))} · ${c.region ?? "—"} · ${["DAILY","WEEKLY","MONTHLY"].includes(String(c.billing_policy)) ? `${humanize(String(c.billing_policy)).toLowerCase()} statement` : "invoiced per truck"}`}>
         {can("RECEIPTS_RECORD") ? <Button onClick={() => router.push(`/finance/receivables/receipts?new=1&customer=${id}`)}><Receipt />Record receipt</Button> : null}
         <Button onClick={() => download(`/api/v1/receivables/customers/${id}/statement.pdf`)}><FileDown />Statement</Button>
         <Menu trigger={<Button size="icon" aria-label="More"><Ellipsis /></Button>} items={[

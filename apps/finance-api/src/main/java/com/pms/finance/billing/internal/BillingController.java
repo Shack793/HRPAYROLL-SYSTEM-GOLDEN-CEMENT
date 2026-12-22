@@ -127,6 +127,13 @@ public class BillingController {
         return invoices.issue(id);
     }
 
+    /** Invoices a dispatched truck whose invoice failed when it was weighed out; the gate holds it until then. */
+    @PostMapping("/deliveries/{slipNo}/invoice")
+    @PreAuthorize("hasAuthority('PERM_INVOICE_ISSUE')")
+    public com.pms.finance.billing.BillingApi.IntakeResult invoiceDispatch(@PathVariable String slipNo) {
+        return invoices.invoiceDispatch(slipNo);
+    }
+
     @PostMapping("/invoices/issue")
     @PreAuthorize("hasAuthority('PERM_INVOICE_ISSUE')")
     public List<IssueOutcome> issueMany(@RequestBody Map<String, List<UUID>> body) {

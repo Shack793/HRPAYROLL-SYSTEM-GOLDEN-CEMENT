@@ -5,6 +5,7 @@ import com.pms.finance.billing.BillingApi.IntakeResult;
 import com.pms.finance.billing.BillingEvents;
 import com.pms.finance.customers.CustomersApi;
 import com.pms.finance.customers.CustomersApi.CustomerView;
+import com.pms.finance.platform.error.NotFoundException;
 import com.pms.finance.platform.Amounts;
 import com.pms.finance.platform.FinanceClock;
 import com.pms.finance.platform.Ids;
@@ -155,8 +156,10 @@ public class BillingIntake {
         events.publishEvent(new BillingEvents.ItemsReceived(customer.id(), blank(e.orderRef()), e.source().ref(),
                 Amounts.money(estimated), ids));
 
-        boolean prepaidSalesOrder="sales".equals(e.source().module())&&"LOADING_SLIP".equals(e.source().type())&&e.attributes()!=null&&Boolean.TRUE.equals(e.attributes().get("prepaidOrder"));
-        boolean autoInvoice = (customer.cash() || customer.prepaid() || prepaidSalesOrder) && settings.flag(SettingKey.BILLING_AUTO_ISSUE_CASH_PREPAID);
+        // Every cement truck is invoiced as it is dispatched, before it leaves the gate, whatever the customer's terms:
+        // no invoice is made from the order alone, and no dispatch waits for a billing run.
+        boolean dispatch = isDispatch(e.source().module(), e.source().type());
+        boolean autoInvoice = dispatch || (customer.cash() || customer.prepaid()) && settings.flag(SettingKey.BILLING_AUTO_ISSUE_CASH_PREPAID);
         if (autoInvoice && warnings.isEmpty()) {
             try {
                 InvoiceService.Issued issued = savepoint.execute(s -> {
@@ -174,6 +177,41 @@ public class BillingIntake {
             }
         }
         return new IntakeResult(ids, "QUEUED_FOR_BILLING", null, null, Amounts.money(estimated), warnings);
+    }
+
+    static boolean isDispatch(String module, String type) {
+        return "sales".equals(module) && "LOADING_SLIP".equals(type);
+    }
+
+    /**
+     * Invoices a dispatched truck whose invoice could not be issued when it was weighed out (a missing price, say), once
+     * finance has fixed the cause. The truck waits at the gate until then.
+     */
+    @Transactional
+    public IntakeResult invoiceDispatch(String slipNo, InvoiceService invoices) {
+        List<ItemRow> rows = jdbc.sql(ITEM_SELECT + " WHERE source_module = 'sales' AND source_type = 'LOADING_SLIP' AND source_ref = :r"
+                        + " AND status = 'UNBILLED' ORDER BY line_no FOR UPDATE")
+                .param("r", slipNo).query(ItemRow.class).list();
+        if (rows.isEmpty()) {
+            List<Map<String, Object>> done = jdbc.sql("""
+                    SELECT i.id, i.invoice_no FROM billing.billable_items b JOIN billing.invoices i ON i.id = b.invoice_id
+                    WHERE b.source_module = 'sales' AND b.source_type = 'LOADING_SLIP' AND b.source_ref = :r AND i.status <> 'DRAFT' LIMIT 1
+                    """).param("r", slipNo).query().listOfRows();
+            if (!done.isEmpty()) {
+                return new IntakeResult(List.of(), "DUPLICATE", (UUID) done.getFirst().get("id"), (String) done.getFirst().get("invoice_no"),
+                        null, List.of("This truck is already invoiced."));
+            }
+            throw new NotFoundException("No dispatched truck " + slipNo + " is waiting for its invoice.");
+        }
+        CustomerView customer = customers.get(rows.getFirst().customerId());
+        List<InvoiceService.PricedLine> lines = new ArrayList<>();
+        for (ItemRow item : rows) {
+            lines.add(invoices.price(item));
+        }
+        UUID invoiceId = invoices.createDraft(customer, "INVOICE", "PER_DELIVERY", slipNo, rows.getFirst().orderRef(),
+                rows.getFirst().deliveryDate(), lines, null, null);
+        InvoiceService.Issued issued = invoices.issue(invoiceId);
+        return new IntakeResult(rows.stream().map(ItemRow::id).toList(), "INVOICED", issued.invoiceId(), issued.invoiceNo(), issued.total(), List.of());
     }
 
     List<ItemRow> items(List<UUID> ids) {

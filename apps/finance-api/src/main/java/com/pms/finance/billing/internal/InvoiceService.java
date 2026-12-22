@@ -298,6 +298,11 @@ public class InvoiceService implements BillingApi {
         return intake.ingest(event, this);
     }
 
+    /** Finance invoices a dispatched truck that is waiting at the gate for its invoice. */
+    public IntakeResult invoiceDispatch(String slipNo) {
+        return intake.invoiceDispatch(slipNo, this);
+    }
+
     @Override
     public InvoiceBalance balance(UUID invoiceId) {
         return jdbc.sql(BALANCE + " WHERE id = :id").param("id", invoiceId).query(InvoiceBalance.class).optional()
