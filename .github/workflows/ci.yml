@@ -85,7 +85,7 @@ jobs:
       DB_SCHEMA: hr
     steps:
       - uses: actions/checkout@v5
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a
         with: { php-version: "8.3", extensions: "pdo_pgsql, pdo_sqlite, gd, intl, zip, bcmath, exif", coverage: none }
       - uses: actions/setup-node@v5
         with: { node-version: "22", cache: npm, cache-dependency-path: apps/hr/package-lock.json }
