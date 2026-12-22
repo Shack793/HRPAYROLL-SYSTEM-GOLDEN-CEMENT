@@ -1411,10 +1411,9 @@ public class PayablesService implements PayablesApi {
             // Payables found a difference Procurement's own match let through: the bill waits for finance to resolve it.
         } else if (!"DRAFT".equals(draft.get("status"))) {
             throw new BusinessRuleException("NOT_DRAFT", "Only a draft bill can be posted.");
-        } else if (settings.flag(SettingKey.PAYABLES_PROCUREMENT_BILL_APPROVAL)) {
-            submitBill(id);
         } else {
-            postToLedger(id, draft, CurrentUserProvider.current().label());
+            // Every supplier invoice waits for the finance manager, matched in Procurement or not: approval posts it.
+            submitBill(id);
         }
         Map<String, Object> b = jdbc.sql("SELECT bill_no, status, match_status, total FROM payables.bills WHERE id = :id").param("id", id).query()
                 .singleRow();

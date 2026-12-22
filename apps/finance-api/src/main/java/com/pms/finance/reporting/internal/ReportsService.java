@@ -247,13 +247,14 @@ public class ReportsService {
             case "balance-sheet" -> balanceSheet(at);
             case "payables-ageing" -> table("Aged payables", "As at " + fmt(at), List.of(
                     col("code", "Code"), col("name", "Supplier"), money("current", "Not yet due"), money("d1_30", "1–30 days"),
-                    money("d31_60", "31–60 days"), money("d60_plus", "Over 60 days"), money("total", "Total (GHS)")), """
+                    money("d31_60", "31–60 days"), money("d61_90", "61–90 days"), money("d90_plus", "Over 90 days"), money("total", "Total (GHS)")), """
                     SELECT s.code, s.name, sum(b) FILTER (WHERE d <= 0) AS current, sum(b) FILTER (WHERE d BETWEEN 1 AND 30) AS d1_30,
-                           sum(b) FILTER (WHERE d BETWEEN 31 AND 60) AS d31_60, sum(b) FILTER (WHERE d > 60) AS d60_plus, sum(b) AS total
+                           sum(b) FILTER (WHERE d BETWEEN 31 AND 60) AS d31_60,
+                           sum(b) FILTER (WHERE d BETWEEN 61 AND 90) AS d61_90, sum(b) FILTER (WHERE d > 90) AS d90_plus, sum(b) AS total
                     FROM (SELECT supplier_id, round((total - paid_total - credited_total) * fx_rate, 2) AS b, CAST(:at AS date) - due_date AS d
                           FROM payables.bills WHERE status IN ('POSTED','PART_PAID')) x
                     JOIN payables.suppliers s ON s.id = x.supplier_id GROUP BY s.code, s.name ORDER BY total DESC
-                    """, Map.of("at", at), List.of("current", "d1_30", "d31_60", "d60_plus", "total"));
+                    """, Map.of("at", at), List.of("current", "d1_30", "d31_60", "d61_90", "d90_plus", "total"));
             case "supplier-statement" -> supplierStatement(supplierId, f, t);
             case "grni-ageing" -> table("Goods received not invoiced", "As at " + fmt(at), List.of(
                     col("grn_no", "GRN"), col("supplier", "Supplier"), col("po_ref", "PO"), date("received_on", "Received"), num("age", "Days"),

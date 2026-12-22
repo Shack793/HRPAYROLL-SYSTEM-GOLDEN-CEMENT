@@ -371,6 +371,8 @@ class PayablesControlsIntegrationTest {
             assertThat(r.columns()).as(key).isNotEmpty();
         }
         assertThat(reports.run("grni-ageing", from, to, to, null).rows()).anySatisfy(r -> assertThat(r.get("grn_no")).isEqualTo(g));
+        assertThat(reports.run("payables-ageing", from, to, to, null).columns()).extracting(c -> c.label())
+                .contains("Not yet due", "1–30 days", "31–60 days", "61–90 days", "Over 90 days");
         assertThat(reports.run("bills-on-hold", from, to, to, null).rows()).anySatisfy(r -> assertThat(r.get("state")).isEqualTo("On hold"));
         assertThatThrownBy(() -> reports.run("supplier-statement", from, to, to, null)).isInstanceOf(BusinessRuleException.class);
         UUID paidTo = supplier("GOODS", true, false);

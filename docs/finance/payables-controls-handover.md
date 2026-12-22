@@ -103,7 +103,7 @@ Aged payables, supplier balances and executive payable metrics now subtract appr
 Procurement ownership remains unchanged. The following need coordination before claiming the full end-to-end proposal is delivered:
 
 - Priced GRNs from all receiving paths: resolved on 22 December (section 13). Store deliveries and weighed loads linked to a priced PO now accrue GRNI at the PO price; procurement bill lines carry the material code.
-- Procurement invoice approval switch: PAYABLES_PROCUREMENT_BILL_APPROVAL defaults OFF, Procurement's design. With it OFF, matched procurement bills post immediately; a mismatch is still saved On hold. Turn it ON (Finance → Settings → Payables) to have them wait for the finance manager; Procurement's invoice list shows the pending and held states. Finance’s ordinary bill-entry workflow always uses approval.
+- Procurement invoice approval: every bill recorded in Procurement waits for the finance manager, like bills entered in Finance (22 December 2026, section 13). The former PAYABLES_PROCUREMENT_BILL_APPROVAL switch is removed. Procurement's invoice list shows the pending and held states.
 - Procurement now saves a mismatched invoice On hold with its reasons, and offers Check again and Reject; the Bills on hold report and Procurement's Invoices on hold report cover both sides. Finance does not amend procurement POs when accepting a documented amendment reference.
 - Physical returns, warehouse bin movements, per-receipt consumed quantities and weighted-average valuation require inventory-owner integration. Finance returns currently affect payables quantities and GL only.
 - Finance implements the mapped-stock landed-cost split. Purchase-order short close/cancellation, blind counts, QC quarantine, receiving approvals and open-PO controls remain with procurement/operations/inventory.
@@ -144,7 +144,7 @@ V88 adds bill document storage, bank-payment match records, landed-cost posting 
 
 ## 13. Additions — 22 December 2026
 
-**Procurement bills post at once by default.** `PAYABLES_PROCUREMENT_BILL_APPROVAL` is back to OFF, as Procurement designed it: a bill matched to its order and delivery posts immediately, and a mismatch is saved On hold. Turn the setting on to require the finance manager's approval for these bills too.
+**The finance manager approves every invoice before it posts.** A bill Procurement matched to its order and delivery is created as Pending approval and posts only when the finance manager approves it in Finance → Approvals, exactly like a bill entered in Finance; a mismatch is still saved On hold. The `PAYABLES_PROCUREMENT_BILL_APPROVAL` switch that let matched bills post at once is removed, so no setting can bypass the approval.
 
 **Weighed loads accrue on arrival.** When Procurement links a weighbridge ticket to a priced PO line in tonnes (automatically for a booked truck, or by Link ticket), Finance values that load's goods received note, GRN-<ticket no>, at the PO price per tonne: Dr raw materials / Cr GRNI, dated the day it was weighed. The supplier's bill then clears GRNI, with any price difference to PPV and any exchange difference to FX gain/loss, as for store deliveries. A load that is voided, unlinked, already on a bill or partly returned is left unpriced and is valued by its bill as before.
 

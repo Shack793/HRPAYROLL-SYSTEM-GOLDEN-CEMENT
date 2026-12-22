@@ -131,7 +131,7 @@ table(['JOB','START ON','CHECK EACH DAY','YOU’RE DONE WHEN'],[
 ['General Manager','Procurement → Requisitions','Requisitions and orders waiting for you; truck exceptions','Nothing is waiting for your decision'],
 ['Procurement officer','Procurement dashboard','Approved requisitions to buy; quotes due; issued orders with no truck booked','Every issued order has its truck booked'],
 ['Weighbridge operator','Plant operations → Gate','Expected supplier deliveries today; trucks waiting for a weight','Every truck in has both weights or has left'],
-['Warehouse','Plant operations → Warehouse','Material trucks offloading; store deliveries to count','Accepted quantities are recorded'],
+['Warehouse','Plant operations → Warehouse','Receiving → To offload; store deliveries to count','Every loaded truck offloaded or refused; counts recorded'],
 ['Finance officer','Payables → Purchase invoices','To record and On hold; bills due to pay; Money out in Banking','Invoices recorded and bank lines matched'],
 ['Finance manager','Finance → Approvals','Bills, advances, credits and payment runs waiting','Nothing waiting; supplier tax details current'],
 ['Executive','Finance → Approvals','Payment runs waiting for the second signature','Nothing waiting'],
@@ -149,7 +149,7 @@ positions=[]
 for cl,r,name in node:
  xx=214+cl*101;yy=207+r*68+9;positions.append((xx+47,yy+21));box(xx,yy,95,44,MINT if r>=4 else PALE,None,8);para(name,xx+7,yy+6,81,10,INK,True,maxh=34)
 for a,b in zip(positions,positions[1:]):arrow(a[0]+45,a[1],b[0]-45,b[1],GOLD)
-strip('Two approval streams','The GM approves buying. Finance approves bills entered in Finance, supplier advances and payment runs. A bill Procurement matched to its order and delivery posts at once.')
+strip('Two approval streams','The GM approves buying. The finance manager approves every supplier bill before it posts, wherever it was recorded, plus advances, credit notes and payment runs.')
 end()
 
 # 06 ------------------------------------------------------------------ suppliers
@@ -223,15 +223,15 @@ strip('Part deliveries are fine','If 30 of 150 tonnes arrive, Finance can invoic
 end()
 
 # 13 ------------------------------------------------------------------ weighbridge
-base(13,'RAW MATERIALS  /  TRUCK TO RECEIPT','Two weights turn a truck visit into a valued receipt','Once the truck is in on its booking, the receipt is made by itself when both weights are in. Nobody needs to press a confirm button.')
+base(13,'RAW MATERIALS  /  TRUCK TO RECEIPT','Two weights and an offload turn a truck visit into a receipt','Once the truck is in on its booking, the receipt is made by itself when the warehouse has confirmed the offload and both weights are in.')
 rows([('1','Gate','The truck is let in on its booking (page 11). Its booking now travels with it.'),
       ('2','Loaded weight','Weigh it loaded on arrival (gross). The scale sends the weight; if the scale is down, use Manual entry: type the truck number and its supplier, material and driver fill in from the booking.'),
-      ('3','Offload','The truck offloads. Warehouse and quality follow their own checks.'),
-      ('4','Empty weight','Weigh it empty (tare). Net = loaded − empty; tonnes = net kg ÷ 1,000.'),
+      ('3','Offload','Warehouse → Receiving → To offload: check the load against the waybill, then Mark as offloaded with the bay, or Refuse load with the reason. The exit bridge waits until then.'),
+      ('4','Empty weight','Weigh it empty at the exit bridge (tare). Net = loaded − empty; tonnes = net kg ÷ 1,000. A refused load leaves loaded and nothing is received.'),
       ('5','Received and valued','Stock goes up and the receipt is made on the booked order line, valued at tonnes × order price. Finance sees it at once as received, not yet invoiced.'),
       ('6','Loads not on an order','A load weighed with no booking waits under Procurement → Receiving. Press Link a ticket to put it on the right order; it is valued then.')],h=65)
-screen('/operations/weighbridge','Plant operations → Weighbridge, Manual entry   •   Warehouse → Material trucks')
-strip('What stops a receipt','No booking, a different truck, supplier or material, a missing weight, or more than is left on the order. The weights are kept so a supervisor can correct the match.')
+screen('/operations/weighbridge','Plant operations → Weighbridge, Manual entry   •   Warehouse → Receiving')
+strip('What stops a receipt','No booking, a different truck, supplier or material, no offload confirmed, a missing weight, or more than is left on the order. The weights are kept so a supervisor can correct the match.')
 end()
 
 # 14 ------------------------------------------------------------------ to record
@@ -256,8 +256,8 @@ strip('Refused on purpose','An invoice number already used for this supplier, a 
 end()
 
 # 16 ------------------------------------------------------------------ the bill
-base(16,'STAGE 08  /  THE BILL','Matched bills post at once; anything else waits','What happens to the bill depends on whether the invoice matched, and where it was entered.')
-card(44,212,382,324,'Matched in Procurement','Posts straight away','The bill goes to the ledger the moment it is recorded and is ready to pay. The person who recorded it shows as the approver.<br/><br/>If the finance manager turns on <b>Bills recorded in Procurement wait for the finance manager</b> (Settings → Payables), these wait in Approvals instead.',GREEN,MINT)
+base(16,'STAGE 08  /  THE BILL','Every bill waits for the finance manager','Matched or not, recorded in Procurement or in Finance, no bill posts until the finance manager approves it.')
+card(44,212,382,324,'Matched in Procurement','Waits for the finance manager','Recording the invoice creates the bill as Pending approval; Procurement sees it is waiting for Finance approval.<br/><br/>The finance manager opens it in <b>Finance → Approvals</b> and presses Approve, which posts it and makes it ready to pay, or Reject with a note.',GREEN,MINT)
 card(449,212,382,324,'Not matched','On hold until fixed','<b>Purchase invoices → On hold</b> shows Why it is on hold. Get a corrected invoice or a credit note, update it, then press <b>Check again</b>.<br/><br/>If the invoice is wrong, press <b>Reject</b> with a Reason: its deliveries are freed for the replacement invoice.',RED,BLUSH)
 card(854,212,382,324,'Entered in Finance','Waits for the finance manager','A bill entered under <b>Supplier bills → Enter a bill</b> goes for approval with <b>Save and submit</b>.<br/><br/>The finance manager opens it in <b>Finance → Approvals</b> and presses Approve, or Reject with a note. From GHS 50,000, Confirm it’s me comes first.',BLUE,ICE)
 box(44,553,1192,39,WHITE);para('Bill states: PENDING_APPROVAL → POSTED → PART_PAID → PAID   |   Exceptions: ON_HOLD, REJECTED, VOID',62,563,1150,12,INK,True,maxh=25)
@@ -292,7 +292,7 @@ table(['WHAT','WHO APPROVES','EXTRA CHECK'],[
 ['Requisition','General Manager','Approve, Return for changes, or Reject with the reason'],
 ['Purchase order, when it needs the GM','General Manager','Approval of the requisition does not cover the order'],
 ['Late, early or unbooked truck','GM or operations supervisor, not the person who asked','Lasts 24 hours'],
-['Bill matched in Procurement','Nobody: it posts at once','Waits for the finance manager only if that setting is on'],
+['Bill matched in Procurement','Finance manager','Approval posts it; Confirm it’s me from GHS 50,000'],
 ['Bill entered in Finance','Finance manager','Confirm it’s me from GHS 50,000'],
 ['Supplier advance','Finance manager','Confirm it’s me'],
 ['Supplier credit note','Finance manager','The bill stays out of payment runs until decided'],
@@ -371,9 +371,9 @@ end()
 # 25 ------------------------------------------------------------------ what changed, who to ask
 base(25,'WHAT’S NEW  /  WHO TO ASK','Changes on 22 December, and where to get help','Read the left side if you used the system before today. Use the right side before you ask anyone.')
 card(44,212,586,380,'New on 22 December 2026','What changed',
- '• Matched Procurement bills post at once again; mismatches go On hold.<br/><br/>'
+ '• Every supplier bill waits for the finance manager, including bills matched in Procurement; mismatches go On hold.<br/><br/>'
  '• Weighed loads are valued at the order price when received.<br/><br/>'
- '• Manual entry fills a booked truck’s supplier, material and driver.<br/><br/>'
+ '• Manual entry fills a booked truck’s details; the warehouse confirms each offload before the empty weight.<br/><br/>'
  '• The finance manager can set a supplier’s own withholding rate.<br/><br/>'
  '• New VAT code Import relief (0%), with the GRA licence number.<br/><br/>'
  '• Supplier trucks are booked before arrival and checked at the gate.<br/><br/>'

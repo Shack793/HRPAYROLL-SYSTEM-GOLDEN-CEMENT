@@ -13,7 +13,7 @@ Procurement owns requisitions, supplier quotations, purchase-order approval and 
 
 ## Controls
 
-- A bill Procurement matched to its order and delivery posts at once by default, as Procurement designed it. A mismatch is still saved On hold and never posts. To have these bills wait for the finance manager instead, turn on `PAYABLES_PROCUREMENT_BILL_APPROVAL` (Finance → Settings → Payables). Bills entered in Finance itself always go through approval. Existing bills are not resubmitted.
+- Every supplier bill waits for the finance manager before it posts, including a bill Procurement matched to its order and delivery (decided 22 December 2026; there is no setting to skip it). Recording the invoice creates the bill as Pending approval, and Procurement's screens say it is waiting for Finance approval; the finance manager approves it in Finance → Approvals, which posts it. A mismatch is still saved On hold and never reaches approval. Bills already posted are not changed.
 - Supplier invoice uniqueness, delivery locks and cumulative GRN checks prevent duplicate invoices or overbilling accepted receipts.
 - Each material retains its SKU when several materials share a GRN.
 - A changed supplier tax profile cannot silently create a Finance liability that differs from the matched PO calculation: recording fails atomically with an explanation.
