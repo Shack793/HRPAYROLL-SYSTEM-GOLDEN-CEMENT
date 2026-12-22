@@ -79,6 +79,7 @@ public class SupplierPaymentMatching {
                 row.put("currency", p.currency());
                 row.put("amount", p.amount());
                 row.put("paidOn", p.paidOn());
+                row.put("paidAt", p.paidAt());
                 row.put("daysOut", java.time.temporal.ChronoUnit.DAYS.between(p.paidOn(), today));
                 row.put("bankAccountId", a.get("id"));
                 row.put("bankAccount", a.get("name"));
@@ -86,7 +87,9 @@ public class SupplierPaymentMatching {
                 out.add(row);
             }
         }
-        out.sort(java.util.Comparator.comparing((Map<String, Object> r) -> (LocalDate) r.get("paidOn")).reversed());
+        // Newest first, across every account, so the payment just made is at the top.
+        out.sort(java.util.Comparator.comparing((Map<String, Object> r) -> (java.time.OffsetDateTime) r.get("paidAt"),
+                java.util.Comparator.nullsLast(java.util.Comparator.<java.time.OffsetDateTime>reverseOrder())));
         return out;
     }
 

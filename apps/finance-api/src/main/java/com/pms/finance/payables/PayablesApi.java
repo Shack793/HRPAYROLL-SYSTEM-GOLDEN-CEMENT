@@ -52,7 +52,8 @@ public interface PayablesApi {
     }
 
     record PaidOut(String kind, UUID id, UUID runId, String ref, String billNo, String payoutRef, UUID supplierId,
-                   String supplierName, String ledgerAccount, String currency, BigDecimal amount, LocalDate paidOn) {
+                   String supplierName, String ledgerAccount, String currency, BigDecimal amount, LocalDate paidOn,
+                   java.time.OffsetDateTime paidAt) {
     }
 
     /** {@code difference}: ledger less sub-ledger, in cedis. */

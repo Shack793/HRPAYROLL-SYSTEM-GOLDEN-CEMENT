@@ -3,7 +3,7 @@
 import { AmountHero, ContextNote } from "@/components/payables/presentation";
 import { SearchBox } from "@/components/toolbar";
 import {
-  Badge, Button, cn, type ColumnDef, compactMoney, DataTable, date, Dialog, EmptyState, Field, money, NativeSelect, PageHeader, relative,
+  Badge, Button, cn, type ColumnDef, compactMoney, DataTable, date, dateTime, Dialog, EmptyState, Field, money, NativeSelect, PageHeader, relative,
   Segmented, StatusBadge, Textarea, toNumber, number } from "@pms/ui";
 import { ArrowDownLeft, ArrowUpRight, Banknote, CircleCheck, FileUp, Landmark, Sparkles, X } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
@@ -211,7 +211,7 @@ function IgnoreDialog({ line, onClose }: { line: Line | null; onClose: () => voi
 }
 
 
-type OutgoingPayment = { kind: string; id: string; ref: string; billNo?: string; payoutRef?: string; supplierName: string; currency: string; amount: string; paidOn: string };
+type OutgoingPayment = { kind: string; id: string; ref: string; billNo?: string; payoutRef?: string; supplierName: string; currency: string; amount: string; paidOn: string; paidAt?: string | null };
 function MatchOutDialog({ line, onClose }: { line: Line | null; onClose: () => void }) {
   const [picked, setPicked] = React.useState<string[]>([]);
   React.useEffect(() => setPicked([]), [line?.id]);
@@ -232,7 +232,7 @@ function MatchOutDialog({ line, onClose }: { line: Line | null; onClose: () => v
 
 type UnpresentedPayment = {
   kind: "PAYMENT" | "ADVANCE"; id: string; runId: string | null; ref: string; billNo: string | null; payoutRef: string | null; supplierName: string;
-  currency: string; amount: string; paidOn: string; daysOut: number; bankAccount: string; suggestedOn: string | null;
+  currency: string; amount: string; paidOn: string; paidAt: string | null; daysOut: number; bankAccount: string; suggestedOn: string | null;
 };
 
 /** Supplier payments marked paid that no statement line clears yet: they match once a statement showing them is imported. */
@@ -256,7 +256,7 @@ function Unpresented({ account }: { account: string }) {
             <span className="min-w-0 flex-1"><span className="font-medium text-fg">{r.supplierName}</span>
               <span className="block font-mono text-[11.5px] text-faint">{r.kind === "PAYMENT" && r.runId ? <Link textOnly href={`/finance/payables/runs?open=${r.runId}`} className="text-accent hover:underline">{r.ref}</Link> : r.ref}
                 {r.billNo ? ` · ${r.billNo}` : r.kind === "ADVANCE" ? " · advance" : ""}{r.payoutRef ? ` · bank ref ${r.payoutRef}` : ""}</span></span>
-            <span className="text-muted">Paid {date(r.paidOn)}{r.daysOut > 0 ? ` · ${r.daysOut} day${r.daysOut === 1 ? "" : "s"} ago` : " · today"}</span>
+            <span className="text-muted">Paid {r.paidAt ? dateTime(r.paidAt) : date(r.paidOn)}{r.daysOut > 0 ? ` · ${r.daysOut} day${r.daysOut === 1 ? "" : "s"} ago` : " · today"}</span>
             {r.suggestedOn ? <Badge tone="good">Suggested on the {date(r.suggestedOn)} line</Badge> : r.daysOut > 7 ? <Badge tone="warn">Not on the bank yet</Badge> : null}
             <span className="w-36 text-right font-semibold tabular text-fg">{r.currency === "GHS" ? "GH₵" : r.currency} {money(r.amount, { symbol: false })}</span>
           </li>

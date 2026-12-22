@@ -1433,7 +1433,7 @@ public class PayablesService implements PayablesApi {
         return jdbc.sql("""
                 SELECT 'PAYMENT' AS kind, i.id, r.id AS run_id, r.run_no AS ref, b.bill_no, i.payout_ref, i.supplier_id, s.name AS supplier_name,
                        (SELECT jl.account_code FROM ledger.journal_lines jl JOIN ledger.accounts la ON la.code = jl.account_code WHERE jl.entry_id = i.paid_entry_id AND jl.credit > 0 AND la.purpose IN ('bank','bank_usd') LIMIT 1) AS ledger_account,
-                       i.currency, i.net_amount AS amount, (i.paid_at AT TIME ZONE 'Africa/Accra')::date AS paid_on
+                       i.currency, i.net_amount AS amount, (i.paid_at AT TIME ZONE 'Africa/Accra')::date AS paid_on, i.paid_at
                 FROM payables.payment_run_items i JOIN payables.payment_runs r ON r.id = i.run_id
                 JOIN payables.bills b ON b.id = i.bill_id JOIN payables.suppliers s ON s.id = i.supplier_id
                 WHERE i.status = 'PAID' AND i.currency = :c AND i.net_amount > 0
@@ -1441,14 +1441,14 @@ public class PayablesService implements PayablesApi {
                 UNION ALL
                 SELECT 'ADVANCE', a.id, NULL, a.advance_no, NULL, a.paid_ref, a.supplier_id, s.name,
                        (SELECT jl.account_code FROM ledger.journal_lines jl JOIN ledger.accounts la ON la.code = jl.account_code WHERE jl.entry_id = a.paid_entry_id AND jl.credit > 0 AND la.purpose IN ('bank','bank_usd') LIMIT 1), a.currency, a.amount,
-                       (a.paid_at AT TIME ZONE 'Africa/Accra')::date
+                       (a.paid_at AT TIME ZONE 'Africa/Accra')::date, a.paid_at
                 FROM payables.advances a JOIN payables.suppliers s ON s.id = a.supplier_id
                 WHERE a.paid_at IS NOT NULL AND a.currency = :c AND (a.paid_at AT TIME ZONE 'Africa/Accra')::date BETWEEN :f AND :t
-                ORDER BY paid_on, ref, bill_no
+                ORDER BY paid_at DESC, ref DESC, bill_no DESC
                 """).param("c", currency).param("f", from).param("t", to)
                 .query((rs, i) -> new PaidOut(rs.getString("kind"), rs.getObject("id", UUID.class), rs.getObject("run_id", UUID.class),
                         rs.getString("ref"), rs.getString("bill_no"), rs.getString("payout_ref"), rs.getObject("supplier_id", UUID.class),
-                        rs.getString("supplier_name"), rs.getString("ledger_account"), rs.getString("currency"), rs.getBigDecimal("amount"), rs.getObject("paid_on", LocalDate.class)))
+                        rs.getString("supplier_name"), rs.getString("ledger_account"), rs.getString("currency"), rs.getBigDecimal("amount"), rs.getObject("paid_on", LocalDate.class), rs.getObject("paid_at", java.time.OffsetDateTime.class)))
                 .list();
     }
 
