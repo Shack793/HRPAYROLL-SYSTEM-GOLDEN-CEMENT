@@ -4,6 +4,7 @@ use App\Http\Controllers\AamarpayPaymentController;
 use App\Http\Controllers\ActionItemController;
 use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AssetController;
+use App\Http\Controllers\AssetAssignmentAcknowledgmentController;
 use App\Http\Controllers\AssetTypeController;
 use App\Http\Controllers\AttendanceFaceController;
 use App\Http\Controllers\AttendancePolicyController;
@@ -308,6 +309,8 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
     // All other routes require plan access check
     Route::middleware('plan.access')->group(function () {
         Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+        Route::post('asset-assignments/{assetAssignment}/acknowledge', [AssetAssignmentAcknowledgmentController::class, 'acknowledge'])
+            ->name('hr.asset-assignments.acknowledge');
         Route::get('dashboard/redirect', [DashboardController::class, 'redirectToFirstAvailablePage'])->name('dashboard.redirect');
         Route::get('my-attendance', [DashboardController::class, 'myAttendance'])
             ->middleware('permission:clock-in-out')

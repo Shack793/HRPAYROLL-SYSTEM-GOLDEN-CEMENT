@@ -89,12 +89,31 @@ class EmployeeSalary extends BaseModel
         $deductions      = [];
         $totalEarnings   = $basicSalary;
         $totalDeductions = 0;
+        $taxableEarnings = $basicSalary;
+        $graduatedTaxComponents = $components->where('is_graduated_tax', true)->values();
+
+        if ($graduatedTaxComponents->count() > 1) {
+            throw new \RuntimeException(__('An employee can only have one graduated income tax component.'));
+        }
+
+        $graduatedTaxComponent = $graduatedTaxComponents->first();
 
         foreach ($components as $component) {
+            if ($component->is_graduated_tax) {
+                continue;
+            }
+
+            if ($graduatedTaxComponent && $component->is_income_tax) {
+                continue;
+            }
+
             $amount = $component->calculateAmount($basicSalary);
             if ($component->type === 'earning') {
                 $earnings[$component->name] = $amount;
                 $totalEarnings += $amount;
+                if ($component->is_taxable) {
+                    $taxableEarnings += $amount;
+                }
             } else {
                 $deductions[$component->name] = $amount;
                 $totalDeductions += $amount;
@@ -109,6 +128,8 @@ class EmployeeSalary extends BaseModel
             'total_deductions'=> $totalDeductions,
             'gross_salary'    => $totalEarnings,
             'net_salary'      => $totalEarnings - $totalDeductions,
+            'taxable_earnings' => $taxableEarnings,
+            'graduated_tax_component' => $graduatedTaxComponent,
         ];
     }
 }

@@ -21,7 +21,12 @@ export default function AssetTypes() {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [currentItem, setCurrentItem] = useState<any>(null);
   const [formMode, setFormMode] = useState<'create' | 'edit'>('create');
-  const [formData, setFormData] = useState({ name: '', description: '' });
+  const [formData, setFormData] = useState({
+    name: '',
+    description: '',
+    policy_text: '',
+    policy_checklist_text: '',
+  });
   const [formErrors, setFormErrors] = useState<any>({});
   const [expandedDescriptions, setExpandedDescriptions] = useState<Set<number>>(new Set());
 
@@ -36,14 +41,19 @@ export default function AssetTypes() {
   };
 
   const resetForm = () => {
-    setFormData({ name: '', description: '' });
+    setFormData({ name: '', description: '', policy_text: '', policy_checklist_text: '' });
     setFormErrors({});
     setFormMode('create');
     setCurrentItem(null);
   };
 
   const loadItemForEdit = (item: any) => {
-    setFormData({ name: item.name || '', description: item.description || '' });
+    setFormData({
+      name: item.name || '',
+      description: item.description || '',
+      policy_text: item.policy_text || '',
+      policy_checklist_text: Array.isArray(item.policy_checklist) ? item.policy_checklist.join('\n') : '',
+    });
     setFormMode('edit');
     setCurrentItem(item);
     setFormErrors({});
@@ -93,10 +103,16 @@ export default function AssetTypes() {
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
+    const submission = {
+      name: formData.name,
+      description: formData.description,
+      policy_text: formData.policy_text,
+      policy_checklist: formData.policy_checklist_text.split(/\r?\n/).map((item) => item.trim()).filter(Boolean),
+    };
 
     if (formMode === 'create') {
       if (!globalSettings?.is_demo) toast.loading(t('Creating asset type...'));
-      router.post(route('hr.asset-types.store'), formData, {
+      router.post(route('hr.asset-types.store'), submission, {
         onSuccess: (page) => {
           if (!globalSettings?.is_demo) toast.dismiss();
           if (page.props.flash.success) { toast.success(t(page.props.flash.success)); resetForm(); }
@@ -110,7 +126,7 @@ export default function AssetTypes() {
       });
     } else {
       if (!globalSettings?.is_demo) toast.loading(t('Updating asset type...'));
-      router.put(route('hr.asset-types.update', currentItem.id), formData, {
+      router.put(route('hr.asset-types.update', currentItem.id), submission, {
         onSuccess: (page) => {
           if (!globalSettings?.is_demo) toast.dismiss();
           if (page.props.flash.success) { toast.success(t(page.props.flash.success)); resetForm(); }
@@ -211,6 +227,33 @@ export default function AssetTypes() {
                   disabled={!canCreate && !canEdit}
                 />
                 {formErrors.description && <p className="text-sm text-red-500">{formErrors.description}</p>}
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="policy_text">{t('Asset use policy')}</Label>
+                <Textarea
+                  id="policy_text"
+                  value={formData.policy_text}
+                  onChange={(e) => setFormData({ ...formData, policy_text: e.target.value })}
+                  placeholder={t('Explain how this type of asset must be used, secured, and returned.')}
+                  rows={4}
+                  disabled={!canCreate && !canEdit}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="policy_checklist_text">{t('Acceptance checklist')}</Label>
+                <Textarea
+                  id="policy_checklist_text"
+                  value={formData.policy_checklist_text}
+                  onChange={(e) => setFormData({ ...formData, policy_checklist_text: e.target.value })}
+                  placeholder={t('Enter one required confirmation per line.')}
+                  rows={5}
+                  disabled={!canCreate && !canEdit}
+                />
+                <p className="text-xs text-muted-foreground">
+                  {t('Employees must confirm every item and accept the policy before their receipt is recorded.')}
+                </p>
               </div>
 
               {/* Actions */}

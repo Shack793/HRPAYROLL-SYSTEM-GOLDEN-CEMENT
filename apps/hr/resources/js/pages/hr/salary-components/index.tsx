@@ -20,6 +20,16 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 
+const defaultTaxBands = [
+  { limit: '588', rate: '0' },
+  { limit: '80', rate: '5' },
+  { limit: '100', rate: '10' },
+  { limit: '2900', rate: '17.5' },
+  { limit: '16000', rate: '25' },
+  { limit: '30332', rate: '30' },
+  { limit: '', rate: '35' },
+];
+
 export default function SalaryComponents() {
   const { t } = useTranslation();
   const { auth, salaryComponents, filters: pageFilters = {}, globalSettings } = usePage().props as any;
@@ -45,6 +55,11 @@ export default function SalaryComponents() {
     percentage_of_basic: '',
     is_taxable: true,
     is_mandatory: false,
+    is_graduated_tax: false,
+    is_income_tax: false,
+    tax_band_period: 'monthly',
+    tax_year: '2026',
+    tax_bands: defaultTaxBands,
     status: 'active'
   });
 
@@ -61,6 +76,11 @@ export default function SalaryComponents() {
       percentage_of_basic: '',
       is_taxable: true,
       is_mandatory: false,
+      is_graduated_tax: false,
+      is_income_tax: false,
+      tax_band_period: 'monthly',
+      tax_year: '2026',
+      tax_bands: defaultTaxBands,
       status: 'active'
     });
     setFormErrors({});
@@ -79,6 +99,16 @@ export default function SalaryComponents() {
       percentage_of_basic: item.percentage_of_basic || '',
       is_taxable: item.is_taxable ?? true,
       is_mandatory: item.is_mandatory ?? false,
+      is_graduated_tax: item.is_graduated_tax ?? false,
+      is_income_tax: item.is_income_tax ?? false,
+      tax_band_period: item.tax_band_period || 'monthly',
+      tax_year: String(item.tax_year || 2026),
+      tax_bands: Array.isArray(item.tax_bands) && item.tax_bands.length
+        ? item.tax_bands.map((band: any) => ({
+          limit: band.limit == null ? '' : String(band.limit),
+          rate: String(band.rate ?? ''),
+        }))
+        : defaultTaxBands,
       status: item.status || 'active'
     });
     setFormMode('edit');
@@ -135,11 +165,22 @@ export default function SalaryComponents() {
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setFormErrors({});
+    const submission = {
+      ...formData,
+      type: formData.is_graduated_tax ? 'deduction' : formData.type,
+      is_income_tax: formData.is_graduated_tax || formData.is_income_tax,
+      tax_bands: formData.is_graduated_tax
+        ? formData.tax_bands.map((band, index) => ({
+          limit: index === formData.tax_bands.length - 1 ? null : Number(band.limit),
+          rate: Number(band.rate),
+        }))
+        : [],
+    };
 
     if (formMode === 'create') {
       if (!globalSettings?.is_demo) toast.loading(t('Creating salary component...'));
 
-      router.post(route('hr.salary-components.store'), formData, {
+      router.post(route('hr.salary-components.store'), submission, {
         onSuccess: (page) => {
           if (!globalSettings?.is_demo) toast.dismiss();
           if (page.props.flash.success) {
@@ -162,7 +203,7 @@ export default function SalaryComponents() {
     } else if (formMode === 'edit') {
       if (!globalSettings?.is_demo) toast.loading(t('Updating salary component...'));
 
-      router.put(route('hr.salary-components.update', currentItem.id), formData, {
+      router.put(route('hr.salary-components.update', currentItem.id), submission, {
         onSuccess: (page) => {
           if (!globalSettings?.is_demo) toast.dismiss();
           if (page.props.flash.success) {
@@ -317,8 +358,8 @@ export default function SalaryComponents() {
                 <Label required htmlFor="type" className="required">{t('Type')}</Label>
                 <Select
                   value={formData.type}
-                  onValueChange={(value) => setFormData({ ...formData, type: value })}
-                  disabled={!canCreate && !canEdit}
+                  onValueChange={(value) => setFormData({ ...formData, type: value, is_graduated_tax: false })}
+                  disabled={(!canCreate && !canEdit) || formData.is_graduated_tax}
                 >
                   <SelectTrigger className={formErrors.type ? 'border-red-500' : ''}>
                     <SelectValue placeholder={t('Select type')} />
@@ -333,8 +374,29 @@ export default function SalaryComponents() {
                 )}
               </div>
 
+              <label className="flex items-start gap-3 rounded-lg border p-3">
+                <input
+                  type="checkbox"
+                  checked={formData.is_graduated_tax}
+                  onChange={(event) => setFormData({
+                    ...formData,
+                    is_graduated_tax: event.target.checked,
+                    is_income_tax: event.target.checked || formData.is_income_tax,
+                    type: event.target.checked ? 'deduction' : formData.type,
+                  })}
+                  disabled={!canCreate && !canEdit}
+                  className="mt-1"
+                />
+                <span>
+                  <span className="block text-sm font-medium">{t('Graduated income tax deduction')}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {t('Apply marginal tax rates to taxable earnings. Select this component on each employee salary that should use this tax table.')}
+                  </span>
+                </span>
+              </label>
+
               {/* Calculation Type */}
-              <div className="space-y-2">
+              {!formData.is_graduated_tax && <div className="space-y-2">
                 <Label required htmlFor="calculation_type" className="required">{t('Calculation Type')} </Label>
                 <Select
                   value={formData.calculation_type}
@@ -352,10 +414,10 @@ export default function SalaryComponents() {
                 {formErrors.calculation_type && (
                   <p className="text-sm text-red-500">{formErrors.calculation_type}</p>
                 )}
-              </div>
+              </div>}
 
               {/* Conditional Fields based on Calculation Type */}
-              {formData.calculation_type === 'fixed' ? (
+              {!formData.is_graduated_tax && (formData.calculation_type === 'fixed' ? (
                 <div className="space-y-2">
                   <Label required htmlFor="default_amount" className="required">{t('Fixed Amount')} </Label>
                   <Input
@@ -393,6 +455,118 @@ export default function SalaryComponents() {
                     <p className="text-sm text-red-500">{formErrors.percentage_of_basic}</p>
                   )}
                 </div>
+              ))}
+
+              {formData.is_graduated_tax && (
+                <div className="space-y-4 rounded-lg border p-4">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <Label htmlFor="tax_band_period">{t('Band income period')}</Label>
+                      <Select
+                        value={formData.tax_band_period}
+                        onValueChange={(period) => {
+                          const scale = period === 'annual' ? 12 : 1 / 12;
+                          setFormData({
+                            ...formData,
+                            tax_band_period: period,
+                            tax_bands: formData.tax_bands.map((band, index) => ({
+                              ...band,
+                              limit: index === formData.tax_bands.length - 1 || band.limit === ''
+                                ? ''
+                                : String(Math.round(Number(band.limit) * scale * 100) / 100),
+                            })),
+                          });
+                        }}
+                        disabled={!canCreate && !canEdit}
+                      >
+                        <SelectTrigger id="tax_band_period"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="monthly">{t('Monthly')}</SelectItem>
+                          <SelectItem value="annual">{t('Annual')}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="tax_year">{t('Tax year')}</Label>
+                      <Input
+                        id="tax_year"
+                        type="number"
+                        min="2000"
+                        max="2100"
+                        value={formData.tax_year}
+                        onChange={(event) => setFormData({ ...formData, tax_year: event.target.value })}
+                        disabled={!canCreate && !canEdit}
+                      />
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {t('Each rate applies only to income in its band. For weekly and biweekly payroll, the configured monthly or annual band limits are converted to the pay period.')}
+                  </p>
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-[1fr_1fr] gap-3 text-xs font-medium text-muted-foreground">
+                      <span>{t('Income within band')}</span><span>{t('Tax rate (%)')}</span>
+                    </div>
+                    {formData.tax_bands.map((band, index) => (
+                      <div key={index} className="grid grid-cols-[1fr_1fr] gap-3">
+                        <Input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={band.limit}
+                          placeholder={t('Exceeding')}
+                          aria-label={t('Band {{number}} income limit', { number: index + 1 })}
+                          onChange={(event) => setFormData({
+                            ...formData,
+                            tax_bands: formData.tax_bands.map((item, itemIndex) => itemIndex === index
+                              ? { ...item, limit: event.target.value }
+                              : item),
+                          })}
+                          disabled={index === formData.tax_bands.length - 1 || (!canCreate && !canEdit)}
+                        />
+                        <Input
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="0.01"
+                          value={band.rate}
+                          aria-label={t('Band {{number}} tax rate', { number: index + 1 })}
+                          onChange={(event) => setFormData({
+                            ...formData,
+                            tax_bands: formData.tax_bands.map((item, itemIndex) => itemIndex === index
+                              ? { ...item, rate: event.target.value }
+                              : item),
+                          })}
+                          disabled={!canCreate && !canEdit}
+                        />
+                      </div>
+                    ))}
+                    {formErrors.tax_bands && <p className="text-sm text-red-500">{formErrors.tax_bands}</p>}
+                  </div>
+                </div>
+              )}
+
+              {formData.type === 'earning' && !formData.is_graduated_tax && (
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={formData.is_taxable}
+                    onChange={(event) => setFormData({ ...formData, is_taxable: event.target.checked })}
+                    disabled={!canCreate && !canEdit}
+                  />
+                  {t('Include this earning in graduated-tax income')}
+                </label>
+              )}
+
+              {formData.type === 'deduction' && !formData.is_graduated_tax && (
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={formData.is_income_tax}
+                    onChange={(event) => setFormData({ ...formData, is_income_tax: event.target.checked })}
+                    disabled={!canCreate && !canEdit}
+                  />
+                  {t('This deduction is an existing income-tax deduction')}
+                </label>
               )}
 
               {/* Status */}
@@ -596,12 +770,16 @@ export default function SalaryComponents() {
                             {/* Amount/Rate */}
                             <td className="px-3 py-4">
                               <div className="text-sm font-semibold text-foreground dark:text-white font-mono">
-                                {component.calculation_type === 'fixed'
+                                {component.is_graduated_tax
+                                  ? t('Graduated PAYE')
+                                  : component.calculation_type === 'fixed'
                                   ? window.appSettings?.formatCurrency(component.default_amount)
                                   : `${component.percentage_of_basic}%`}
                               </div>
                               <div className="text-xs text-muted-foreground dark:text-muted-foreground">
-                                {component.calculation_type === 'fixed' ? t('Fixed amount') : t('Of basic salary')}
+                                {component.is_graduated_tax
+                                  ? `${component.tax_band_period} · ${component.tax_year}`
+                                  : component.calculation_type === 'fixed' ? t('Fixed amount') : t('Of basic salary')}
                               </div>
                             </td>
 
@@ -738,7 +916,9 @@ export default function SalaryComponents() {
                                 ? 'text-blue-600 dark:text-blue-400'
                                 : 'text-purple-600 dark:text-purple-400'
                               }`}>
-                              {component.calculation_type === 'fixed' ? (
+                              {component.is_graduated_tax ? (
+                                <>{t('Graduated PAYE')} · {component.tax_year}</>
+                              ) : component.calculation_type === 'fixed' ? (
                                 <><DollarSign className="h-3 w-3 mr-1" />{t('Fixed')}</>
                               ) : (
                                 <><Percent className="h-3 w-3 mr-1" />{t('%')}</>
@@ -750,7 +930,9 @@ export default function SalaryComponents() {
                         <div>
                           <p className="text-xs text-muted-foreground dark:text-muted-foreground mb-1">{t('Amount')}</p>
                           <p className="text-sm font-semibold text-foreground dark:text-white font-mono">
-                            {component.calculation_type === 'fixed'
+                            {component.is_graduated_tax
+                              ? t('Configured tax bands')
+                              : component.calculation_type === 'fixed'
                               ? window.appSettings?.formatCurrency(component.default_amount)
                               : `${component.percentage_of_basic}%`}
                           </p>

@@ -480,7 +480,9 @@ export default function EmployeeSalaries() {
               searchable : true,
               options: salaryComponents ? salaryComponents.map((comp: any) => ({
                 value: comp.id.toString(),
-                label: `${comp.name} (${comp.type}) - ${comp.calculation_type === 'percentage' ? comp.percentage_of_basic + '%' : window.appSettings?.formatCurrency(comp.default_amount || 0)}`
+                label: comp.is_graduated_tax
+                  ? `${comp.name} (${t('Graduated PAYE')} · ${comp.tax_year})`
+                  : `${comp.name} (${comp.type}) - ${comp.calculation_type === 'percentage' ? comp.percentage_of_basic + '%' : window.appSettings?.formatCurrency(comp.default_amount || 0)}`
               })) : [],
               placeholder: t('Select salary components')
             },

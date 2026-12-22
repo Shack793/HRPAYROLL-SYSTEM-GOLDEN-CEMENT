@@ -21,7 +21,10 @@ class AssetAssignment extends Model
         'is_acknowledged',
         'acknowledged_at',
         'assigned_by',
-        'received_by'
+        'received_by',
+        'policy_snapshot',
+        'checklist_snapshot',
+        'checklist_acknowledgments',
     ];
 
     protected $casts = [
@@ -30,6 +33,8 @@ class AssetAssignment extends Model
         'checkin_date' => 'date',
         'acknowledged_at' => 'datetime',
         'is_acknowledged' => 'boolean',
+        'checklist_snapshot' => 'array',
+        'checklist_acknowledgments' => 'array',
     ];
 
     /**

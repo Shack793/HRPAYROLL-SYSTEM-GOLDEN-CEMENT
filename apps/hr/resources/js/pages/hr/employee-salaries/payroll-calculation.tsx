@@ -305,7 +305,7 @@ export default function PayrollCalculation() {
                 {/* Formula */}
                 <div className="mb-4 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg text-xs text-blue-700 dark:text-blue-300 space-y-1.5">
                   <p><span className="font-semibold">{t('Gross Pay Formula')}:</span> Total Earnings (Basic Salary + Component Earnings) - LOP Deduction - Unpaid Leave Deduction + Overtime Earnings</p>
-                  <p><span className="font-semibold">{t('Net Salary Formula')}:</span> Gross Pay - Component Deductions - Excess Break Deduction</p>
+                  <p><span className="font-semibold">{t('Net Salary Formula')}:</span> Gross Pay - Other Component Deductions - Graduated PAYE - Excess Break Deduction</p>
                   <p><span className="font-semibold">{t('LOP Deduction Formula')}:</span> (Basic Salary / Total Working Days) × LOP Days</p>
                 </div>
 
@@ -350,6 +350,17 @@ export default function PayrollCalculation() {
                     </div>
                     <span className="text-sm font-mono font-medium text-red-600 dark:text-red-400">− {window.appSettings?.formatCurrency(payrollCalculation.break_deduction_amount || 0)}</span>
                   </div>
+                  {Number(payrollCalculation.income_tax_amount || 0) > 0 && (
+                    <div className="flex justify-between items-center px-3 py-2 bg-red-50 dark:bg-red-950/20 rounded-lg">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm text-red-700 dark:text-red-300">{t('Graduated PAYE')}</span>
+                        <span className="text-xs text-muted-foreground dark:text-muted-foreground">
+                          ({t('Taxable income')}: {window.appSettings?.formatCurrency(payrollCalculation.taxable_income || 0)} · {payrollCalculation.tax_year} {payrollCalculation.tax_band_period})
+                        </span>
+                      </div>
+                      <span className="text-sm font-mono font-medium text-red-600 dark:text-red-400">− {window.appSettings?.formatCurrency(payrollCalculation.income_tax_amount)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between items-center px-3 py-2 bg-surface-2 dark:bg-muted rounded-lg">
                     <span className="text-sm text-muted-foreground dark:text-muted-foreground">{t('Overtime Amount')}</span>
                     <span className="text-sm font-mono font-medium text-green-600 dark:text-green-400">+ {window.appSettings?.formatCurrency(payrollCalculation.overtime_amount || 0)}</span>
@@ -364,7 +375,7 @@ export default function PayrollCalculation() {
                   <div className="flex justify-between items-center px-3 py-2 bg-surface-2 dark:bg-muted rounded-lg">
                     <div className="flex items-center gap-2">
                       <span className="text-sm text-muted-foreground dark:text-muted-foreground">{t('Component Deductions')}</span>
-                      <span className="text-xs text-muted-foreground dark:text-muted-foreground">(Tax, PF etc.)</span>
+                      <span className="text-xs text-muted-foreground dark:text-muted-foreground">{t('(Other configured deductions)')}</span>
                     </div>
                     <span className="text-sm font-mono font-medium text-red-600 dark:text-red-400">− {window.appSettings?.formatCurrency(payrollCalculation.component_deductions || 0)}</span>
                   </div>

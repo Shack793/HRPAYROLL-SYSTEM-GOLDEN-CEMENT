@@ -8,6 +8,7 @@ use App\Models\AssetDepreciation;
 use App\Models\AssetMaintenance;
 use App\Models\AssetType;
 use App\Models\User;
+use App\Services\AssetPolicy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -740,6 +741,9 @@ class AssetController extends Controller
             return redirect()->back()->with('error', __('Invalid employee selected'));
         }
 
+        $asset->loadMissing('assetType');
+        $assetPolicy = AssetPolicy::forAssetType($asset->assetType);
+
         // Create assignment
         AssetAssignment::create([
             'asset_id' => $asset->id,
@@ -749,6 +753,8 @@ class AssetController extends Controller
             'checkout_condition' => $request->checkout_condition ?? $asset->condition,
             'notes' => $request->notes,
             'assigned_by' => auth()->id(),
+            'policy_snapshot' => $assetPolicy['policy'],
+            'checklist_snapshot' => $assetPolicy['checklist'],
         ]);
 
         // Update asset status
