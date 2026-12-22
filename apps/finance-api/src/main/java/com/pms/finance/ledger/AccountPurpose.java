@@ -46,6 +46,8 @@ public final class AccountPurpose {
     public static final String HAULAGE_INCOME = "haulage_income";
     public static final String OTHER_INCOME = "other_income";
     public static final String SALES_RETURNS = "sales_returns";
+    /** Rebates earned on tonnage (contra revenue), kept apart from returns so they don't distort profit per bag. */
+    public static final String VOLUME_REBATES = "volume_rebates";
     public static final String FX_GAIN = "fx_gain";
 
     // expenses

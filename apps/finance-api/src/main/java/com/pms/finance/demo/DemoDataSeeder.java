@@ -76,6 +76,7 @@ public class DemoDataSeeder {
     static final CurrentUser EXECUTIVE = person("seed-executive", "Kojo Darko", Roles.EXECUTIVE);
     static final CurrentUser CREDIT = person("seed-credit", "Yaw Owusu", Roles.CREDIT_CONTROLLER);
     static final CurrentUser CASHIER = person("seed-cashier", "Kwame Boateng", Roles.CASHIER);
+    static final CurrentUser SALES_MANAGER = person("seed-sales-manager", "Efua Sarpong", Roles.SALES_MANAGER);
     static final CurrentUser INVENTORY = service("inventory-service");
     static final CurrentUser PAYMENTS = service("payments-service");
 
@@ -618,7 +619,8 @@ public class DemoDataSeeder {
             if (temaOpen.size() > 1) {
                 UUID cn = corrections.requestCreditNote(temaOpen.get(1), "PARTIAL", new BigDecimal("960.00"), "Price agreed at DIST tier 800+ bags");
                 UUID req = jdbc.sql("SELECT approval_request_id FROM receivables.credit_notes WHERE id = :id").param("id", cn).query(UUID.class).single();
-                as(SUPERVISOR, today.atTime(7, 50), () -> approvals.decide(req, true, "Tier price confirmed with sales"));
+                as(SALES_MANAGER, today.atTime(7, 40), () -> approvals.decide(req, true, "Tier price confirmed"));
+                as(MANAGER, today.atTime(7, 50), () -> approvals.decide(req, true, "Tier price confirmed with sales"));
             }
             // a write-off waiting for the manager
             List<UUID> old = jdbc.sql("""

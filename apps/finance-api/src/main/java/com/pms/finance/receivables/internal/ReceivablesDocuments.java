@@ -111,12 +111,35 @@ public class ReceivablesDocuments implements DocumentsApi.StatusSource, Document
     public DocumentsApi.StoredDocument renderCreditNote(UUID creditNoteId, boolean fresh) {
         Map<String, Object> cn = jdbc.sql("""
                 SELECT n.id, n.cn_no, n.kind, n.net_amount, n.tax_amount, n.total, n.tax_split::text AS tax_split, n.reason,
-                       n.decided_at, n.decided_name, n.verify_token, n.customer_id, i.invoice_no, i.invoice_date
-                FROM receivables.credit_notes n JOIN billing.invoices i ON i.id = n.invoice_id WHERE n.id = :id
+                       n.decided_at, n.decided_name, n.verify_token, n.customer_id, i.invoice_no, i.invoice_date, n.to_account,
+                       n.return_description, n.return_quantity, n.return_uom, r.period_start, r.period_end, r.tonnes AS rebate_tonnes,
+                       r.rate AS rebate_rate
+                FROM receivables.credit_notes n LEFT JOIN billing.invoices i ON i.id = n.invoice_id
+                LEFT JOIN receivables.rebates r ON r.id = n.rebate_id WHERE n.id = :id
                 """).param("id", creditNoteId).query().singleRow();
         CustomerView c = customers.get((UUID) cn.get("customer_id"));
         Map<String, Object> model = new HashMap<>();
-        model.put("title", "VOID".equals(cn.get("kind")) ? "Credit note (void)" : "Credit note");
+        model.put("title", switch (String.valueOf(cn.get("kind"))) {
+            case "VOID" -> "Credit note (void)";
+            case "RETURN" -> "Credit note (goods returned)";
+            case "REBATE" -> "Credit note (volume rebate)";
+            default -> "Credit note";
+        });
+        BigDecimal toAccount = (BigDecimal) cn.get("to_account");
+        if (toAccount != null && toAccount.signum() > 0) {
+            model.put("toAccount", toAccount);
+            model.put("fromInvoice", ((BigDecimal) cn.get("total")).subtract(toAccount));
+        }
+        if (cn.get("return_quantity") != null) {
+            BigDecimal q = (BigDecimal) cn.get("return_quantity");
+            model.put("returned", com.pms.finance.platform.Amounts.quantityText(q) + ("BAG".equals(cn.get("return_uom")) ? " bags of " : " t of ")
+                    + cn.get("return_description"));
+        }
+        if (cn.get("period_start") != null) {
+            model.put("rebatePeriod", Rebates.periodLabel(Rebates.day(cn.get("period_start")), Rebates.day(cn.get("period_end"))));
+            model.put("rebateBasis", com.pms.finance.platform.Amounts.quantityText((BigDecimal) cn.get("rebate_tonnes")) + " t at GHS "
+                    + com.pms.finance.platform.Amounts.moneyText((BigDecimal) cn.get("rebate_rate")) + " a tonne");
+        }
         model.put("cn", cn);
         model.put("customer", c);
         model.put("currency", properties.baseCurrency());

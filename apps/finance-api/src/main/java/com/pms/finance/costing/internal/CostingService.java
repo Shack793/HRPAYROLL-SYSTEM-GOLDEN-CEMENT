@@ -234,6 +234,54 @@ public class CostingService implements CostingApi {
                 });
     }
 
+    @Override
+    @Transactional
+    public ReturnCost returnToStock(ReturnToStock r) {
+        if (r.tonnes() == null || r.tonnes().signum() <= 0) {
+            return new ReturnCost(null, Amounts.ZERO, null);
+        }
+        Optional<BigDecimal> cpt = invoiceCostPerTonne(r.invoiceId(), r.sku());
+        if (cpt.isEmpty()) {
+            cpt = costPerTonne(r.sku(), clock.today());
+        }
+        if (cpt.isEmpty()) {
+            return new ReturnCost(null, Amounts.ZERO, null);
+        }
+        BigDecimal cost = Amounts.money(r.tonnes().multiply(cpt.get()));
+        if (cost.signum() <= 0) {
+            return new ReturnCost(cpt.get(), Amounts.ZERO, null);
+        }
+        JournalRequest j = JournalRequest.on(clock.today()).source("cogs_return", r.creditNoteId(), r.creditNoteNo())
+                .memo("Cement returned to the store · " + r.creditNoteNo() + " on " + r.invoiceNo())
+                .debit(AccountPurpose.INVENTORY_FINISHED, cost).sku(r.sku())
+                .credit(AccountPurpose.COST_OF_SALES, cost).sku(r.sku()).customer(r.customerId())
+                .build();
+        UUID entry = ledger.post(j).id();
+        audit.record("costing.return_to_stock", "credit_note", r.creditNoteId(), null,
+                Map.of("sku", r.sku(), "tonnes", r.tonnes().toPlainString(), "cost", cost.toPlainString()));
+        return new ReturnCost(cpt.get(), cost, entry);
+    }
+
+    /** What a tonne of the product cost on this invoice's cost of sales entry. */
+    Optional<BigDecimal> invoiceCostPerTonne(UUID invoiceId, String sku) {
+        Optional<UUID> entry = jdbc.sql("""
+                SELECT entry_id FROM costing.cogs_postings WHERE invoice_id = :i AND entry_id IS NOT NULL AND reversed_entry_id IS NULL
+                """).param("i", invoiceId).query(UUID.class).optional();
+        if (entry.isEmpty()) {
+            return Optional.empty();
+        }
+        BigDecimal cost = jdbc.sql("""
+                SELECT coalesce(sum(debit), 0) FROM ledger.journal_lines
+                WHERE entry_id = :e AND sku = :s AND account_code = (SELECT code FROM ledger.accounts WHERE purpose = 'cost_of_sales')
+                """).param("e", entry.get()).param("s", sku).query(BigDecimal.class).single();
+        BigDecimal tonnes = jdbc.sql("SELECT coalesce(sum(tonnes), 0) FROM billing.invoice_lines WHERE invoice_id = :i AND sku = :s")
+                .param("i", invoiceId).param("s", sku).query(BigDecimal.class).single();
+        if (cost.signum() <= 0 || tonnes.signum() <= 0) {
+            return Optional.empty();
+        }
+        return Optional.of(cost.divide(tonnes, 4, RoundingMode.HALF_UP));
+    }
+
     /* ---------------------------------------------------------------- reads */
 
     public List<Map<String, Object>> standardCosts(String sku) {

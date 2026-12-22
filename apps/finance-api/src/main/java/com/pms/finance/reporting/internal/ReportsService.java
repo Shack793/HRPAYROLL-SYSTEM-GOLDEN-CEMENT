@@ -185,9 +185,11 @@ public class ReportsService {
             case "credit-notes" -> table("Credit notes and write-offs", period, List.of(
                     date("day", "Date"), col("doc_no", "Number"), col("kind", "Kind"), col("invoice_no", "Invoice"),
                     col("customer", "Customer"), col("reason", "Reason"), money("amount", "Amount"), col("approved_by", "Approved by")), """
-                    SELECT (n.decided_at AT TIME ZONE 'Africa/Accra')::date AS day, n.cn_no AS doc_no, 'Credit note (' || lower(n.kind) || ')' AS kind,
+                    SELECT (n.decided_at AT TIME ZONE 'Africa/Accra')::date AS day, n.cn_no AS doc_no,
+                           CASE n.kind WHEN 'REBATE' THEN 'Volume rebate' WHEN 'RETURN' THEN 'Credit note (goods returned)'
+                                ELSE 'Credit note (' || lower(n.kind) || ')' END AS kind,
                            i.invoice_no, c.name AS customer, n.reason, n.total AS amount, n.decided_name AS approved_by
-                    FROM receivables.credit_notes n JOIN billing.invoices i ON i.id = n.invoice_id JOIN customers.customers c ON c.id = n.customer_id
+                    FROM receivables.credit_notes n LEFT JOIN billing.invoices i ON i.id = n.invoice_id JOIN customers.customers c ON c.id = n.customer_id
                     WHERE n.status = 'APPROVED' AND (n.decided_at AT TIME ZONE 'Africa/Accra')::date BETWEEN :f AND :t
                     UNION ALL
                     SELECT (w.decided_at AT TIME ZONE 'Africa/Accra')::date, w.write_off_no, 'Write-off', i.invoice_no, c.name, w.reason, w.amount, w.decided_name
@@ -872,7 +874,8 @@ public class ReportsService {
                     FROM billing.invoices i JOIN customers.customers c ON c.id = i.customer_id
                     WHERE i.kind IN ('INVOICE','DEBIT_NOTE') AND i.status NOT IN ('DRAFT','DISCARDED') AND i.invoice_date BETWEEN :f AND :t
                     UNION ALL
-                    SELECT 'SC', c.code, coalesce((SELECT pms_code FROM ledger.accounts WHERE purpose = 'sales_returns'), '4900'),
+                    SELECT 'SC', c.code, CASE WHEN n.kind = 'REBATE' THEN coalesce((SELECT pms_code FROM ledger.accounts WHERE purpose = 'volume_rebates'), '4910')
+                                              ELSE coalesce((SELECT pms_code FROM ledger.accounts WHERE purpose = 'sales_returns'), '4900') END,
                            (n.decided_at AT TIME ZONE 'Africa/Accra')::date, n.cn_no, 'Credit note', n.net_amount,
                            CASE WHEN n.tax_amount > 0 THEN 'T1' ELSE 'T0' END, n.tax_amount
                     FROM receivables.credit_notes n JOIN customers.customers c ON c.id = n.customer_id

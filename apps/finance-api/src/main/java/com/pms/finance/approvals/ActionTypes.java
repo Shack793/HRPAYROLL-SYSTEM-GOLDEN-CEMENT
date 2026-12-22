@@ -29,10 +29,14 @@ public final class ActionTypes {
     public static final String CUSTOMER_ACTIVATION = "CUSTOMER_ACTIVATION";
     /** A distributor account opened from an application the sales manager approved: the finance manager approves. */
     public static final String DISTRIBUTOR_ACTIVATION = "DISTRIBUTOR_ACTIVATION";
+    /** A special price or discount on an order: the sales manager reviews, the finance manager approves. */
+    public static final String SPECIAL_PRICE = "SPECIAL_PRICE";
+    /** A special price the sales manager asked for themselves: the finance manager approves. */
+    public static final String SPECIAL_PRICE_BY_MANAGER = "SPECIAL_PRICE_BY_MANAGER";
 
     public static final List<String> ALL = List.of(CREDIT_NOTE, WRITE_OFF, REFUND, RECEIPT_REVERSAL, MANUAL_JOURNAL,
             PERIOD_REOPEN, CREDIT_OVERRIDE, CREDIT_LIMIT_CHANGE, CREDIT_UNAPPLY, PRICE_LIST, SUPPLIER_BILL, PAYMENT_RUN, SUPPLIER_ADVANCE, SUPPLIER_DEBIT_NOTE, BUDGET, STAFF_ROLE_GRANT,
-            CUSTOMER_ACTIVATION, DISTRIBUTOR_ACTIVATION);
+            CUSTOMER_ACTIVATION, DISTRIBUTOR_ACTIVATION, SPECIAL_PRICE, SPECIAL_PRICE_BY_MANAGER);
 
     private ActionTypes() {
     }

@@ -98,12 +98,15 @@ public class OrderService {
     private final DistributorStock distributorStock;
     private final OrderChanges changes;
     private final WalletConfirmation confirmation;
+    private final org.springframework.beans.factory.ObjectProvider<SpecialPrices> specialPrices;
 
     public OrderService(JdbcClient jdbc, SalesAccess access, CustomersApi customers, PricingApi pricing, CreditControlApi credit,
                         NumberSeries numbers, AuditService audit, SettingsService settings, FinanceClock clock,
                         ApplicationEventPublisher events, SalesNotices notices, Json json, org.springframework.beans.factory.ObjectProvider<SalesDocuments> documents, com.pms.finance.receivables.ReceivablesApi receipts,OrderTruckPlans truckPlans,
-                        StockPosition stock, DistributorStock distributorStock, OrderChanges changes, WalletConfirmation confirmation) {
+                        StockPosition stock, DistributorStock distributorStock, OrderChanges changes, WalletConfirmation confirmation,
+                        org.springframework.beans.factory.ObjectProvider<SpecialPrices> specialPrices) {
         this.jdbc = jdbc;
+        this.specialPrices = specialPrices;
         this.confirmation = confirmation;
         this.changes = changes;
         this.access = access;
@@ -229,6 +232,8 @@ public class OrderService {
         }
         CustomerView c = customers.get(o.customerId());
         Priced p = price(c, in, false);
+        // Different products or quantities: a special price asked for or approved on the old ones no longer applies.
+        specialPrices.getObject().beforeChange(id, p);
         boolean afterApproval = Set.of("CONFIRMED", "CREDIT_HOLD").contains(o.status());
         String pay = paymentMethod(c, in.paymentMethod());
         if ((afterApproval || "SUBMITTED".equals(o.status()) || Boolean.TRUE.equals(in.submit())) && WalletConfirmation.drawsOnWallet(pay)) {
@@ -255,6 +260,10 @@ public class OrderService {
                 .param("id", id).update();
         jdbc.sql("DELETE FROM sales.order_lines WHERE order_id = :id").param("id", id).update();
         writeLines(id, p);
+        if (specialPrices.getObject().reapply(id)) {
+            OrderView kept = get(id);
+            p = new Priced(p.lines(), kept.net(), kept.tax(), kept.total(), p.tonnes(), p.trucks());
+        }
         truckPlans.save(id,o.customerId(),plannedFor(in),p.lines());
         changes.remember(id, approved, access.user().label());
         List<OrderChanges.Change> changed = changes.of(id).map(OrderChanges.Amendment::changes).orElse(null);
@@ -331,8 +340,13 @@ public class OrderService {
         if (!"SUBMITTED".equals(o.status())) {
             throw new BusinessRuleException("NOT_WAITING", "This order isn't waiting for approval: it is " + label(o.status()) + ".");
         }
-        // Prices hold for a set time; after that the order is repriced and looked at again.
-        if (o.priceValidUntil() != null && o.priceValidUntil().isBefore(clock.today())) {
+        if (specialPrices.getObject().pending(id)) {
+            throw new BusinessRuleException("SPECIAL_PRICE_PENDING", "A special price for " + o.orderNo()
+                    + " is waiting for the finance manager. Approve the order once it's decided, or withdraw it.");
+        }
+        // Prices hold for a set time; after that the order is repriced and looked at again. An approved special price holds.
+        boolean special = specialPrices.getObject().specialPriceId(id) != null;
+        if (!special && o.priceValidUntil() != null && o.priceValidUntil().isBefore(clock.today())) {
             Priced p = price(customers.get(o.customerId()), inputOf(o), true);
             if (p.total().compareTo(o.total()) != 0) {
                 jdbc.sql("UPDATE sales.orders SET net = :n, tax = :x, total = :t, price_fixed_at = now(), price_valid_until = :u, updated_at = now() WHERE id = :id")
@@ -408,6 +422,7 @@ public class OrderService {
         jdbc.sql("UPDATE sales.orders SET reservation_id=NULL WHERE id=:id").param("id",id).update();
         decided(id, note);
         OrderView r = move(get(id), "REJECTED", "REJECTED", note.trim(), Map.of());
+        specialPrices.getObject().dropFor(id, "The order was rejected");
         audit.record("order.rejected", "order", id, Map.of("status", "SUBMITTED"), Map.of("status", "REJECTED", "note", note.trim()));
         notices.rejected(r);
         return r;
@@ -740,6 +755,7 @@ public class OrderService {
         releaseCredit(o, "Order cancelled");
         cancelSlips(id);
         OrderView c = move(o, "CANCELLED", "CANCELLED", trim(reason), Map.of());
+        specialPrices.getObject().dropFor(id, "The order was cancelled");
         audit.record("order.cancelled", "order", id, Map.of("status", o.status()), Map.of("status", "CANCELLED", "reason", String.valueOf(reason)));
         notices.cancelled(c);
         return c;

@@ -15,4 +15,18 @@ public interface CostingApi {
         public record Input(String type, String description, BigDecimal quantity, String uom, BigDecimal amount) {
         }
     }
+
+    /**
+     * Undamaged cement back in the store from a customer, against an approved credit note: Dr finished goods, Cr cost of
+     * sales, at the cost per tonne its invoice took off (the current standard cost if the invoice had none).
+     */
+    ReturnCost returnToStock(ReturnToStock r);
+
+    record ReturnToStock(UUID creditNoteId, String creditNoteNo, UUID invoiceId, String invoiceNo, UUID customerId, String sku,
+                         BigDecimal tonnes) {
+    }
+
+    /** {@code entryId} is null when nothing was posted (no cost known for the product). */
+    record ReturnCost(BigDecimal costPerTonne, BigDecimal amount, UUID entryId) {
+    }
 }

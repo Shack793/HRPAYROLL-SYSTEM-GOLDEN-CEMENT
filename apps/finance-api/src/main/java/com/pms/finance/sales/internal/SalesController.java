@@ -60,9 +60,12 @@ public class SalesController {
     private final SalesDocuments documents;
     private final DocumentsApi docs;
     private final CompanyStock companyStock;
+    private final SpecialPrices specialPrices;
 
     public SalesController(OrderService orders, OrderReads reads, LoadingService loading, DistributorService distributors,
-                           SalesDashboards dashboards, SalesDocuments documents, DocumentsApi docs, CompanyStock companyStock) {
+                           SalesDashboards dashboards, SalesDocuments documents, DocumentsApi docs, CompanyStock companyStock,
+                           SpecialPrices specialPrices) {
+        this.specialPrices = specialPrices;
         this.orders = orders;
         this.reads = reads;
         this.loading = loading;
@@ -190,6 +193,27 @@ public class SalesController {
     @PreAuthorize("hasAuthority('PERM_SALES_ORDERS')")
     public OrderView submit(@PathVariable UUID id) {
         return orders.submit(id);
+    }
+
+    @Operation(summary = "The order's special price request, if any, and whether one can be asked for now")
+    @GetMapping("/orders/{id}/special-price")
+    @PreAuthorize("hasAuthority('PERM_SALES_ORDERS')")
+    public Map<String, Object> specialPrice(@PathVariable UUID id) {
+        return specialPrices.view(id);
+    }
+
+    @Operation(summary = "Ask for a special price on an order not yet approved: the sales manager reviews, the finance manager approves")
+    @PostMapping("/orders/{id}/special-price")
+    @PreAuthorize("hasAuthority('PERM_SALES_ORDERS')")
+    public Map<String, Object> askSpecialPrice(@PathVariable UUID id, @RequestBody SpecialPrices.RequestInput in) {
+        return specialPrices.request(id, in);
+    }
+
+    @Operation(summary = "Withdraw the order's special price request that is waiting for approval")
+    @PostMapping("/orders/{id}/special-price/withdraw")
+    @PreAuthorize("hasAuthority('PERM_SALES_ORDERS')")
+    public Map<String, Object> withdrawSpecialPrice(@PathVariable UUID id) {
+        return specialPrices.withdraw(id);
     }
 
     @Operation(summary = "Approve an order, optionally moving the date or loading point; credit or prepaid funds are reserved")

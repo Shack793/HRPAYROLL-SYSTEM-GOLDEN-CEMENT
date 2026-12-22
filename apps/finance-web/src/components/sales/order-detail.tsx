@@ -15,6 +15,7 @@ import { MiniTable, Section, today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan, useMe, useRetailer } from "@/lib/me";
 import { MessageButton, MessageMenu } from "@/components/chat/drawer";
+import { SpecialPricePanel } from "@/components/sales/special-price";
 import { desksOf, truckChats } from "@/lib/chat";
 import {
   changeNote, type Decision, eventNote, eventTitle, longDay, type OrderDetail as Detail, PAYMENT_LABEL, priced, qty, shortDay, SLIP_META, type SlipView, type Truck as TruckRow, truckCount,
@@ -150,6 +151,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
               ] : [{ h: "Weight", right: true, c: (l: Detail["lines"][number]) => l.kind === "PRODUCT" ? `${toNumber(l.tonnes).toLocaleString("en-GH")} t` : "" }]),
             ]} foot={showMoney ? ["Total with VAT and levies", "", money(o.tax) + " tax", money(o.total)] : undefined} />
             {showMoney && o.priceValidUntil && ["DRAFT", "SUBMITTED", "RETURNED"].includes(o.status) ? <p className="text-[12px] text-faint">Prices held until {date(o.priceValidUntil)}.</p> : null}
+            {!portal && canOrder("SALES_ORDERS") ? <SpecialPricePanel orderId={o.id} lines={lines} /> : null}
           </Section>
 
           <Section title={`Trucks · ${openSlips.length || o.trucks}`} actions={can.assignTrucks ? <Button size="sm" onClick={() => setDialog("trucks")}><Truck />Add trucks and drivers</Button> : null}>

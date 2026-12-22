@@ -3,7 +3,7 @@ import { Can } from "@/components/can";
 import { DocumentHeading, DocumentJournals } from "@/components/document-detail";
 
 import {
-  Badge, Button, date, dateTime, Dialog, Field, humanize, Menu, money, NativeSelect, paymentMethod, Sheet, Skeleton, StatusBadge,
+  Badge, Button, date, dateTime, Dialog, Field, humanize, Input, Menu, money, NativeSelect, paymentMethod, Sheet, Skeleton, StatusBadge,
   Textarea, tonnes, toNumber,
 } from "@pms/ui";
 import { CircleCheck, Download, Ellipsis, FileText, Receipt, RotateCcw, Send, ShieldCheck, Trash2, Undo2 } from "lucide-react";
@@ -206,27 +206,78 @@ function DiscardDialog({ open, onClose, id, onDone }: { open: boolean; onClose: 
 }
 
 export function CreditNoteDialog({ open, onClose, invoice }: { open: boolean; onClose: () => void; invoice: { id: string; invoiceNo: string | null; balance: string; total: string } }) {
-  const [kind, setKind] = React.useState<"PARTIAL" | "FULL">("PARTIAL");
+  const [kind, setKind] = React.useState<"PARTIAL" | "FULL" | "RETURN">("PARTIAL");
   const [amount, setAmount] = React.useState("");
+  const [sku, setSku] = React.useState("");
+  const [quantity, setQuantity] = React.useState("");
   const [reason, setReason] = React.useState("");
-  const m = useAction(() => api("/api/v1/receivables/credit-notes", { body: { invoiceId: invoice.id, kind, amount: kind === "FULL" ? null : amount, reason } }), {
-    success: "Credit note sent for approval", invalidate: ["/api/v1/billing", "/api/v1/receivables", "/api/v1/approvals"],
-    onSuccess: () => { onClose(); setAmount(""); setReason(""); },
+  const detail = useApi<InvoiceDetailData>(open && kind === "RETURN" ? `/api/v1/billing/invoices/${invoice.id}` : null);
+  const products = React.useMemo(() => {
+    const by = new Map<string, { sku: string; description: string; uom: string; quantity: number; gross: number }>();
+    for (const l of detail.data?.lines ?? []) {
+      if (!l.sku) continue;
+      const k = String(l.sku);
+      const p = by.get(k) ?? { sku: k, description: String(l.description), uom: String(l.uom), quantity: 0, gross: 0 };
+      p.quantity += toNumber(l.quantity); p.gross += toNumber(l.line_total);
+      by.set(k, p);
+    }
+    return [...by.values()];
+  }, [detail.data]);
+  React.useEffect(() => { if (kind === "RETURN" && !sku && products.length) setSku(products[0].sku); }, [kind, sku, products]);
+  const product = products.find((p) => p.sku === sku);
+  const credit = kind === "FULL" ? toNumber(invoice.total) : kind === "RETURN"
+    ? (product && product.quantity > 0 ? Math.round((product.gross * toNumber(quantity) / product.quantity) * 100) / 100 : 0)
+    : toNumber(amount);
+  const toAccount = Math.max(0, credit - toNumber(invoice.balance));
+  const m = useAction(() => api("/api/v1/receivables/credit-notes", { body: {
+    invoiceId: invoice.id, kind, reason,
+    amount: kind === "PARTIAL" ? amount : null,
+    sku: kind === "RETURN" ? sku : null, quantity: kind === "RETURN" ? quantity : null,
+  } }), {
+    success: "Credit note sent to the sales manager and finance manager", invalidate: ["/api/v1/billing", "/api/v1/receivables", "/api/v1/approvals"],
+    onSuccess: () => { onClose(); setAmount(""); setQuantity(""); setReason(""); },
   });
+  const ready = reason.trim().length >= 5 && (kind === "FULL" || (kind === "PARTIAL" && toNumber(amount) > 0)
+    || (kind === "RETURN" && !!product && toNumber(quantity) > 0 && toNumber(quantity) <= product.quantity));
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()} title={`Credit note on ${invoice.invoiceNo}`}
-      
-      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={m.isPending} disabled={reason.trim().length < 5 || (kind === "PARTIAL" && toNumber(amount) <= 0)} onClick={() => m.mutate(undefined)}>Send for approval</Button></>}>
+      description="The sales manager reviews it, then the finance manager approves it."
+      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={m.isPending} disabled={!ready} onClick={() => m.mutate(undefined)}>Send for approval</Button></>}>
       <div className="grid gap-4">
         <Field label="Credit">
-          <NativeSelect value={kind} onChange={(e) => setKind(e.target.value as "PARTIAL" | "FULL")}>
+          <NativeSelect value={kind} onChange={(e) => setKind(e.target.value as "PARTIAL" | "FULL" | "RETURN")}>
             <option value="PARTIAL">Part of the invoice (amount including tax)</option>
+            <option value="RETURN">Cement returned to the store, undamaged</option>
             <option value="FULL">The whole invoice ({money(invoice.total)})</option>
           </NativeSelect>
         </Field>
         {kind === "PARTIAL" ? <Field label="Amount, including tax"><MoneyInput id="cn-amount" value={amount} onChange={setAmount} autoFocus /></Field> : null}
+        {kind === "RETURN" ? (
+          <div className="grid gap-4 sm:grid-cols-[1fr_160px]">
+            <Field label="Product">
+              <NativeSelect value={sku} onChange={(e) => setSku(e.target.value)} disabled={!products.length}>
+                {products.length ? products.map((p) => <option key={p.sku} value={p.sku}>{p.description} ({p.quantity.toLocaleString("en-GH")} {p.uom.toLowerCase()})</option>)
+                  : <option value="">{detail.isLoading ? "Loading…" : "No products on this invoice"}</option>}
+              </NativeSelect>
+            </Field>
+            <Field label={product?.uom === "BAG" ? "Bags back" : "Quantity back"}>
+              <Input inputMode="decimal" value={quantity} onChange={(e) => setQuantity(e.target.value.replace(/[^0-9.]/g, ""))} className="tabular" />
+            </Field>
+            <p className="-mt-2 text-[12.5px] text-muted sm:col-span-2">The warehouse confirms the bags are back before they go into stock.</p>
+          </div>
+        ) : null}
+        {credit > 0 ? (
+          <div className="rounded-lg border border-border bg-surface-2 px-3 py-2.5 text-[13px]">
+            <div className="flex justify-between"><span className="text-muted">Credit</span><span className="font-semibold tabular">{money(credit)}</span></div>
+            {toAccount > 0.004 ? <>
+              <div className="flex justify-between"><span className="text-muted">Off the invoice</span><span className="tabular">{money(credit - toAccount)}</span></div>
+              <div className="flex justify-between"><span className="text-muted">To the distributor&apos;s account</span><span className="tabular">{money(toAccount)}</span></div>
+            </> : null}
+          </div>
+        ) : null}
         <Field label="Reason">
-          <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. 23 bags torn in transit; distributor kept the cement at a discount" />
+          <Textarea value={reason} onChange={(e) => setReason(e.target.value)}
+            placeholder={kind === "RETURN" ? "e.g. Over-ordered for the site; 40 bags brought back sealed" : "e.g. 23 bags torn in transit; distributor kept the cement at a discount"} />
         </Field>
       </div>
     </Dialog>

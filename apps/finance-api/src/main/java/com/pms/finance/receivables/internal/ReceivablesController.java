@@ -39,9 +39,11 @@ public class ReceivablesController {
     private final ReceivablesQueries queries;
     private final ReceivablesDocuments documents;
     private final FinanceClock clock;
+    private final Rebates rebates;
 
     public ReceivablesController(ReceiptService receipts, CorrectionsService corrections, ReceivablesQueries queries,
-                                 ReceivablesDocuments documents, FinanceClock clock) {
+                                 ReceivablesDocuments documents, FinanceClock clock, Rebates rebates) {
+        this.rebates = rebates;
         this.receipts = receipts;
         this.corrections = corrections;
         this.queries = queries;
@@ -137,7 +139,55 @@ public class ReceivablesController {
     @PostMapping("/credit-notes")
     @PreAuthorize("hasAuthority('PERM_CREDIT_NOTE_REQUEST')")
     public Map<String, Object> requestCreditNote(@RequestBody CreditNoteInput in) {
+        if ("RETURN".equals(in.kind())) {
+            return Map.of("id", corrections.requestReturn(in.invoiceId(), in.sku(), in.quantity(), in.reason()));
+        }
         return Map.of("id", corrections.requestCreditNote(in.invoiceId(), in.kind(), in.amount(), in.reason()));
+    }
+
+    /* ---------------------------------------------------------------- volume rebates */
+
+    @GetMapping("/rebate-agreements")
+    public List<Map<String, Object>> rebateAgreements() {
+        return rebates.agreements();
+    }
+
+    @PostMapping("/rebate-agreements")
+    @PreAuthorize("hasAuthority('PERM_REBATES_MANAGE')")
+    public Map<String, Object> createRebateAgreement(@RequestBody Rebates.AgreementInput in) {
+        return rebates.create(in);
+    }
+
+    @PostMapping("/rebate-agreements/{id}/end")
+    @PreAuthorize("hasAuthority('PERM_REBATES_MANAGE')")
+    public Map<String, Object> endRebateAgreement(@PathVariable UUID id) {
+        return rebates.end(id);
+    }
+
+    @GetMapping("/rebates")
+    public List<Map<String, Object>> rebates(@RequestParam(required = false) String status) {
+        return rebates.rebates(status);
+    }
+
+    @PostMapping("/rebates/work-out")
+    @PreAuthorize("hasAuthority('PERM_REBATES_MANAGE') or hasAuthority('PERM_CREDIT_NOTE_REQUEST')")
+    public Map<String, Object> workOutRebates(@RequestBody WorkOutInput in) {
+        java.time.YearMonth month;
+        try {
+            month = java.time.YearMonth.parse(in == null || in.month() == null ? "" : in.month());
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new com.pms.finance.platform.error.BusinessRuleException("BAD_MONTH", "Choose the month, like 2026-11.");
+        }
+        return Map.of("due", rebates.workOut(month));
+    }
+
+    @PostMapping("/rebates/{id}/raise")
+    @PreAuthorize("hasAuthority('PERM_CREDIT_NOTE_REQUEST')")
+    public Map<String, Object> raiseRebate(@PathVariable UUID id) {
+        return Map.of("id", rebates.raise(id));
+    }
+
+    public record WorkOutInput(String month) {
     }
 
     @GetMapping("/write-offs")
@@ -176,7 +226,8 @@ public class ReceivablesController {
         receipts.confirmRefundPayout(id, body.get("payoutRef"), body.get("method"), OffsetDateTime.now(clock.zone()));
     }
 
-    public record CreditNoteInput(UUID invoiceId, String kind, BigDecimal amount, String reason) {
+    /** {@code kind}: PARTIAL (amount), FULL, VOID, or RETURN (sku and quantity of undamaged cement back in the store). */
+    public record CreditNoteInput(UUID invoiceId, String kind, BigDecimal amount, String reason, String sku, BigDecimal quantity) {
     }
 
     public record WriteOffInput(UUID invoiceId, BigDecimal amount, String reason) {

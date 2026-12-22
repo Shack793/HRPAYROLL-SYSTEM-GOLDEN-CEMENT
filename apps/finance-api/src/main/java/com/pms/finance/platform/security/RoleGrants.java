@@ -29,7 +29,7 @@ public final class RoleGrants {
                     FINANCE_VIEW, CREDIT_CONTROL, CREDIT_LIMITS_EDIT, COLLECTIONS_WORK, WALLETS_MANAGE, REPORTS_VIEW,
                     COMMAND_CENTRE, SALES_VIEW)),
             Map.entry(Roles.FINANCE_SUPERVISOR, SUPERVISOR),
-            Map.entry(Roles.FINANCE_MANAGER, union(SUPERVISOR, EnumSet.of(APPROVAL_POLICIES_EDIT, LEDGER_ADMIN, PROCUREMENT_VIEW, PAYABLES_MANAGE, TAX_EXEMPTION_MANAGE))),
+            Map.entry(Roles.FINANCE_MANAGER, union(SUPERVISOR, EnumSet.of(APPROVAL_POLICIES_EDIT, LEDGER_ADMIN, PROCUREMENT_VIEW, PAYABLES_MANAGE, TAX_EXEMPTION_MANAGE, REBATES_MANAGE))),
             Map.entry(Roles.AUDITOR, EnumSet.of(FINANCE_VIEW, REPORTS_VIEW, EXPORTS, AUDIT_VIEW, PROCUREMENT_VIEW)),
             // The executive cockpit is the executive's alone. EXECUTIVE_VIEW, which finance supervisors share, opens the sales overview
             // and the anonymous complaints, not the cockpit.
@@ -42,7 +42,7 @@ public final class RoleGrants {
                     SUPPLIERS_MANAGE)),
             // HR administrators manage every sign-in and its roles, but open no finance data of their own.
             Map.entry(Roles.HR_ADMIN, EnumSet.of(STAFF_MANAGE)),
-            Map.entry(Roles.SALES_MANAGER, EnumSet.of(FINANCE_VIEW, SALES_VIEW, SALES_ORDERS, SALES_APPROVE, REPORTS_VIEW)),
+            Map.entry(Roles.SALES_MANAGER, EnumSet.of(FINANCE_VIEW, SALES_VIEW, SALES_ORDERS, SALES_APPROVE, REPORTS_VIEW, REBATES_MANAGE)),
             Map.entry(Roles.SALES_OFFICER, EnumSet.of(FINANCE_VIEW, SALES_VIEW, SALES_ORDERS)),
             Map.entry(Roles.APPOINTMENT_OFFICER, EnumSet.of(OPERATIONS_VIEW, FLEET_MANAGE, APPOINTMENTS_MANAGE, FLEET_APPROVE, FLEET_TRACK,
                     FUEL_REQUEST, FUEL_ISSUE)),

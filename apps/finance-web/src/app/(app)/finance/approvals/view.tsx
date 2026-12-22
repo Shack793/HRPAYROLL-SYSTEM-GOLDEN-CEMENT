@@ -35,6 +35,8 @@ const TYPE: Record<string, { label: string; icon: React.ReactNode; href?: (r: Re
   STAFF_ROLE_GRANT: { label: "Staff role", icon: <UserCog />, href: () => "/finance/staff" },
   CUSTOMER_ACTIVATION: { label: "New customer", icon: <UserPlus />, href: (r) => `/finance/customers/${r.subjectId}` },
   DISTRIBUTOR_ACTIVATION: { label: "New distributor", icon: <UserPlus />, href: (r) => `/finance/customers/${r.subjectId}` },
+  SPECIAL_PRICE: { label: "Special price", icon: <Tags />, href: (r, p) => `/sales/orders/${p.orderId ?? r.subjectId}` },
+  SPECIAL_PRICE_BY_MANAGER: { label: "Special price", icon: <Tags />, href: (r, p) => `/sales/orders/${p.orderId ?? r.subjectId}` },
 };
 /** Server summaries carry plain amounts ("GHS 38400.00", "Refund 5000.00 to"); show them as money. */
 const pretty = (s?: string | null) => (s ?? "").replace(/(?:GHS\s?)?\b(\d{3,}\.\d{2})\b/g, (_, n: string) => money(n));

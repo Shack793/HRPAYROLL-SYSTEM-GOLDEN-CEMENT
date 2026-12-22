@@ -18,52 +18,20 @@
   ],
   "tags": [
     {
-      "name": "Loading bay",
-      "description": "Cement trucks at the loading points and bulk spouts"
-    },
-    {
       "name": "Fleet: routes, tracking and fuel",
       "description": "Places and routes on the map, trip routes and their approval, live tracking, fuel and drivers"
-    },
-    {
-      "name": "Distributor registration",
-      "description": "Public sign-up for new distributors, confirmed by an e-mailed link"
     },
     {
       "name": "Portal: weighbridge tickets",
       "description": "A distributor's own trucks' weighbridge tickets"
     },
     {
-      "name": "Mill feedback",
-      "description": "Lab results that call for a mill adjustment"
-    },
-    {
-      "name": "HSE reports",
-      "description": "Safety concerns reported by plant staff"
-    },
-    {
-      "name": "Warehouse and stock",
-      "description": "Raw materials, packaging and finished cement"
-    },
-    {
       "name": "Driver",
       "description": "A company driver's own trips, from their phone"
     },
     {
-      "name": "Supply",
-      "description": "Bulk discharges of raw material, their loads and the comparison with the tonnes expected"
-    },
-    {
-      "name": "HSE",
-      "description": "Health, safety and environment"
-    },
-    {
-      "name": "Fleet and appointments",
-      "description": "Company trucks, drivers and trips out"
-    },
-    {
-      "name": "Bulk bookings",
-      "description": "Several trucks booked at once for a vessel's discharge or a large order, and their collective weight"
+      "name": "Warehouse returns",
+      "description": "Cement customers brought back undamaged, waiting to go back into the store"
     },
     {
       "name": "Corporate affairs",
@@ -72,10 +40,6 @@
     {
       "name": "Warehouse loading",
       "description": "The day's cement loading with each truck's slip and destination, and raw material loads for the store"
-    },
-    {
-      "name": "Gate",
-      "description": "Trucks in and out of the plant"
     },
     {
       "name": "Quality",
@@ -88,10 +52,6 @@
     {
       "name": "Messages",
       "description": "Live chat between distributors, retailers, the desks and staff"
-    },
-    {
-      "name": "Staff",
-      "description": "Sign-ins for staff and customer portal users (Keycloak)"
     },
     {
       "name": "Warehouse offloading",
@@ -112,6 +72,50 @@
     {
       "name": "Stock planning",
       "description": "Cement forecast, materials needed, reorder points and suggested orders"
+    },
+    {
+      "name": "Loading bay",
+      "description": "Cement trucks at the loading points and bulk spouts"
+    },
+    {
+      "name": "Distributor registration",
+      "description": "Public sign-up for new distributors, confirmed by an e-mailed link"
+    },
+    {
+      "name": "Mill feedback",
+      "description": "Lab results that call for a mill adjustment"
+    },
+    {
+      "name": "HSE reports",
+      "description": "Safety concerns reported by plant staff"
+    },
+    {
+      "name": "Warehouse and stock",
+      "description": "Raw materials, packaging and finished cement"
+    },
+    {
+      "name": "Supply",
+      "description": "Bulk discharges of raw material, their loads and the comparison with the tonnes expected"
+    },
+    {
+      "name": "HSE",
+      "description": "Health, safety and environment"
+    },
+    {
+      "name": "Fleet and appointments",
+      "description": "Company trucks, drivers and trips out"
+    },
+    {
+      "name": "Bulk bookings",
+      "description": "Several trucks booked at once for a vessel's discharge or a large order, and their collective weight"
+    },
+    {
+      "name": "Gate",
+      "description": "Trucks in and out of the plant"
+    },
+    {
+      "name": "Staff",
+      "description": "Sign-ins for staff and customer portal users (Keycloak)"
     }
   ],
   "paths": {
@@ -29251,6 +29255,361 @@
           }
         }
       }
+    },
+    "/api/v1/sales/orders/{id}/special-price": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "The order's special price request, if any, and whether one can be asked for now",
+        "operationId": "specialPrice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Ask for a special price on an order not yet approved: the sales manager reviews, the finance manager approves",
+        "operationId": "askSpecialPrice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sales/orders/{id}/special-price/withdraw": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Withdraw the order's special price request that is waiting for approval",
+        "operationId": "withdrawSpecialPrice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/receivables/rebates/{id}/raise": {
+      "post": {
+        "tags": [
+          "Receivables"
+        ],
+        "operationId": "raiseRebate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/receivables/rebates/work-out": {
+      "post": {
+        "tags": [
+          "Receivables"
+        ],
+        "operationId": "workOutRebates",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkOutInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/receivables/rebate-agreements": {
+      "get": {
+        "tags": [
+          "Receivables"
+        ],
+        "operationId": "rebateAgreements",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Receivables"
+        ],
+        "operationId": "createRebateAgreement",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgreementInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/receivables/rebate-agreements/{id}/end": {
+      "post": {
+        "tags": [
+          "Receivables"
+        ],
+        "operationId": "endRebateAgreement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/inventory/returns/{id}/receive": {
+      "post": {
+        "tags": [
+          "Warehouse returns"
+        ],
+        "summary": "Take a return into the store: all of it, or the bags that actually came back",
+        "operationId": "receive_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiveInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/receivables/rebates": {
+      "get": {
+        "tags": [
+          "Receivables"
+        ],
+        "operationId": "rebates",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/inventory/returns": {
+      "get": {
+        "tags": [
+          "Warehouse returns"
+        ],
+        "summary": "Approved returns waiting for the warehouse, oldest first",
+        "operationId": "awaiting",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AwaitingReturn"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -31668,6 +32027,12 @@
           },
           "reason": {
             "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
           }
         }
       },
@@ -31962,25 +32327,14 @@
       "RequestInput": {
         "type": "object",
         "properties": {
-          "retailerId": {
-            "type": "string"
-          },
-          "kind": {
-            "type": "string"
-          },
-          "invoiceId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "paymentId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "amount": {
-            "type": "number"
-          },
           "reason": {
             "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceLine"
+            }
           }
         }
       },
@@ -44585,6 +44939,120 @@
         "properties": {
           "reason": {
             "type": "string"
+          }
+        }
+      },
+      "PriceLine": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string"
+          },
+          "price": {
+            "type": "number"
+          }
+        }
+      },
+      "WorkOutInput": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string"
+          }
+        }
+      },
+      "AgreementInput": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "period": {
+            "type": "string"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "tiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tier"
+            }
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      },
+      "Tier": {
+        "type": "object",
+        "properties": {
+          "minTonnes": {
+            "type": "number"
+          },
+          "ratePerTonne": {
+            "type": "number"
+          }
+        }
+      },
+      "ReceiveInput": {
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "AwaitingReturn": {
+        "type": "object",
+        "properties": {
+          "creditNoteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cnNo": {
+            "type": "string"
+          },
+          "invoiceNo": {
+            "type": "string"
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "uom": {
+            "type": "string"
+          },
+          "tonnes": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "approvedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       }

@@ -67,6 +67,8 @@ class FinanceFlowIntegrationTest {
 
     static final CurrentUser OFFICER = person("t-officer", "Test Officer", Roles.FINANCE_OFFICER);
     static final CurrentUser SUPERVISOR = person("t-supervisor", "Test Supervisor", Roles.FINANCE_SUPERVISOR);
+    static final CurrentUser MANAGER = person("t-manager", "Test Manager", Roles.FINANCE_MANAGER);
+    static final CurrentUser SALES_MANAGER = person("t-sales-manager", "Test Sales Manager", Roles.SALES_MANAGER);
 
     @Autowired JdbcClient jdbc;
     @Autowired CustomerService customers;
@@ -136,7 +138,11 @@ class FinanceFlowIntegrationTest {
         UUID request = jdbc.sql("SELECT approval_request_id FROM receivables.credit_notes WHERE id = :id").param("id", cn).query(UUID.class).single();
         assertThatThrownBy(() -> as(OFFICER, () -> approvals.decide(request, true, null)))
                 .as("nobody approves their own request").isInstanceOf(BusinessRuleException.class);
-        as(SUPERVISOR, () -> approvals.decide(request, true, "ok"));
+        assertThatThrownBy(() -> as(SUPERVISOR, () -> approvals.decide(request, true, "ok")))
+                .as("a finance supervisor no longer approves credit notes").isInstanceOf(BusinessRuleException.class);
+        as(SALES_MANAGER, () -> approvals.decide(request, true, "Reviewed"));
+        assertThat(billing.balance(issued.invoiceId()).balance()).as("not credited until the finance manager approves").isEqualByComparingTo("5000.00");
+        as(MANAGER, () -> approvals.decide(request, true, "ok"));
         BillingApi.InvoiceBalance after = billing.balance(issued.invoiceId());
         assertThat(after.balance()).isEqualByComparingTo("4400.00");
         assertThat(ledger.balance(AccountPurpose.RECEIVABLES, c.id(), null, null)).isEqualByComparingTo("4400.00");

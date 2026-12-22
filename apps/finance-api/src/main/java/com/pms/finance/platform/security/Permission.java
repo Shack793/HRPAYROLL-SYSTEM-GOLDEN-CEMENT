@@ -43,6 +43,8 @@ public enum Permission {
     PAYABLES_MANAGE,
     /** Recording or revoking Golden Cement's own withholding-tax exemption certificate. */
     TAX_EXEMPTION_MANAGE,
+    /** Volume rebate agreements with customers (sales manager, finance manager). */
+    REBATES_MANAGE,
     COSTING_EDIT,
     BUDGETS_EDIT,
     /** Create, edit, suspend and delete sign-ins for staff and distributors (Keycloak). */

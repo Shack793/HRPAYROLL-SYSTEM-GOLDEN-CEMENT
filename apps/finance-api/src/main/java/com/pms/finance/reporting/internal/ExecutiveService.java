@@ -75,7 +75,7 @@ public class ExecutiveService {
     private Map<String,Object> period(LocalDate from, LocalDate to) {
         return row("""
             SELECT (SELECT coalesce(sum(l.credit-l.debit),0) FROM ledger.journal_lines l JOIN ledger.accounts a ON a.code=l.account_code
-               WHERE a.purpose IN ('sales_bagged','sales_bulk','haulage_income','sales_returns') AND l.entry_date BETWEEN :f AND :t) AS revenue,
+               WHERE a.purpose IN ('sales_bagged','sales_bulk','haulage_income','sales_returns','volume_rebates') AND l.entry_date BETWEEN :f AND :t) AS revenue,
               (SELECT coalesce(sum(l.debit-l.credit),0) FROM ledger.journal_lines l JOIN ledger.accounts a ON a.code=l.account_code
                WHERE a.purpose='cost_of_sales' AND l.entry_date BETWEEN :f AND :t) AS cogs,
               (SELECT coalesce(sum(amount),0) FROM receivables.receipts WHERE status='POSTED' AND (received_at AT TIME ZONE 'Africa/Accra')::date BETWEEN :f AND :t) AS collected,
@@ -94,7 +94,7 @@ public class ExecutiveService {
     public List<Map<String,Object>> customers(LocalDate from, LocalDate to) {
         return jdbc.sql("""
             WITH m AS (SELECT l.customer_id,
-                coalesce(sum(l.credit-l.debit) FILTER (WHERE a.purpose IN ('sales_bagged','sales_bulk','haulage_income','sales_returns')),0) AS revenue,
+                coalesce(sum(l.credit-l.debit) FILTER (WHERE a.purpose IN ('sales_bagged','sales_bulk','haulage_income','sales_returns','volume_rebates')),0) AS revenue,
                 coalesce(sum(l.debit-l.credit) FILTER (WHERE a.purpose='cost_of_sales'),0) AS cogs
               FROM ledger.journal_lines l JOIN ledger.accounts a ON a.code=l.account_code
               WHERE l.entry_date BETWEEN :f AND :t AND l.customer_id IS NOT NULL GROUP BY l.customer_id),
@@ -231,7 +231,7 @@ public class ExecutiveService {
                   sum(l.credit-l.debit) AS amount,'POSTED' AS status
                 FROM ledger.journal_lines l JOIN ledger.journal_entries e ON e.id=l.entry_id JOIN ledger.accounts a ON a.code=l.account_code
                 WHERE l.entry_date BETWEEN :f AND :t
-                """ + (kind.equals("margin") ? " AND a.purpose IN ('sales_bagged','sales_bulk','haulage_income','sales_returns','cost_of_sales')" : " AND a.purpose IN ('cash','bank','momo_mtn','momo_telecel','momo_at')")
+                """ + (kind.equals("margin") ? " AND a.purpose IN ('sales_bagged','sales_bulk','haulage_income','sales_returns','volume_rebates','cost_of_sales')" : " AND a.purpose IN ('cash','bank','momo_mtn','momo_telecel','momo_at')")
                 + " GROUP BY e.id,e.entry_no,l.entry_date,a.name ORDER BY l.entry_date DESC,e.id LIMIT 100";
             default -> throw new BusinessRuleException("UNKNOWN_EVIDENCE","Choose dispatch, invoices, receipts, bank, overdue, unbilled, cash or margin.");
         };

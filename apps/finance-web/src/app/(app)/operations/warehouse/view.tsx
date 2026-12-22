@@ -5,6 +5,7 @@ import {
   Segmented, Skeleton, Textarea, toNumber,
 } from "@pms/ui";
 import { ClipboardList, PackagePlus, Pencil, Plus, SlidersHorizontal, Truck, Warehouse as WarehouseIcon } from "lucide-react";
+import { SalesReturns } from "@/components/operations/sales-returns";
 import Link from "next/link";
 import { parseAsInteger, parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
@@ -50,6 +51,8 @@ export default function Warehouse() {
     ...(raw ? [{ value: "receiving", label: "Receiving" }] : []),
     // Loading: cement onto trucks against their slips (finished goods), raw material loaded for the store (raw materials).
     { value: "loading", label: "Loading" },
+    // Returns: undamaged cement a customer brought back, approved as a credit note, waiting to go back into stock.
+    ...(fg ? [{ value: "returns", label: "Returns" }] : []),
     ...STORE_TABS,
     ...(raw ? [{ value: "stores", label: "Stores" }] : []),
     ...(all ? [{ value: "materials", label: "Materials" }] : []),
@@ -86,7 +89,7 @@ export default function Warehouse() {
       </div>
       <BulkInProgress raw={raw} fg={fg} />
       <div className="mb-4 max-w-full overflow-x-auto"><Segmented value={tab} onChange={(v) => setTab(v === first ? null : v)} options={tabs} /></div>
-      {tab === "receiving" ? <Receiving /> : tab === "loading" ? <WarehouseLoading raw={raw} fg={fg} /> : tab === "stock" ? <Stock summary={s} raw={raw} fg={fg} /> : tab === "movements" ? <Movements items={s?.items ?? []} fallback={raw && !fg ? "RAW_MATERIALS" : fg && !raw ? "FINISHED_GOODS" : ""} />
+      {tab === "receiving" ? <Receiving /> : tab === "loading" ? <WarehouseLoading raw={raw} fg={fg} /> : tab === "returns" ? <SalesReturns /> : tab === "stock" ? <Stock summary={s} raw={raw} fg={fg} /> : tab === "movements" ? <Movements items={s?.items ?? []} fallback={raw && !fg ? "RAW_MATERIALS" : fg && !raw ? "FINISHED_GOODS" : ""} />
         : tab === "adjustments" ? <Adjustments /> : tab === "counts" ? <Counts /> : tab === "stores" ? <Stores /> : <Materials />}
       <PackagingDialog open={dialog === "packaging"} onClose={() => setDialog(null)} items={s?.items ?? []} />
       <AdjustmentDialog open={dialog === "adjustment"} onClose={() => setDialog(null)} items={s?.items ?? []} />

@@ -176,9 +176,11 @@ public class ReceivablesQueries {
                 FROM receivables.receipts WHERE customer_id = :c AND status = 'REVERSED'
                 UNION ALL
                 SELECT (n.decided_at AT TIME ZONE 'Africa/Accra')::date, 'CREDIT_NOTE', n.cn_no,
-                       'Credit note on ' || i.invoice_no || ' · ' || n.reason, 0, n.total, n.decided_at
+                       'Credit note on ' || i.invoice_no || ' · ' || n.reason
+                         || CASE WHEN n.to_account > 0 THEN ' · ' || n.to_account || ' to your account' ELSE '' END,
+                       0, n.total - n.to_account, n.decided_at
                 FROM receivables.credit_notes n JOIN billing.invoices i ON i.id = n.invoice_id
-                WHERE n.customer_id = :c AND n.status = 'APPROVED'
+                WHERE n.customer_id = :c AND n.status = 'APPROVED' AND n.total > n.to_account
                 UNION ALL
                 SELECT (w.decided_at AT TIME ZONE 'Africa/Accra')::date, 'WRITE_OFF', w.write_off_no,
                        'Written off on ' || i.invoice_no, 0, w.amount, w.decided_at
@@ -228,8 +230,10 @@ public class ReceivablesQueries {
         return list("""
                 SELECT n.id, n.cn_no, n.kind, n.invoice_id, i.invoice_no, n.customer_id, c.name AS customer_name, n.net_amount,
                        n.tax_amount, n.total, n.reason, n.status, n.requested_name, n.requested_at, n.decided_name,
-                       n.decided_at, n.decision_note, n.approval_request_id, n.document_id
-                FROM receivables.credit_notes n JOIN billing.invoices i ON i.id = n.invoice_id
+                       n.decided_at, n.decision_note, n.approval_request_id, n.document_id, n.to_account,
+                       n.return_description, n.return_quantity, n.return_uom, n.return_status, n.return_received_quantity,
+                       n.return_received_name, n.return_received_at, n.rebate_id
+                FROM receivables.credit_notes n LEFT JOIN billing.invoices i ON i.id = n.invoice_id
                 JOIN customers.customers c ON c.id = n.customer_id
                 """, "n", "n.requested_at", status, customerId, page, size);
     }

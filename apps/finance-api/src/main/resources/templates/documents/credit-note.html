@@ -29,8 +29,11 @@
         <div class="label">Credit note</div>
         <table class="kv">
           <tr><td class="k">Date</td><td class="v" th:text="${#temporals.format(cnDate, 'd MMMM yyyy')}">date</td></tr>
-          <tr><td class="k">Original invoice</td><td class="v mono" th:text="${cn.invoice_no}">INV</td></tr>
-          <tr><td class="k">Invoice date</td><td class="v" th:text="${cn.invoice_date}">date</td></tr>
+          <tr th:if="${cn.invoice_no != null}"><td class="k">Original invoice</td><td class="v mono" th:text="${cn.invoice_no}">INV</td></tr>
+          <tr th:if="${cn.invoice_no != null}"><td class="k">Invoice date</td><td class="v" th:text="${cn.invoice_date}">date</td></tr>
+          <tr th:if="${rebatePeriod != null}"><td class="k">Rebate period</td><td class="v" th:text="${rebatePeriod}">period</td></tr>
+          <tr th:if="${rebateBasis != null}"><td class="k">Tonnage</td><td class="v" th:text="${rebateBasis}">tonnes</td></tr>
+          <tr th:if="${returned != null}"><td class="k">Returned to store</td><td class="v" th:text="${returned}">bags</td></tr>
           <tr><td class="k">Approved by</td><td class="v" th:text="${cn.decided_name}">name</td></tr>
         </table>
       </div>
@@ -61,6 +64,10 @@
         <tr class="gap"><td colspan="2"></td></tr>
         <tr class="grand"><td class="k">Total credited · GHS</td>
             <td class="v" th:text="${#numbers.formatDecimal(cn.total, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+        <tr th:if="${toAccount != null and fromInvoice != null and fromInvoice > 0}"><td class="k">Off the invoice</td>
+            <td class="v" th:text="${#numbers.formatDecimal(fromInvoice, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+        <tr th:if="${toAccount != null}"><td class="k">To your account</td>
+            <td class="v" th:text="${#numbers.formatDecimal(toAccount, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
       </table>
     </td>
   </tr>

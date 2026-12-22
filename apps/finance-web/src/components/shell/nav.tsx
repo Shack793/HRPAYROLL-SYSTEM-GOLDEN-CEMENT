@@ -1,4 +1,4 @@
-import { BadgeCheck, BellRing, BookCheck, BookOpen, Boxes, Briefcase, Building, CalendarCheck, ChartColumn, ChartSpline, ClipboardCheck, ClipboardList, Coins, DoorOpen, EyeOff, Factory, FileCheck2, FileInput, FilePen, FileText, FlaskConical, Fuel, Gauge, HandCoins, Handshake, HardHat, Inbox, Landmark, LayoutDashboard, Leaf, ListChecks, MapPinned, MessageSquareWarning, Navigation, PackageCheck, PackageOpen, PackageSearch, PencilLine, PiggyBank, Receipt, ReceiptText, Route, Scale, ScrollText, Settings, ShieldCheck, Ship, Siren, Store, Sun, Tags, Target, TestTubes, TriangleAlert, Truck, Undo2, UserCog, UserPlus, Users, Wallet, Warehouse, Weight } from "lucide-react";
+import { BadgeCheck, BadgePercent, BellRing, BookCheck, BookOpen, Boxes, Briefcase, Building, CalendarCheck, ChartColumn, ChartSpline, ClipboardCheck, ClipboardList, Coins, DoorOpen, EyeOff, Factory, FileCheck2, FileInput, FilePen, FileText, FlaskConical, Fuel, Gauge, HandCoins, Handshake, HardHat, Inbox, Landmark, LayoutDashboard, Leaf, ListChecks, MapPinned, MessageSquareWarning, Navigation, PackageCheck, PackageOpen, PackageSearch, PencilLine, PiggyBank, Receipt, ReceiptText, Route, Scale, ScrollText, Settings, ShieldCheck, Ship, Siren, Store, Sun, Tags, Target, TestTubes, TriangleAlert, Truck, Undo2, UserCog, UserPlus, Users, Wallet, Warehouse, Weight } from "lucide-react";
 import type * as React from "react";
 
 export type NavItem = {
@@ -37,6 +37,7 @@ export const NAV: NavGroup[] = [
       { href: "/sales/complaints", label: "Complaints", icon: <EyeOff />, badge: "complaints" },
       { href: "/sales/applications", label: "New distributors", icon: <UserPlus />, badge: "applications" },
       { href: "/sales/team", label: "Team and targets", icon: <Target /> },
+      { href: "/sales/rebates", label: "Volume rebates", icon: <BadgePercent /> },
     ],
   },
   {
@@ -146,6 +147,7 @@ export const NAV: NavGroup[] = [
     items: [
       { href: "/finance/receivables/receipts", label: "Receipts", icon: <Receipt /> },
       { href: "/finance/receivables/allocation", label: "Cash allocation", icon: <HandCoins /> },
+      { href: "/finance/receivables/rebates", label: "Volume rebates", icon: <BadgePercent /> },
       { href: "/finance/customers", label: "Distributor accounts", icon: <Users /> },
       { href: "/finance/receivables/notices", label: "Payment notices", icon: <BellRing />, badge: "notices" },
       { href: "/finance/credit", label: "Credit control", icon: <ShieldCheck /> },

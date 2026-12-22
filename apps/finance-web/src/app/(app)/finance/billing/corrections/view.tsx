@@ -20,6 +20,7 @@ type Row = Record<string, string | null>;
 type Tab = "credit-notes" | "write-offs" | "refunds";
 
 const linkStop = (e: React.MouseEvent) => e.stopPropagation();
+const CN_KIND: Record<string, string> = { PARTIAL: "Part credit", FULL: "Whole invoice", VOID: "Void", RETURN: "Return to stock", REBATE: "Volume rebate" };
 
 export default function CorrectionsPage() {
   const can = useCan();
@@ -48,9 +49,23 @@ export default function CorrectionsPage() {
     const reason: ColumnDef<Row, unknown> = { accessorKey: "reason", header: "Reason", cell: ({ row: { original: r } }) => <p className="max-w-[320px] truncate text-muted" title={r.reason ?? ""}>{r.reason}</p> };
     const st: ColumnDef<Row, unknown> = { accessorKey: "status", header: "Status", cell: ({ row: { original: r } }) => <StatusBadge status={r.status} /> };
     if (tab === "credit-notes") return [
-      { accessorKey: "cn_no", header: "Credit note", cell: ({ row: { original: r } }) => <span className="font-mono text-[12.5px] font-medium text-ink">{r.cn_no ?? "—"}</span> },
-      customer, inv, reason, who, decided, st,
-      { accessorKey: "total", header: "Amount", meta: { align: "right" }, cell: ({ row: { original: r } }) => <div className="text-right"><p className="font-semibold tabular">{money(r.total)}</p><p className="text-[11.5px] text-faint tabular">tax {money(r.tax_amount)}</p></div> },
+      { accessorKey: "cn_no", header: "Credit note", cell: ({ row: { original: r } }) => (
+        <div><p className="font-mono text-[12.5px] font-medium text-ink">{r.cn_no ?? "—"}</p><p className="text-[11.5px] text-faint">{CN_KIND[r.kind ?? ""] ?? r.kind}</p></div>
+      ) },
+      customer,
+      { accessorKey: "invoice_no", header: "Invoice", cell: ({ row: { original: r } }) => r.invoice_no
+        ? <Link textOnly href={`/finance/billing/invoices?open=${r.invoice_id}`} onClick={linkStop} className="font-mono text-[12.5px] text-accent hover:underline">{r.invoice_no}</Link>
+        : <span className="text-[12.5px] text-muted">{r.kind === "REBATE" ? "Volume rebate" : "—"}</span> },
+      reason, who, decided,
+      { accessorKey: "status", header: "Status", cell: ({ row: { original: r } }) => (
+        <div className="grid justify-items-start gap-1"><StatusBadge status={r.status} />
+          {r.kind === "RETURN" && r.return_status ? <span className="text-[11.5px] text-faint">{r.return_status === "RECEIVED" ? "Back in store" : "Awaiting the warehouse"}</span> : null}
+        </div>
+      ) },
+      { accessorKey: "total", header: "Amount", meta: { align: "right" }, cell: ({ row: { original: r } }) => (
+        <div className="text-right"><p className="font-semibold tabular">{money(r.total)}</p>
+          <p className="text-[11.5px] text-faint tabular">{toNumber(r.to_account) > 0 ? `${money(r.to_account)} to account` : `tax ${money(r.tax_amount)}`}</p></div>
+      ) },
     ];
     if (tab === "write-offs") return [
       { accessorKey: "write_off_no", header: "Write-off", cell: ({ row: { original: r } }) => <span className="font-mono text-[12.5px] font-medium text-ink">{r.write_off_no ?? "—"}</span> },
@@ -85,7 +100,7 @@ export default function CorrectionsPage() {
           { value: "", label: "All" }, { value: "REQUESTED", label: "Awaiting approval" }, { value: "APPROVED", label: "Approved" }, { value: "REJECTED", label: "Rejected" },
         ]} />
       </div>
-      <DataTable columns={columns} data={(list.data?.items ?? []).filter((r) => matchesQuery(q, r.cn_no, r.write_off_no, r.refund_no, r.customer_name, r.invoice_no, r.reason, r.requested_name, r.payee_name))} loading={list.isLoading} getRowId={(r) => r.id!}
+      <DataTable columns={columns} data={(list.data?.items ?? []).filter((r) => matchesQuery(q, r.cn_no, CN_KIND[r.kind ?? ""], r.write_off_no, r.refund_no, r.customer_name, r.invoice_no, r.reason, r.requested_name, r.payee_name))} loading={list.isLoading} getRowId={(r) => r.id!}
         empty={<EmptyState icon={<Undo2 />} title="Nothing here" />}
         footer={list.data?.items.length ? <div className="text-right text-[13px]">Total <span className="font-semibold tabular">{money(list.data.items.reduce((s, r) => s + toNumber(r.total ?? r.amount), 0))}</span></div> : null} />
 
