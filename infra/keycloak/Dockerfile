@@ -4,7 +4,7 @@
 #   docker build -f infra/keycloak/Dockerfile -t golden-cement/keycloak infra/keycloak
 FROM quay.io/keycloak/keycloak:26.8.2 AS keycloak
 
-FROM maven:3.9.11-eclipse-temurin-21 AS enrollment
+FROM maven:3.10.2-eclipse-temurin-27 AS enrollment
 WORKDIR /extension
 COPY enrollment/ ./
 RUN mvn -q -B package -DskipTests
