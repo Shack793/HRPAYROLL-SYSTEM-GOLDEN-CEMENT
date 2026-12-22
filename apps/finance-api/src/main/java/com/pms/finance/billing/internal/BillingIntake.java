@@ -114,7 +114,7 @@ public class BillingIntake {
                 }
             }
             if (net != null) {
-                total = net.add(pricing.tax(p.taxCode(), net).totalTax());
+                total = net.add(pricing.tax(customer.taxCodeFor(p.taxCode()), net).totalTax());
                 estimated = estimated.add(total);
             }
             Optional<UUID> id = jdbc.sql("""

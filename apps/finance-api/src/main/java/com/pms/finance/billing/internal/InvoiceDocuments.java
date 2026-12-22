@@ -42,10 +42,13 @@ public class InvoiceDocuments implements DocumentsApi.StatusSource, DocumentsApi
     private final EvatService evat;
     private final SettingsService settings;
     private final FinanceProperties properties;
+    private final com.pms.finance.pricing.PricingApi pricing;
 
     public InvoiceDocuments(JdbcClient jdbc, InvoiceService invoices, CustomersApi customers, DocumentsApi documents,
-                            EvatService evat, SettingsService settings, FinanceProperties properties) {
+                            EvatService evat, SettingsService settings, FinanceProperties properties,
+                            com.pms.finance.pricing.PricingApi pricing) {
         this.jdbc = jdbc;
+        this.pricing = pricing;
         this.invoices = invoices;
         this.customers = customers;
         this.documents = documents;
@@ -140,6 +143,14 @@ public class InvoiceDocuments implements DocumentsApi.StatusSource, DocumentsApi
         model.put("tonnes", s.lines().stream().map(l -> l.tonnes() == null ? BigDecimal.ZERO : l.tonnes())
                 .reduce(BigDecimal.ZERO, BigDecimal::add));
         model.put("weighbridge", weighbridge(invoiceId));
+        // While Golden Cement's withholding exemption is valid, a customer who withholds tax is told not to.
+        LocalDate exemptOn = s.header().invoiceDate() != null ? s.header().invoiceDate() : LocalDate.now();
+        if (c.whtAgent() && !"PROFORMA".equals(kind)) {
+            pricing.whtExemption(exemptOn).ifPresent(x -> model.put("whtExemption",
+                    "Golden Cement Ghana Ltd is exempt from withholding tax (certificate " + x.certificateNo() + ", valid until "
+                            + x.validTo().format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy"))
+                            + "). Please pay the full amount, with no tax withheld."));
+        }
         if ("SIGNED".equals(extra.get("evat_status"))) {
             model.put("evatReference", extra.get("evat_reference"));
             model.put("evatSignature", extra.get("evat_signature"));

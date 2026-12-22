@@ -244,7 +244,7 @@ class AllocationDeskIntegrationTest {
 
     private CustomerView customer(boolean whtAgent) {
         return as(OFFICER, () -> customers.create(new CustomerService.CustomerInput(null, "Desk customer " + Ids.newToken().substring(0, 6),
-                null, "DISTRIBUTOR", "ACCOUNT", 30, new BigDecimal("1000000"), "PER_DELIVERY", priceList, true, whtAgent, false,
+                null, whtAgent ? "CONTRACTOR" : "DISTRIBUTOR", "ACCOUNT", 30, new BigDecimal("1000000"), "PER_DELIVERY", priceList, true, whtAgent, false,
                 "desk-" + Ids.newToken().substring(0, 6) + "@example.com", "0240000000", null, null, null, null, null)));
     }
 

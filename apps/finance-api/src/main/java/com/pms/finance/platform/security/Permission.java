@@ -41,6 +41,8 @@ public enum Permission {
     PAYMENT_RUN,
     /** Finance manager only: release a held bill against a PO amendment, edit a supplier's tax profile, close purchase price variance. */
     PAYABLES_MANAGE,
+    /** Recording or revoking Golden Cement's own withholding-tax exemption certificate. */
+    TAX_EXEMPTION_MANAGE,
     COSTING_EDIT,
     BUDGETS_EDIT,
     /** Create, edit, suspend and delete sign-ins for staff and distributors (Keycloak). */

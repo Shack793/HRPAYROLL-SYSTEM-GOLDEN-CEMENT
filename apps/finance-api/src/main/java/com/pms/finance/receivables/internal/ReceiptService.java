@@ -10,6 +10,7 @@ import com.pms.finance.customers.CustomersApi.CustomerView;
 import com.pms.finance.ledger.AccountPurpose;
 import com.pms.finance.ledger.JournalRequest;
 import com.pms.finance.ledger.LedgerApi;
+import com.pms.finance.pricing.PricingApi;
 import com.pms.finance.platform.Amounts;
 import com.pms.finance.platform.FinanceClock;
 import com.pms.finance.platform.Ids;
@@ -59,11 +60,13 @@ public class ReceiptService implements ReceivablesApi, ApprovalHandler {
     private final FinanceClock clock;
     private final ApplicationEventPublisher events;
     private final CreditApplications credit;
+    private final PricingApi pricing;
 
     public ReceiptService(JdbcClient jdbc, BillingApi billing, CustomersApi customers, LedgerApi ledger,
                           ApprovalsApi approvals, NumberSeries numbers, AuditService audit, FinanceClock clock,
-                          ApplicationEventPublisher events, CreditApplications credit) {
+                          ApplicationEventPublisher events, CreditApplications credit, PricingApi pricing) {
         this.credit = credit;
+        this.pricing = pricing;
         this.jdbc = jdbc;
         this.billing = billing;
         this.customers = customers;
@@ -103,6 +106,13 @@ public class ReceiptService implements ReceivablesApi, ApprovalHandler {
             throw new BusinessRuleException("REFERENCE_REQUIRED", "Enter the transaction reference for this " + method.toLowerCase().replace('_', ' ') + ".");
         }
         if (wht.signum() > 0) {
+            LocalDate on = c.receivedAt() != null ? c.receivedAt().atZoneSameInstant(clock.zone()).toLocalDate() : clock.today();
+            Optional<PricingApi.WhtExemption> exempt = pricing.whtExemption(on);
+            if (exempt.isPresent()) {
+                throw new BusinessRuleException("WHT_EXEMPT", "Golden Cement is exempt from withholding tax until "
+                        + exempt.get().validTo().format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy"))
+                        + " (certificate " + exempt.get().certificateNo() + "): receive the full amount, with no tax withheld.");
+            }
             if (!customer.whtAgent()) {
                 throw new BusinessRuleException("NOT_WHT_AGENT", customer.name() + " is not marked as a withholding tax agent.");
             }

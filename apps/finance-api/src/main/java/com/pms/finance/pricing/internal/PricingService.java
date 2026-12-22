@@ -43,10 +43,12 @@ public class PricingService implements PricingApi, ApprovalHandler {
     private final FinanceClock clock;
     private final Json json;
     private final Map<String, List<TaxCalculator.Component>> taxCache = new ConcurrentHashMap<>();
+    private final org.springframework.beans.factory.ObjectProvider<WhtExemptions> exemptions;
 
     public PricingService(JdbcClient jdbc, CustomersApi customers, ApprovalsApi approvals, AuditService audit,
-                          FinanceClock clock, Json json) {
+                          FinanceClock clock, Json json, org.springframework.beans.factory.ObjectProvider<WhtExemptions> exemptions) {
         this.jdbc = jdbc;
+        this.exemptions = exemptions;
         this.customers = customers;
         this.approvals = approvals;
         this.audit = audit;
@@ -86,8 +88,13 @@ public class PricingService implements PricingApi, ApprovalHandler {
                 .param("assigned", c.priceListId()).param("segment", c.segment())
                 .query(PriceRow.class).optional();
         return row.map(r -> new Quote(sku, uom, qty, Amounts.unitPrice(r.unitPrice()),
-                Amounts.extend(qty, r.unitPrice()), r.taxCode() != null ? r.taxCode() : p.taxCode(), r.listId(),
+                Amounts.extend(qty, r.unitPrice()), c.taxCodeFor(r.taxCode() != null ? r.taxCode() : p.taxCode()), r.listId(),
                 r.listCode(), p.revenuePurpose(), p.name()));
+    }
+
+    @Override
+    public Optional<WhtExemption> whtExemption(LocalDate on) {
+        return exemptions.getObject().on(on);
     }
 
     @Override

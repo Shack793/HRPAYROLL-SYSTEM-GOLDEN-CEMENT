@@ -43,6 +43,9 @@ export function ReceiptDialog({ open, onClose, customerId, invoiceId, invoicePay
   const [vatwh, setVatwh] = React.useState("");
   const [vatwhCert, setVatwhCert] = React.useState("");
   const [note, setNote] = React.useState("");
+  // While Golden Cement's own withholding exemption is valid, customers don't withhold tax.
+  const exemptions = useApi<{ certificate_no: string; valid_to: string; state: string }[]>(open ? "/api/v1/tax/wht-exemptions" : null);
+  const exempt = (exemptions.data ?? []).find((x) => x.state === "VALID");
   const [mode, setMode] = React.useState<"oldest" | "choose">("oldest");
   const [split, setSplit] = React.useState<Record<string, string>>({});
   const [paymentId, setPaymentId] = React.useState(newKey());
@@ -91,7 +94,7 @@ export function ReceiptDialog({ open, onClose, customerId, invoiceId, invoicePay
   const record = useAction(() => api<Result>("/api/v1/receivables/receipts", {
     body: {
       customerId: customer?.id, method, amount: toNumber(amount).toFixed(2),
-      whtAmount: wht ? toNumber(wht).toFixed(2) : null, whtCertificateNo: whtCert || null,
+      whtAmount: wht && !exempt ? toNumber(wht).toFixed(2) : null, whtCertificateNo: exempt ? null : whtCert || null,
       vatWithheldAmount: vatwh ? toNumber(vatwh).toFixed(2) : null, vatWithholdingCertificateNo: vatwhCert || null,
       reference: reference || null, payerName: payer || customer?.name, receivedAt: receivedAt ? new Date(receivedAt).toISOString() : null,
       paymentId: `ui-${paymentId}`, note: note || null,
@@ -102,7 +105,7 @@ export function ReceiptDialog({ open, onClose, customerId, invoiceId, invoicePay
   }), { invalidate: ["/api/v1/receivables", "/api/v1/billing", "/api/v1/customers", "/api/v1/command-centre", "/api/v1/wallets"], onSuccess: (r) => setDone(r) });
 
   const valid = customer && toNumber(amount) > 0 && (method === "CASH" || reference.trim()) && (mode === "oldest" || allocated <= settled + 0.001)
-    && (!toNumber(wht) || whtCert.trim()) && (!toNumber(vatwh) || vatwhCert.trim())
+    && (exempt || !toNumber(wht) || whtCert.trim()) && (!toNumber(vatwh) || vatwhCert.trim())
     && (!invoicePayment || (targetInvoice && Math.abs(settled - toNumber(targetInvoice.balance)) < 0.005));
 
   if (done) {
@@ -167,7 +170,9 @@ export function ReceiptDialog({ open, onClose, customerId, invoiceId, invoicePay
         {c?.whtAgent || c?.vatWithholdingAgent ? (
           <div className="grid gap-4 rounded-xl border border-border bg-surface-2 p-4">
             <p className="text-[13px] text-muted"><span className="font-medium text-fg">{c.name}</span> · Tax withholding</p>
-            {c.whtAgent ? (
+            {c.whtAgent && exempt ? (
+              <p className="text-[13px] text-fg">Golden Cement is exempt from withholding tax until {date(exempt.valid_to)} (certificate <span className="font-mono">{exempt.certificate_no}</span>): receive the full amount.</p>
+            ) : c.whtAgent ? (
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Withholding tax deducted" hint={<button type="button" className="text-accent hover:underline" onClick={() => setWht((toNumber(amount) * 0.025 / 0.975).toFixed(2))}>Work out 3% on goods</button>}>
                   <MoneyInput id="rc-wht" value={wht} onChange={setWht} />

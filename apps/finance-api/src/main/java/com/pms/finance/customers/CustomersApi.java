@@ -27,14 +27,20 @@ public interface CustomersApi {
     CustomerView create(NewDistributor distributor);
 
     record NewDistributor(String name, String tin, String segment, String accountType, String email, String phone,
-                          String address, String region) {
+                          String address, String region, String gpsAddress) {
+
+        public NewDistributor(String name, String tin, String segment, String accountType, String email, String phone,
+                              String address, String region) {
+            this(name, tin, segment, accountType, email, phone, address, region, null);
+        }
     }
 
     record CustomerView(UUID id, String code, String name, String tin, String segment, String accountType,
                         int termsDays, BigDecimal creditLimit, String currency, String status, String billingPolicy,
                         UUID priceListId, boolean vatRegistered, boolean whtAgent, boolean vatWithholdingAgent,
                         String email, String phone, String address, String region, String externalRef,
-                        BigDecimal walletLowThreshold) {
+                        BigDecimal walletLowThreshold, String category, String tradeName, String gpsAddress,
+                        String taxClass, UUID approvalRequestId) {
 
         public boolean prepaid() {
             return "PREPAID".equals(accountType);
@@ -46,6 +52,26 @@ public interface CustomersApi {
 
         public boolean active() {
             return "ACTIVE".equals(status);
+        }
+
+        /** Opened but not approved yet: can't order or be invoiced. */
+        public boolean pending() {
+            return "PENDING".equals(status);
+        }
+
+        /** The tax code that replaces a product's own for this customer: EXEMPT or ZERO, or null for the product's. */
+        public String taxCodeOverride() {
+            return switch (taxClass == null ? "STANDARD" : taxClass) {
+                case "EXEMPT" -> "EXEMPT";
+                case "ZERO_RATED" -> "ZERO";
+                default -> null;
+            };
+        }
+
+        /** The tax code for a product on this customer's invoice. */
+        public String taxCodeFor(String productTaxCode) {
+            String override = taxCodeOverride();
+            return override != null ? override : productTaxCode;
         }
     }
 }

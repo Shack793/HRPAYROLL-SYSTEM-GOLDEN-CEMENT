@@ -93,7 +93,8 @@ class DocumentGalleryTest {
     }
 
     private static final Map<String, Object> CUSTOMER = m("name", "Sunyani Agro & Hardware", "code", "CUS-00008", "tin", "C0039088234",
-            "address", "Plot 14, Kumasi Road, Sunyani", "termsDays", 30, "id", "c");
+            "address", "Plot 14, Kumasi Road, Sunyani", "termsDays", 30, "id", "c", "tradeName", "Sunyani Building Centre",
+            "gpsAddress", "BS-0012-3456");
 
     private static Map<String, Object> sample(String name) {
         return switch (name) {

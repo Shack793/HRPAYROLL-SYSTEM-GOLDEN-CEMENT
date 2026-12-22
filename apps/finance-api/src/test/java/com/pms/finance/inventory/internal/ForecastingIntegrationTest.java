@@ -66,7 +66,7 @@ class ForecastingIntegrationTest {
                     decided_at = now() WHERE id = :id
                 """).param("id", boq).update();
         UUID customer = UUID.randomUUID();
-        jdbc.sql("INSERT INTO customers.customers (id, code, name, segment, account_type, credit_limit) VALUES (:id, :code, :name, 'CONTRACTOR', 'ACCOUNT', 1000)")
+        jdbc.sql("INSERT INTO customers.customers (id, code, name, segment, category, account_type, credit_limit) VALUES (:id, :code, :name, 'CONTRACTOR', 'CONSTRUCTION', 'ACCOUNT', 1000)")
                 .param("id", customer).param("code", "FC-" + tag).param("name", "Forecast test " + tag).update();
         UUID delivered = order(customer, "DELIVERED", today.minusDays(40), sku, 7000, tag + "A");
         for (int d = 1; d <= 35; d++) {

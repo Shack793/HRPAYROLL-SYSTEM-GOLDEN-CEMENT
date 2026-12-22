@@ -36,11 +36,12 @@ public class CustomerController {
     @GetMapping
     public PageResult<CustomerView> search(@RequestParam(required = false) String q,
                                            @RequestParam(required = false) String segment,
+                                           @RequestParam(required = false) String category,
                                            @RequestParam(required = false) String accountType,
                                            @RequestParam(required = false) String status,
                                            @RequestParam(required = false) Integer page,
                                            @RequestParam(required = false) Integer size) {
-        return service.search(q, segment, accountType, status, page, size);
+        return service.search(q, segment, category, accountType, status, page, size);
     }
 
     @GetMapping("/{id}")
@@ -52,9 +53,17 @@ public class CustomerController {
     @PreAuthorize("hasAuthority('PERM_CUSTOMERS_EDIT')")
     public CustomerView create(@RequestBody CustomerInput in) {
         // Every customer registers with a TIN: it prints on their tax invoices and receipts.
-        return service.create(new CustomerInput(in.id(), in.name(), Tin.required(in.tin()), in.segment(), in.accountType(), in.termsDays(),
+        // It starts pending: the sales manager reviews it and the finance manager approves it before it can order.
+        return service.register(new CustomerInput(in.id(), in.name(), Tin.required(in.tin()), in.segment(), in.accountType(), in.termsDays(),
                 in.creditLimit(), in.billingPolicy(), in.priceListId(), in.vatRegistered(), in.whtAgent(), in.vatWithholdingAgent(),
-                in.email(), in.phone(), in.address(), in.region(), in.externalRef(), in.walletLowThreshold(), in.status()));
+                in.email(), in.phone(), in.address(), in.region(), in.externalRef(), in.walletLowThreshold(), "PENDING",
+                in.category(), in.tradeName(), in.gpsAddress(), in.taxClass()));
+    }
+
+    @PostMapping("/{id}/submit")
+    @PreAuthorize("hasAuthority('PERM_CUSTOMERS_EDIT')")
+    public CustomerView resubmit(@PathVariable UUID id) {
+        return service.resubmit(id);
     }
 
     @PatchMapping("/{id}")

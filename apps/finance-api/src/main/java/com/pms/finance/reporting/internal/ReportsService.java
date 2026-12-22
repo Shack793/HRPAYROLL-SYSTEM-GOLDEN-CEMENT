@@ -3,6 +3,8 @@ package com.pms.finance.reporting.internal;
 import com.pms.finance.payables.PayablesApi;
 import com.pms.finance.platform.Amounts;
 import com.pms.finance.platform.FinanceClock;
+import com.pms.finance.platform.settings.SettingsService;
+import com.pms.finance.platform.settings.SettingKey;
 import com.pms.finance.platform.error.BusinessRuleException;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -52,6 +54,10 @@ public class ReportsService {
             new Definition("credit-notes", "Credit notes and write-offs", "Receivables", "Every approved correction in the period.", List.of("from", "to")),
             new Definition("wht-certificates", "Withholding certificates", "Tax", "WHT and VAT-withholding certificates received from customers.", List.of("from", "to")),
             new Definition("vat-return", "VAT, NHIL and GETFund return", "Tax", "Output and input tax for the GRA return.", List.of("from", "to")),
+            new Definition("wht-receivable", "Withholding tax deducted by customers", "Tax",
+                    "Tax customers withheld from Golden Cement, by customer category: the credit claimed from GRA.", List.of("from", "to")),
+            new Definition("wht-exempt-invoices", "Invoices under the withholding exemption", "Tax",
+                    "Invoices to withholding agents while Golden Cement's exemption was valid, and the tax not withheld.", List.of("from", "to")),
             new Definition("revenue", "Revenue by product", "Sales", "Net revenue, tonnes and price per tonne by product.", List.of("from", "to")),
             new Definition("revenue-customers", "Revenue by customer", "Sales", "Net revenue and tonnes by customer.", List.of("from", "to")),
             new Definition("tonnage", "Tonnage reconciliation", "Sales", "Tonnes dispatched against tonnes invoiced, by day.", List.of("from", "to")),
@@ -84,9 +90,12 @@ public class ReportsService {
     private final FinanceClock clock;
     private final PayablesApi payables;
     private final TaxReconciliation taxReconciliation;
+    private final SettingsService settings;
 
-    public ReportsService(JdbcClient jdbc, FinanceClock clock, PayablesApi payables, TaxReconciliation taxReconciliation) {
+    public ReportsService(JdbcClient jdbc, FinanceClock clock, PayablesApi payables, TaxReconciliation taxReconciliation,
+                          SettingsService settings) {
         this.jdbc = jdbc;
+        this.settings = settings;
         this.clock = clock;
         this.payables = payables;
         this.taxReconciliation = taxReconciliation;
@@ -197,6 +206,36 @@ public class ReportsService {
                       AND (r.received_at AT TIME ZONE 'Africa/Accra')::date BETWEEN :f AND :t ORDER BY 1
                     """, Map.of("f", f, "t", t), List.of("wht_amount", "vat_withheld_amount"));
             case "vat-return" -> vatReturn(f, t);
+            case "wht-receivable" -> table("Withholding tax deducted by customers", period, List.of(
+                    col("category", "Category"), date("day", "Date"), col("receipt_no", "Receipt"), col("customer", "Customer"),
+                    col("tin", "TIN"), col("wht_certificate_no", "Certificate"), money("wht_amount", "Tax withheld")), """
+                    SELECT CASE c.category WHEN 'NGO' THEN 'NGO' WHEN 'REAL_ESTATE' THEN 'Real estate'
+                                ELSE initcap(replace(c.category, '_', ' ')) END AS category,
+                           (r.received_at AT TIME ZONE 'Africa/Accra')::date AS day, r.receipt_no, c.name AS customer, c.tin,
+                           r.wht_certificate_no, r.wht_amount
+                    FROM receivables.receipts r JOIN customers.customers c ON c.id = r.customer_id
+                    WHERE r.status = 'POSTED' AND r.wht_amount > 0
+                      AND (r.received_at AT TIME ZONE 'Africa/Accra')::date BETWEEN :f AND :t
+                    ORDER BY c.category, r.received_at DESC
+                    """, Map.of("f", f, "t", t), List.of("wht_amount"));
+            case "wht-exempt-invoices" -> table("Invoices under the withholding exemption", period, List.of(
+                    date("invoice_date", "Invoice date"), col("invoice_no", "Invoice"), col("customer", "Customer"),
+                    col("category", "Category"), col("certificate_no", "Exemption certificate"), money("subtotal", "Net"),
+                    money("total", "Invoice total"), money("not_withheld", "Tax not withheld")), """
+                    SELECT i.invoice_date, i.invoice_no, c.name AS customer,
+                           CASE c.category WHEN 'NGO' THEN 'NGO' WHEN 'REAL_ESTATE' THEN 'Real estate'
+                                ELSE initcap(replace(c.category, '_', ' ')) END AS category,
+                           x.certificate_no, i.subtotal, i.total, round(i.subtotal * :rate / 100, 2) AS not_withheld
+                    FROM billing.invoices i
+                    JOIN customers.customers c ON c.id = i.customer_id AND c.wht_agent
+                    JOIN LATERAL (SELECT e.certificate_no FROM pricing.wht_exemptions e WHERE e.revoked_at IS NULL
+                                  AND e.valid_from <= i.invoice_date AND e.valid_to >= i.invoice_date
+                                  ORDER BY e.valid_to DESC LIMIT 1) x ON true
+                    WHERE i.kind = 'INVOICE' AND i.invoice_no IS NOT NULL AND i.status NOT IN ('DRAFT','DISCARDED','VOID')
+                      AND i.invoice_date BETWEEN :f AND :t
+                    ORDER BY i.invoice_date DESC, i.invoice_no DESC
+                    """, Map.of("f", f, "t", t, "rate", settings.decimal(SettingKey.TAX_WHT_GOODS_RATE)),
+                    List.of("subtotal", "total", "not_withheld"));
             case "revenue" -> table("Revenue by product", period, List.of(
                     col("sku", "Product code"), col("name", "Product"), num("invoices", "Invoices"), tonnes("tonnes", "Tonnes"),
                     money("net", "Net revenue"), money("tax", "Tax"), money("per_tonne", "Per tonne")), """

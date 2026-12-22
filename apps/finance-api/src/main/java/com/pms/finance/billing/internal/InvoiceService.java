@@ -92,7 +92,8 @@ public class InvoiceService implements BillingApi {
         Quote q;
         if (item.unitPriceOverride() != null) {
             q = new Quote(item.sku(), item.uom(), item.quantity(), Amounts.unitPrice(item.unitPriceOverride()),
-                    Amounts.extend(item.quantity(), item.unitPriceOverride()), product.taxCode(), null, "ORDER PRICE",
+                    Amounts.extend(item.quantity(), item.unitPriceOverride()),
+                    customers.get(item.customerId()).taxCodeFor(product.taxCode()), null, "ORDER PRICE",
                     product.revenuePurpose(), product.name());
         } else {
             q = pricing.quote(item.customerId(), item.sku(), item.uom(), item.quantity(), item.deliveryDate());
@@ -109,6 +110,10 @@ public class InvoiceService implements BillingApi {
     @Transactional(propagation = Propagation.MANDATORY)
     UUID createDraft(CustomerView customer, String kind, String policy, String groupKey, String orderRef,
                      LocalDate billDate, List<PricedLine> lines, UUID runId, String notes) {
+        if (customer.pending()) {
+            throw new BusinessRuleException("CUSTOMER_PENDING", customer.name()
+                    + " is waiting for approval: they can be invoiced once the finance manager approves the account.");
+        }
         UUID id = Ids.newId();
         CurrentUser user = CurrentUserProvider.current();
         BigDecimal subtotal = Amounts.sum(lines, PricedLine::net);
@@ -450,7 +455,7 @@ public class InvoiceService implements BillingApi {
                     "Unknown product " + l.sku()));
             Quote q = l.unitPrice() != null
                     ? new Quote(l.sku(), l.uom(), l.quantity(), Amounts.unitPrice(l.unitPrice()),
-                    Amounts.extend(l.quantity(), l.unitPrice()), p.taxCode(), null, "AGREED", p.revenuePurpose(), p.name())
+                    Amounts.extend(l.quantity(), l.unitPrice()), customer.taxCodeFor(p.taxCode()), null, "AGREED", p.revenuePurpose(), p.name())
                     : pricing.quote(customer.id(), l.sku(), l.uom(), l.quantity(), today);
             TaxResult tax = pricing.tax(q.taxCode(), q.net());
             lines.add(new PricedLine(null, l.sku(), p.name(), Amounts.quantity(l.quantity()), l.uom(),
@@ -501,6 +506,7 @@ public class InvoiceService implements BillingApi {
                 revenue = p.revenuePurpose();
                 taxCode = l.taxCode() != null ? l.taxCode() : p.taxCode();
             }
+            taxCode = customer.taxCodeFor(taxCode);
             BigDecimal net = Amounts.extend(qty, l.unitPrice());
             lines.add(new PricedLine(null, l.sku(), l.description(), Amounts.quantity(qty), l.uom() == null ? "EACH" : l.uom(),
                     null, Amounts.unitPrice(l.unitPrice()), net, taxCode, pricing.tax(taxCode, net), revenue, null,

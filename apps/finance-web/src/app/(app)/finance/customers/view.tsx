@@ -7,7 +7,7 @@ import { Plus, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { parseAsInteger, parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
-import { CustomerForm, SEGMENTS } from "@/components/customer-form";
+import { CATEGORIES, categoryLabel, CustomerForm } from "@/components/customer-form";
 import { SearchBox, Toolbar } from "@/components/toolbar";
 import { type Paged, useApi } from "@/lib/api";
 import { parseAsFlag } from "@/lib/flags";
@@ -30,13 +30,13 @@ export default function CustomersPage() {
   const [creating, setCreating] = useQueryState("new", parseAsFlag);
   const [q, setQ] = useQueryState("q", parseAsString.withDefault(""));
   const [type, setType] = useQueryState("type", parseAsString.withDefault(""));
-  const [segment, setSegment] = useQueryState("segment", parseAsString.withDefault(""));
+  const [category, setCategory] = useQueryState("category", parseAsString.withDefault(""));
   const [page, setPage] = useQueryState("page", parseAsInteger.withDefault(0));
   const [size, setSize] = useQueryState("size", parseAsInteger.withDefault(25));
   const [rawFlag, setFlag] = useQueryState("show", parseAsString.withDefault(""));
   const flag = FLAGS[rawFlag] ? rawFlag : "";
   // A card filter needs every distributor's balance, so it reads the whole list (at most 500) and pages in the browser.
-  const list = useApi<Paged<CustomerView>>("/api/v1/customers", flag ? { q, accountType: type, segment, page: 0, size: 500 } : { q, accountType: type, segment, page, size }, { keepPrevious: true });
+  const list = useApi<Paged<CustomerView>>("/api/v1/customers", flag ? { q, accountType: type, category, page: 0, size: 500 } : { q, accountType: type, category, page, size }, { keepPrevious: true });
   const desk = useApi<DeskRow[]>("/api/v1/credit/desk");
 
   const rows = React.useMemo<Row[] | undefined>(() => {
@@ -57,7 +57,7 @@ export default function CustomersPage() {
     { accessorKey: "name", header: "Distributor", cell: ({ row: { original: c } }) => (
       <div className="min-w-0"><p className="truncate font-medium text-fg">{c.name}</p><p className="text-[11.5px] text-faint">{c.code}{c.tin ? ` · ${c.tin}` : ""}</p></div>
     ) },
-    { accessorKey: "segment", header: "Segment", cell: ({ row: { original: c } }) => <span className="text-muted">{humanize(c.segment)}</span> },
+    { accessorKey: "category", header: "Category", cell: ({ row: { original: c } }) => <span className="text-muted">{categoryLabel(c.category)}</span> },
     { accessorKey: "accountType", header: "Account", cell: ({ row: { original: c } }) => (
       <div><Badge tone={c.accountType === "ACCOUNT" ? "accent" : c.accountType === "PREPAID" ? "violet" : "neutral"} dot={false}>{humanize(c.accountType)}</Badge>
         {c.accountType === "ACCOUNT" ? <p className="mt-0.5 text-[11.5px] text-faint">{c.termsDays} days</p> : null}</div>
@@ -95,9 +95,9 @@ export default function CustomersPage() {
         <Segmented value={type} onChange={(v) => { setType(v || null); setPage(0); }} options={[
           { value: "", label: "All" }, { value: "ACCOUNT", label: "On credit" }, { value: "PREPAID", label: "Prepaid" }, { value: "CASH", label: "Cash" },
         ]} />
-        <select value={segment} onChange={(e) => { setSegment(e.target.value || null); setPage(0); }} aria-label="Segment"
+        <select value={category} onChange={(e) => { setCategory(e.target.value || null); setPage(0); }} aria-label="Category"
           className="h-9 rounded-lg border border-border bg-surface px-3 text-[13px] text-fg">
-          <option value="">Every segment</option>{SEGMENTS.map((s) => <option key={s} value={s}>{humanize(s)}</option>)}
+          <option value="">Every category</option>{CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
         </select>
       </Toolbar>
       {flag ? (

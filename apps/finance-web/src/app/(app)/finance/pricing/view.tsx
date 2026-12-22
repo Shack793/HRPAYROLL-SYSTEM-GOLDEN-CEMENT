@@ -9,6 +9,7 @@ import { Calculator, Plus, Tags } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { CustomerPicker, type PickedCustomer } from "@/components/customer-picker";
+import { WhtExemptionCard } from "@/components/wht-exemption";
 import { MiniTable, today, matchesQuery, SearchBox } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
@@ -164,6 +165,7 @@ function TaxTab({ codes }: { codes?: TaxCode[] }) {
           );
         })}
         <p className="text-[12.5px] text-muted">From 1 Jan 2026 (Act 1151): VAT, NHIL and GETFund on one base, 20% in total. Earlier invoices keep their rules.</p>
+        <WhtExemptionCard />
       </div>
       <Card>
         <CardHeader title="Work it out" />

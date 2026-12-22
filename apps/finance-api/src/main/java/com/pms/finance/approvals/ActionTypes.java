@@ -25,9 +25,14 @@ public final class ActionTypes {
     public static final String BUDGET = "BUDGET";
     /** Giving someone the finance manager or system administrator role (staff module). */
     public static final String STAFF_ROLE_GRANT = "STAFF_ROLE_GRANT";
+    /** A customer opened in finance: the sales manager reviews, the finance manager approves. */
+    public static final String CUSTOMER_ACTIVATION = "CUSTOMER_ACTIVATION";
+    /** A distributor account opened from an application the sales manager approved: the finance manager approves. */
+    public static final String DISTRIBUTOR_ACTIVATION = "DISTRIBUTOR_ACTIVATION";
 
     public static final List<String> ALL = List.of(CREDIT_NOTE, WRITE_OFF, REFUND, RECEIPT_REVERSAL, MANUAL_JOURNAL,
-            PERIOD_REOPEN, CREDIT_OVERRIDE, CREDIT_LIMIT_CHANGE, CREDIT_UNAPPLY, PRICE_LIST, SUPPLIER_BILL, PAYMENT_RUN, SUPPLIER_ADVANCE, SUPPLIER_DEBIT_NOTE, BUDGET, STAFF_ROLE_GRANT);
+            PERIOD_REOPEN, CREDIT_OVERRIDE, CREDIT_LIMIT_CHANGE, CREDIT_UNAPPLY, PRICE_LIST, SUPPLIER_BILL, PAYMENT_RUN, SUPPLIER_ADVANCE, SUPPLIER_DEBIT_NOTE, BUDGET, STAFF_ROLE_GRANT,
+            CUSTOMER_ACTIVATION, DISTRIBUTOR_ACTIVATION);
 
     private ActionTypes() {
     }

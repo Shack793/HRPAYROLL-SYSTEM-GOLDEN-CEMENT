@@ -1765,7 +1765,7 @@
           "Supply"
         ],
         "summary": "Discharges (status OPEN, AWAITING_SIGN_OFF, FINISHED, CANCELLED or ALL), open first",
-        "operationId": "list",
+        "operationId": "list_1",
         "parameters": [
           {
             "name": "status",
@@ -2175,7 +2175,7 @@
           "Staff"
         ],
         "summary": "Everyone who can sign in, with roles, status, second factor and sessions",
-        "operationId": "list_1",
+        "operationId": "list_2",
         "responses": {
           "200": {
             "description": "OK",
@@ -2666,7 +2666,7 @@
         "tags": [
           "Sales"
         ],
-        "operationId": "list_2",
+        "operationId": "list_3",
         "parameters": [
           {
             "name": "status",
@@ -4210,7 +4210,7 @@
         "tags": [
           "Receivables"
         ],
-        "operationId": "record",
+        "operationId": "record_1",
         "requestBody": {
           "content": {
             "application/json": {
@@ -5680,7 +5680,7 @@
         "tags": [
           "Distributor portal"
         ],
-        "operationId": "list_3",
+        "operationId": "list_4",
         "parameters": [
           {
             "name": "status",
@@ -6125,7 +6125,7 @@
         "tags": [
           "distributor-expenses"
         ],
-        "operationId": "list_4",
+        "operationId": "list_5",
         "responses": {
           "200": {
             "description": "OK",
@@ -6832,7 +6832,7 @@
           "Production"
         ],
         "summary": "Production orders; status OPEN lists every one not yet closed or cancelled",
-        "operationId": "list_5",
+        "operationId": "list_6",
         "parameters": [
           {
             "name": "status",
@@ -8603,7 +8603,7 @@
           "Bulk bookings"
         ],
         "summary": "Bulk bookings, newest first (state ACTIVE, DONE or ALL), with their trucks, loads and collective weight",
-        "operationId": "list_6",
+        "operationId": "list_7",
         "parameters": [
           {
             "name": "state",
@@ -10567,6 +10567,14 @@
             }
           },
           {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "accountType",
             "in": "query",
             "required": false,
@@ -10648,7 +10656,7 @@
         "tags": [
           "Distributor portal"
         ],
-        "operationId": "list_7",
+        "operationId": "list_8",
         "parameters": [
           {
             "name": "id",
@@ -10723,7 +10731,7 @@
         "tags": [
           "Distributor portal"
         ],
-        "operationId": "revoke",
+        "operationId": "revoke_1",
         "parameters": [
           {
             "name": "id",
@@ -11149,7 +11157,7 @@
         "tags": [
           "Costing"
         ],
-        "operationId": "record_1",
+        "operationId": "record_2",
         "requestBody": {
           "content": {
             "application/json": {
@@ -11659,7 +11667,7 @@
         "tags": [
           "Budgets"
         ],
-        "operationId": "list_8",
+        "operationId": "list_9",
         "responses": {
           "200": {
             "description": "OK",
@@ -13414,7 +13422,7 @@
         "tags": [
           "Prepaid wallets"
         ],
-        "operationId": "list_9",
+        "operationId": "list_10",
         "responses": {
           "200": {
             "description": "OK",
@@ -15821,7 +15829,7 @@
           "Distributor portal"
         ],
         "summary": "Retailer orders (view: OPEN, WAITING, APPROVED, DELIVERED, CLOSED or ALL; sort: newest or oldest): a retailer's own, or every retailer's for the owner",
-        "operationId": "list_11",
+        "operationId": "list_12",
         "parameters": [
           {
             "name": "view",
@@ -16874,7 +16882,7 @@
           "Weighbridge"
         ],
         "summary": "Tickets by weighing date. outcome ATTENTION lists tickets that couldn't do their job yet",
-        "operationId": "list_12",
+        "operationId": "list_13",
         "parameters": [
           {
             "name": "q",
@@ -20877,7 +20885,7 @@
         "tags": [
           "Approvals"
         ],
-        "operationId": "list_13",
+        "operationId": "list_14",
         "parameters": [
           {
             "name": "status",
@@ -27123,7 +27131,7 @@
         "tags": [
           "Complaints"
         ],
-        "operationId": "list_10",
+        "operationId": "list_11",
         "parameters": [
           {
             "name": "status",
@@ -29013,6 +29021,230 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PassView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tax/wht-exemptions": {
+      "get": {
+        "tags": [
+          "Pricing & tax"
+        ],
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Pricing & tax"
+        ],
+        "operationId": "record",
+        "parameters": [
+          {
+            "name": "certificateNo",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "validFrom",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "validTo",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "notes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tax/wht-exemptions/{id}/revoke": {
+      "post": {
+        "tags": [
+          "Pricing & tax"
+        ],
+        "operationId": "revoke",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/customers/{id}/submit": {
+      "post": {
+        "tags": [
+          "Customers"
+        ],
+        "operationId": "resubmit",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/deliveries/{slipNo}/invoice": {
+      "post": {
+        "tags": [
+          "Billing"
+        ],
+        "operationId": "invoiceDispatch",
+        "parameters": [
+          {
+            "name": "slipNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tax/wht-exemptions/{id}/file": {
+      "get": {
+        "tags": [
+          "Pricing & tax"
+        ],
+        "operationId": "file",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
                 }
               }
             }
@@ -35336,6 +35568,18 @@
           },
           "status": {
             "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "tradeName": {
+            "type": "string"
+          },
+          "gpsAddress": {
+            "type": "string"
+          },
+          "taxClass": {
+            "type": "string"
           }
         }
       },
@@ -35407,6 +35651,22 @@
           },
           "walletLowThreshold": {
             "type": "number"
+          },
+          "category": {
+            "type": "string"
+          },
+          "tradeName": {
+            "type": "string"
+          },
+          "gpsAddress": {
+            "type": "string"
+          },
+          "taxClass": {
+            "type": "string"
+          },
+          "approvalRequestId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -44313,6 +44573,14 @@
         }
       },
       "Breakdown": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "RevokeInput": {
         "type": "object",
         "properties": {
           "reason": {

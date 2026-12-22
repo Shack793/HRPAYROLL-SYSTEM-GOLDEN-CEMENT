@@ -21,6 +21,15 @@ public interface PricingApi {
 
     List<Product> products();
 
+    /**
+     * Golden Cement's own withholding-tax exemption certificate in force on a day, if any. While one is valid, customers
+     * don't withhold tax from Golden Cement.
+     */
+    Optional<WhtExemption> whtExemption(LocalDate on);
+
+    record WhtExemption(UUID id, String certificateNo, LocalDate validFrom, LocalDate validTo) {
+    }
+
     /** Tonnes in a quantity: 600 BAG of a 50 kg product is 30.000 t. */
     BigDecimal tonnes(String sku, BigDecimal quantity, String uom);
 

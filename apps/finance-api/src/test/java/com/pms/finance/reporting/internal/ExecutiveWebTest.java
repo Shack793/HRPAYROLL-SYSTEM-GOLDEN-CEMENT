@@ -29,7 +29,7 @@ class ExecutiveWebTest {
     }
     private UUID[] fixture() {
         UUID c=UUID.randomUUID(), i=UUID.randomUUID();
-        jdbc.sql("INSERT INTO customers.customers(id,code,name,segment,account_type,credit_limit) VALUES(:id,:code,'Executive <test> customer','CONTRACTOR','ACCOUNT',1000)").params(Map.of("id",c,"code","EXEC-"+c)).update();
+        jdbc.sql("INSERT INTO customers.customers(id,code,name,segment,category,account_type,credit_limit) VALUES(:id,:code,'Executive <test> customer','CONTRACTOR','CONSTRUCTION','ACCOUNT',1000)").params(Map.of("id",c,"code","EXEC-"+c)).update();
         jdbc.sql("INSERT INTO billing.invoices(id,invoice_no,kind,customer_id,bill_date,invoice_date,due_date,subtotal,tax_total,total,status) VALUES(:id,:no,'INVOICE',:c,:today,:today,:due,100,0,100,'ISSUED')")
             .params(Map.of("id",i,"no","INV-EXEC-"+i,"c",c,"today",clock.today(),"due",clock.today().minusDays(5))).update();
         return new UUID[]{c,i};

@@ -280,6 +280,9 @@ public class OrderService {
             throw new BusinessRuleException("NOT_A_DRAFT", "Only a draft or returned order can be sent for approval.");
         }
         CustomerView c = customers.get(o.customerId());
+        if (c.pending()) {
+            throw new BusinessRuleException("ACCOUNT_NOT_ACTIVE", c.name() + "'s account is waiting for finance's approval. Orders can be sent once it's approved.");
+        }
         if (!c.active()) {
             throw new BusinessRuleException("ACCOUNT_NOT_ACTIVE", c.name() + "'s account is " + c.status().toLowerCase() + ". Contact your sales officer.");
         }

@@ -967,7 +967,7 @@ public class DistributorService {
         }
         CustomerView c = customers.create(new CustomersApi.NewDistributor((String) a.get("business_name"), Tin.required((String) a.get("tin")),
                 (String) a.get("segment"), (String) a.get("account_type"), (String) a.get("email"), (String) a.get("phone"),
-                (String) a.get("address"), (String) a.get("region")));
+                (String) a.get("address"), (String) a.get("region"), (String) a.get("digital_address")));
         jdbc.sql("""
                 INSERT INTO sales.assignments (customer_id, officer_id, officer_name, assigned_by) VALUES (:c, :o, :n, :by)
                 ON CONFLICT (customer_id) DO NOTHING
@@ -995,12 +995,12 @@ public class DistributorService {
                 """).param("n", blank(note)).param("by", u.id()).param("name", u.label()).param("c", c.id()).param("id", id).update();
         audit.record("sales.application_approved", "application", id, null, Map.of("customer", c.code(), "business", c.name()));
         notices.applicationDecided(officerEmail((String) a.get("officer_id")), (String) a.get("app_no"), (String) a.get("business_name"),
-                "APPROVED", "Account " + c.code() + " is open. " + (login.invitationSent()
+                "APPROVED", "Account " + c.code() + " is open and waits for the finance manager's approval before the distributor can order. " + (login.invitationSent()
                         ? "The owner has been emailed a link to choose their password."
                         : "Give the owner this temporary password: " + login.temporaryPassword()), id);
         if (self) {
             notices.applicantDecided((String) a.get("email"), (String) a.get("contact_first"), c.name(), true,
-                    "Your distributor account " + c.code() + " is open. " + (login.invitationSent()
+                    "Your distributor account " + c.code() + " is open. You can order once our finance team approves it, usually within a working day. " + (login.invitationSent()
                             ? "A separate email has a link to choose your password for the distributor portal."
                             : a.get("officer_name") + ", your sales officer, will give you your sign-in details.")
                             + " " + a.get("officer_name") + " looks after your account.", id);

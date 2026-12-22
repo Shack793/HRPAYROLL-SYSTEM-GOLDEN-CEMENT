@@ -21,7 +21,9 @@
       <div class="box">
         <div class="label">Bill to</div>
         <div class="party" th:text="${customer.name}">Customer</div>
+        <div class="muted" th:if="${customer.tradeName != null}" th:text="'Trading as ' + ${customer.tradeName}">Trading as</div>
         <div class="muted" th:if="${customer.address != null}" th:text="${customer.address}">Address</div>
+        <div class="muted" th:if="${customer.gpsAddress != null}" th:text="'GPS ' + ${customer.gpsAddress}">GPS</div>
         <div class="muted">
           <span th:text="'Account ' + ${customer.code}">Account</span>
           <span th:if="${customer.tin != null}" th:text="' · TIN ' + ${customer.tin}"></span>
@@ -73,6 +75,7 @@
         <div class="text" th:text="${words.ghs(invoice.total)}">words</div>
       </div>
       <div th:if="${notes != null}" class="note" th:text="${notes}">notes</div>
+      <div th:if="${whtExemption != null}" class="note" th:text="${whtExemption}">exempt</div>
       <div th:if="${evatReference != null}" class="evat">
         <div class="label">GRA E-VAT</div>
         <div class="mono" th:text="${evatReference}">ref</div>

@@ -7,6 +7,7 @@ import { useSearchParams } from "next/navigation";
 import * as React from "react";
 import { ChangesSinceApproval, Checks } from "@/components/sales/bits";
 import { StockNow } from "@/components/sales/stock/stock-now";
+import { NewCustomersToReview } from "@/components/sales/new-customers";
 import { NoteDialog } from "@/components/sales/order-detail";
 import { matchesQuery, SearchBox, today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
@@ -72,6 +73,8 @@ export default function ApprovalsView() {
             <CheckCheck />Approve {selected.size ? selected.size : ""} selected
           </Button>
         ) : null} />
+
+      {can("SALES_APPROVE") ? <NewCustomersToReview /> : null}
 
       {standIn ? (
         <div className="mb-5 flex items-center gap-3 rounded-xl border border-accent/30 bg-accent-soft px-4 py-3 text-[13.5px] text-fg">

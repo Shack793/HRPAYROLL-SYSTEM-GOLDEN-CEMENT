@@ -14,7 +14,7 @@ import { useParams, useRouter } from "next/navigation";
 import * as React from "react";
 import { AccessLink as Link } from "@/components/access-link";
 import { AccountHeader, ActivityList, type ActivityItem, Breakdown, FilterNote, MonthlyChart, monthName, SPLIT } from "@/components/account/parts";
-import { CustomerForm } from "@/components/customer-form";
+import { categoryLabel, CustomerForm } from "@/components/customer-form";
 import { InvoiceSheet } from "@/components/invoice-sheet";
 import { MoneyInput } from "@/components/toolbar";
 import { api, download, useAction, useApi } from "@/lib/api";
@@ -85,7 +85,10 @@ export default function CustomerPage() {
           <StatusBadge status={c.status} />
           {data.holds.length ? <Badge tone="warn">On credit hold</Badge> : null}
         </>}
-        subtitle={`${humanize(String(c.segment))} · ${c.region ?? "—"} · ${["DAILY","WEEKLY","MONTHLY"].includes(String(c.billing_policy)) ? `${humanize(String(c.billing_policy)).toLowerCase()} statement` : "invoiced per truck"}`}>
+        subtitle={[view.data?.tradeName ? `Trading as ${view.data.tradeName}` : null, view.data?.category ? categoryLabel(view.data.category) : humanize(String(c.segment)),
+          c.region ?? "—", view.data?.taxClass === "EXEMPT" ? "VAT exempt" : view.data?.taxClass === "ZERO_RATED" ? "zero-rated" : null,
+          view.data?.whtAgent ? "withholds tax" : null,
+          ["DAILY","WEEKLY","MONTHLY"].includes(String(c.billing_policy)) ? `${humanize(String(c.billing_policy)).toLowerCase()} statement` : "invoiced per truck"].filter(Boolean).join(" · ")}>
         {can("RECEIPTS_RECORD") ? <Button onClick={() => router.push(`/finance/receivables/receipts?new=1&customer=${id}`)}><Receipt />Record receipt</Button> : null}
         <Button onClick={() => download(`/api/v1/receivables/customers/${id}/statement.pdf`)}><FileDown />Statement</Button>
         <Menu trigger={<Button size="icon" aria-label="More"><Ellipsis /></Button>} items={[
@@ -95,6 +98,8 @@ export default function CustomerPage() {
           ...(can("CUSTOMERS_EDIT") ? ["separator" as const, { label: "Send account link", icon: <Link2 />, onSelect: () => setDialog("link") }, { label: "Add contact", icon: <UserPlus />, onSelect: () => setDialog("contact") }] : []),
         ]} />
       </AccountHeader>
+
+      {view.data?.status === "PENDING" ? <PendingApproval customer={view.data} /> : null}
 
       <StatGrid>
         <StatCard label={account ? "Owes" : "Wallet balance"} value={toNumber(account ? b.owed : b.credit)} money
@@ -306,5 +311,26 @@ function HoldDialog({ open, onClose, id, name }: { open: boolean; onClose: () =>
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="danger" disabled={note.trim().length < 5} loading={m.isPending} onClick={() => m.mutate(undefined)}>Place hold</Button></>}>
       <Field label="Why"><Textarea autoFocus value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Cheque returned; waiting for replacement" /></Field>
     </Dialog>
+  );
+}
+
+/** A new customer waits for the sales manager's review and the finance manager's approval; after a rejection it can be sent again. */
+function PendingApproval({ customer }: { customer: CustomerView }) {
+  const can = useCan();
+  const resubmit = useAction(() => api<CustomerView>(`/api/v1/customers/${customer.id}/submit`, { method: "POST" }), {
+    success: "Sent for approval again", invalidate: ["/api/v1/customers", "/api/v1/approvals"],
+  });
+  const waiting = !!customer.approvalRequestId;
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-warn/30 bg-warn-soft px-4 py-3 text-[13.5px]">
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold text-warn">{waiting ? "Waiting for approval" : "Approval declined"}</p>
+        <p className="text-fg">{waiting
+          ? "The sales manager reviews it and the finance manager approves its tax set-up and credit limit. It can't order or be invoiced until then."
+          : "Correct the details, then send it again."}</p>
+      </div>
+      {waiting ? <Link href="/finance/approvals" className="text-[12.5px] font-medium text-accent hover:underline">Approvals</Link>
+        : can("CUSTOMERS_EDIT") ? <Button variant="primary" loading={resubmit.isPending} onClick={() => resubmit.mutate(undefined)}>Send for approval again</Button> : null}
+    </div>
   );
 }
