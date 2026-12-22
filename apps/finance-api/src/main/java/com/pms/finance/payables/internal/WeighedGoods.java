@@ -33,8 +33,8 @@ class WeighedGoods {
     void on(WeighbridgeEvents.MaterialReceived e) {
         String what = (e.material() != null ? e.material() : "Raw material") + ", weighbridge ticket " + e.ticketNo()
                 + (e.waybillNo() != null ? ", waybill " + e.waybillNo() : "");
-        CurrentUserProvider.runAs(ACTOR, () -> payables.receiveGoods(new GoodsReceived(grnNo(e.ticketNo()), null, e.supplierId().toString(),
-                e.receivedOn(), null, "RAW", List.of(new ReceivedLine(e.itemCode(), what, e.tonnes(), "TONNE", BigDecimal.ZERO)), e.ticketNo())));
+        CurrentUserProvider.runAs(ACTOR, () -> payables.receiveGoods(new GoodsReceived(grnNo(e.ticketNo()), e.poRef(), e.supplierId().toString(),
+                e.receivedOn(), e.currency(), "RAW", List.of(new ReceivedLine(e.itemCode(), what, e.tonnes(), "TONNE", BigDecimal.ZERO)), e.ticketNo())));
     }
 
     @ApplicationModuleListener

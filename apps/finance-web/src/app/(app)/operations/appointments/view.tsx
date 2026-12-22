@@ -82,6 +82,7 @@ export default function Appointments() {
   ], []);
   return (
     <>
+      <div className="mb-4 rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted">This page schedules company truck trips. <Link className="font-medium text-accent hover:underline" href="/procurement/delivery-appointments">Book and check incoming supplier deliveries →</Link></div>
       <PageHeader eyebrow="Plant operations" title="Truck appointments"
         actions={can("APPOINTMENTS_MANAGE") ? <Button variant="primary" onClick={() => setBook("new")}><Plus />Book a truck</Button> : null} />
       <Toolbar>

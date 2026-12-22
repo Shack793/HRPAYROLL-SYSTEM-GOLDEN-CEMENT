@@ -1,24 +1,28 @@
 // Marking an order as delivered: the one dialog procurement uses for goods and for work done, and the plain list of what an order has had.
 "use client";
 
-import { Button, Dialog, Field, Input, toNumber } from "@pms/ui";
+import { Button, Dialog, Field, Input, NativeSelect, toNumber } from "@pms/ui";
 import * as React from "react";
 import { today } from "@/components/toolbar";
-import { api, useAction } from "@/lib/api";
+import { api, useAction, useApi } from "@/lib/api";
 import { decimalInput } from "@/lib/operations";
 import { type Order, type OrderLine, PROC, quantityText, type ReceiptDraft, receiptProblem, UNIT } from "@/lib/procurement";
+import { DELIVERY_API, type SupplierDelivery } from "@/lib/supplier-deliveries";
 import { invalidate } from "./parts";
 
 export const toDeliver = (o: Order) => (o.lines ?? []).filter((l) => l.receiveMethod !== "WEIGHBRIDGE" && toNumber(l.remaining) > 0);
 
 export function MarkDelivered({ order, onClose }: { order: Order; onClose: () => void }) {
   const lines = toDeliver(order);
+  const [appointmentId, setAppointmentId] = React.useState("");
+  const appointments = useApi<SupplierDelivery[]>(DELIVERY_API, { orderId: order.id });
+  const arrived = (appointments.data ?? []).filter(a => a.status === "ARRIVED" && a.receiveMethod === "STORE");
   const [deliveryNote, setDeliveryNote] = React.useState("");
   const [on, setOn] = React.useState(today());
   const [refused, setRefused] = React.useState(false);
   const [rows, setRows] = React.useState<ReceiptDraft[]>(() => lines.map((l) => ({ orderLineId: l.id, received: String(toNumber(l.remaining)), rejected: "", reason: "", remaining: toNumber(l.remaining), description: l.description })));
   const send = useAction(() => api<Order>(`${PROC}/orders/${order.id}/receipts`, { method: "POST", body: {
-    deliveryNote: deliveryNote.trim() || undefined, receivedOn: on,
+    deliveryAppointmentId: appointmentId || null, deliveryNote: deliveryNote.trim() || undefined, receivedOn: on,
     lines: rows.filter((r) => Number(r.received) > 0).map((r) => ({ orderLineId: r.orderLineId, received: Number(r.received), rejected: refused ? Number(r.rejected) || 0 : 0, rejectReason: refused ? r.reason.trim() || undefined : undefined })),
   } }), {
     success: (out) => {
@@ -37,6 +41,10 @@ export function MarkDelivered({ order, onClose }: { order: Order; onClose: () =>
     <Dialog open onOpenChange={(o) => !o && onClose()} title="Mark as delivered" description={`${order.poNo}: ${order.supplierName}`} className="max-w-2xl"
       footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!ok} loading={send.isPending} onClick={() => send.mutate(undefined)}>Mark as delivered</Button></>}>
       <div className="grid gap-4 sm:grid-cols-2">
+        {arrived.length ? <Field label="Arrived supplier truck" className="sm:col-span-2"><NativeSelect value={appointmentId} onChange={e => {
+          setAppointmentId(e.target.value); const a = arrived.find(x => x.id === e.target.value);
+          setRows(lines.map(l => ({ orderLineId: l.id, received: a ? (l.id === a.orderLineId ? String(toNumber(a.expectedQuantity)) : "0") : String(toNumber(l.remaining)), rejected: "", reason: "", remaining: toNumber(l.remaining), description: l.description })));
+        }}><option value="">Service / non-truck receipt — no appointment</option>{arrived.map(a => <option key={a.id} value={a.id}>{a.appointmentNo} · {a.vehicleReg} · {a.description}</option>)}</NativeSelect></Field> : null}
         <Field label="Delivery note no. (optional)"><Input value={deliveryNote} maxLength={60} onChange={(e) => setDeliveryNote(e.target.value)} /></Field>
         <Field label="Date" error={on >= first && on <= today() ? undefined : "In the last 30 days."}><Input type="date" value={on} min={first} max={today()} onChange={(e) => setOn(e.target.value)} /></Field>
         <div className="grid gap-2 sm:col-span-2">

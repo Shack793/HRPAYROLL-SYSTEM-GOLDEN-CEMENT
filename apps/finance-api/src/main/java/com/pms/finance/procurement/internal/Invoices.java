@@ -75,14 +75,14 @@ class Invoices {
             throw new BusinessRuleException("NO_DELIVERIES", "Choose the deliveries this invoice covers.");
         }
         jdbc.sql("SELECT pg_advisory_xact_lock(hashtext(:key))").param("key", "procurement.invoice." + o.supplierId() + "." + invoiceNo.toLowerCase()).query().listOfRows();
-        if (jdbc.sql("SELECT count(*) FROM procurement.invoices WHERE supplier_id = :s AND lower(invoice_no) = lower(:n)").param("s", o.supplierId())
+        if (jdbc.sql("SELECT count(*) FROM procurement.invoices WHERE supplier_id = :s AND lower(invoice_no) = lower(:n) AND superseded_at IS NULL").param("s", o.supplierId())
                 .param("n", invoiceNo).query(Long.class).single() > 0) {
             throw new BusinessRuleException("DUPLICATE_INVOICE", "Invoice " + invoiceNo + " from " + o.supplierName() + " is already recorded.");
         }
         List<UUID> ids = new ArrayList<>(new LinkedHashSet<>(in.receiptLineIds()));
         List<Map<String, Object>> chosen = jdbc.sql("""
                 SELECT rl.id, rl.order_line_id, r.grn_no, r.kind, r.ticket_no, r.received_on, r.voided_at, r.order_id, rl.invoice_id, %s AS accepted,
-                       ol.description, ol.unit_price, ol.item_id, i.kind AS item_kind
+                       ol.description, ol.unit_price, ol.item_id, i.code AS item_code, i.kind AS item_kind
                 FROM procurement.receipt_lines rl JOIN procurement.receipts r ON r.id = rl.receipt_id JOIN procurement.order_lines ol ON ol.id = rl.order_line_id
                 LEFT JOIN inventory.items i ON i.id = ol.item_id
                 WHERE rl.id IN (:ids) ORDER BY r.received_on, r.grn_no, ol.line_no FOR UPDATE OF rl
@@ -155,12 +155,16 @@ class Invoices {
             } else if ("STORE".equals(kind) && "PACKAGING".equals(c.get("item_kind"))) {
                 cite = grnNo;
             }
-            billLines.add(new PayablesApi.PurchaseLine(c.get("description") + " (" + grnNo + ")", cite == null ? account : null, cite,
+            billLines.add(new PayablesApi.PurchaseLine(c.get("description") + " (" + grnNo + ")", cite == null ? account : null, cite, (String) c.get("item_code"),
                     (BigDecimal) c.get("accepted"), price.getOrDefault((UUID) c.get("order_line_id"), (BigDecimal) c.get("unit_price"))));
         }
         String note = "Matched in Procurement against " + o.poNo() + " (received " + String.join(", ", grns) + ")";
         PayablesApi.PurchaseBill bill = payables.billPurchase(new PayablesApi.PurchaseInvoice(o.supplierId(), invoiceNo, date, date.plusDays(o.paymentTermsDays()),
-                o.currency(), null, o.poNo(), note, billLines));
+                o.currency(), o.fxRate(), o.poNo(), note, billLines));
+        if (bill.total().compareTo(computed) != 0) {
+            throw new BusinessRuleException("TAX_PROFILE_CHANGED", "The Finance tax calculation no longer agrees with " + o.poNo()
+                    + ". Ask Finance to review the supplier tax profile and the purchase order before recording this invoice.");
+        }
         CurrentUser me = access.user();
         UUID id = Ids.newId();
         jdbc.sql("""
@@ -178,6 +182,40 @@ class Invoices {
         audit.record("procurement.invoice_recorded", "procurement_invoice", id, null,
                 Map.of("order", o.poNo(), "invoice", invoiceNo, "bill", bill.billNo(), "total", computed, "deliveries", grns));
         return orders.invoices("i.id = :key", id).get(0);
+    }
+
+    PurchaseInvoiceView releaseDeliveries(UUID invoiceId, String reason) {
+        access.require(Permission.PAYABLES_EDIT, "release deliveries for a corrected supplier invoice");
+        String why = OperationsAccess.requiredText(reason, 500, "Explain why a replacement invoice is needed.");
+        UUID orderId = jdbc.sql("SELECT order_id FROM procurement.invoices WHERE id = :id").param("id", invoiceId)
+                .query(UUID.class).optional().orElseThrow(() -> new BusinessRuleException("NOT_FOUND", "The supplier invoice was not found."));
+        orders.lock(orderId);
+        Map<String, Object> invoice = jdbc.sql("SELECT bill_id, superseded_at FROM procurement.invoices WHERE id = :id FOR UPDATE")
+                .param("id", invoiceId).query().singleRow();
+        if (invoice.get("superseded_at") != null) {
+            return orders.invoices("i.id = :key", invoiceId).get(0);
+        }
+        var bill = payables.billState((UUID) invoice.get("bill_id"))
+                .orElseThrow(() -> new BusinessRuleException("NOT_FOUND", "The linked Finance bill was not found."));
+        if (!List.of("REJECTED", "VOID").contains(bill.status())) {
+            throw new BusinessRuleException("BILL_STILL_ACTIVE", "Only a rejected or void Finance bill can release its deliveries. Resolve or withdraw its approval first.");
+        }
+        int released = jdbc.sql("UPDATE procurement.receipt_lines SET invoice_id = NULL WHERE invoice_id = :id")
+                .param("id", invoiceId).update();
+        jdbc.sql("UPDATE procurement.invoices SET superseded_at = :at, superseded_by = :by, superseded_reason = :why WHERE id = :id")
+                .param("at", clock.now()).param("by", access.user().id()).param("why", why).param("id", invoiceId).update();
+        audit.record("procurement.invoice_deliveries_released", "procurement_invoice", invoiceId, null,
+                Map.of("bill", bill.billNo(), "deliveries", released, "reason", why));
+        return orders.invoices("i.id = :key", invoiceId).get(0);
+    }
+
+    @Transactional(readOnly = true)
+    java.util.Optional<PurchaseInvoiceView> forBill(UUID billId) {
+        if (!access.user().has(Permission.PROCUREMENT_VIEW) && !access.user().has(Permission.PAYABLES_EDIT)
+                && !access.user().has(Permission.PAYABLES_MANAGE)) {
+            throw new BusinessRuleException("FORBIDDEN", "Your role does not allow you to see supplier invoices.");
+        }
+        return orders.invoices("i.bill_id = :key", billId).stream().findFirst();
     }
 
     @Transactional(readOnly = true)

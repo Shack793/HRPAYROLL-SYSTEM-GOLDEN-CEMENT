@@ -262,6 +262,12 @@ public class PayablesController {
         return service.run(service.createRun(in));
     }
 
+    @PostMapping("/runs/{id}/cancel")
+    @PreAuthorize("hasAuthority('PERM_PAYMENT_RUN')")
+    public Map<String, Object> cancelRun(@PathVariable UUID id, @RequestBody Map<String, String> body) {
+        return service.cancelDraftRun(id, body.get("reason"));
+    }
+
     @PostMapping("/runs/{id}/submit")
     @PreAuthorize("hasAuthority('PERM_PAYMENT_RUN')")
     public ApprovalsApi.Ticket submitRun(@PathVariable UUID id) {

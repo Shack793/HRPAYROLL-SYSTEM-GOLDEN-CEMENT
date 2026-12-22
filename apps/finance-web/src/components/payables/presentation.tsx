@@ -5,8 +5,8 @@ import { Check, CircleArrowRight, Copy, type LucideIcon } from "lucide-react";
 import { cn, PageHeader, toast } from "@pms/ui";
 import "./presentation.css";
 
-export function PayablesHeader({ title, description, icon: Icon, actions }: { title: string; description: string; icon: LucideIcon; actions?: ReactNode }) {
-  return <header className="ap-header"><div className="ap-header-mark" aria-hidden><Icon /></div><div className="min-w-0 flex-1"><p className="ap-eyebrow">Finance / Payables</p><PageHeader title={title} actions={actions} /><p className="ap-description">{description}</p></div></header>;
+export function PayablesHeader({ title, description, icon: Icon, actions, eyebrow = "Finance / Payables" }: { title: string; description: string; icon: LucideIcon; actions?: ReactNode; eyebrow?: string }) {
+  return <header className="ap-header"><div className="ap-header-mark" aria-hidden><Icon /></div><div className="min-w-0 flex-1"><p className="ap-eyebrow">{eyebrow}</p><PageHeader title={title} actions={actions} /><p className="ap-description">{description}</p></div></header>;
 }
 
 export function PayablesPanel({ title, description, icon: Icon, actions, children, className }: { title: string; description?: string; icon?: LucideIcon; actions?: ReactNode; children: ReactNode; className?: string }) {

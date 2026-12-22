@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"><head><meta charset="UTF-8"/><title>Supplier delivery appointment</title>
+<style th:replace="~{documents/_parts :: styles}"></style></head><body>
+<div th:replace="~{documents/_parts :: page}"></div>
+<div th:replace="~{documents/_parts :: header(${title}, ${appointment.appointmentNo})}"></div>
+<h1 th:text="${appointment.vehicleReg}">Truck</h1>
+<p><strong>Status:</strong> <span th:text="${appointment.status}"></span> — gate staff must check the current booking before admission.</p>
+<table style="width:100%;border-collapse:collapse;line-height:1.8"><tbody>
+<tr><td><strong>Purchase order</strong></td><td th:text="${appointment.poNo}"></td></tr>
+<tr><td><strong>Supplier</strong></td><td th:text="${appointment.supplierName}"></td></tr>
+<tr><td><strong>Delivery</strong></td><td th:text="${appointment.description}"></td></tr>
+<tr><td><strong>Expected quantity</strong></td><td th:text="${appointment.expectedQuantity + ' ' + appointment.unit}"></td></tr>
+<tr><td><strong>Driver</strong></td><td th:text="${appointment.driverName + ' / ' + appointment.driverPhone}"></td></tr>
+<tr><td><strong>Arrival from (UTC)</strong></td><td th:text="${appointment.arrivalFrom}"></td></tr>
+<tr><td><strong>Arrival until (UTC)</strong></td><td th:text="${appointment.arrivalTo}"></td></tr>
+<tr><td><strong>Receiving method</strong></td><td th:text="${appointment.receiveMethod}"></td></tr>
+</tbody></table>
+<div style="margin-top:24pt;border:1pt solid #d9c5a3;padding:16pt;text-align:center"><img th:src="${qr}" style="width:150pt;height:150pt"/><p th:text="${appointment.appointmentNo}"></p><p>Present this appointment at the gate. Verify the truck, driver, supplier and PO. A printed pass does not override a cancelled booking or an expired arrival window.</p></div>
+<p>After entry, follow the weighbridge or store receiving process. Finance invoices only the accepted delivery.</p>
+</body></html>

@@ -277,6 +277,8 @@ class Orders {
     PurchaseOrderView cancel(UUID id, PurchaseNote in) {
         access.require(Permission.PROCUREMENT_MANAGE, "cancel purchase orders");
         Row o = lock(id);
+        if (jdbc.sql("SELECT count(*) FROM procurement.delivery_appointments WHERE order_id=:o AND status IN ('SCHEDULED','AWAITING_EXCEPTION','ARRIVED','RECEIVED')")
+                .param("o",id).query(Long.class).single()>0) throw new BusinessRuleException("DELIVERIES_BOOKED","Cancel pending appointments or finish the truck visit before closing this order.");
         if (!List.of("AWAITING_APPROVAL", "APPROVED", "ISSUED").contains(o.status())) {
             throw new BusinessRuleException("WRONG_STATUS", o.poNo() + " is \"" + PurchaseRules.words(PurchaseRules.ORDER_WORDS, o.status()).toLowerCase()
                     + "\" and cannot be cancelled.");
@@ -298,6 +300,8 @@ class Orders {
     PurchaseOrderView close(UUID id, PurchaseNote in) {
         access.require(Permission.PROCUREMENT_MANAGE, "close purchase orders");
         Row o = lock(id);
+        if (jdbc.sql("SELECT count(*) FROM procurement.delivery_appointments WHERE order_id=:o AND status IN ('SCHEDULED','AWAITING_EXCEPTION','ARRIVED','RECEIVED')")
+                .param("o",id).query(Long.class).single()>0) throw new BusinessRuleException("DELIVERIES_BOOKED","Cancel pending appointments or finish the truck visit before closing this order.");
         requireStatus(o, "PART_RECEIVED");
         String reason = PurchaseRules.text(in == null ? null : in.note(), 3, 500, "Say why the rest is no longer expected (3 to 500 characters).");
         CurrentUser me = access.user();
@@ -444,7 +448,7 @@ class Orders {
     List<PurchaseInvoiceView> invoices(String where, Object key) {
         return jdbc.sql("""
                 SELECT i.id, i.order_id, o.po_no, s.name AS supplier_name, i.invoice_no, i.invoice_date, i.printed_total, i.net_total, i.vat_total, o.currency,
-                       i.bill_id, i.bill_no, i.match_note, i.created_name, i.created_at
+                       i.bill_id, i.bill_no, i.match_note, i.created_name, i.created_at, i.superseded_at, i.superseded_reason
                 FROM procurement.invoices i JOIN procurement.orders o ON o.id = i.order_id JOIN payables.suppliers s ON s.id = i.supplier_id
                 WHERE %s ORDER BY i.created_at DESC LIMIT 500
                 """.formatted(where)).param("key", key).query().listOfRows().stream().map(r -> {
@@ -456,9 +460,19 @@ class Orders {
                             (BigDecimal) r.get("net_total"), (BigDecimal) r.get("vat_total"), (String) r.get("currency"), billId, (String) r.get("bill_no"),
                             status, status == null ? null : PurchaseRules.words(PurchaseRules.BILL_WORDS, status),
                             state.map(PayablesApi.BillState::total).orElse(null), state.map(PayablesApi.BillState::paidTotal).orElse(null),
+                            state.map(PayablesApi.BillState::creditedTotal).orElse(null),
+                            state.map(s -> List.of("REJECTED", "VOID").contains(s.status()) ? BigDecimal.ZERO : s.total().subtract(s.paidTotal()).subtract(s.creditedTotal()).max(BigDecimal.ZERO)).orElse(null),
                             state.map(PayablesApi.BillState::dueDate).orElse(null), (String) r.get("match_note"), (String) r.get("created_name"),
                             r.get("created_at") instanceof java.sql.Timestamp t ? t.toInstant().atZone(clock.zone()).toOffsetDateTime()
-                                    : (OffsetDateTime) r.get("created_at"));
+                                    : (OffsetDateTime) r.get("created_at"),
+                            r.get("superseded_at") instanceof java.sql.Timestamp st ? st.toInstant().atZone(clock.zone()).toOffsetDateTime()
+                                    : (OffsetDateTime) r.get("superseded_at"), (String) r.get("superseded_reason"),
+                            jdbc.sql("""
+                              SELECT DISTINCT a.id,a.appointment_no,a.vehicle_reg,rec.ticket_no,rec.grn_no
+                              FROM procurement.receipt_lines rl JOIN procurement.receipts rec ON rec.id=rl.receipt_id
+                              JOIN procurement.delivery_appointments a ON a.id=rec.delivery_appointment_id
+                              WHERE rl.invoice_id=:i ORDER BY a.appointment_no
+                              """).param("i",r.get("id")).query(com.pms.finance.procurement.ProcurementViews.PurchaseDeliveryRef.class).list());
                 }).toList();
     }
 

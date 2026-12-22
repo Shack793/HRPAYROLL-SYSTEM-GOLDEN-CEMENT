@@ -49,9 +49,11 @@ class Receiving {
     private final InventoryApi inventory;
     private final PayablesApi payables;
     private final Orders orders;
+    private final DeliveryAppointments appointments;
 
     Receiving(JdbcClient jdbc, AuditService audit, OperationsAccess access, FinanceClock clock, NumberSeries numbers, InventoryApi inventory,
-              PayablesApi payables, Orders orders) {
+              PayablesApi payables, Orders orders, DeliveryAppointments appointments) {
+        this.appointments=appointments;
         this.jdbc = jdbc;
         this.audit = audit;
         this.access = access;
@@ -112,17 +114,32 @@ class Receiving {
         if (rows.stream().noneMatch(r -> ((BigDecimal) r[1]).signum() > 0)) {
             throw new BusinessRuleException("NOTHING_RECEIVED", "Enter a quantity delivered on at least one line.");
         }
+        if(in.deliveryAppointmentId()==null) {
+            var ids=rows.stream().filter(r -> ((BigDecimal)r[1]).signum()>0).map(r -> ((PurchaseOrderLineView)r[0]).id()).toList();
+            if(jdbc.sql("SELECT count(*) FROM procurement.delivery_appointments WHERE order_id=:o AND order_line_id IN (:ids) AND status='ARRIVED'")
+                    .param("o",orderId).param("ids",ids).query(Long.class).single()>0)
+                throw new BusinessRuleException("DELIVERY_APPOINTMENT_REQUIRED","Select the arrived truck's appointment so its receipt and gate visit stay connected.");
+        }
+        if (in.deliveryAppointmentId() != null) {
+            var supplied = rows.stream().filter(r -> ((BigDecimal)r[1]).signum()>0).toList();
+            if(supplied.size()!=1) throw new BusinessRuleException("ONE_BOOKED_LINE","Record this truck's booked PO line separately.");
+            var r=supplied.getFirst();
+            appointments.storeReceived(in.deliveryAppointmentId(),orderId,((PurchaseOrderLineView)r[0]).id(),(BigDecimal)r[1],
+                    ((BigDecimal)r[1]).subtract((BigDecimal)r[2]));
+        }
         for (String kind : List.of("STORE", "SERVICE")) {
             List<Object[]> mine = rows.stream().filter(r -> kind.equals(((PurchaseOrderLineView) r[0]).receiveMethod()) && ((BigDecimal) r[1]).signum() > 0).toList();
             if (!mine.isEmpty()) {
-                record(orderId, o, kind, note, on, remarks, mine, me, today);
+                UUID receiptId=record(orderId, o, kind, note, on, remarks, mine, me, today);
+                if (in.deliveryAppointmentId() != null) jdbc.sql("UPDATE procurement.receipts SET delivery_appointment_id=:a WHERE id=:id")
+                        .param("a",in.deliveryAppointmentId()).param("id",receiptId).update();
             }
         }
         orders.refresh(orderId);
         return orders.get(orderId);
     }
 
-    private void record(UUID orderId, Orders.Row o, String kind, String note, LocalDate on, String remarks, List<Object[]> rows, CurrentUser me, LocalDate today) {
+    private UUID record(UUID orderId, Orders.Row o, String kind, String note, LocalDate on, String remarks, List<Object[]> rows, CurrentUser me, LocalDate today) {
         UUID id = Ids.newId();
         String grn = numbers.next("GRN", today.getYear());
         jdbc.sql("""
@@ -137,6 +154,7 @@ class Receiving {
             stockIn(id, grn, o, on, rows);
         }
         audit.record("procurement.goods_received", "procurement_receipt", id, null, Map.of("grn", grn, "order", o.poNo(), "kind", kind));
+        return id;
     }
 
     private void insertLine(UUID receiptId, UUID orderLineId, BigDecimal received, BigDecimal rejected, String reason) {
@@ -181,6 +199,13 @@ class Receiving {
         if (jdbc.sql("SELECT count(*) FROM procurement.receipts WHERE ticket_id = :t").param("t", ticketId).query(Long.class).single() > 0) {
             return Optional.empty();
         }
+        var booked = jdbc.sql("SELECT a.order_id,a.order_line_id,a.id FROM weighbridge.tickets t JOIN procurement.delivery_appointments a ON a.id=t.delivery_appointment_id WHERE t.id=:t")
+                .param("t",ticketId).query().listOfRows();
+        if (!booked.isEmpty()) {
+            var a=booked.getFirst();
+            return Optional.of(attachTo((UUID)a.get("order_id"),ticketId,ticketNo,itemCode,tonnes,receivedOn,
+                    (UUID)a.get("order_line_id"),(UUID)a.get("id")));
+        }
         List<UUID> candidates = jdbc.sql("""
                 SELECT o.id FROM procurement.orders o
                 WHERE o.supplier_id = :s AND o.status IN ('ISSUED','PART_RECEIVED','RECEIVED')
@@ -190,19 +215,38 @@ class Receiving {
                 """).param("s", supplierId).param("code", itemCode.strip().toUpperCase()).query(UUID.class).list();
         for (UUID candidate : candidates) {
             orders.refresh(candidate);
-            if (List.of("ISSUED", "PART_RECEIVED").contains(orders.row(candidate).status())) {
+            if (List.of("ISSUED", "PART_RECEIVED").contains(orders.row(candidate).status())
+                    && availableLine(candidate, itemCode, tonnes).isPresent()) {
                 return Optional.of(attachTo(candidate, ticketId, ticketNo, itemCode, tonnes, receivedOn));
             }
         }
         return Optional.empty();
     }
 
+    private Optional<UUID> availableLine(UUID orderId, String itemCode, BigDecimal tonnes) {
+        return orders.lines(orderId).stream()
+                .filter(l -> "WEIGHBRIDGE".equals(l.receiveMethod()) && itemCode.strip().equalsIgnoreCase(l.itemCode())
+                        && l.quantity().subtract(l.accepted()).compareTo(tonnes) >= 0)
+                .map(PurchaseOrderLineView::id).findFirst();
+    }
+
     private UUID attachTo(UUID orderId, UUID ticketId, String ticketNo, String itemCode, BigDecimal tonnes, LocalDate receivedOn) {
+        return attachTo(orderId,ticketId,ticketNo,itemCode,tonnes,receivedOn,null,null);
+    }
+
+    private UUID attachTo(UUID orderId, UUID ticketId, String ticketNo, String itemCode, BigDecimal tonnes, LocalDate receivedOn,
+                          UUID bookedLine, UUID appointmentId) {
         Orders.Row o = orders.lock(orderId);
-        UUID line = jdbc.sql("""
-                SELECT l.id FROM procurement.order_lines l JOIN inventory.items i ON i.id = l.item_id
-                WHERE l.order_id = :o AND l.receive_method = 'WEIGHBRIDGE' AND i.code = :code ORDER BY l.line_no LIMIT 1
-                """).param("o", orderId).param("code", itemCode.strip().toUpperCase()).query(UUID.class).single();
+        var existingTicket=jdbc.sql("SELECT id FROM procurement.receipts WHERE ticket_id=:t").param("t",ticketId).query(UUID.class).optional();
+        if(existingTicket.isPresent()) return existingTicket.get();
+        if (!List.of("ISSUED", "PART_RECEIVED").contains(o.status())) {
+            throw new BusinessRuleException("WRONG_STATUS", o.poNo() + " is not waiting for deliveries.");
+        }
+        UUID line = (bookedLine == null ? availableLine(orderId,itemCode,tonnes) : orders.lines(orderId).stream()
+                .filter(l -> l.id().equals(bookedLine) && "WEIGHBRIDGE".equals(l.receiveMethod()) && itemCode.equalsIgnoreCase(l.itemCode())
+                        && l.quantity().subtract(l.accepted()).compareTo(tonnes) >= 0).map(PurchaseOrderLineView::id).findFirst()).orElseThrow(() -> new BusinessRuleException("OVER_ORDERED",
+                "This weighed load exceeds the remaining quantity on a matching line of " + o.poNo()
+                        + ". Review the purchase order or choose the correct order before linking it."));
         CurrentUser me = access.user();
         UUID id = Ids.newId();
         String grn = numbers.next("GRN", clock.today().getYear());
@@ -211,6 +255,7 @@ class Receiving {
                 VALUES (:id, :grn, :order, 'WEIGHBRIDGE', :ticket, :no, :on, :by, :name)
                 """).param("id", id).param("grn", grn).param("order", orderId).param("ticket", ticketId).param("no", ticketNo).param("on", receivedOn)
                 .param("by", me.id()).param("name", me.label()).update();
+        jdbc.sql("UPDATE procurement.receipts SET delivery_appointment_id=:a WHERE id=:id").param("a",appointmentId).param("id",id).update();
         insertLine(id, line, tonnes.setScale(3, RoundingMode.HALF_UP), BigDecimal.ZERO, null);
         audit.record("procurement.ticket_attached", "procurement_receipt", id, null, Map.of("grn", grn, "ticket", ticketNo, "order", o.poNo(), "tonnes", tonnes));
         orders.refresh(orderId);
@@ -239,13 +284,18 @@ class Receiving {
         if (jdbc.sql("SELECT count(*) FROM procurement.receipts WHERE ticket_id = :t").param("t", in.ticketId()).query(Long.class).single() > 0) {
             throw new BusinessRuleException("ALREADY_LINKED", "That ticket is already on an order.");
         }
+        var booked = jdbc.sql("SELECT a.order_id,a.order_line_id,a.id FROM weighbridge.tickets t JOIN procurement.delivery_appointments a ON a.id=t.delivery_appointment_id WHERE t.id=:t")
+                .param("t",in.ticketId()).query().listOfRows();
+        if (!booked.isEmpty() && !booked.getFirst().get("order_id").equals(orderId)) throw new BusinessRuleException("BOOKED_PO","This ticket belongs to its appointment's purchase order.");
         String code = (String) t.get("item_code");
         if (code == null || orders.lines(orderId).stream().noneMatch(l -> "WEIGHBRIDGE".equals(l.receiveMethod()) && code.equals(l.itemCode()))) {
             throw new BusinessRuleException("WRONG_MATERIAL", "That ticket's material is not on " + o.poNo() + " for the weighbridge.");
         }
         BigDecimal tonnes = ((BigDecimal) t.get("net_kg")).divide(new BigDecimal("1000"), 3, RoundingMode.HALF_UP);
         LocalDate on = ((OffsetDateTime) toOffset(t.get("weighed_at"))).atZoneSameInstant(clock.zone()).toLocalDate();
-        attachTo(orderId, in.ticketId(), (String) t.get("ticket_no"), code, tonnes, on);
+        if(booked.isEmpty()) attachTo(orderId, in.ticketId(), (String) t.get("ticket_no"), code, tonnes, on);
+        else attachTo(orderId,in.ticketId(),(String)t.get("ticket_no"),code,tonnes,on,
+                (UUID)booked.getFirst().get("order_line_id"),(UUID)booked.getFirst().get("id"));
         return orders.get(orderId);
     }
 

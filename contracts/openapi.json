@@ -28301,6 +28301,381 @@
           }
         }
       }
+    },
+    "/api/v1/procurement/invoices/by-bill/{billId}": {
+      "get": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "The source Procurement invoice for a Finance bill",
+        "operationId": "procurementInvoiceForBill",
+        "parameters": [
+          {
+            "name": "billId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/invoices/{id}/release-deliveries": {
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Release a rejected or void invoice's deliveries for a corrected invoice",
+        "operationId": "procurementInvoiceRelease",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payables/runs/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Payables"
+        ],
+        "operationId": "cancelRun",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/delivery-appointments": {
+      "get": {
+        "tags": [
+          "delivery-appointment-controller"
+        ],
+        "summary": "Supplier arrivals against issued purchase orders",
+        "operationId": "supplierDeliveryAppointments",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SupplierDeliveryArrival"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "delivery-appointment-controller"
+        ],
+        "operationId": "bookSupplierDelivery",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierDeliveryBooking"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierDeliveryArrival"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/delivery-appointments/{id}/request-exception": {
+      "post": {
+        "tags": [
+          "delivery-appointment-controller"
+        ],
+        "operationId": "requestSupplierArrivalException",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierDeliveryArrival"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/delivery-appointments/{id}/cancel": {
+      "post": {
+        "tags": [
+          "delivery-appointment-controller"
+        ],
+        "operationId": "cancelSupplierDelivery",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierDeliveryArrival"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/delivery-appointments/{id}/approve-exception": {
+      "post": {
+        "tags": [
+          "delivery-appointment-controller"
+        ],
+        "operationId": "approveSupplierArrivalException",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierDeliveryArrival"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/delivery-appointments/{id}": {
+      "get": {
+        "tags": [
+          "delivery-appointment-controller"
+        ],
+        "operationId": "supplierDeliveryAppointment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierDeliveryArrival"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/delivery-appointments/{id}/pass.pdf": {
+      "get": {
+        "tags": [
+          "delivery-appointment-controller"
+        ],
+        "operationId": "supplierDeliveryAppointmentPass",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -32121,6 +32496,10 @@
           },
           "note": {
             "type": "string"
+          },
+          "deliveryAppointmentId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -42249,6 +42628,12 @@
           "billPaid": {
             "type": "number"
           },
+          "billCredited": {
+            "type": "number"
+          },
+          "billBalance": {
+            "type": "number"
+          },
           "billDueDate": {
             "type": "string",
             "format": "date"
@@ -42262,6 +42647,19 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "supersededAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "supersededReason": {
+            "type": "string"
+          },
+          "deliveryAppointments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseDeliveryRef"
+            }
           }
         }
       },
@@ -42600,6 +42998,10 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseReceiptLineInput"
             }
+          },
+          "deliveryAppointmentId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -43277,6 +43679,162 @@
           "paidOn": {
             "type": "string",
             "format": "date"
+          }
+        }
+      },
+      "PurchaseDeliveryRef": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "appointmentNo": {
+            "type": "string"
+          },
+          "vehicleReg": {
+            "type": "string"
+          },
+          "ticketNo": {
+            "type": "string"
+          },
+          "grnNo": {
+            "type": "string"
+          }
+        }
+      },
+      "SupplierDeliveryArrival": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "appointmentNo": {
+            "type": "string"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "poNo": {
+            "type": "string"
+          },
+          "orderLineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supplierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supplierName": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemCode": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "receiveMethod": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "expectedQuantity": {
+            "type": "number"
+          },
+          "vehicleReg": {
+            "type": "string"
+          },
+          "driverName": {
+            "type": "string"
+          },
+          "driverPhone": {
+            "type": "string"
+          },
+          "arrivalFrom": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "arrivalTo": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string"
+          },
+          "exceptionApproved": {
+            "type": "boolean"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "gatePassId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ticketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receivedQuantity": {
+            "type": "number"
+          },
+          "exceptionReason": {
+            "type": "string"
+          },
+          "exceptionApprovedByName": {
+            "type": "string"
+          },
+          "exceptionApprovedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cancellationReason": {
+            "type": "string"
+          }
+        }
+      },
+      "SupplierDeliveryBooking": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderLineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vehicleReg": {
+            "type": "string"
+          },
+          "driverName": {
+            "type": "string"
+          },
+          "driverPhone": {
+            "type": "string"
+          },
+          "expectedQuantity": {
+            "type": "number"
+          },
+          "arrivalFrom": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "arrivalTo": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "exceptionReason": {
+            "type": "string"
           }
         }
       }

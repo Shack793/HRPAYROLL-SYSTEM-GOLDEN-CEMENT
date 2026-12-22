@@ -1764,6 +1764,27 @@
         "employee",
         "default-roles-pms"
       ]
+    },
+    {
+      "id": "b0b29009-6828-4001-8337-cead0376c31d",
+      "username": "warehouse",
+      "email": "warehouse@pms.local",
+      "emailVerified": true,
+      "firstName": "Warehouse",
+      "lastName": "Officer",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "warehouse_officer",
+        "employee",
+        "default-roles-pms"
+      ]
     }
   ],
   "components": {

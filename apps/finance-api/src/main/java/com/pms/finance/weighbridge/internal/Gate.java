@@ -53,7 +53,7 @@ public class Gate {
                                       x.tare_kg, x.gross_kg, x.net_kg, x.tare_at, x.gross_at, x.tare_bridge, x.gross_bridge, x.tare_note
                                FROM weighbridge.tickets x
                                WHERE x.vehicle_key = p.vehicle_key AND x.voided_at IS NULL
-                                 AND (x.gate_pass_id = p.id OR (x.gate_pass_id IS NULL AND x.weighed_at >= p.entered_at - interval '10 minutes'
+                                 AND (x.gate_pass_id = p.id OR (x.gate_pass_id IS NULL AND p.delivery_appointment_id IS NULL AND x.weighed_at >= p.entered_at - interval '10 minutes'
                                  AND (p.exited_at IS NULL OR x.weighed_at <= p.exited_at)
                                  AND (p.purpose <> 'CEMENT_DISPATCH' OR x.slip_id = p.slip_id)
                                  AND (p.purpose <> 'SUPPLIER_DELIVERY' OR x.operation = 'RECEIPT')
@@ -73,10 +73,12 @@ public class Gate {
     private final OperationsAccess access;
     private final SettingsService settings;
     private final Tickets tickets;
+    private final com.pms.finance.operations.SupplierDeliveryApi supplierDeliveries;
     private final org.springframework.context.ApplicationEventPublisher events;
 
     Gate(JdbcClient jdbc, LoadingApi loading, FleetApi fleet, NumberSeries numbers, AuditService audit, FinanceClock clock, OperationsAccess access, SettingsService settings,
-         Tickets tickets, org.springframework.context.ApplicationEventPublisher events) {
+         Tickets tickets, org.springframework.context.ApplicationEventPublisher events, com.pms.finance.operations.SupplierDeliveryApi supplierDeliveries) {
+        this.supplierDeliveries = supplierDeliveries;
         this.events = events;
         this.tickets = tickets;
         this.jdbc = jdbc;
@@ -139,7 +141,7 @@ public class Gate {
     }
 
     /**
-     * Arrival clearance by the vehicle number on the plate (spaces and dashes don't matter). A truck inside: its gate pass. Otherwise
+     * SupplierDeliveryArrival clearance by the vehicle number on the plate (spaces and dashes don't matter). A truck inside: its gate pass. Otherwise
      * the loading slip it is here for, checked as {@link #check(String)} checks a slip: one weighed in before the gate recorded it,
      * else the slip named ({@code slipNo}, or a scanned QR), else the first of its open slips (one part-way through, today's
      * booking, then earlier, then later). Its other open slips wait for later trips, and its last trip says when it last left.
@@ -153,7 +155,8 @@ public class Gate {
         if (text.isEmpty()) throw new BusinessRuleException("REG_REQUIRED", "Enter the vehicle number.");
         // A scanner may still read the QR on the driver's slip: the truck at the gate is the one on it.
         Optional<LoadingApi.Slip> scanned = text.length() >= 6 ? loading.find(text).filter(s -> s.vehicleReg() != null) : Optional.empty();
-        String reg = scanned.map(LoadingApi.Slip::vehicleReg).orElse(text);
+        var supplierBooking = supplierDeliveries.find(text);
+        String reg = scanned.map(LoadingApi.Slip::vehicleReg).orElseGet(() -> supplierBooking.map(com.pms.finance.operations.SupplierDeliveryApi.SupplierDeliveryArrival::vehicleReg).orElse(text));
         String named = scanned.map(LoadingApi.Slip::slipNo).orElse(slipNo == null ? null : LoadingApi.reference(slipNo));
         String key = OperationsAccess.regKey(reg);
         if (key.length() < 3 || key.length() > 20) throw new BusinessRuleException("BAD_REG", "Enter the registration as on the plate, for example GR 4410-24.");
@@ -187,6 +190,7 @@ public class Gate {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("vehicleReg", slip != null && slip.vehicleReg() != null ? slip.vehicleReg() : inside != null ? inside.vehicleReg()
                 : !open.isEmpty() ? open.getFirst().vehicleReg() : last != null ? last.vehicleReg() : reg.toUpperCase(java.util.Locale.ROOT));
+        supplierBooking.ifPresent(a -> out.put("deliveryAppointment", a));
         if (slip != null) out.putAll(check(slip));
         if (inside != null) out.put("inside", inside);
         if (last != null) out.put("lastTrip", last);
@@ -335,15 +339,38 @@ public class Gate {
             throw new BusinessRuleException("CEMENT_TRUCK", reg + " is named on a loading slip: scan the driver's slip instead.");
         }
         String party = OperationsAccess.text(in.party(), 120, "Who it is from");
-        if ("SUPPLIER_DELIVERY".equals(purpose) && party == null) {
+        if ("SUPPLIER_DELIVERY".equals(purpose) && party == null && in.deliveryAppointmentId() == null && supplierDeliveries.find(reg).isEmpty()) {
             throw new BusinessRuleException("PARTY_REQUIRED", "Enter the supplier delivering.");
         }
         String note = OperationsAccess.text(in.note(), 300, "The note");
         if ("OTHER".equals(purpose) && note == null) {
             throw new BusinessRuleException("NOTE_REQUIRED", "Say why the vehicle is here, for example fuel delivery or repairs.");
         }
+        com.pms.finance.operations.SupplierDeliveryApi.SupplierDeliveryArrival booking = null;
+        if ("SUPPLIER_DELIVERY".equals(purpose)) {
+            booking = in.deliveryAppointmentId() == null ? supplierDeliveries.find(reg).orElse(null)
+                    : supplierDeliveries.find(in.deliveryAppointmentId().toString()).orElse(null);
+            if (booking == null && in.deliveryAppointmentId() != null) {
+                throw new BusinessRuleException("APPOINTMENT_NOT_FOUND", "The supplier delivery appointment was not found.");
+            }
+            if (booking == null && settings.flag(SettingKey.OPS_SUPPLIER_APPOINTMENTS_REQUIRED)) {
+                throw new BusinessRuleException("APPOINTMENT_REQUIRED", "Book this supplier delivery against its issued PO before gate entry. Procurement handles unscheduled arrivals and supervisor exceptions.");
+            }
+            if (booking != null) {
+                if(party != null && !party.equalsIgnoreCase(booking.supplierName())) throw new BusinessRuleException("WRONG_SUPPLIER","The supplier differs from this appointment.");
+                String actualDriver=OperationsAccess.text(in.driverName(),120,"The driver");
+                if(actualDriver!=null && !actualDriver.equalsIgnoreCase(booking.driverName())) throw new BusinessRuleException("WRONG_DRIVER","The driver differs from this appointment. Ask Procurement to correct the booking before entry.");
+                party = booking.supplierName();
+            }
+        }
         onSiteCheck(reg);
         UUID id = insert(purpose, reg, null, party, OperationsAccess.text(in.driverName(), 120, "The driver"), note);
+        if (booking != null) {
+            var arrived = supplierDeliveries.admit(booking.id(), id, reg);
+            jdbc.sql("UPDATE weighbridge.gate_passes SET delivery_appointment_id=:a, order_no=:po, driver_name=:driver, note=concat_ws(' · ',:booking,note) WHERE id=:id")
+                    .param("a", arrived.id()).param("po", arrived.poNo()).param("driver", arrived.driverName())
+                    .param("booking", arrived.appointmentNo()).param("id", id).update();
+        }
         tickets.gateRecorded(id, reg);
         PassView p = get(id);
         audit.record("gate.vehicle_in", "gate_pass", id, null, Map.of("purpose", purpose, "truck", reg));
@@ -399,6 +426,7 @@ public class Gate {
         jdbc.sql("""
                 UPDATE weighbridge.gate_passes SET status = 'LEFT', exited_at = :at, exited_by = :by, exited_name = :name, exit_ref = :ref WHERE id = :id
                 """).param("at", now).param("by", u.id()).param("name", u.label()).param("ref", ref).param("id", id).update();
+        supplierDeliveries.departed(id);
         if (billNow) {
             fleet.deliveryLeft(slip.slipNo(), p.vehicleReg(), now);
         } else if (slip != null && "DISPATCHED".equals(slip.status())) {
@@ -420,7 +448,7 @@ public class Gate {
 
     /** A visit's tickets: those tied to its pass, and for older tickets the same truck weighed since it came in. */
     private static final String VISIT = """
-        x.vehicle_key=:key AND x.voided_at IS NULL AND (x.gate_pass_id=:pass OR (x.gate_pass_id IS NULL AND x.weighed_at>=:entered - interval '10 minutes'
+        x.vehicle_key=:key AND x.voided_at IS NULL AND (x.gate_pass_id=:pass OR (x.gate_pass_id IS NULL AND NOT EXISTS (SELECT 1 FROM weighbridge.gate_passes current_visit WHERE current_visit.id=:pass AND current_visit.delivery_appointment_id IS NOT NULL) AND x.weighed_at>=:entered - interval '10 minutes'
         AND NOT EXISTS (SELECT 1 FROM weighbridge.gate_passes old WHERE old.vehicle_key=x.vehicle_key
             AND old.id<>:pass AND old.exited_at<=:entered AND x.weighed_at<=old.exited_at)))
         """;
@@ -460,6 +488,13 @@ public class Gate {
                 return blocked("WRONG_LOADING_SLIP","A dispatch ticket for this vehicle does not match this gate pass's loading slip.");
         }
         if (slip!=null && billedAtExit(slip)) return new ExitCheck(true,null,"Loaded at the bay: billed as it leaves",false,null,List.of());
+        var supplierBooking = supplierDeliveries.forVisit(p.id());
+        if (supplierBooking.isPresent()) {
+            var booking = supplierBooking.get();
+            if (!"RECEIVED".equals(booking.status()) && !"COMPLETED".equals(booking.status()))
+                return blocked("DELIVERY_NOT_RECEIVED", "Complete this appointment's accepted / rejected delivery record before gate exit.");
+            if ("STORE".equals(booking.receiveMethod())) return new ExitCheck(true,null,"Store delivery recorded against its appointment",false,null,List.of());
+        }
         if ("SUPPLIER_DELIVERY".equals(p.purpose()) && tickets.stream().noneMatch(t -> "RECEIPT".equals(t.operation()) && "RECEIVED".equals(t.outcome())))
             return blocked("WEIGHING_REQUIRED","Waiting for a completed, recorded material receipt for this visit.");
         if (slip!=null && "DISPATCHED".equals(slip.status())) {
@@ -510,7 +545,10 @@ public class Gate {
 
     /* ================================================================ shapes */
 
-    public record OtherEntry(String purpose, String vehicleReg, String party, String driverName, String note) {
+    public record OtherEntry(String purpose, String vehicleReg, String party, String driverName, String note, UUID deliveryAppointmentId) {
+        public OtherEntry(String purpose, String vehicleReg, String party, String driverName, String note) {
+            this(purpose,vehicleReg,party,driverName,note,null);
+        }
     }
 
     public record PassView(UUID id, String passNo, String purpose, String vehicleReg, UUID slipId, String slipNo, String orderNo, String party,

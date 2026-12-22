@@ -35,9 +35,15 @@ export default function Invoices() {
   const recorded = list.data?.recorded ?? [];
   return (
     <>
-      <PageHeader eyebrow="Procurement" title="Invoices" description="Record each supplier invoice against the order and what was accepted. A matching invoice becomes a posted bill, ready to pay." />
+      <PageHeader eyebrow="Procurement" title="Invoices" description="Record each supplier invoice against the order and what was accepted. A matching invoice creates one linked Finance bill. Follow its approval, credits and settlement here." />
       <Segmented className="mb-4 flex-wrap" value={current} onChange={(v) => setTab(v === "record" ? null : v)}
         options={(Object.keys(TABS) as Tab[]).map((k) => ({ value: k, label: TABS[k][0], count: k === "record" ? summary.data?.toInvoice || undefined : undefined }))} />
+      {current === "record" && list.data && !toRecord.length ? <div className="mb-4 grid gap-2 rounded-xl border border-border bg-surface-2 p-4 text-[13px]" role="status">
+        <p className="font-medium text-ink">An issued PO appears here after a delivery has been accepted.</p>
+        <p className="text-muted">Store items and services are received in Procurement → Receiving. Raw-material loads arrive after both weighbridge weights are complete and the ticket is linked to the PO.</p>
+        <p className="text-muted">Deliveries already invoiced are under Recorded. A partially delivered PO can be invoiced for the accepted quantity.</p>
+        <button type="button" className="justify-self-start font-medium text-accent hover:underline" onClick={() => setTab("recorded")}>View recorded invoices →</button>
+      </div> : null}
       {current === "record" ? (
         <MiniTable rows={list.data ? toRecord : undefined} empty={list.isLoading ? "Loading…" : "No deliveries are waiting for an invoice."} pageSize={25} cols={[
           { h: "Order", sort: (o) => o.poNo, c: (o) => <button type="button" className="font-mono text-accent hover:underline" onClick={() => setOpenId(o.orderId)}>{o.poNo}</button> },
@@ -92,19 +98,34 @@ function PendingSheet({ id, rows, onClose }: { id: string | null; rows: ToInvoic
 function RecordedSheet({ id, rows, onClose }: { id: string | null; rows: Invoice[]; onClose: () => void }) {
   const can = useCan();
   const i = rows.find((r) => r.id === id);
+  const [releasing, setReleasing] = React.useState(false);
+  const [reason, setReason] = React.useState("");
+  React.useEffect(() => { setReleasing(false); setReason(""); }, [id]);
+  const release = useAction(() => api(`${PROC}/invoices/${id}/release-deliveries`, { method: "POST", body: { reason } }), {
+    success: "Deliveries released. Record the corrected invoice from To record.", invalidate: [PROC, "/api/v1/payables"],
+    onSuccess: () => setReleasing(false),
+  });
   return (
     <Sheet open={!!id} onOpenChange={(x) => !x && onClose()} title={i ? `${i.invoiceNo}: ${i.supplierName}` : "Invoice"} actions={i ? <BillBadge i={i} /> : undefined}>
       {!i ? <p className="text-[13px] text-muted">Not found.</p> : (
         <div>
+          {i.supersededAt ? <p className="mb-4 rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted">Deliveries released for a replacement invoice. This original invoice and its documents are retained. {i.supersededReason}</p>
+            : can("PAYABLES_EDIT") && ["REJECTED", "VOID"].includes(i.billStatus ?? "") ? <div className="mb-4 rounded-xl border border-border p-4"><p className="mb-3 text-sm text-muted">The Finance bill is {i.billStatus?.toLowerCase()}. Release its deliveries to record a corrected supplier invoice.</p><Button onClick={() => setReleasing(true)}>Release deliveries for replacement</Button></div> : null}
+          {releasing ? <Dialog open onOpenChange={setReleasing} title="Release deliveries for replacement" description="The original invoice, bill and documents stay in the audit history. Its deliveries will be available for a corrected invoice."
+            footer={<><Button onClick={() => setReleasing(false)}>Back</Button><Button variant="primary" disabled={!reason.trim()} loading={release.isPending} onClick={() => release.mutate(undefined)}>Release deliveries</Button></>}><Field label="Reason"><Input value={reason} maxLength={500} onChange={e => setReason(e.target.value)} /></Field></Dialog> : null}
           <Facts cols={2} items={[
             ["Order", can("PROCUREMENT_VIEW") ? <Link key="o" className="font-mono text-accent hover:underline" href={`/procurement/orders?open=${i.orderId}`}>{i.poNo}</Link> : i.poNo],
             ["Invoice date", date(i.invoiceDate)], ["Printed total", amountIn(i.printedTotal, i.currency, fmt)],
             ["Net and VAT", `${money(i.netTotal, { symbol: false })} and ${money(i.vatTotal, { symbol: false })}`],
-            ["Bill", i.billNo ?? "—"], ["Bill state", <BillBadge key="b" i={i} />],
-            ["Bill paid", i.billTotal === null ? "—" : `${money(i.billPaid ?? 0)} of ${money(i.billTotal)}`], ["Payment due", i.billDueDate ? date(i.billDueDate) : "—"],
+            ["Bill", i.billId && (can("PAYABLES_EDIT") || can("PAYABLES_MANAGE")) ? <Link key="bill" className="font-mono text-accent hover:underline" href={`/finance/payables/bills?open=${i.billId}`}>{i.billNo}</Link> : i.billNo ?? "—"], ["Bill state", <BillBadge key="b" i={i} />],
+            ["Bill paid", i.billTotal === null ? "—" : `${money(i.billPaid ?? 0)} of ${money(i.billTotal)}`], ["Credits applied", amountIn(i.billCredited ?? 0, i.currency, fmt)], ["Remaining to pay", amountIn(i.billBalance ?? 0, i.currency, fmt)], ["Payment due", i.billDueDate ? date(i.billDueDate) : "—"],
             ["Recorded by", `${i.createdName ?? "—"}, ${dateTime(i.createdAt)}`],
           ]} />
           <div className="mt-5"><Text label="How it was matched" value={i.matchNote} /></div>
+          {i.deliveryAppointments?.length ? <Block title="Booked supplier deliveries"><MiniTable rows={i.deliveryAppointments} cols={[
+            { h: "Appointment", c: a => <Link className="font-mono text-accent hover:underline" href={`/procurement/delivery-appointments?open=${a.id}`}>{a.appointmentNo}</Link> },
+            { h: "Truck", c: a => a.vehicleReg }, { h: "Receiving", c: a => a.ticketNo ?? a.grnNo },
+          ]} /></Block> : null}
           <FilesBlock subjectType="INVOICE" subjectId={i.id} files={undefined} manage={can("PAYABLES_EDIT")} />
         </div>
       )}
@@ -131,7 +152,7 @@ function RecordDialog({ order, onClose }: { order: ToInvoice; onClose: () => voi
     } });
     if (files.length) await uploadFiles("INVOICE", out.id, files);
     return out;
-  }, { success: "Invoice recorded. The bill is posted and ready to pay.", invalidate: [PROC, "/api/v1/payables"], onSuccess: onClose });
+  }, { success: "Invoice recorded and linked to Finance. Check the bill status for the next step.", invalidate: [PROC, "/api/v1/payables"], onSuccess: onClose });
   const toggle = (id: string) => setChosen(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
   const ok = !!no.trim() && on <= today() && Number(printed) > 0 && lines.length > 0;
   return (

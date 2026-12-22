@@ -1,9 +1,11 @@
 "use client";
 
-import { Badge, Button, Card, cn, type ColumnDef, DataTable, Dialog, EmptyState, Field, Input, Segmented, Skeleton, time, dateTime } from "@pms/ui";
+import { Badge, Button, Card, cn, type ColumnDef, DataTable, Dialog, EmptyState, Field, Input, NativeSelect, Segmented, Skeleton, time, dateTime } from "@pms/ui";
 import { Check, CircleCheck, Clock, DoorOpen, FileText, LogOut, Package, Plus, ScanLine, Search, ShieldAlert, Truck, UserRound, Wrench } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
+import Link from "next/link";
+import { DELIVERY_API, DELIVERY_STATUS, arrivalAllowed, type SupplierDelivery } from "@/lib/supplier-deliveries";
 import { Figures, OpsBadge } from "@/components/operations/bits";
 import { exitState, GateSheet, LONG_STAY, onSiteFor, Plate } from "@/components/operations/gate-sheet";
 import { SlipSearch } from "@/components/operations/slip-search";
@@ -25,6 +27,7 @@ export default function Gate() {
   const can = useCan();
   const record = can("GATE_RECORD");
   const [view, setView] = useQueryState("view", parseAsString.withDefault("ON_SITE"));
+  const [arrival] = useQueryState("arrival");
   const [search, setSearch] = React.useState("");
   const [focus, setFocus] = React.useState("ALL");
   const [selected, setSelected] = React.useState<GatePass | null>(null);
@@ -33,6 +36,7 @@ export default function Gate() {
   const [leaving, setLeaving] = React.useState<GatePass | null>(null);
   // A truck weighed in before the gate recorded it: its plate goes into Arrival clearance, or a delivery into Other vehicle in.
   const [prefill, setPrefill] = React.useState<{ ref: string; n: number } | null>(null);
+  React.useEffect(() => { if (arrival) setPrefill({ ref: arrival, n: Date.now() }); }, [arrival]);
   const [otherFor, setOtherFor] = React.useState<UnrecordedTruck | null>(null);
   const unrecorded = useApi<UnrecordedTruck[]>(record ? `${OPS}/gate/unrecorded` : null, undefined, { refetchInterval: 15_000 });
   const onSite = useApi<GatePass[]>(`${OPS}/gate/on-site`, undefined, { refetchInterval: 10_000 });
@@ -98,6 +102,7 @@ export default function Gate() {
         <OperationsMetric label="Long stays" value={onSite.data ? here.filter(p => p.minutesOnSite > LONG_STAY).length : "—"} tone={here.some(p => p.minutesOnSite > LONG_STAY) ? "warn" : "default"} onClick={() => { setView(null); setFocus("DELAYED"); }} />
       </div>
       {onSite.error ? <OperationsError message={onSite.error.message} retry={() => onSite.refetch()} /> : null}
+      <Link href="/procurement/delivery-appointments" className="mb-4 inline-flex text-sm font-medium text-accent">Expected supplier deliveries →</Link>
       {record ? <ArrivalClearance onLetOut={setLeaving} prefill={prefill} /> : null}
       {record && unrecorded.data?.length ? <Unrecorded trucks={unrecorded.data} onRecord={(t) => {
         if (t.slip_no) { setPrefill({ ref: t.vehicle_reg, n: Date.now() }); document.getElementById("slip-scan")?.scrollIntoView({ behavior: "smooth", block: "center" }); }
@@ -188,6 +193,9 @@ function ArrivalClearance({ onLetOut, prefill }: { onLetOut: (p: GatePass) => vo
     success: (p) => `${p.vehicleReg} is in (${p.passNo})`, invalidate,
     onSuccess: () => { setReg(""); setChecked(""); setHanded(null); requestAnimationFrame(() => input.current?.focus()); },
   });
+  const supplierAdmit = useAction((a: SupplierDelivery) => api<GatePass>(`${OPS}/gate/other`, { body: {
+    purpose: "SUPPLIER_DELIVERY", vehicleReg: a.vehicleReg, party: a.supplierName, driverName: a.driverName, deliveryAppointmentId: a.id,
+  } }), { success: p => `${p.vehicleReg} admitted on its supplier appointment`, invalidate, onSuccess: () => { setReg(""); setChecked(""); } });
   const v = check.data;
   const slip = v?.slip;
   const inside = v?.inside ?? null;
@@ -216,10 +224,21 @@ function ArrivalClearance({ onLetOut, prefill }: { onLetOut: (p: GatePass) => vo
             </div>
           ) : checked !== reg.trim() || check.isLoading ? <Skeleton className="h-[96px]" /> : check.error ? listOpen ? choosing : (
             <Verdict tone="bad" title={check.error.status === 422 ? "Check the vehicle number" : "The truck could not be checked"} lines={[check.error.message]} />
+          ) : v?.deliveryAppointment && !inside ? (
+            <div className="grid gap-3 rounded-xl border border-border bg-surface-2 p-4">
+              <div className="flex flex-wrap items-center gap-2"><Badge tone={arrivalAllowed(v.deliveryAppointment) ? "good" : "warn"}>{DELIVERY_STATUS[v.deliveryAppointment.status]}</Badge><strong className="font-mono">{v.deliveryAppointment.appointmentNo} · {v.deliveryAppointment.vehicleReg}</strong></div>
+              <p className="text-sm">{v.deliveryAppointment.poNo} · {v.deliveryAppointment.supplierName}</p>
+              <p className="text-sm text-muted">{v.deliveryAppointment.description} · {v.deliveryAppointment.expectedQuantity} {v.deliveryAppointment.unit}</p>
+              <p className="text-sm text-muted">Driver: {v.deliveryAppointment.driverName} · {v.deliveryAppointment.driverPhone}</p>
+              <p className="text-xs text-muted">{dateTime(v.deliveryAppointment.arrivalFrom)} – {dateTime(v.deliveryAppointment.arrivalTo)}</p>
+              <p className="text-xs text-muted">Verify the plate and driver identity against this booking before admission.</p>
+              {arrivalAllowed(v.deliveryAppointment) ? <Button variant="primary" loading={supplierAdmit.isPending} onClick={() => supplierAdmit.mutate(v.deliveryAppointment!)}><DoorOpen />Confirm truck and let in</Button>
+                : <p className="text-sm text-warn">This appointment is not cleared for arrival now. Ask Procurement to resolve its status or obtain an approved arrival exception.</p>}
+            </div>
           ) : v && !slip && !inside ? listOpen && !v.lastTrip ? choosing : (
             <Verdict tone="bad" title={`No loading slip for ${v.vehicleReg}`}
               lines={[...(v.lastTrip ? [`Last left ${leftAt(v.lastTrip.exitedAt)}${v.lastTrip.slipNo ? ` on ${v.lastTrip.slipNo}` : ""}.`] : []),
-                "Ask sales for its slip. Suppliers and visitors go in under Other vehicle in."]} />
+                "For a supplier delivery, book an issued PO in Supplier deliveries first. Cement trucks need a sales loading slip; visitors use Other vehicle in."]} />
           ) : v ? (
             <div className="grid gap-3">
               {inside ? (
@@ -290,20 +309,23 @@ function Verdict({ tone, title, lines, action }: { tone: "good" | "bad" | "info"
 function OtherEntry({ open, late, onSite, suppliers, onClose }: {
   open: boolean; late?: UnrecordedTruck | null; onSite: GatePass[]; suppliers: string[]; onClose: () => void;
 }) {
-  const [f, setF] = React.useState({ purpose: "SUPPLIER_DELIVERY", vehicleReg: "", party: "", driverName: "", note: "" });
+  const [f, setF] = React.useState({ purpose: "SUPPLIER_DELIVERY", vehicleReg: "", party: "", driverName: "", note: "", deliveryAppointmentId: "" });
   React.useEffect(() => {
-    if (open) setF({ purpose: "SUPPLIER_DELIVERY", vehicleReg: late?.vehicle_reg ?? "", party: late?.party ?? "", driverName: "",
+    if (open) setF({ purpose: "SUPPLIER_DELIVERY", vehicleReg: late?.vehicle_reg ?? "", party: late?.party ?? "", driverName: "", deliveryAppointmentId: "",
       note: late ? `Recorded late: weighed in at ${time(late.weighed_at)} on ${late.ticket_no}.` : "" });
   }, [open, late]);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
   const save = useAction(() => api<GatePass>(`${OPS}/gate/other`, { body: {
-    purpose: f.purpose, vehicleReg: f.vehicleReg.trim(), party: f.party.trim() || null, driverName: f.driverName.trim() || null, note: f.note.trim() || null,
+    deliveryAppointmentId: f.deliveryAppointmentId || null, purpose: f.purpose, vehicleReg: f.vehicleReg.trim(), party: f.party.trim() || null, driverName: f.driverName.trim() || null, note: f.note.trim() || null,
   } }), { success: (p) => `${p.vehicleReg} is in (${p.passNo})`, invalidate, onSuccess: onClose });
   const supplier = f.purpose === "SUPPLIER_DELIVERY";
+  const appointments = useApi<SupplierDelivery[]>(open && supplier ? DELIVERY_API : null, { q: f.vehicleReg });
+  const choices = (appointments.data ?? []).filter(a => ["SCHEDULED", "AWAITING_EXCEPTION"].includes(a.status) && (!f.vehicleReg || regKey(a.vehicleReg) === regKey(f.vehicleReg)));
+  const selectedAppointment = choices.find(a => a.id === f.deliveryAppointmentId);
   const reg = f.vehicleReg.trim();
   const inside = reg.length >= 3 ? onSite.find((p) => regKey(p.vehicleReg) === regKey(reg)) : undefined;
   const plateOk = /^[A-Za-z0-9][A-Za-z0-9 -]{1,18}[A-Za-z0-9]$/.test(reg);
-  const ok = plateOk && !inside && (supplier ? f.party.trim().length >= 2 : f.note.trim().length >= 3);
+  const ok = plateOk && !inside && (supplier ? !!selectedAppointment && arrivalAllowed(selectedAppointment) : f.note.trim().length >= 3);
   const regId = React.useId();
   const listId = React.useId();
   return (
@@ -314,7 +336,7 @@ function OtherEntry({ open, late, onSite, suppliers, onClose }: {
         {late ? <p className="flex items-start gap-2 rounded-xl border border-warn/30 bg-warn-soft px-3 py-2.5 text-[12.5px] text-warn"><Clock className="mt-0.5 size-4 shrink-0" />
           Weighed {time(late.weighed_at)}{late.bridge ? ` at the ${BRIDGE[late.bridge].toLowerCase()}` : ""} · {late.ticket_no}. Check it is on site.</p> : null}
         <div role="radiogroup" aria-label="Here for" className="grid gap-2 sm:grid-cols-2">
-          {([["SUPPLIER_DELIVERY", "Supplier delivery", "Raw materials", Truck], ["OTHER", "Something else", "Fuel, repairs, a visitor", Wrench]] as const).map(([value, label, sub, Icon]) => (
+          {([["SUPPLIER_DELIVERY", "Supplier delivery", "Supplier goods", Truck], ["OTHER", "Something else", "Visitors and repairs", Wrench]] as const).map(([value, label, sub, Icon]) => (
             <button key={value} type="button" role="radio" aria-checked={f.purpose === value} className="gt-choice" onClick={() => setF((x) => ({ ...x, purpose: value }))}>
               <span className="gt-choice-icon"><Icon /></span>
               <span className="min-w-0 text-left"><b>{label}</b><small>{sub}</small></span>
@@ -326,16 +348,17 @@ function OtherEntry({ open, late, onSite, suppliers, onClose }: {
           <label htmlFor={regId} className="text-[13px] font-medium text-fg">Registration</label>
           <div className={cn("gt-plate-input", inside && "is-bad")}>
             <span className="gt-plate-flag" aria-hidden><i />GH</span>
-            <input id={regId} value={f.vehicleReg} onChange={(e) => setF((x) => ({ ...x, vehicleReg: e.target.value.toUpperCase() }))} placeholder="GR 4410-24" maxLength={20}
+            <input id={regId} value={f.vehicleReg} onChange={(e) => setF((x) => ({ ...x, vehicleReg: e.target.value.toUpperCase(), deliveryAppointmentId: "" }))} placeholder="GR 4410-24" maxLength={20}
               autoComplete="off" spellCheck={false} autoFocus={!late} aria-invalid={!!inside} />
           </div>
           {inside ? <p role="alert" className="flex items-center gap-1.5 text-[12.5px] text-bad"><ShieldAlert className="size-3.5" />Already inside on {inside.passNo}. Record it out first.</p>
             : reg && !plateOk && reg.length >= 3 ? <p className="text-[12.5px] text-warn">As on the plate, for example GR 4410-24.</p> : null}
         </div>
+        {supplier ? <Field label="Delivery appointment"><NativeSelect value={f.deliveryAppointmentId} onChange={e => { const a = choices.find(x => x.id === e.target.value); setF(x => ({ ...x, deliveryAppointmentId: e.target.value, party: a?.supplierName ?? "", driverName: a?.driverName ?? "" })); }}><option value="">Choose the truck's booked arrival…</option>{choices.map(a => <option key={a.id} value={a.id}>{a.appointmentNo} · {a.poNo} · {DELIVERY_STATUS[a.status]}</option>)}</NativeSelect><span className="text-xs text-muted">No booking? Procurement must schedule this delivery and obtain approval for an unscheduled arrival.</span></Field> : null}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={supplier ? "Supplier" : "From (optional)"}><Input value={f.party} onChange={set("party")} maxLength={120} list={supplier ? listId : undefined} autoComplete="off" /></Field>
-          <Field label="Driver (optional)"><Input value={f.driverName} onChange={set("driverName")} maxLength={120} /></Field>
-          <Field label={supplier ? "Note (optional)" : "Why it is here"} className="sm:col-span-2"><Input value={f.note} onChange={set("note")} maxLength={300} placeholder={supplier ? "Waybill number, load" : "Fuel delivery, crane hire, visitor"} /></Field>
+          <Field label={supplier ? "Supplier" : "From (optional)"}><Input readOnly={supplier} value={f.party} onChange={set("party")} maxLength={120} list={supplier ? listId : undefined} autoComplete="off" /></Field>
+          <Field label="Driver (optional)"><Input readOnly={supplier} value={f.driverName} onChange={set("driverName")} maxLength={120} /></Field>
+          <Field label={supplier ? "Note (optional)" : "Why it is here"} className="sm:col-span-2"><Input value={f.note} onChange={set("note")} maxLength={300} placeholder={supplier ? "Waybill number, load" : "Maintenance visit, crane hire, visitor"} /></Field>
         </div>
         {supplier && suppliers.length ? <datalist id={listId}>{suppliers.map((s) => <option key={s} value={s} />)}</datalist> : null}
       </div>

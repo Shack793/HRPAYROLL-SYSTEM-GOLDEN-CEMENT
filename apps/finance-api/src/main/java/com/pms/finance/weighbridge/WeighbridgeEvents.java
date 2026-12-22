@@ -12,7 +12,11 @@ public final class WeighbridgeEvents {
 
     /** A supplier's raw material was weighed in and taken into the store: what finance records as goods received. */
     public record MaterialReceived(UUID ticketId, String ticketNo, UUID supplierId, String itemCode, String material, BigDecimal tonnes,
-                                   LocalDate receivedOn, String waybillNo) {
+                                   LocalDate receivedOn, String waybillNo, String poRef, String currency) {
+        public MaterialReceived(UUID ticketId, String ticketNo, UUID supplierId, String itemCode, String material, BigDecimal tonnes,
+                                LocalDate receivedOn, String waybillNo) {
+            this(ticketId,ticketNo,supplierId,itemCode,material,tonnes,receivedOn,waybillNo,null,null);
+        }
     }
 
     /** A received ticket was voided, so what it brought in is withdrawn (a corrected ticket, if any, is received on its own). */

@@ -61,6 +61,14 @@ class ProcurementIntegrationTest {
     @Autowired Orders orders;
     @Autowired Receiving receiving;
     @Autowired Invoices invoices;
+    @Autowired DeliveryAppointments deliveryAppointments;
+    @Autowired com.pms.finance.weighbridge.internal.Gate gate;
+    @Autowired com.pms.finance.platform.settings.SettingsService businessSettings;
+    @Autowired com.pms.finance.weighbridge.internal.Tickets weighbridge;
+    @Autowired com.pms.finance.payables.internal.PayablesService financePayables;
+    @Autowired com.pms.finance.banking.internal.BankingService banking;
+    @Autowired com.pms.finance.banking.internal.SupplierPaymentMatching bankMatching;
+    @Autowired com.pms.finance.approvals.internal.ApprovalService financeApprovals;
     @Autowired PurchaseSuppliers suppliers;
     @Autowired PurchaseFiles files;
     @Autowired PurchaseSettings settings;
@@ -82,6 +90,7 @@ class ProcurementIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        as(SYSTEM, () -> businessSettings.update(com.pms.finance.platform.settings.SettingKey.OPS_SUPPLIER_APPOINTMENTS_REQUIRED.key(),"false"));
         tag = String.valueOf(System.nanoTime() % 1_000_000_000L);
         when(staff.withRole(Roles.GENERAL_MANAGER)).thenReturn(List.of(new StaffApi.Member("t-pc-gm", "gm", "Nana Owusu", "gm@example.test", true)));
         as(GM, () -> settings.update(new PurchaseSettingsInput(new BigDecimal("5000"), 3, new BigDecimal("10"), new BigDecimal("2"))));
@@ -92,6 +101,11 @@ class ProcurementIntegrationTest {
         s2 = supplier("Bravo", null);
         s3 = supplier("Charlie", null);
         jdbc.sql("UPDATE payables.suppliers SET vat_registered = true WHERE id = :id").param("id", s1).update();
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void restoreAppointmentPolicy() {
+        as(SYSTEM, () -> businessSettings.update(com.pms.finance.platform.settings.SettingKey.OPS_SUPPLIER_APPOINTMENTS_REQUIRED.key(),"true"));
     }
 
     @Test
@@ -204,8 +218,8 @@ class ProcurementIntegrationTest {
         assertThat(recorded.billNo()).startsWith("SB-");
         assertThat(recorded.netTotal()).isEqualByComparingTo("9300.00");
         assertThat(recorded.vatTotal()).isEqualByComparingTo("1860.00");
-        assertThat(recorded.billStatus()).isEqualTo("POSTED");
-        assertThat(jdbc.sql("SELECT posted_entry_id IS NOT NULL AND approval_request_id IS NULL FROM payables.bills WHERE bill_no = :n").param("n", recorded.billNo())
+        assertThat(recorded.billStatus()).isEqualTo("PENDING_APPROVAL");
+        assertThat(jdbc.sql("SELECT posted_entry_id IS NULL AND approval_request_id IS NOT NULL FROM payables.bills WHERE bill_no = :n").param("n", recorded.billNo())
                 .query(Boolean.class).single()).isTrue();
         assertThat(recorded.billStatusWords()).isNotBlank();
         assertThat(recorded.matchNote()).contains(order.poNo());
@@ -357,6 +371,187 @@ class ProcurementIntegrationTest {
     }
 
     @Test
+    void rawMaterialFlowsFromRequisitionThroughTwoWeightsToFinancePaymentAndBankMatch() {
+        var tiesBefore = financePayables.tieOut(clock.today());
+        as(SYSTEM, () -> businessSettings.update(com.pms.finance.platform.settings.SettingKey.OPS_SUPPLIER_APPOINTMENTS_REQUIRED.key(),"true"));
+        var gypsum = item("RAW_MATERIAL", "TONNE", "TPFULL");
+        var earlierReq=approvedRequisition("WAREHOUSE","RAW_MATERIALS","NORMAL",gypsum,"TONNE","5","400.00");
+        var earlierPo=as(BUYER,()->orders.direct(earlierReq.id(),new PurchaseDirectInput(s2,null,terms(price(earlierReq,"400.00")))));
+        as(BUYER,()->orders.issue(earlierPo.id()));
+        var req = approvedRequisition("WAREHOUSE", "RAW_MATERIALS", "NORMAL", gypsum, "TONNE", "5", "400.00");
+        var po = as(BUYER, () -> orders.direct(req.id(), new PurchaseDirectInput(s2, null, terms(price(req, "400.00")))));
+        as(BUYER, () -> orders.issue(po.id()));
+        assertThat(as(FINANCE, () -> invoices.list("TO_RECORD")).toRecord()).noneMatch(o -> o.orderId().equals(po.id()));
+        String supplierCode = jdbc.sql("SELECT code FROM payables.suppliers WHERE id = :s").param("s", s2).query(String.class).single();
+        String ticketNo = "FULL-" + tag;
+        var booking=as(BUYER,()->deliveryAppointments.create(new DeliveryAppointments.SupplierDeliveryBooking(po.id(),po.lines().get(0).id(),"GT " + tag + "-26",
+                "Full Flow Driver","0244001122",new BigDecimal("5"),clock.now().minusMinutes(10),clock.now().plusHours(2),null)));
+        as(STAFF,()->gate.admitOther(new com.pms.finance.weighbridge.internal.Gate.OtherEntry("SUPPLIER_DELIVERY",booking.vehicleReg(),null,null,null,booking.id())));
+        var entry = as(SYSTEM, () -> weighbridge.ingest(new com.pms.finance.weighbridge.internal.Tickets.ScaleTicket(
+                ticketNo, clock.now(), "GT " + tag + "-26", "RECEIPT", new BigDecimal("20000"), null, "PENDING", null,
+                supplierCode, gypsum.code(), "Gypsum", "WB-" + tag, new BigDecimal("5000"), null, null, null, null, "Test scale", "Test operator")));
+        assertThat(entry.outcome()).isEqualTo("RECORDED");
+        assertThat(ledger.balance(gypsum.id(), InventoryApi.RAW_MATERIALS)).isEqualByComparingTo("0");
+        as(SYSTEM, () -> weighbridge.ingest(new com.pms.finance.weighbridge.internal.Tickets.ScaleTicket(
+                ticketNo, clock.now(), "GT " + tag + "-26", "RECEIPT", null, new BigDecimal("15000"), "EXITED", null,
+                supplierCode, gypsum.code(), "Gypsum", "WB-" + tag, new BigDecimal("5000"), null, null, null, null, "Test scale", "Test operator")));
+        waitFor(() -> jdbc.sql("SELECT count(*) FROM procurement.receipts WHERE order_id = :o").param("o", po.id()).query(Long.class).single() == 1);
+        waitFor(() -> jdbc.sql("SELECT count(*) FROM payables.goods_received WHERE grn_no = :g").param("g", "GRN-" + ticketNo).query(Long.class).single() == 1);
+        assertThat(ledger.balance(gypsum.id(), InventoryApi.RAW_MATERIALS)).isEqualByComparingTo("5");
+        assertThat(as(BUYER, () -> orders.get(po.id())).status()).isEqualTo("RECEIVED");
+        assertThat(as(BUYER,()->orders.get(earlierPo.id())).lines().get(0).accepted()).isEqualByComparingTo("0");
+        assertThat(jdbc.sql("SELECT po_ref FROM payables.goods_received WHERE grn_no=:g").param("g","GRN-"+ticketNo).query(String.class).single()).isEqualTo(po.poNo());
+        var arrival=as(BUYER,()->deliveryAppointments.get(booking.id()));
+        as(STAFF,()->gate.exit(arrival.gatePassId(),null));
+        assertThat(as(BUYER,()->deliveryAppointments.get(booking.id())).status()).isEqualTo("COMPLETED");
+        var pending = as(FINANCE, () -> invoices.list("TO_RECORD")).toRecord().stream().filter(o -> o.orderId().equals(po.id())).findFirst().orElseThrow();
+        var bill = as(FINANCE, () -> invoices.record(po.id(), invoice("FULL-INV-" + tag, "2000.00", null, pending.lines().get(0).receiptLineId())));
+        UUID billApproval = jdbc.sql("SELECT approval_request_id FROM payables.bills WHERE id = :b").param("b", bill.billId()).query(UUID.class).single();
+        as(FINANCE_MANAGER, () -> financeApprovals.decide(billApproval, true, "Matched receipt and supplier invoice"));
+        UUID run = as(FINANCE, () -> financePayables.createRun(new com.pms.finance.payables.internal.PayablesService.RunInput(clock.today(), clock.today(), List.of(bill.billId()))));
+        UUID runApproval = as(FINANCE, () -> financePayables.submitRun(run)).id();
+        as(FINANCE_MANAGER, () -> financeApprovals.decide(runApproval, true, "Finance signature"));
+        var executive = person("t-pc-executive", "Test Executive", Roles.EXECUTIVE);
+        as(executive, () -> financeApprovals.decide(runApproval, true, "Executive signature"));
+        UUID payment = jdbc.sql("SELECT id FROM payables.payment_run_items WHERE run_id = :r").param("r", run).query(UUID.class).single();
+        String reference = "FULL-TRANSFER-" + tag;
+        as(FINANCE, () -> { financePayables.confirmPayout(payment, reference, clock.now()); return null; });
+        assertThat(financePayables.run(run).get("status")).isEqualTo("COMPLETED");
+        var settled = as(BUYER, () -> invoices.forBill(bill.billId())).orElseThrow();
+        assertThat(settled.billStatus()).isEqualTo("PAID");
+        assertThat(settled.deliveryAppointments()).singleElement().satisfies(a -> {
+            assertThat(a.id()).isEqualTo(booking.id());assertThat(a.appointmentNo()).isEqualTo(booking.appointmentNo());
+        });
+        assertThat(settled.billBalance()).isEqualByComparingTo("0");
+        UUID bank = jdbc.sql("SELECT id FROM banking.bank_accounts WHERE ledger_account = (SELECT code FROM ledger.accounts WHERE purpose = 'bank') LIMIT 1")
+                .query(UUID.class).single();
+        String csv = "date,description,reference,amount\n" + clock.today() + ",Supplier transfer," + reference + ",-1940.00\n";
+        var imported = as(FINANCE, () -> banking.importStatement(bank, "full-flow-" + tag + ".csv", csv.getBytes(java.nio.charset.StandardCharsets.UTF_8), java.util.Map.of()));
+        UUID statementLine = jdbc.sql("SELECT id FROM banking.statement_lines WHERE import_id = :i").param("i", imported.get("importId")).query(UUID.class).single();
+        long journals = jdbc.sql("SELECT count(*) FROM ledger.journal_entries").query(Long.class).single();
+        as(FINANCE, () -> bankMatching.confirm(statementLine, List.of(new com.pms.finance.banking.internal.SupplierPaymentMatching.PaymentRef("PAYMENT", payment))));
+        assertThat(jdbc.sql("SELECT count(*) FROM ledger.journal_entries").query(Long.class).single()).isEqualTo(journals);
+        assertThat(jdbc.sql("SELECT matched FROM banking.payment_matches WHERE line_id = :id").param("id", statementLine).query(Boolean.class).single()).isTrue();
+        var tiesAfter = financePayables.tieOut(clock.today());
+        for (int i = 0; i < tiesBefore.size(); i++) {
+            assertThat(tiesAfter.get(i).difference()).as(tiesBefore.get(i).area()).isEqualByComparingTo(tiesBefore.get(i).difference());
+        }
+    }
+
+    @Test
+    void supplierBookingControlsArrivalExceptionsAndUnweighedStoreExit() throws Exception {
+        as(SYSTEM,()->businessSettings.update(com.pms.finance.platform.settings.SettingKey.OPS_SUPPLIER_APPOINTMENTS_REQUIRED.key(),"true"));
+        var spare=item("SPARE","PIECE","TPAP");
+        var req=approvedRequisition("WAREHOUSE","SPARES","NORMAL",spare,"PIECE","10","100.00");
+        var po=as(BUYER,()->orders.direct(req.id(),new PurchaseDirectInput(s2,null,terms(price(req,"100.00")))));
+        assertRule(()->as(BUYER,()->deliveryAppointments.create(new DeliveryAppointments.SupplierDeliveryBooking(po.id(),po.lines().get(0).id(),"GA " + tag + "-26","Driver","0244001122",new BigDecimal("6"),clock.now().plusHours(2),clock.now().plusHours(3),null))),"NOT_ISSUED");
+        as(BUYER,()->orders.issue(po.id()));
+        assertRule(()->as(STAFF,()->gate.admitOther(new com.pms.finance.weighbridge.internal.Gate.OtherEntry("SUPPLIER_DELIVERY","GA " + tag + "-26","Supplier","Driver",null))),"APPOINTMENT_REQUIRED");
+        var booking=as(BUYER,()->deliveryAppointments.create(new DeliveryAppointments.SupplierDeliveryBooking(po.id(),po.lines().get(0).id(),"GA " + tag + "-26","Driver","0244001122",new BigDecimal("6"),clock.now().plusHours(2),clock.now().plusHours(3),null)));
+        assertRule(()->as(BUYER,()->deliveryAppointments.create(new DeliveryAppointments.SupplierDeliveryBooking(po.id(),po.lines().get(0).id(),"GB " + tag + "-26","Driver","0244001122",new BigDecimal("5"),clock.now().plusHours(2),clock.now().plusHours(3),null))),"OVER_BOOKED");
+        assertRule(()->as(STAFF,()->gate.admitOther(new com.pms.finance.weighbridge.internal.Gate.OtherEntry("SUPPLIER_DELIVERY","GA " + tag + "-26",null,null,null,booking.id()))),"OUTSIDE_ARRIVAL_WINDOW");
+        as(BUYER,()->deliveryAppointments.requestException(booking.id(),"Supplier arrived early; urgent maintenance"));
+        assertRule(()->as(BUYER,()->deliveryAppointments.approveException(booking.id())),"NOT_APPROVER");
+        as(GM,()->deliveryAppointments.approveException(booking.id()));
+        assertRule(()->as(STAFF,()->gate.admitOther(new com.pms.finance.weighbridge.internal.Gate.OtherEntry("SUPPLIER_DELIVERY",booking.vehicleReg(),"Wrong supplier",null,null,booking.id()))),"WRONG_SUPPLIER");
+        assertRule(()->as(STAFF,()->gate.admitOther(new com.pms.finance.weighbridge.internal.Gate.OtherEntry("SUPPLIER_DELIVERY",booking.vehicleReg(),null,"Another driver",null,booking.id()))),"WRONG_DRIVER");
+        assertRule(()->as(STAFF,()->gate.admitOther(new com.pms.finance.weighbridge.internal.Gate.OtherEntry("SUPPLIER_DELIVERY","GC " + tag + "-26",null,null,null,booking.id()))),"WRONG_TRUCK");
+        var pass=as(STAFF,()->gate.admitOther(new com.pms.finance.weighbridge.internal.Gate.OtherEntry("SUPPLIER_DELIVERY","GA " + tag + "-26",null,null,null,booking.id())));
+        assertThat(pass.orderNo()).isEqualTo(po.poNo());
+        assertThat(as(STAFF,()->gate.vehicle(booking.appointmentNo(),null)).get("deliveryAppointment")).isNotNull();
+        assertRule(()->as(STAFF,()->gate.exit(pass.id(),null)),"DELIVERY_NOT_RECEIVED");
+        assertRule(()->as(BUYER,()->receiving.receive(po.id(),receipt("APPT",po,"6","0",null))),"DELIVERY_APPOINTMENT_REQUIRED");
+        as(BUYER,()->receiving.receive(po.id(),new PurchaseReceiptInput("APPT-"+tag,clock.today(),null,
+                List.of(new PurchaseReceiptLineInput(po.lines().get(0).id(),new BigDecimal("6"),BigDecimal.ZERO,null)),booking.id())));
+        assertThat(ledger.balance(spare.id(),InventoryApi.STORES)).isEqualByComparingTo("6");
+        assertThat(as(STAFF,()->gate.exit(pass.id(),null)).status()).isEqualTo("LEFT");
+        assertThat(as(BUYER,()->deliveryAppointments.get(booking.id())).status()).isEqualTo("COMPLETED");
+        var pending=as(FINANCE,()->invoices.list("TO_RECORD")).toRecord();
+        assertThat(pending).anySatisfy(o->{assertThat(o.orderId()).isEqualTo(po.id());assertThat(o.lines().get(0).accepted()).isEqualByComparingTo("6");});
+        var remainder=as(BUYER,()->deliveryAppointments.create(new DeliveryAppointments.SupplierDeliveryBooking(po.id(),po.lines().get(0).id(),"GB " + tag + "-26","Driver","0244001122",new BigDecimal("4"),clock.now().plusHours(3),clock.now().plusHours(4),null)));
+        as(BUYER,()->deliveryAppointments.cancel(remainder.id(),"Supplier changed their truck"));
+        assertThat(as(BUYER,()->deliveryAppointments.create(new DeliveryAppointments.SupplierDeliveryBooking(po.id(),po.lines().get(0).id(),"GC " + tag + "-26","Replacement","0244001122",new BigDecimal("4"),clock.now().plusHours(3),clock.now().plusHours(4),null))).status()).isEqualTo("SCHEDULED");
+    }
+
+    @Test
+    void anUnbookedWeighedLoadDoesNotCreateStockOrAnInvoiceCandidate() {
+        as(SYSTEM,()->businessSettings.update(com.pms.finance.platform.settings.SettingKey.OPS_SUPPLIER_APPOINTMENTS_REQUIRED.key(),"true"));
+        var item=item("RAW_MATERIAL","TONNE","TPUNBOOK");
+        var req=approvedRequisition("WAREHOUSE","RAW_MATERIALS","NORMAL",item,"TONNE","5","400.00");
+        var po=as(BUYER,()->orders.direct(req.id(),new PurchaseDirectInput(s2,null,terms(price(req,"400.00")))));
+        as(BUYER,()->orders.issue(po.id()));
+        String supplierCode=jdbc.sql("SELECT code FROM payables.suppliers WHERE id=:s").param("s",s2).query(String.class).single();
+        var ticket=as(SYSTEM,()->weighbridge.ingest(new com.pms.finance.weighbridge.internal.Tickets.ScaleTicket("UNBOOK-"+tag,clock.now(),"GU " + tag + "-26","RECEIPT",new BigDecimal("20000"),new BigDecimal("15000"),"EXITED",null,supplierCode,item.code(),"Gypsum",null,null,null,null,null,null,"Test scale","Test operator")));
+        assertThat(ticket.outcome()).isEqualTo("NOT_CLEARED");
+        assertThat(ledger.balance(item.id(),InventoryApi.RAW_MATERIALS)).isEqualByComparingTo("0");
+        assertThat(jdbc.sql("SELECT count(*) FROM procurement.receipts WHERE ticket_id=:t").param("t",ticket.id()).query(Long.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT count(*) FROM payables.goods_received WHERE ticket_no=:t").param("t",ticket.ticketNo()).query(Long.class).single()).isZero();
+        var booking=as(BUYER,()->deliveryAppointments.create(new DeliveryAppointments.SupplierDeliveryBooking(po.id(),po.lines().get(0).id(),"GU " + tag + "-26","Driver","0244001122",new BigDecimal("5"),clock.now().minusMinutes(10),clock.now().plusHours(2),"Unscheduled truck was weighed before gate entry")));
+        as(GM,()->deliveryAppointments.approveException(booking.id()));
+        var pass=as(STAFF,()->gate.admitOther(new com.pms.finance.weighbridge.internal.Gate.OtherEntry("SUPPLIER_DELIVERY",booking.vehicleReg(),null,null,null,booking.id())));
+        assertThat(ledger.balance(item.id(),InventoryApi.RAW_MATERIALS)).isEqualByComparingTo("5");
+        waitFor(()->jdbc.sql("SELECT count(*) FROM procurement.receipts WHERE delivery_appointment_id=:id").param("id",booking.id()).query(Long.class).single()==1);
+        assertThat(as(STAFF,()->gate.exit(pass.id(),null)).status()).isEqualTo("LEFT");
+    }
+
+    @Test
+    void aBookedTicketMustMatchItsSupplierAndMaterialBeforeAnyStockIsPosted() {
+        as(SYSTEM,()->businessSettings.update(com.pms.finance.platform.settings.SettingKey.OPS_SUPPLIER_APPOINTMENTS_REQUIRED.key(),"true"));
+        var wanted=item("RAW_MATERIAL","TONNE","TPWANTED");
+        var wrong=item("RAW_MATERIAL","TONNE","TPWRONG");
+        var req=approvedRequisition("WAREHOUSE","RAW_MATERIALS","NORMAL",wanted,"TONNE","5","400.00");
+        var po=as(BUYER,()->orders.direct(req.id(),new PurchaseDirectInput(s2,null,terms(price(req,"400.00")))));
+        as(BUYER,()->orders.issue(po.id()));
+        String plate="GT "+tag+"-26";
+        var booking=as(BUYER,()->deliveryAppointments.create(new DeliveryAppointments.SupplierDeliveryBooking(po.id(),po.lines().get(0).id(),plate,"Driver","0244001122",new BigDecimal("5"),clock.now().minusMinutes(10),clock.now().plusHours(2),null)));
+        var pass=as(STAFF,()->gate.admitOther(new com.pms.finance.weighbridge.internal.Gate.OtherEntry("SUPPLIER_DELIVERY",plate,null,null,null,booking.id())));
+        String supplierCode=jdbc.sql("SELECT code FROM payables.suppliers WHERE id=:s").param("s",s1).query(String.class).single();
+        var ticket=as(SYSTEM,()->weighbridge.ingest(new com.pms.finance.weighbridge.internal.Tickets.ScaleTicket("MISMATCH-"+tag,clock.now(),plate,"RECEIPT",new BigDecimal("20000"),new BigDecimal("15000"),"EXITED",null,supplierCode,wrong.code(),"Wrong material",null,null,null,null,null,null,"Test scale","Test operator")));
+        assertThat(ticket.outcome()).isEqualTo("UNMATCHED");
+        assertThat(ledger.balance(wanted.id(),InventoryApi.RAW_MATERIALS)).isEqualByComparingTo("0");
+        assertThat(ledger.balance(wrong.id(),InventoryApi.RAW_MATERIALS)).isEqualByComparingTo("0");
+        assertThat(as(STAFF,()->weighbridge.match(ticket.id(),new com.pms.finance.weighbridge.internal.Tickets.Match(null,s2,wanted.code()))).outcome()).isEqualTo("RECEIVED");
+        assertThat(ledger.balance(wanted.id(),InventoryApi.RAW_MATERIALS)).isEqualByComparingTo("5");
+        assertThat(as(STAFF,()->gate.exit(pass.id(),null)).status()).isEqualTo("LEFT");
+    }
+
+    @Test
+    void aCorrectedBookedReceiptKeepsItsVoidedHistoryAndOneActiveReceipt() {
+        var gypsum=item("RAW_MATERIAL","TONNE","TPBOOKFIX");
+        var req=approvedRequisition("WAREHOUSE","RAW_MATERIALS","NORMAL",gypsum,"TONNE","5","400.00");
+        var po=as(BUYER,()->orders.direct(req.id(),new PurchaseDirectInput(s2,null,terms(price(req,"400.00")))));
+        as(BUYER,()->orders.issue(po.id()));
+        var booking=as(BUYER,()->deliveryAppointments.create(new DeliveryAppointments.SupplierDeliveryBooking(po.id(),po.lines().get(0).id(),"GF "+tag+"-26","Driver","0244001122",new BigDecimal("5"),clock.now().minusMinutes(10),clock.now().plusHours(2),null)));
+        as(STAFF,()->gate.admitOther(new com.pms.finance.weighbridge.internal.Gate.OtherEntry("SUPPLIER_DELIVERY",booking.vehicleReg(),null,null,null,booking.id())));
+        UUID old=ticketRow(s2,gypsum.id(),"BOOK-OLD-"+tag);
+        jdbc.sql("UPDATE weighbridge.tickets SET delivery_appointment_id=:a WHERE id=:t").param("a",booking.id()).param("t",old).update();
+        as(SYSTEM,()->{deliveryAppointments.weighed(booking.id(),old,new BigDecimal("5"));return null;});
+        assertThat(arrive(old,"BOOK-OLD-"+tag,s2,gypsum,"5")).isTrue();
+        as(SYSTEM,()->{deliveryAppointments.voidReceipt(old);receiving.voidTicket(old,"Wrong manual weighing replaced");return null;});
+        UUID corrected=ticketRow(s2,gypsum.id(),"BOOK-NEW-"+tag);
+        jdbc.sql("UPDATE weighbridge.tickets SET delivery_appointment_id=:a WHERE id=:t").param("a",booking.id()).param("t",corrected).update();
+        as(SYSTEM,()->{deliveryAppointments.weighed(booking.id(),corrected,new BigDecimal("5"));return null;});
+        assertThat(arrive(corrected,"BOOK-NEW-"+tag,s2,gypsum,"5")).isTrue();
+        assertThat(jdbc.sql("SELECT count(*) FROM procurement.receipts WHERE delivery_appointment_id=:a").param("a",booking.id()).query(Long.class).single()).isEqualTo(2);
+        assertThat(jdbc.sql("SELECT count(*) FROM procurement.receipts WHERE delivery_appointment_id=:a AND voided_at IS NULL").param("a",booking.id()).query(Long.class).single()).isEqualTo(1);
+        assertThat(as(BUYER,()->orders.get(po.id())).lines().get(0).accepted()).isEqualByComparingTo("5");
+    }
+
+    @Test
+    void aWeighedLoadCannotOverfillTheRemainingPurchaseOrderQuantity() {
+        var gypsum = item("RAW_MATERIAL", "TONNE", "TPCAP");
+        var req = approvedRequisition("WAREHOUSE", "RAW_MATERIALS", "NORMAL", gypsum, "TONNE", "4", "400.00");
+        var order = as(BUYER, () -> orders.direct(req.id(), new PurchaseDirectInput(s2, null, terms(price(req, "400.00")))));
+        as(BUYER, () -> orders.issue(order.id()));
+        UUID oversized = ticketRow(s2, gypsum.id(), "CAP-" + tag);
+        assertThat(arrive(oversized, "CAP-" + tag, s2, gypsum, "5.000")).isFalse();
+        assertRule(() -> as(BUYER, () -> receiving.linkTicket(order.id(), new PurchaseTicketInput(oversized))), "OVER_ORDERED");
+        assertThat(as(BUYER, () -> orders.get(order.id())).lines().get(0).accepted()).isEqualByComparingTo("0");
+        assertThat(arrive(Ids.newId(), "FIT-" + tag, s2, gypsum, "4.000")).isTrue();
+        assertThat(as(BUYER, () -> orders.get(order.id())).status()).isEqualTo("RECEIVED");
+    }
+
+    @Test
     void packagingIsCountedIntoStockAndPayablesAndBilledAgainstOurGoodsReceivedNote() {
         var sacks = item("PACKAGING", "PIECE", "TPK");
         var req = approvedRequisition("WAREHOUSE", "PACKAGING", "NORMAL", sacks, "PIECE", "1000", "2.00");
@@ -370,9 +565,68 @@ class ProcurementIntegrationTest {
         assertThat(jdbc.sql("SELECT count(*) FROM payables.goods_received WHERE grn_no = :g AND po_ref = :po").param("g", grn).param("po", order.poNo()).query(Long.class)
                 .single()).isEqualTo(1);
         var line = as(FINANCE, () -> invoices.list("TO_RECORD")).toRecord().stream().filter(o -> o.orderId().equals(order.id())).findFirst().orElseThrow().lines().get(0);
+        jdbc.sql("UPDATE payables.suppliers SET vat_registered = true WHERE id = :s").param("s", s2).update();
+        assertRule(() -> as(FINANCE, () -> invoices.record(order.id(), invoice("PK-" + tag, "2000.00", null, line.receiptLineId()))), "TAX_PROFILE_CHANGED");
+        assertThat(jdbc.sql("SELECT count(*) FROM payables.bills WHERE supplier_id = :s AND supplier_invoice_no = :n")
+                .param("s", s2).param("n", "PK-" + tag).query(Long.class).single()).isZero();
+        jdbc.sql("UPDATE payables.suppliers SET vat_registered = false WHERE id = :s").param("s", s2).update();
         var billed = as(FINANCE, () -> invoices.record(order.id(), invoice("PK-" + tag, "2000.00", null, line.receiptLineId())));
         assertThat(jdbc.sql("SELECT count(*) FROM payables.bill_lines WHERE bill_id = :b AND grn_no = :g").param("b", billed.billId()).param("g", grn).query(Long.class)
                 .single()).isEqualTo(1);
+    }
+
+    @Test
+    void multiMaterialReceiptKeepsItsSkuAndFinanceCreditsRemainVisibleToProcurement() {
+        var first = item("PACKAGING", "PIECE", "TPM1");
+        var second = item("PACKAGING", "PIECE", "TPM2");
+        var req = as(STAFF, () -> requisitions.create(requisition("WAREHOUSE", "PACKAGING", "NORMAL",
+                line("First bag", "10", "PIECE", "2.00", first), line("Second bag", "10", "PIECE", "2.00", second))));
+        as(GM, () -> requisitions.approve(req.id(), new PurchaseNote("Go ahead")));
+        var order = as(BUYER, () -> orders.direct(req.id(), new PurchaseDirectInput(s2, null, terms(price(req, "2.00")))));
+        as(BUYER, () -> orders.issue(order.id()));
+        as(BUYER, () -> receiving.receive(order.id(), new PurchaseReceiptInput("MULTI-" + tag, clock.today(), null,
+                order.lines().stream().map(l -> new PurchaseReceiptLineInput(l.id(), new BigDecimal("10"), BigDecimal.ZERO, null)).toList())));
+        var pending = as(FINANCE, () -> invoices.list("TO_RECORD")).toRecord().stream().filter(o -> o.orderId().equals(order.id())).findFirst().orElseThrow();
+        var billed = as(FINANCE, () -> invoices.record(order.id(), invoice("MULTI-" + tag, "40.00", null,
+                pending.lines().stream().map(PurchaseToInvoiceLine::receiptLineId).toArray(UUID[]::new))));
+        assertThat(billed.billStatus()).isEqualTo("PENDING_APPROVAL");
+        assertThat(jdbc.sql("SELECT sku FROM payables.bill_lines WHERE bill_id = :b").param("b", billed.billId()).query(String.class).list())
+                .containsExactlyInAnyOrder(first.code(), second.code());
+        jdbc.sql("UPDATE payables.bills SET credited_total = 5, paid_total = 10 WHERE id = :b").param("b", billed.billId()).update();
+        var linked = as(BUYER, () -> invoices.forBill(billed.billId())).orElseThrow();
+        assertThat(linked.billCredited()).isEqualByComparingTo("5");
+        assertThat(linked.billBalance()).isEqualByComparingTo("25");
+        assertRule(() -> as(STAFF, () -> invoices.forBill(billed.billId())), "FORBIDDEN");
+        var attachment = as(FINANCE, () -> files.upload("INVOICE", billed.id(), null, null,
+                new MockMultipartFile("file", "invoice.pdf", "application/pdf", "%PDF-1.4\n%test\n".getBytes())));
+        assertThat(as(FINANCE_MANAGER, () -> files.download(attachment.id())).getBody()).isNotEmpty();
+    }
+
+    @Test
+    void rejectedProcurementInvoicesReleaseTheirDeliveriesWithoutLosingTheirHistory() {
+        var sacks = item("PACKAGING", "PIECE", "TPFIX");
+        var req = approvedRequisition("WAREHOUSE", "PACKAGING", "NORMAL", sacks, "PIECE", "10", "2.00");
+        var order = as(BUYER, () -> orders.direct(req.id(), new PurchaseDirectInput(s2, null, terms(price(req, "2.00")))));
+        as(BUYER, () -> orders.issue(order.id()));
+        as(BUYER, () -> receiving.receive(order.id(), receipt("REPLACE-" + tag, order, "10", "0", null)));
+        var pending = as(FINANCE, () -> invoices.list("TO_RECORD")).toRecord().stream().filter(o -> o.orderId().equals(order.id())).findFirst().orElseThrow();
+        UUID delivery = pending.lines().get(0).receiptLineId();
+        var original = as(FINANCE, () -> invoices.record(order.id(), invoice("FIX-" + tag, "20.00", null, delivery)));
+        assertRule(() -> as(FINANCE, () -> invoices.releaseDeliveries(original.id(), "Correct the invoice")), "BILL_STILL_ACTIVE");
+        assertRule(() -> as(BUYER, () -> invoices.releaseDeliveries(original.id(), "Correct the invoice")), "FORBIDDEN");
+        UUID request = jdbc.sql("SELECT approval_request_id FROM payables.bills WHERE id = :id").param("id", original.billId()).query(UUID.class).single();
+        as(FINANCE_MANAGER, () -> financeApprovals.decide(request, false, "Incorrect invoice details"));
+        var released = as(FINANCE, () -> invoices.releaseDeliveries(original.id(), "Supplier sent a corrected invoice"));
+        assertThat(released.supersededAt()).isNotNull();
+        assertThat(released.billBalance()).isEqualByComparingTo("0");
+        assertThat(as(FINANCE, () -> invoices.list("TO_RECORD")).toRecord()).anySatisfy(o -> assertThat(o.orderId()).isEqualTo(order.id()));
+        var replacement = as(FINANCE, () -> invoices.record(order.id(), invoice("FIX-" + tag, "20.00", null, delivery)));
+        assertThat(replacement.billId()).isNotEqualTo(original.billId());
+        assertThat(replacement.billStatus()).isEqualTo("PENDING_APPROVAL");
+        as(FINANCE, () -> invoices.releaseDeliveries(original.id(), "Retry original release"));
+        assertThat(jdbc.sql("SELECT invoice_id FROM procurement.receipt_lines WHERE id = :id").param("id", delivery).query(UUID.class).single())
+                .isEqualTo(replacement.id());
+        assertThat(as(FINANCE, () -> invoices.list("RECORDED")).recorded()).extracting(PurchaseInvoiceView::id).contains(original.id(), replacement.id());
     }
 
     @Test

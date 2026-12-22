@@ -107,12 +107,14 @@ public class Tickets {
     private final FinanceClock clock;
     private final OperationsAccess access;
     private final SettingsService settings;
+    private final com.pms.finance.operations.SupplierDeliveryApi supplierDeliveries;
     private final Json json;
     private final org.springframework.context.ApplicationEventPublisher events;
 
     Tickets(JdbcClient jdbc, FleetApi fleet, InventoryApi inventory, LoadingApi loading, NumberSeries numbers, AuditService audit,
             FinanceClock clock, OperationsAccess access, SettingsService settings, Json json,
-            org.springframework.context.ApplicationEventPublisher events) {
+            org.springframework.context.ApplicationEventPublisher events, com.pms.finance.operations.SupplierDeliveryApi supplierDeliveries) {
+        this.supplierDeliveries = supplierDeliveries;
         this.jdbc = jdbc;
         this.fleet = fleet;
         this.inventory = inventory;
@@ -507,16 +509,27 @@ public class Tickets {
     /** The gate recorded the truck coming in after it was weighed: its flagged weighings join that visit. */
     void gateRecorded(UUID passId, String reg) {
         String passNo = jdbc.sql("SELECT pass_no FROM weighbridge.gate_passes WHERE id = :id").param("id", passId).query(String.class).single();
+        var booking=supplierDeliveries.forVisit(passId);
         jdbc.sql("""
                 SELECT x.id FROM weighbridge.tickets x WHERE x.vehicle_key = :k AND x.gate_pass_id IS NULL AND x.voided_at IS NULL
                   AND x.gate_note IS NOT NULL AND x.weighed_at > :since
+                  AND (NOT :booked OR (x.operation='RECEIPT' AND x.outcome<>'RECEIVED'
+                    AND (x.supplier_id IS NULL OR x.supplier_id=:supplier) AND (x.item_id IS NULL OR x.item_id=:item)
+                    AND (:exception OR (x.weighed_at>=:arrivalFrom - interval '30 minutes' AND x.weighed_at<=:arrivalTo + interval '30 minutes'))))
                   AND NOT EXISTS (SELECT 1 FROM weighbridge.gate_passes old WHERE old.vehicle_key = x.vehicle_key AND old.id <> :p
                                   AND old.exited_at IS NOT NULL AND x.weighed_at <= old.exited_at)
                 ORDER BY x.weighed_at FOR UPDATE
-                """).param("k", OperationsAccess.regKey(reg)).param("p", passId).param("since", clock.now().minusHours(OPEN_HOURS)).query(UUID.class).list()
+                """).param("k", OperationsAccess.regKey(reg)).param("p", passId).param("since", clock.now().minusHours(OPEN_HOURS))
+                .param("booked",booking.isPresent()).param("supplier",booking.map(com.pms.finance.operations.SupplierDeliveryApi.SupplierDeliveryArrival::supplierId).orElse(null))
+                .param("item",booking.map(com.pms.finance.operations.SupplierDeliveryApi.SupplierDeliveryArrival::itemId).orElse(null))
+                .param("exception",booking.map(com.pms.finance.operations.SupplierDeliveryApi.SupplierDeliveryArrival::exceptionApproved).orElse(false))
+                .param("arrivalFrom",booking.map(com.pms.finance.operations.SupplierDeliveryApi.SupplierDeliveryArrival::arrivalFrom).orElse(clock.now()))
+                .param("arrivalTo",booking.map(com.pms.finance.operations.SupplierDeliveryApi.SupplierDeliveryArrival::arrivalTo).orElse(clock.now()))
+                .query(UUID.class).list()
                 .forEach(id -> {
                     jdbc.sql("UPDATE weighbridge.tickets SET gate_pass_id = :p, gate_note = NULL WHERE id = :id").param("p", passId).param("id", id).update();
                     log(id, "gate", "The gate recorded the truck coming in after it was weighed (" + passNo + ").", null, null);
+                    if (RECEIPT.equals(get(id).operation())) post(id);
                 });
     }
 
@@ -1077,6 +1090,7 @@ public class Tickets {
             inventory.correctReceipt(Ids.newId(), t.ticketNo(), t.itemId(), t.receivedKg().negate().divide(THOUSAND, 3, RoundingMode.HALF_UP),
                     "Ticket " + t.ticketNo() + " voided: " + why);
             if (t.supplierId() != null) {
+                supplierDeliveries.voidReceipt(t.id());
                 events.publishEvent(new WeighbridgeEvents.MaterialReceiptVoided(t.id(), t.ticketNo(), why));
             }
         }
@@ -1311,6 +1325,20 @@ public class Tickets {
     }
 
     private void postReceipt(TicketView t) {
+        var booking = supplierDeliveries.forVisit(t.gatePassId());
+        if (booking.isPresent()) {
+            var a = booking.get();
+            if (!"WEIGHBRIDGE".equals(a.receiveMethod()) || a.itemId() == null) {
+                outcome(t, "NOT_CLEARED", "This supplier appointment is a store delivery; Procurement must record its receipt."); return;
+            }
+            if ((t.supplierId() != null && !a.supplierId().equals(t.supplierId())) || (t.itemId() != null && !a.itemId().equals(t.itemId()))) {
+                outcome(t, "UNMATCHED", "Supplier or material differs from appointment " + a.appointmentNo() + " and " + a.poNo() + ". Correct the ticket match."); return;
+            }
+            jdbc.sql("UPDATE weighbridge.tickets SET supplier_id=:s,supplier_name=:sn,item_id=:i,material=:m,delivery_appointment_id=:a,order_no=:po WHERE id=:id")
+                    .param("s",a.supplierId()).param("sn",a.supplierName()).param("i",a.itemId()).param("m",a.description())
+                    .param("a",a.id()).param("po",a.poNo()).param("id",t.id()).update();
+            t = get(t.id());
+        }
         if (t.itemId() == null || (t.supplierId() == null && t.appointmentId() == null)) {
             outcome(t, "UNMATCHED", t.itemId() == null ? "Name the material delivered." : "Name the supplier.");
             return;
@@ -1319,15 +1347,24 @@ public class Tickets {
             outcome(t, "RECORDED", t.grossKg() == null ? "Waiting for the loaded weight." : "Waiting for the empty weight, after offloading.");
             return;
         }
+        if (booking.isEmpty() && settings.flag(SettingKey.OPS_SUPPLIER_APPOINTMENTS_REQUIRED) && t.appointmentId() == null) {
+            outcome(t, "NOT_CLEARED", "Supplier appointment and gate entry required before stock can be received. The recorded weights are retained."); return;
+        }
         BigDecimal net = t.netKg();
         BigDecimal tonnes = net.divide(THOUSAND, 3, RoundingMode.HALF_UP);
+        if (booking.isPresent()) {
+            try { supplierDeliveries.weighed(booking.get().id(), t.id(), tonnes); }
+            catch (BusinessRuleException e) { outcome(t, "NOT_CLEARED", e.getMessage()); return; }
+        }
         inventory.receive(t.id(), t.ticketNo(), t.itemId(), tonnes, t.weighedAt(),
                 (t.supplierName() != null ? t.supplierName() : "Company truck " + t.vehicleReg()) + (t.waybillNo() != null ? ", waybill " + t.waybillNo() : ""));
         if (t.supplierId() != null) {
             // Finance records it as goods received from the supplier, so their bill is matched against what was weighed.
             String code = inventory.item(t.itemId()).map(InventoryApi.Item::code).orElse(null);
             events.publishEvent(new WeighbridgeEvents.MaterialReceived(t.id(), t.ticketNo(), t.supplierId(), code, t.material(), tonnes,
-                    t.weighedAt().atZoneSameInstant(clock.zone()).toLocalDate(), t.waybillNo()));
+                    t.weighedAt().atZoneSameInstant(clock.zone()).toLocalDate(), t.waybillNo(),
+                    booking.map(com.pms.finance.operations.SupplierDeliveryApi.SupplierDeliveryArrival::poNo).orElse(null),
+                    booking.map(com.pms.finance.operations.SupplierDeliveryApi.SupplierDeliveryArrival::currency).orElse(null)));
         }
         String note = null;
         if (t.waybillKg() != null) {

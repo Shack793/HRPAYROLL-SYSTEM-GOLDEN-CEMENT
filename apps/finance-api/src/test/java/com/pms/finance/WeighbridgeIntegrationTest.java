@@ -103,11 +103,17 @@ class WeighbridgeIntegrationTest {
     @Autowired com.pms.finance.weighbridge.internal.Scales scales;
     @MockitoBean StaffApi staff;
 
+    @org.junit.jupiter.api.AfterEach
+    void restoreSupplierAppointmentPolicy() {
+        as(CurrentUser.system("Test cleanup"), () -> settings.update(com.pms.finance.platform.settings.SettingKey.OPS_SUPPLIER_APPOINTMENTS_REQUIRED.key(), "true"));
+    }
+
     UUID priceList;
     LocalDate today = LocalDate.now();
 
     @BeforeEach
     void setUp() {
+        as(CurrentUser.system("Legacy integration test"), () -> settings.update(com.pms.finance.platform.settings.SettingKey.OPS_SUPPLIER_APPOINTMENTS_REQUIRED.key(), "false"));
         as(FINANCE, () -> {
             pricing.upsertProduct(new PricingService.ProductInput("CEM-SALES-50", "Test cement 42.5R, 50 kg", "CEMENT_BAGGED", "BAG",
                     new BigDecimal("50"), null, "STD", true, "LOCAL"));

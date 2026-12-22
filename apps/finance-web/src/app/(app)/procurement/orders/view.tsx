@@ -76,6 +76,7 @@ function Detail({ id, onClose }: { id: string | null; onClose: () => void }) {
             </> : null}
             {manage && o.status === "APPROVED" ? <Button variant="primary" onClick={() => setMode("issue")}>Issue order</Button> : null}
             {manage && o.status !== undefined && (o.status === "ISSUED" || o.status === "PART_RECEIVED") && toDeliver(o).length ? <Button variant="primary" onClick={() => setMode("deliver")}>Mark as delivered</Button> : null}
+            {manage && ["ISSUED", "PART_RECEIVED"].includes(o.status) ? <Link className="inline-flex items-center rounded-lg border border-border px-3 py-2 text-sm font-medium text-accent" href={`/procurement/delivery-appointments?order=${o.id}`}>Book supplier delivery</Link> : null}
             {o.pdfReady ? <Button variant="ghost" onClick={() => download(`${PROC}/orders/${o.id}/pdf`)}><Download />PDF</Button> : null}
             {manage && o.status === "PART_RECEIVED" ? <Button variant="ghost" onClick={() => setMode("close")}>Close short</Button> : null}
             {manage && ["AWAITING_APPROVAL", "APPROVED", "ISSUED"].includes(o.status) && !receipts.length ? <Button variant="ghost" className="text-bad hover:text-bad" onClick={() => setMode("cancel")}>Cancel order</Button> : null}

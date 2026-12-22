@@ -45,7 +45,7 @@ final class PurchaseRules {
     static final Map<String, String> ORDER_WORDS = Map.of("AWAITING_APPROVAL", "Waiting for the GM", "APPROVED", "Approved: to issue", "ISSUED",
             "Issued", "PART_RECEIVED", "Part delivered", "RECEIVED", "Delivered", "CLOSED", "Closed", "REJECTED", "Rejected", "CANCELLED",
             "Cancelled");
-    static final Map<String, String> BILL_WORDS = Map.of("DRAFT", "Draft", "PENDING_APPROVAL", "Pending approval", "POSTED", "Posted", "PART_PAID",
+    static final Map<String, String> BILL_WORDS = Map.of("ON_HOLD", "On hold: Finance review", "DRAFT", "Draft", "PENDING_APPROVAL", "Pending approval", "POSTED", "Posted", "PART_PAID",
             "Part paid", "PAID", "Paid", "REJECTED", "Rejected", "VOID", "Void");
 
     static final String LAB_REJECTED = "(r.kind = 'WEIGHBRIDGE' AND EXISTS (SELECT 1 FROM quality.samples s WHERE s.ticket_id = r.ticket_id "

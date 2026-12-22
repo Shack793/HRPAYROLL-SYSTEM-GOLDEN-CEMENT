@@ -59,13 +59,13 @@ public interface PayablesApi {
                            BigDecimal fxRate, String poRef, String matchNote, List<PurchaseLine> lines) {
     }
 
-    record PurchaseLine(String description, String accountCode, String grnNo, BigDecimal quantity, BigDecimal unitPrice) {
+    record PurchaseLine(String description, String accountCode, String grnNo, String sku, BigDecimal quantity, BigDecimal unitPrice) {
     }
 
     record PurchaseBill(UUID billId, String billNo, String status, String matchStatus, BigDecimal total) {
     }
 
-    record BillState(UUID billId, String billNo, String status, String currency, BigDecimal total, BigDecimal paidTotal,
+    record BillState(UUID billId, String billNo, String status, String currency, BigDecimal total, BigDecimal paidTotal, BigDecimal creditedTotal,
                      LocalDate dueDate) {
     }
 

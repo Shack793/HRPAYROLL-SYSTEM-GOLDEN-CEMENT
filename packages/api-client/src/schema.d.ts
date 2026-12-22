@@ -11237,6 +11237,153 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement/invoices/by-bill/{billId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The source Procurement invoice for a Finance bill */
+        get: operations["procurementInvoiceForBill"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/invoices/{id}/release-deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Release a rejected or void invoice's deliveries for a corrected invoice */
+        post: operations["procurementInvoiceRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payables/runs/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancelRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/delivery-appointments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Supplier arrivals against issued purchase orders */
+        get: operations["supplierDeliveryAppointments"];
+        put?: never;
+        post: operations["bookSupplierDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/delivery-appointments/{id}/request-exception": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["requestSupplierArrivalException"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/delivery-appointments/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancelSupplierDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/delivery-appointments/{id}/approve-exception": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approveSupplierArrivalException"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/delivery-appointments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["supplierDeliveryAppointment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/delivery-appointments/{id}/pass.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["supplierDeliveryAppointmentPass"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -12703,6 +12850,8 @@ export interface components {
             party?: string;
             driverName?: string;
             note?: string;
+            /** Format: uuid */
+            deliveryAppointmentId?: string;
         };
         SlipRef: {
             ref?: string;
@@ -16546,12 +16695,18 @@ export interface components {
             billStatusWords?: string;
             billTotal?: number;
             billPaid?: number;
+            billCredited?: number;
+            billBalance?: number;
             /** Format: date */
             billDueDate?: string;
             matchNote?: string;
             createdName?: string;
             /** Format: date-time */
             createdAt?: string;
+            /** Format: date-time */
+            supersededAt?: string;
+            supersededReason?: string;
+            deliveryAppointments?: components["schemas"]["PurchaseDeliveryRef"][];
         };
         PurchaseOrderLineView: {
             /** Format: uuid */
@@ -16675,6 +16830,8 @@ export interface components {
             receivedOn?: string;
             note?: string;
             lines?: components["schemas"]["PurchaseReceiptLineInput"][];
+            /** Format: uuid */
+            deliveryAppointmentId?: string;
         };
         PurchaseReceiptLineInput: {
             /** Format: uuid */
@@ -16924,6 +17081,69 @@ export interface components {
             amount?: number;
             /** Format: date */
             paidOn?: string;
+        };
+        PurchaseDeliveryRef: {
+            /** Format: uuid */
+            id?: string;
+            appointmentNo?: string;
+            vehicleReg?: string;
+            ticketNo?: string;
+            grnNo?: string;
+        };
+        SupplierDeliveryArrival: {
+            /** Format: uuid */
+            id?: string;
+            appointmentNo?: string;
+            /** Format: uuid */
+            orderId?: string;
+            poNo?: string;
+            /** Format: uuid */
+            orderLineId?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemCode?: string;
+            description?: string;
+            receiveMethod?: string;
+            unit?: string;
+            expectedQuantity?: number;
+            vehicleReg?: string;
+            driverName?: string;
+            driverPhone?: string;
+            /** Format: date-time */
+            arrivalFrom?: string;
+            /** Format: date-time */
+            arrivalTo?: string;
+            status?: string;
+            exceptionApproved?: boolean;
+            currency?: string;
+            /** Format: uuid */
+            gatePassId?: string;
+            /** Format: uuid */
+            ticketId?: string;
+            receivedQuantity?: number;
+            exceptionReason?: string;
+            exceptionApprovedByName?: string;
+            /** Format: date-time */
+            exceptionApprovedAt?: string;
+            cancellationReason?: string;
+        };
+        SupplierDeliveryBooking: {
+            /** Format: uuid */
+            orderId?: string;
+            /** Format: uuid */
+            orderLineId?: string;
+            vehicleReg?: string;
+            driverName?: string;
+            driverPhone?: string;
+            expectedQuantity?: number;
+            /** Format: date-time */
+            arrivalFrom?: string;
+            /** Format: date-time */
+            arrivalTo?: string;
+            exceptionReason?: string;
         };
     };
     responses: never;
@@ -36099,6 +36319,255 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaidOut"][];
+                };
+            };
+        };
+    };
+    procurementInvoiceForBill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                billId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoiceView"];
+                };
+            };
+        };
+    };
+    procurementInvoiceRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoiceView"];
+                };
+            };
+        };
+    };
+    cancelRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    supplierDeliveryAppointments: {
+        parameters: {
+            query?: {
+                orderId?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierDeliveryArrival"][];
+                };
+            };
+        };
+    };
+    bookSupplierDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierDeliveryBooking"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierDeliveryArrival"];
+                };
+            };
+        };
+    };
+    requestSupplierArrivalException: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierDeliveryArrival"];
+                };
+            };
+        };
+    };
+    cancelSupplierDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierDeliveryArrival"];
+                };
+            };
+        };
+    };
+    approveSupplierArrivalException: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierDeliveryArrival"];
+                };
+            };
+        };
+    };
+    supplierDeliveryAppointment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierDeliveryArrival"];
+                };
+            };
+        };
+    };
+    supplierDeliveryAppointmentPass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
         };

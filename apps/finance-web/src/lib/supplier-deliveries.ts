@@ -1,0 +1,15 @@
+export const DELIVERY_API = "/api/v1/procurement/delivery-appointments";
+export type SupplierDelivery = {
+  id: string; appointmentNo: string; orderId: string; poNo: string; orderLineId: string; supplierId: string; supplierName: string;
+  itemId: string | null; itemCode: string | null; description: string; receiveMethod: string; unit: string;
+  expectedQuantity: string; vehicleReg: string; driverName: string; driverPhone: string;
+  arrivalFrom: string; arrivalTo: string; status: string; exceptionApproved: boolean; exceptionReason: string | null;
+  exceptionApprovedByName?: string | null; exceptionApprovedAt?: string | null; cancellationReason?: string | null; currency: string; gatePassId: string | null; ticketId: string | null; receivedQuantity: string | null;
+};
+export const DELIVERY_STATUS: Record<string, string> = {
+  SCHEDULED: "Scheduled", AWAITING_EXCEPTION: "Exception approval", ARRIVED: "On site", RECEIVED: "Receipt recorded",
+  COMPLETED: "Visit completed", CANCELLED: "Cancelled", VOIDED: "Receipt voided",
+};
+export function arrivalAllowed(a: SupplierDelivery, now = Date.now()): boolean {
+  return a.status === "SCHEDULED" && (a.exceptionApproved || (now >= Date.parse(a.arrivalFrom) - 30 * 60_000 && now <= Date.parse(a.arrivalTo) + 30 * 60_000));
+}

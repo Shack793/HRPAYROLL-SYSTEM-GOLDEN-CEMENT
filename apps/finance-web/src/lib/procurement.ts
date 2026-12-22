@@ -72,8 +72,8 @@ export type Receipt = {
 
 export type Invoice = {
   id: string; orderId: string; poNo: string; supplierName: string; invoiceNo: string; invoiceDate: string; printedTotal: string; netTotal: string; vatTotal: string;
-  currency: string; billId: string | null; billNo: string | null; billStatus: string | null; billStatusWords: string | null; billTotal: string | null; billPaid: string | null;
-  billDueDate: string | null; matchNote: string | null; createdName: string | null; createdAt: string;
+  currency: string; billId: string | null; billNo: string | null; billStatus: string | null; billStatusWords: string | null; billTotal: string | null; billPaid: string | null; billCredited: string | null; billBalance: string | null;
+  deliveryAppointments?: { id: string; appointmentNo: string; vehicleReg: string; ticketNo: string | null; grnNo: string }[]; supersededAt?: string | null; supersededReason?: string | null; billDueDate: string | null; matchNote: string | null; createdName: string | null; createdAt: string;
 };
 
 export type Order = {
@@ -169,7 +169,7 @@ export const QUOTE_REQUEST_STATUS: Record<QuoteRequestStatus, Label> = {
 export const QUOTE_STATUS: Record<QuoteStatus, Label> = { REQUESTED: ["Asked", "neutral"], RECEIVED: ["Quote in", "good"], DECLINED: ["Declined", "neutral"] };
 
 export const BILL_STATUS: Record<string, Label> = {
-  DRAFT: ["Draft", "neutral"], PENDING_APPROVAL: ["Pending approval", "warn"], POSTED: ["Posted", "accent"], PART_PAID: ["Part paid", "warn"], PAID: ["Paid", "good"],
+  ON_HOLD: ["On hold: Finance review", "warn"], DRAFT: ["Draft", "neutral"], PENDING_APPROVAL: ["Pending approval", "warn"], POSTED: ["Posted", "accent"], PART_PAID: ["Part paid", "warn"], PAID: ["Paid", "good"],
   REJECTED: ["Rejected", "bad"], VOID: ["Void", "bad"],
 };
 

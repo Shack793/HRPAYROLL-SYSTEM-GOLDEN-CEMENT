@@ -1,6 +1,8 @@
 "use client";
 import { AmountHero, ContextNote, FinanceJourney, FormSection, PayablesHeader, ReferenceTitle } from "@/components/payables/presentation";
 import { BillDocuments, type BillDocument } from "@/components/payables/bill-documents";
+import { FilesBlock } from "../../../procurement/parts";
+import type { Invoice } from "@/lib/procurement";
 import { Can } from "@/components/can";
 
 import type { Account, TaxCode } from "@pms/api-client";
@@ -27,7 +29,7 @@ type Bill = {
   advance_applications?: { advance_no: string; amount: string }[];
   landed?: { grn_no: string; method: string; base_amount: string; to_stock?: string; to_cost_of_sales?: string }[];
   status: string; match_status: string; match_notes: string | null; po_ref: string | null; created_name: string; created_at: string; days_overdue?: number;
-  approved_name?: string | null; approved_at?: string | null; wht_rate?: string; notes?: string | null; posted_entry_id?: string | null;
+  approval_request_id?: string | null; in_open_run?: boolean; credit_pending?: boolean; approved_name?: string | null; approved_at?: string | null; wht_rate?: string; notes?: string | null; posted_entry_id?: string | null;
   lines?: { line_no: number; description: string; account_code: string; grn_no: string | null; sku: string | null; quantity: string; unit_price: string; net_amount: string; tax_code: string; tax_amount: string; withhold?: boolean; ppv?: string; fx_difference?: string; landed_method?: string }[];
   taxes?: { component: string; rate: string; amount: string }[];
   payments?: { run_no?: string; payout_ref?: string; amount?: string; paid_at?: string }[];
@@ -62,7 +64,7 @@ export default function BillsPage() {
   return (
     <div className="ap-workspace">
       <PayablesHeader title="Supplier bills" icon={ScrollText} description="From a matched receipt to a settled account. Every bill, exception and payment in one place."
-        actions={can("PAYABLES_EDIT") ? <Button variant="primary" onClick={() => setCreating(true)}><Plus />Enter a bill</Button> : null} />
+        actions={can("PAYABLES_EDIT") ? <><Link href="/finance/payables/purchase-invoices" className="text-sm font-medium text-accent">From a purchase order</Link><Button variant="primary" onClick={() => setCreating(true)}><Plus />Enter a bill</Button></> : null} />
       <div className="ap-metrics">
         <StatCard label="Open balance · GHS equivalent" money value={bills.isLoading ? null : (bills.data ?? []).filter(b => ["POSTED", "PART_PAID"].includes(b.status)).reduce((n, b) => n + toNumber(b.balance) * toNumber(b.fx_rate || 1), 0)} sub="Posted bills in this view" />
         <StatCard label="On hold" value={bills.isLoading ? null : (bills.data ?? []).filter(b => b.status === "ON_HOLD").length} tone="warn" sub="Resolve the difference before approval" />
@@ -91,6 +93,7 @@ function BillSheet({ id, onClose }: { id: string | null; onClose: () => void }) 
   const [action, setAction] = React.useState<string | null>(null);
   React.useEffect(() => setAction(null), [id]);
   const { data: b } = useApi<Bill>(id ? `/api/v1/payables/bills/${id}` : null);
+  const source = useApi<Invoice | null>(id ? `/api/v1/procurement/invoices/by-bill/${id}` : null);
   const submit = useAction(() => api(`/api/v1/payables/bills/${id}/submit`, { method: "POST" }), { success: "Sent for approval", invalidate: ["/api/v1/payables", "/api/v1/approvals"] });
   const m = b ? MATCH[b.match_status] ?? MATCH.NOT_REQUIRED : null;
   return (
@@ -104,12 +107,13 @@ function BillSheet({ id, onClose }: { id: string | null; onClose: () => void }) 
             caption={<>{b.supplier_name} · invoice {b.supplier_invoice_no}</>}
             progress={toNumber(b.total) > 0 ? (toNumber(b.paid_total) + toNumber(b.credited_total)) / toNumber(b.total) * 100 : 0}
             stats={[{ label: "Invoice total", value: `${b.currency} ${money(b.total, { symbol: false })}` }, { label: "Paid / applied", value: money(b.paid_total, { symbol: false }) }, { label: "Credited", value: money(b.credited_total, { symbol: false }) }]} />
+          {source.data ? <ContextNote title="Procurement source" icon={FileCheck2}><Link className="text-accent hover:underline" href={`/finance/payables/purchase-invoices?tab=recorded&open=${source.data.id}`}>{source.data.poNo} · invoice {source.data.invoiceNo}</Link>{source.data.deliveryAppointments?.map(a => <Link key={a.id} className="mt-2 block text-accent hover:underline" href={`/procurement/delivery-appointments?open=${a.id}`}>{a.appointmentNo} · {a.vehicleReg} · {a.ticketNo ?? a.grnNo}</Link>)}<FilesBlock subjectType="INVOICE" subjectId={source.data.id} files={undefined} manage={false} /></ContextNote> : null}
           <FinanceJourney steps={["Captured", "Matched", "Approval", "Settlement"]} current={b.status === "ON_HOLD" ? 1 : b.status === "DRAFT" ? 1 : b.status === "PENDING_APPROVAL" ? 2 : b.status === "PAID" ? 4 : ["POSTED", "PART_PAID"].includes(b.status) ? 3 : 0} held={b.status === "ON_HOLD"} />
           {b.status === "ON_HOLD" ? <ContextNote title="Resolve the matching difference" tone="warn" icon={CircleAlert}>
             <p>{b.hold_reason ?? b.match_notes}</p><div className="mt-3 flex flex-wrap gap-2">
               {can("PAYABLES_EDIT") ? <><Button size="sm" onClick={() => setAction("void")}>Corrected invoice</Button><Button size="sm" onClick={() => setAction("release-credit-note")}>Supplier credit note</Button></> : null}
               {can("PAYABLES_MANAGE") ? <Button size="sm" onClick={() => setAction("release")}>Accept PO amendment</Button> : null}
-            </div></ContextNote> : b.status === "PENDING_APPROVAL" ? <ContextNote title="With the finance manager" icon={ShieldCheck}>The bill posts to the ledger once approved.</ContextNote> : ["POSTED", "PART_PAID"].includes(b.status) ? <ContextNote title="Ready for settlement" icon={Banknote} tone="good">Apply a paid supplier advance or include this bill in a payment run.</ContextNote> : b.status === "VOID" ? <ContextNote title="Voided for a corrected invoice" tone="neutral">{b.void_reason}</ContextNote> : b.status === "REJECTED" ? <ContextNote title="Bill rejected" tone="bad">Review the approval decision before entering a replacement.</ContextNote> : b.status === "PAID" ? <ContextNote title="Account settled" icon={CheckCheck} tone="good">Payments and credits cover this supplier invoice.</ContextNote> : <ContextNote title="Review, then send for approval" icon={FileCheck2}>Check the invoice lines, receipt references and tax treatment before submitting.</ContextNote>}
+            </div></ContextNote> : b.status === "PENDING_APPROVAL" ? <ContextNote title="With the finance manager" icon={ShieldCheck}>The bill posts to the ledger once approved.{b.approval_request_id ? <Link className="mt-2 block font-medium text-accent hover:underline" href={`/finance/approvals?open=${b.approval_request_id}`}>Open approval request →</Link> : null}</ContextNote> : ["POSTED", "PART_PAID"].includes(b.status) ? <ContextNote title="Ready for settlement" icon={Banknote} tone="good">Apply a paid supplier advance or include this bill in a payment run.<Link className="mt-2 block font-medium text-accent hover:underline" href="/finance/payables/runs">Open payment runs →</Link></ContextNote> : b.status === "VOID" ? <ContextNote title="Voided for a corrected invoice" tone="neutral">{b.void_reason}{source.data ? <Link className="mt-2 block font-medium text-accent hover:underline" href={`/finance/payables/purchase-invoices?tab=recorded&open=${source.data.id}`}>Release deliveries for a corrected invoice →</Link> : null}</ContextNote> : b.status === "REJECTED" ? <ContextNote title="Bill rejected" tone="bad">Review the approval decision before entering a replacement.{source.data ? <Link className="mt-2 block font-medium text-accent hover:underline" href={`/finance/payables/purchase-invoices?tab=recorded&open=${source.data.id}`}>Release deliveries for a corrected invoice →</Link> : null}</ContextNote> : b.status === "PAID" ? <ContextNote title="Account settled" icon={CheckCheck} tone="good">Payments and credits cover this supplier invoice.</ContextNote> : <ContextNote title="Review, then send for approval" icon={FileCheck2}>Check the invoice lines, receipt references and tax treatment before submitting.</ContextNote>}
           {m && b.match_status !== "NOT_REQUIRED" && b.status !== "ON_HOLD" ? <div className="flex items-center gap-2 px-1 text-[12px] text-muted"><FileCheck2 className="size-4 text-accent" />{m.label}{b.match_notes ? ` · ${b.match_notes}` : ""}</div> : null}
           {b.status === "DRAFT" && can("PAYABLES_EDIT") ? <Button className="justify-self-start" variant="ghost" onClick={() => setAction("void")}><Trash2 />Void draft</Button> : null}
           {b.release_ref ? <p className="text-sm text-muted">Hold resolved: {b.release_ref}</p> : null}

@@ -177,7 +177,7 @@ export type GatePass = {
 export type GateExitCheck = { mayExit: boolean; code: string | null; reason: string; documentRequired: boolean; invoiceNo: string | null; waybills: string[] };
 export type GateSlipCheck = { slip: LoadingSlip; gate: GateCheck; pass?: GatePass; late?: LateEntry };
 
-export type GateVehicleCheck = Partial<GateSlipCheck> & { vehicleReg: string; inside?: GatePass; lastTrip?: GatePass; others: LoadingSlip[] };
+export type GateVehicleCheck = Partial<GateSlipCheck> & { deliveryAppointment?: import("./supplier-deliveries").SupplierDelivery; vehicleReg: string; inside?: GatePass; lastTrip?: GatePass; others: LoadingSlip[] };
 
 export type UnrecordedTruck = {
   id: string; ticket_no: string; vehicle_reg: string; operation: Operation; slip_no: string | null; order_no: string | null; party: string | null;

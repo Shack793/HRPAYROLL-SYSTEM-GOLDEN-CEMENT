@@ -82,7 +82,9 @@ class GatewayWebTest {
                 .andExpect(status().isOk());
         mvc.perform(post("/api/v1/integration/weighbridge/tickets").with(service()).contentType(MediaType.APPLICATION_JSON)
                 .content(json.write(Map.of("ticketNo",no,"vehicleReg","GW " + suffix,"operation","RECEIPT","tare","15000","status","Exited"))))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.outcome").value("RECEIVED")).andExpect(jsonPath("$.netKg").value(25000.0));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.outcome").value("NOT_CLEARED")).andExpect(jsonPath("$.netKg").value(25000.0));
+        assertThat(jdbc.sql("SELECT count(*) FROM inventory.movements WHERE source_type='WEIGHBRIDGE_TICKET' AND source_id=(SELECT id FROM weighbridge.tickets WHERE ticket_no=:no)")
+                .param("no",no).query(Long.class).single()).isZero();
         mvc.perform(post("/api/v1/integration/weighbridge/tickets").with(service()).contentType(MediaType.APPLICATION_JSON)
                 .content(json.write(Map.of("ticketNo",no,"vehicleReg","GW " + suffix,"operation","RECEIPT","tare","15100"))))
                 .andExpect(status().isConflict());

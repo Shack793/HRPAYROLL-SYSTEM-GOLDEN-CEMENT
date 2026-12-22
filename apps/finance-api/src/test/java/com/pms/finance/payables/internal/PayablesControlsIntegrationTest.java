@@ -578,6 +578,30 @@ class PayablesControlsIntegrationTest {
         return as(OFFICER,()->credits.markAdvancePaid((UUID)a.get("id"),"TRF-"+tag()));
     }
 
+    @Test
+    void aDraftRunCanReleaseItsBillsAndExplicitSelectionsNeverSilentlyShrink() {
+        UUID supplier = supplier("GOODS", true, false);
+        UUID first = as(OFFICER, () -> payables.createBill(bill(supplier, "INV-" + tag(), "GHS", null, expense("1000"))));
+        UUID second = as(OFFICER, () -> payables.createBill(bill(supplier, "INV-" + tag(), "GHS", null, expense("2000"))));
+        approve(as(OFFICER, () -> payables.submitBill(first)).id(), MANAGER);
+        approve(as(OFFICER, () -> payables.submitBill(second)).id(), MANAGER);
+        UUID draft = as(OFFICER, () -> payables.createRun(new PayablesService.RunInput(null, null, List.of(first))));
+        assertThat(payables.bill(first).get("in_open_run")).isEqualTo(true);
+        assertThat(payables.bills(null, supplier, null)).anySatisfy(b -> {
+            assertThat(b.get("id")).isEqualTo(first); assertThat(b.get("in_open_run")).isEqualTo(true);
+        });
+        assertThatThrownBy(() -> as(OFFICER, () -> payables.createRun(new PayablesService.RunInput(null, null, List.of(first, second)))))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("Some selected bills");
+        assertThat(payables.bill(second).get("in_open_run")).isEqualTo(false);
+        assertThatThrownBy(() -> as(OFFICER, () -> payables.cancelDraftRun(draft, " "))).isInstanceOf(BusinessRuleException.class);
+        assertThat(as(OFFICER, () -> payables.cancelDraftRun(draft, "Correct the batch selection")).get("status")).isEqualTo("CANCELLED");
+        assertThat(payables.bill(first).get("in_open_run")).isEqualTo(false);
+        UUID next = as(OFFICER, () -> payables.createRun(new PayablesService.RunInput(null, null, List.of(first, second))));
+        as(OFFICER, () -> payables.submitRun(next));
+        assertThatThrownBy(() -> as(OFFICER, () -> payables.cancelDraftRun(next, "Cannot cancel a pending approval")))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("Only a draft");
+    }
+
     /* ================================================================ helpers */
 
     private void assertTieOutUnchanged(List<PayablesApi.SubLedgerTie> before) {

@@ -47,7 +47,10 @@ public final class ProcurementInputs {
     public record PurchaseDirectInput(UUID supplierId, String reason, PurchaseTermsInput terms) {
     }
 
-    public record PurchaseReceiptInput(String deliveryNote, LocalDate receivedOn, String note, List<PurchaseReceiptLineInput> lines) {
+    public record PurchaseReceiptInput(String deliveryNote, LocalDate receivedOn, String note, List<PurchaseReceiptLineInput> lines, UUID deliveryAppointmentId) {
+        public PurchaseReceiptInput(String deliveryNote, LocalDate receivedOn, String note, List<PurchaseReceiptLineInput> lines) {
+            this(deliveryNote,receivedOn,note,lines,null);
+        }
     }
 
     public record PurchaseReceiptLineInput(UUID orderLineId, BigDecimal received, BigDecimal rejected, String rejectReason) {

@@ -112,6 +112,7 @@ export const NAV: NavGroup[] = [
       { href: "/procurement/requisitions", label: "Requisitions", icon: <FilePen />, badge: "procurement" },
       { href: "/procurement/quotes", label: "Quotes", icon: <FileInput /> },
       { href: "/procurement/orders", label: "Purchase orders", icon: <ClipboardList /> },
+      { href: "/procurement/delivery-appointments", label: "Supplier deliveries", icon: <Truck /> },
       { href: "/procurement/receiving", label: "Receiving", icon: <PackageOpen /> },
       { href: "/procurement/invoices", label: "Invoices", icon: <ReceiptText /> },
       { href: "/procurement/stock", label: "Stock and production", icon: <Boxes /> },
@@ -157,6 +158,7 @@ export const NAV: NavGroup[] = [
     label: "Payables",
     items: [
       { href: "/finance/payables/suppliers", label: "Suppliers", icon: <Building /> },
+      { href: "/finance/payables/purchase-invoices", label: "Purchase invoices", icon: <FileCheck2 /> },
       { href: "/finance/payables/bills", label: "Supplier bills", icon: <ScrollText /> },
       { href: "/finance/payables/received", label: "Goods received", icon: <PackageCheck /> },
       { href: "/finance/payables/advances", label: "Advances and credits", icon: <HandCoins /> },

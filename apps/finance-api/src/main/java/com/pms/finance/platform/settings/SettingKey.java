@@ -43,7 +43,7 @@ public enum SettingKey {
 
     PAYABLES_PRICE_TOLERANCE("payables", "Bill price may differ from the received cost by (%)", Type.DECIMAL, "1.00",
             "A bill outside this, or billing more than was received, is held until it is resolved."),
-    PAYABLES_PROCUREMENT_BILL_APPROVAL("payables", "Bills recorded in Procurement wait for the finance manager", Type.BOOLEAN, "false",
+    PAYABLES_PROCUREMENT_BILL_APPROVAL("payables", "Bills recorded in Procurement wait for the finance manager", Type.BOOLEAN, "true",
             "Off: a bill Procurement matched to its order posts at once."),
 
     COLLECTIONS_REMINDERS_ENABLED("collections", "Send payment reminders", Type.BOOLEAN, "true", ""),
@@ -82,6 +82,8 @@ public enum SettingKey {
             "As the weighbridge software names the scale, separated by commas. Empty: a scale named with EXIT or OUT."),
     OPS_WAYBILL_TOLERANCE("operations", "Report waybill differences above (%)", Type.DECIMAL, "0.50",
             "Stock always follows the weighbridge net weight; larger differences from the supplier's waybill are reported."),
+    OPS_SUPPLIER_APPOINTMENTS_REQUIRED("operations", "Supplier deliveries require a PO-linked appointment", Type.BOOLEAN, "true",
+            "Gate entry and external supplier stock receipts require a scheduled inbound appointment. Company collection trips keep their existing appointments."),
     OPS_SUPPLIER_TICKET_HOURS("operations", "Alert when a supplier truck stays on site over (hours)", Type.INTEGER, "4",
             "Counted from its first weighing."),
     OPS_TRIP_TICKET_HOURS("operations", "Alert when a company truck trip stays open over (hours)", Type.INTEGER, "24",

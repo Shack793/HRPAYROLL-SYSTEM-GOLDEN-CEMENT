@@ -11,7 +11,8 @@ describe("status words", () => {
     expect(Object.keys(ORDER_STATUS)).toHaveLength(8);
     expect(Object.keys(QUOTE_REQUEST_STATUS)).toEqual(["OPEN", "AWARDED", "CANCELLED"]);
     expect(Object.keys(QUOTE_STATUS)).toEqual(["REQUESTED", "RECEIVED", "DECLINED"]);
-    expect(Object.keys(BILL_STATUS)).toHaveLength(7);
+    expect(Object.keys(BILL_STATUS)).toHaveLength(8);
+    expect(BILL_STATUS.ON_HOLD).toEqual(["On hold: Finance review", "warn"]);
     expect(REQUISITION_STATUS.SUBMITTED[0]).toBe("Waiting for the GM");
     expect(ORDER_STATUS.PART_RECEIVED[0]).toBe("Part delivered");
   });

@@ -1,5 +1,6 @@
 "use client";
 import { AmountHero, ContextNote, FinanceJourney, FormSection, PayablesHeader, ReferenceTitle } from "@/components/payables/presentation";
+import { AccessLink as Link } from "@/components/access-link";
 import { Can } from "@/components/can";
 
 import {
@@ -12,9 +13,9 @@ import { Facts, MiniTable, Section, today, matchesQuery, SearchBox, Toolbar } fr
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 
-type Run = { warnings?: { code: string; message: string }[]; id: string; run_no: string; run_date: string; status: string; total: string; wht_total: string; net_total: string; approved_name: string | null; approved_at: string | null; created_name: string; created_at: string; items: number | Item[]; paid_items?: number };
+type Run = { approval_request_id?: string | null; cancellation_reason?: string | null; warnings?: { code: string; message: string }[]; id: string; run_no: string; run_date: string; status: string; total: string; wht_total: string; net_total: string; approved_name: string | null; approved_at: string | null; created_name: string; created_at: string; items: number | Item[]; paid_items?: number };
 type Item = { id: string; bill_id: string; supplier_name: string; bill_no: string; supplier_invoice_no: string; due_date: string; currency: string; amount: string; wht_amount: string; net_amount: string; status: string; payout_ref: string | null; paid_at: string | null };
-type Bill = { id: string; bill_no: string; supplier_name: string; due_date: string; currency: string; supplier_id: string; balance: string; fx_rate: string; days_overdue: number; status: string };
+type Bill = { in_open_run?: boolean; credit_pending?: boolean; id: string; bill_no: string; supplier_name: string; due_date: string; currency: string; supplier_id: string; balance: string; fx_rate: string; days_overdue: number; status: string };
 
 export default function PaymentRunsPage() {
   const can = useCan();
@@ -44,7 +45,7 @@ export default function PaymentRunsPage() {
         <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Run number or who prepared it" />
         <Segmented value={status} onChange={(v) => setStatus(v || null)} options={[
           { value: "", label: "All" }, { value: "DRAFT", label: "Drafts" }, { value: "PENDING_APPROVAL", label: "Awaiting approval" },
-          { value: "APPROVED", label: "To pay" }, { value: "COMPLETED", label: "Completed" },
+          { value: "APPROVED", label: "To pay" }, { value: "PROCESSING", label: "Part paid" }, { value: "COMPLETED", label: "Completed" }, { value: "REJECTED", label: "Rejected" }, { value: "CANCELLED", label: "Cancelled" },
         ]} />
       </Toolbar>
       <div className="ap-panel ap-table"><DataTable columns={columns} data={rows} loading={runs.isLoading} onRowClick={(r) => setOpen(r.id)} getRowId={(r) => r.id}
@@ -61,7 +62,7 @@ function NewRun({ open, onClose, onCreated }: { open: boolean; onClose: () => vo
   const [picked, setPicked] = React.useState<Set<string>>(new Set());
   const bills = useApi<Bill[]>(open ? "/api/v1/payables/bills" : null);
   const advances = useApi<{ supplier_id: string; currency: string; open_amount: string; supplier_name: string }[]>(open ? "/api/v1/payables/advances" : null, { status: "PAID" });
-  const payable = (bills.data ?? []).filter((b) => (b.status === "POSTED" || b.status === "PART_PAID") && toNumber(b.balance) > 0);
+  const payable = (bills.data ?? []).filter((b) => (b.status === "POSTED" || b.status === "PART_PAID") && toNumber(b.balance) > 0 && !b.in_open_run && !b.credit_pending);
   React.useEffect(() => { if (open) setPicked(new Set(payable.filter((b) => b.due_date.slice(0, 10) <= dueBy).map((b) => b.id))); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [open, dueBy, bills.data]);
   const base = payable.filter((b) => picked.has(b.id)).reduce((s, b) => s + toNumber(b.balance) * toNumber(b.fx_rate || 1), 0);
   const m = useAction(() => api<{ id: string }>("/api/v1/payables/runs", { body: { runDate, dueBy, billIds: [...picked] } }), {
@@ -77,7 +78,7 @@ function NewRun({ open, onClose, onCreated }: { open: boolean; onClose: () => vo
           <Field label="Pay on"><Input type="date" value={runDate} min={today()} onChange={(e) => setRunDate(e.target.value)} /></Field>
           <Field label="Include bills due by"><Input type="date" value={dueBy} onChange={(e) => setDueBy(e.target.value)} /></Field>
         </div>
-        </FormSection><FormSection number="02" title="Select supplier bills" description="Only posted bills with an outstanding balance can be selected."><div className="max-h-[360px] overflow-y-auto rounded-xl border border-border scrollbar-thin">
+        </FormSection><FormSection number="02" title="Select supplier bills" description="Posted bills with an outstanding balance are available here. Bills in another active run or awaiting a supplier credit approval become available once that is resolved."><div className="max-h-[360px] overflow-y-auto rounded-xl border border-border scrollbar-thin">
           {payable.map((b) => (
             <label key={b.id} className={cn("flex items-center gap-3 border-b border-border px-3 py-2.5 text-[13px] last:border-0", picked.has(b.id) && "bg-accent-soft/35")}>
               <input type="checkbox" checked={picked.has(b.id)} onChange={(e) => setPicked((s) => { const n = new Set(s); if (e.target.checked) n.add(b.id); else n.delete(b.id); return n; })} className="size-4 accent-[var(--accent)]" />
@@ -98,6 +99,12 @@ function RunSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
   const can = useCan();
   const { data: r } = useApi<Run>(id ? `/api/v1/payables/runs/${id}` : null);
   const [paying, setPaying] = React.useState<Item | null>(null);
+  const [cancelling, setCancelling] = React.useState(false);
+  const [reason, setReason] = React.useState("");
+  React.useEffect(() => { setPaying(null); setCancelling(false); setReason(""); }, [id]);
+  const cancel = useAction(() => api(`/api/v1/payables/runs/${id}/cancel`, { method: "POST", body: { reason } }), {
+    success: "Draft run cancelled. Its bills are available again.", invalidate: ["/api/v1/payables"], onSuccess: () => setCancelling(false),
+  });
   const submit = useAction(() => api(`/api/v1/payables/runs/${id}/submit`, { method: "POST" }), { success: "Sent for approval", invalidate: ["/api/v1/payables", "/api/v1/approvals"] });
   const items = Array.isArray(r?.items) ? r.items : [];
   const payable = r && (r.status === "APPROVED" || r.status === "PROCESSING");
@@ -105,13 +112,15 @@ function RunSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} width="max-w-3xl" className="ap-sheet op-detail-sheet"
       title={r ? <ReferenceTitle kind="Supplier payment run" reference={r.run_no} /> : "Payment run"}
       subtitle={r ? `Pay on ${date(r.run_date)} · prepared by ${r.created_name}` : null}
-      actions={<>{r ? <StatusBadge status={r.status} /> : null}{r?.status === "DRAFT" && can("PAYMENT_RUN") ? <Button size="sm" variant="primary" loading={submit.isPending} onClick={() => submit.mutate(undefined)}><Send />Submit for approval</Button> : null}</>}>
+      actions={<>{r ? <StatusBadge status={r.status} /> : null}{r?.status === "DRAFT" && can("PAYMENT_RUN") ? <Button size="sm" variant="primary" loading={submit.isPending} onClick={() => submit.mutate(undefined)}><Send />Submit for approval</Button> : null}{r?.status === "DRAFT" && can("PAYMENT_RUN") ? <Button size="sm" onClick={() => setCancelling(true)}>Cancel draft</Button> : null}</>}>
       {!r ? <Skeleton className="h-64" /> : (
         <div className="ap-detail">
           <AmountHero label="Net payment total" amount={money(r.net_total)} caption={`Scheduled for ${date(r.run_date)}`} icon={Banknote} progress={items.length ? items.filter(i => i.status === "PAID").length / items.length * 100 : 0} progressLabel="bills paid" stats={[{ label: "Gross bills", value: money(r.total) }, { label: "Withholding", value: money(r.wht_total) }, { label: "Supplier bills", value: items.length }]} />
           <FinanceJourney steps={["Prepared", "Signatures", "Payment", "Completed"]} current={r.status === "DRAFT" ? 1 : r.status === "PENDING_APPROVAL" ? 1 : r.status === "COMPLETED" ? 4 : r.status === "REJECTED" ? 1 : 2} held={r.status === "REJECTED"} />
-          <ContextNote title={payable ? "Approved — ready to pay suppliers" : r.status === "COMPLETED" ? "Every payment confirmed" : r.status === "DRAFT" ? "Review the batch before submitting" : r.status === "REJECTED" ? "Payment run rejected" : "Waiting for both signatures"} tone={payable || r.status === "COMPLETED" ? "good" : r.status === "REJECTED" ? "bad" : "accent"} icon={ShieldCheck}>{payable ? `Approved by ${r.approved_name}. Confirm each actual transfer with its bank reference.` : r.status === "COMPLETED" ? "Payments and withholding are recorded in the ledger." : "The finance manager and executive must sign before payments are released."}</ContextNote>
+          <ContextNote title={payable ? "Approved — ready to pay suppliers" : r.status === "COMPLETED" ? "Every payment confirmed" : r.status === "DRAFT" ? "Review the batch before submitting" : r.status === "CANCELLED" ? "Payment run cancelled" : r.status === "REJECTED" ? "Payment run rejected" : "Waiting for both signatures"} tone={payable || r.status === "COMPLETED" ? "good" : r.status === "REJECTED" ? "bad" : "accent"} icon={ShieldCheck}>{payable ? `Approved by ${r.approved_name}. Confirm each actual transfer with its bank reference.` : r.status === "COMPLETED" ? "Payments and withholding are recorded in the ledger." : ["CANCELLED", "REJECTED"].includes(r.status) ? "No further payments can be made from this run. Review its bills before preparing a replacement." : "The finance manager and executive must sign before payments are released."}</ContextNote>
           {!!r.warnings?.length ? <ContextNote title="Review unapplied supplier advances" tone="warn" icon={Banknote}><ul className="grid gap-1">{r.warnings.map((w,i) => <li key={i}>{w.message}</li>)}</ul></ContextNote> : null}
+          {r.status === "PENDING_APPROVAL" && r.approval_request_id ? <Link className="text-sm font-medium text-accent hover:underline" href={`/finance/approvals?open=${r.approval_request_id}`}>Open approval request →</Link> : null}
+          {r.status === "CANCELLED" ? <ContextNote title="Draft cancelled" tone="neutral">{r.cancellation_reason} Its bills can be included in a new run.</ContextNote> : null}
           <Facts items={[["Prepared by", r.created_name], ["Pay on", date(r.run_date)], ["Approved by", r.approved_name ?? "Awaiting approval"]]} />
           <Section title="Payments in this run">
           <MiniTable rows={items} cols={[
@@ -124,6 +133,8 @@ function RunSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
           ]} /></Section>
         </div>
       )}
+      {cancelling ? <Dialog open onOpenChange={setCancelling} title="Cancel draft payment run" description="This releases its bills for a new run and keeps this batch in the audit history."
+        footer={<><Button onClick={() => setCancelling(false)}>Back</Button><Button variant="primary" disabled={!reason.trim()} loading={cancel.isPending} onClick={() => cancel.mutate(undefined)}>Cancel draft</Button></>}><Field label="Reason"><Input value={reason} maxLength={500} onChange={e => setReason(e.target.value)} /></Field></Dialog> : null}
       <Can any={["PAYMENT_RUN"]}><PayDialog item={paying} onClose={() => setPaying(null)} /></Can>
     </Sheet>
   );

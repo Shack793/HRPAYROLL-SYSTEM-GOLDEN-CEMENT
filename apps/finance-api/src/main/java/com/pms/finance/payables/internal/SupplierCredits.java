@@ -471,7 +471,7 @@ public class SupplierCredits {
     private void refuseInOpenRun(UUID billId) {
         String run = jdbc.sql("""
                 SELECT r.run_no FROM payables.payment_run_items i JOIN payables.payment_runs r ON r.id = i.run_id
-                WHERE i.bill_id = :b AND i.status = 'PENDING' AND r.status NOT IN ('REJECTED','COMPLETED') LIMIT 1
+                WHERE i.bill_id = :b AND i.status = 'PENDING' AND r.status NOT IN ('REJECTED','COMPLETED','CANCELLED') LIMIT 1
                 """).param("b", billId).query(String.class).optional().orElse(null);
         if (run != null) {
             throw new BusinessRuleException("BILL_IN_RUN", "This bill is in payment run " + run + ": wait until it is paid or the run is rejected.");

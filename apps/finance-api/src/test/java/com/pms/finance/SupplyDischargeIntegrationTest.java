@@ -58,6 +58,13 @@ class SupplyDischargeIntegrationTest {
     static final CurrentUser SOFTWARE = new CurrentUser("svc-weighbridge-software", "service-account-weighbridge-service", "Weighbridge software", null,
             Set.of(), Set.of(), Set.of("finance.inventory.write"), null, "weighbridge-service", "1", true);
 
+    @Autowired com.pms.finance.platform.settings.SettingsService supplierPolicy;
+    @org.junit.jupiter.api.BeforeEach void legacyReceiptMode() {
+        as(CurrentUser.system("Legacy integration test"), () -> supplierPolicy.update(com.pms.finance.platform.settings.SettingKey.OPS_SUPPLIER_APPOINTMENTS_REQUIRED.key(),"false"));
+    }
+    @org.junit.jupiter.api.AfterEach void restoreSupplierAppointmentPolicy() {
+        as(CurrentUser.system("Test cleanup"), () -> supplierPolicy.update(com.pms.finance.platform.settings.SettingKey.OPS_SUPPLIER_APPOINTMENTS_REQUIRED.key(),"true"));
+    }
     @Autowired JdbcClient jdbc;
     @Autowired Discharges discharges;
     @Autowired Appointments appointments;

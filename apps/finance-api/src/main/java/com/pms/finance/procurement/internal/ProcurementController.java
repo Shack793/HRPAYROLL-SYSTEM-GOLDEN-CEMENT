@@ -295,6 +295,18 @@ class ProcurementController {
         return invoices.list(view);
     }
 
+    @Operation(summary = "The source Procurement invoice for a Finance bill")
+    @GetMapping("/invoices/by-bill/{billId}")
+    java.util.Optional<PurchaseInvoiceView> procurementInvoiceForBill(@PathVariable UUID billId) {
+        return invoices.forBill(billId);
+    }
+
+    @Operation(summary = "Release a rejected or void invoice's deliveries for a corrected invoice")
+    @PostMapping("/invoices/{id}/release-deliveries")
+    PurchaseInvoiceView procurementInvoiceRelease(@PathVariable UUID id, @RequestBody Map<String, String> body) {
+        return invoices.releaseDeliveries(id, body.get("reason"));
+    }
+
     @Operation(summary = "Record a supplier invoice against an order and match it")
     @PostMapping("/orders/{id}/invoices")
     @ResponseStatus(HttpStatus.CREATED)

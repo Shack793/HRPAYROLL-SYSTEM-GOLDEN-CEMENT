@@ -353,6 +353,7 @@ public class PayablesService implements PayablesApi {
     @Override
     @Transactional
     public UUID receiveGoods(GoodsReceived g) {
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext(:g))").param("g", "finance.grn." + g.grnNo()).query().listOfRows();
         Optional<UUID> existing = jdbc.sql("SELECT id FROM payables.goods_received WHERE grn_no = :n").param("n", g.grnNo())
                 .query(UUID.class).optional();
         if (existing.isPresent()) {
@@ -998,9 +999,13 @@ public class PayablesService implements PayablesApi {
                 : jdbc.sql("SELECT * FROM payables.bills WHERE status IN ('POSTED','PART_PAID') AND due_date <= :d FOR UPDATE")
                 .param("d", in.dueBy() != null ? in.dueBy() : runDate).query().listOfRows();
         // Not a bill already in an open run, nor one with a supplier credit note waiting for approval (it would change what is owed).
-        bills.removeIf(b -> inOpenRun((UUID) b.get("id")) || jdbc.sql("""
+        bills.removeIf(b -> ((BigDecimal) b.get("total")).subtract((BigDecimal) b.get("paid_total")).subtract((BigDecimal) b.get("credited_total")).signum() <= 0
+                || inOpenRun((UUID) b.get("id")) || jdbc.sql("""
                 SELECT count(*) FROM payables.debit_notes WHERE bill_id = :b AND status = 'PENDING_APPROVAL'
                 """).param("b", b.get("id")).query(Long.class).single() > 0);
+        if (in.billIds() != null && !in.billIds().isEmpty() && bills.size() != new java.util.HashSet<>(in.billIds()).size()) {
+            throw new BusinessRuleException("BILLS_UNAVAILABLE", "Some selected bills are settled, awaiting a credit note, or reserved in another run. Refresh the list and review your selection.");
+        }
         if (bills.isEmpty()) {
             throw new BusinessRuleException("NOTHING_DUE", "No approved bills are due for payment.");
         }
@@ -1039,8 +1044,25 @@ public class PayablesService implements PayablesApi {
     boolean inOpenRun(UUID billId) {
         return jdbc.sql("""
                 SELECT count(*) FROM payables.payment_run_items i JOIN payables.payment_runs r ON r.id = i.run_id
-                WHERE i.bill_id = :b AND i.status = 'PENDING' AND r.status NOT IN ('REJECTED','COMPLETED')
+                WHERE i.bill_id = :b AND i.status = 'PENDING' AND r.status NOT IN ('REJECTED','COMPLETED','CANCELLED')
                 """).param("b", billId).query(Long.class).single() > 0;
+    }
+
+    @Transactional
+    public Map<String, Object> cancelDraftRun(UUID id, String reason) {
+        String why = blank(reason);
+        if (why == null || why.length() > 500) {
+            throw new BusinessRuleException("REASON_REQUIRED", "Give a cancellation reason of up to 500 characters.");
+        }
+        Map<String, Object> r = jdbc.sql("SELECT status FROM payables.payment_runs WHERE id = :id FOR UPDATE").param("id", id)
+                .query().listOfRows().stream().findFirst().orElseThrow(() -> NotFoundException.of("Payment run", id));
+        if (!"DRAFT".equals(r.get("status"))) {
+            throw new BusinessRuleException("NOT_DRAFT", "Only a draft payment run can be cancelled. Withdraw a pending approval through Approvals.");
+        }
+        jdbc.sql("UPDATE payables.payment_runs SET status = 'CANCELLED', cancellation_reason = :why WHERE id = :id")
+                .param("why", why).param("id", id).update();
+        audit.record("payment_run.cancelled", "payment_run", id, Map.of("status", "DRAFT"), Map.of("status", "CANCELLED", "reason", why));
+        return run(id);
     }
 
     @Transactional
@@ -1190,6 +1212,9 @@ public class PayablesService implements PayablesApi {
                 SELECT b.id, b.bill_no, b.supplier_invoice_no, b.supplier_id, s.name AS supplier_name, b.bill_date, b.due_date,
                        b.currency, b.fx_rate, b.subtotal, b.tax_total, b.total, b.wht_amount, b.paid_total, b.credited_total,
                        CASE WHEN b.status IN ('VOID','REJECTED') THEN 0 ELSE b.total - b.paid_total - b.credited_total END AS balance,
+                       EXISTS (SELECT 1 FROM payables.payment_run_items ri JOIN payables.payment_runs pr ON pr.id = ri.run_id
+                               WHERE ri.bill_id = b.id AND ri.status = 'PENDING' AND pr.status NOT IN ('REJECTED','COMPLETED','CANCELLED')) AS in_open_run,
+                       EXISTS (SELECT 1 FROM payables.debit_notes dn WHERE dn.bill_id = b.id AND dn.status = 'PENDING_APPROVAL') AS credit_pending,
                        round(b.total * b.fx_rate, 2) AS base_total, b.status, b.match_status, b.match_notes, b.po_ref, b.hold_reason, b.held_at,
                        b.approval_request_id, b.created_name, b.created_at,
                        CASE WHEN b.status IN ('POSTED','PART_PAID') AND b.due_date < :today THEN :today - b.due_date ELSE 0 END AS days_overdue,
@@ -1301,7 +1326,7 @@ public class PayablesService implements PayablesApi {
     @Transactional
     public PurchaseBill billPurchase(PurchaseInvoice in) {
         UUID id = createBill(new BillInput(in.supplierId(), in.supplierInvoiceNo(), in.invoiceDate(), in.dueDate(), in.currency(), in.fxRate(),
-                in.poRef(), in.matchNote(), in.lines().stream().map(l -> new BillLine(l.description(), l.accountCode(), l.grnNo(), null,
+                in.poRef(), in.matchNote(), in.lines().stream().map(l -> new BillLine(l.description(), l.accountCode(), l.grnNo(), l.sku(),
                         l.quantity(), l.unitPrice(), null)).toList()));
         jdbc.sql("UPDATE payables.bills SET match_status = 'MATCHED', match_notes = :n WHERE id = :id AND match_status IN ('NO_GRN', 'NOT_REQUIRED')")
                 .param("n", in.matchNote()).param("id", id).update();
@@ -1354,9 +1379,9 @@ public class PayablesService implements PayablesApi {
     @Override
     @Transactional(readOnly = true)
     public Optional<BillState> billState(UUID billId) {
-        return jdbc.sql("SELECT id, bill_no, status, currency, total, paid_total, due_date FROM payables.bills WHERE id = :id").param("id", billId)
+        return jdbc.sql("SELECT id, bill_no, status, currency, total, paid_total, credited_total, due_date FROM payables.bills WHERE id = :id").param("id", billId)
                 .query((rs, i) -> new BillState(rs.getObject("id", UUID.class), rs.getString("bill_no"), rs.getString("status"),
-                        rs.getString("currency"), rs.getBigDecimal("total"), rs.getBigDecimal("paid_total"), rs.getObject("due_date", LocalDate.class)))
+                        rs.getString("currency"), rs.getBigDecimal("total"), rs.getBigDecimal("paid_total"), rs.getBigDecimal("credited_total"), rs.getObject("due_date", LocalDate.class)))
                 .optional();
     }
 
