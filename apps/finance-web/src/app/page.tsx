@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { AuthLanding } from "@/components/auth-landing";
+import { ForgetSignedInWork } from "@/components/forget-signed-in-work";
 import { homeAddress } from "@/server/access";
 import { getSession } from "@/server/session";
 
@@ -11,5 +12,5 @@ import { getSession } from "@/server/session";
  */
 export default async function Welcome() {
   if (await getSession()) redirect(await homeAddress());
-  return <AuthLanding title="Golden Cement SmartProSys" body="Sign in with your Golden Cement Ghana Ltd. account." />;
+  return <><ForgetSignedInWork /><AuthLanding title="Golden Cement SmartProSys" body="Sign in with your Golden Cement Ghana Ltd. account." /></>;
 }

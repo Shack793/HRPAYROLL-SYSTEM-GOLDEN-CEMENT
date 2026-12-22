@@ -4,6 +4,7 @@ import { ACCOUNT_ACTIONS, type AccountAction, oidc, redirectUri, sealTransaction
 import { clientIp } from "@/server/client-ip";
 import { env } from "@/server/env";
 import { rateLimit, tooMany } from "@/server/rate-limit";
+import { getSession, SIGNED_OUT_COOKIE } from "@/server/session";
 import { safePath } from "@/lib/safe-path";
 
 /**
@@ -13,12 +14,15 @@ import { safePath } from "@/lib/safe-path";
  * ?prompt=login asks for the password and a second factor again (step-up before an approval);
  * ?mfa=1 asks only for the second factor, on top of the current sign-in (staff when MFA is required).
  * ?retry=1 signs in again after a failed sign-in: it shows the sign-in form, so a repeating failure cannot loop.
+ * After someone signed out in this browser, a new sign-in goes to their home page whatever page asked for it: a page
+ * left open, or reopened with Back, must not bring them straight back into what they were doing.
  * Limited to 60 starts a minute per address.
  */
 export async function GET(request: NextRequest) {
   const limit = await rateLimit("login", clientIp(request.headers), 60);
   if (!limit.allowed) return tooMany(limit.retryAfter, false);
-  const returnTo = safeReturn(request.nextUrl.searchParams.get("returnTo"));
+  const signedOut = request.cookies.has(SIGNED_OUT_COOKIE) && !(await getSession());
+  const returnTo = signedOut ? "/" : safeReturn(request.nextUrl.searchParams.get("returnTo"));
   const prompt = request.nextUrl.searchParams.get("prompt");
   const requested = request.nextUrl.searchParams.get("action");
   const action = ACCOUNT_ACTIONS.find((a) => a === requested) as AccountAction | undefined;

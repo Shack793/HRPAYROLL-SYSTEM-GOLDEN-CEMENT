@@ -4,6 +4,10 @@ import { Toaster, TooltipProvider } from "@pms/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import * as React from "react";
+import { forgetWorkIfNewSignIn } from "@/lib/signed-in-work";
+
+// At load, before any screen mounts: a new sign-in never finds the last one's unsent work.
+if (typeof window !== "undefined") forgetWorkIfNewSignIn();
 
 const statusOf = (e: unknown) => (e as { status?: number } | null)?.status;
 

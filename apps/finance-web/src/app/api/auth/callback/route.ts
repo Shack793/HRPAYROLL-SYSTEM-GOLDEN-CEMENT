@@ -4,7 +4,8 @@ import { clientIp } from "@/server/client-ip";
 import { env } from "@/server/env";
 import { rateLimit, tooMany } from "@/server/rate-limit";
 import { oidc, openTransaction, sessionFromTokens } from "@/server/oidc";
-import { getSession, newSessionId, sessionCookie, store } from "@/server/session";
+import { getSession, newSessionId, sessionCookie, SIGNED_OUT_COOKIE, store } from "@/server/session";
+import { NEW_SIGN_IN_COOKIE } from "@/lib/signed-in-work";
 
 /** Keycloak returns here with a code: exchange it, keep the tokens server-side, set the session cookie. */
 export async function GET(request: NextRequest) {
@@ -41,6 +42,10 @@ export async function GET(request: NextRequest) {
     const res = NextResponse.redirect(`${env.appUrl}${withStatus(target)}`);
     res.cookies.set(sessionCookie(id));
     res.cookies.delete({ name: "pms_auth", path: "/api/auth" });
+    res.cookies.delete({ name: SIGNED_OUT_COOKIE, path: "/" });
+    // A new sign-in, not a second factor or "confirm it's me" on top of the current one: the first page it opens
+    // forgets any unsent work this browser still holds (see lib/signed-in-work.ts).
+    if (!previous) res.cookies.set(NEW_SIGN_IN_COOKIE, "1", { secure: env.secureCookies, sameSite: "lax", path: "/", maxAge: 600 });
     return res;
   } catch (e) {
     console.error("Sign-in failed", e);

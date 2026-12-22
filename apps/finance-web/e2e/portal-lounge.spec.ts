@@ -112,6 +112,41 @@ test('unfinished orders recover and submission requires review with a fresh quot
   expect(payload.notes).toBe('Recovered browser draft');
 });
 
+test('signing out leaves nothing behind: the next sign-in starts at home with no unfinished order',async({page})=>{
+  await login(page);
+  await page.goto('/portal/order');
+  await page.getByRole('button',{name:/One more truck of/}).first().click();
+  await page.getByRole('textbox',{name:'Notes for the plant (optional)'}).fill('Left before signing out');
+  await expect(page.getByText('Draft saved on this device.',{exact:true})).toBeVisible();
+  // Signing out wipes the draft from the browser at once.
+  await page.goto('/api/auth/logout');
+  await expect(page).toHaveURL(/\/$/);
+  expect(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('golden-draft:')))).toEqual([]);
+  // Back to the order page (Back, an old tab): sign-in is asked for, and it opens home, not the order.
+  await page.goto('/portal/order');
+  await page.locator('#username').fill('portal');
+  await page.locator('#password').fill(process.env.E2E_PASSWORD ?? 'Cement@2026!');
+  await page.locator('#kc-login').click();
+  await expect(page.locator('.overview-hero')).toBeVisible();
+  await expect(page).toHaveURL(/\/portal$/);
+  // A draft a past sign-in left behind (signed out elsewhere, timed out) is gone too.
+  await page.goto('/portal/order');
+  await expect(page.getByText('Unfinished order restored.')).toHaveCount(0);
+  await expect(page.getByRole('textbox',{name:'Notes for the plant (optional)'})).toHaveValue('');
+  // Within one sign-in a reload still keeps the work (the test above).
+});
+
+test('a new sign-in forgets a draft an earlier one left, however that one ended',async({page})=>{
+  await login(page);
+  const key=await page.evaluate(()=>{const k=Object.keys(localStorage).find(x=>x.startsWith('golden-draft:'));return k??null;});
+  expect(key).toBeNull();
+  // An earlier session's draft still in the browser (it timed out, or was signed out from another device).
+  await page.evaluate(()=>localStorage.setItem('golden-draft:someone:else:new',JSON.stringify({trucks:{},notes:'old'})));
+  await page.context().clearCookies();
+  await login(page);
+  expect(await page.evaluate(()=>localStorage.getItem('golden-draft:someone:else:new'))).toBeNull();
+});
+
 test('viewer sees no ordering actions and reduced motion is honored',async({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.route('**/api/bff/api/v1/portal/home',async route=>{

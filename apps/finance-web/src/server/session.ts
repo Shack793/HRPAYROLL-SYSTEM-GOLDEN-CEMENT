@@ -33,6 +33,8 @@ export type Session = {
 
 /** Over HTTPS the __Host- prefix makes the browser insist on Secure, path=/ and no Domain. */
 export const SESSION_COOKIE = env.secureCookies ? "__Host-pms_session" : "pms_session";
+/** Set by signing out: the next sign-in goes to the person's home page, not back to the page they left. */
+export const SIGNED_OUT_COOKIE = "pms_signed_out";
 export const MAX_AGE_SECONDS = 10 * 60 * 60;
 export const IDLE_SECONDS = 30 * 60;
 

@@ -5,6 +5,7 @@ import { toast } from "@pms/ui";
 import { type QueryKey, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { confirmSecondFactor, WALLET_CONFIRM } from "@/lib/second-factor";
+import { forgetSignedInWork } from "@/lib/signed-in-work";
 
 export class ApiError extends Error {
   constructor(public status: number, public problem: Problem) {
@@ -24,11 +25,12 @@ let signingOut = false;
 /** Marks the page as leaving through sign-out; for links that go to the sign-out address themselves. */
 export function markSigningOut() {
   signingOut = true;
+  forgetSignedInWork();
 }
 
-/** Signs out here and in Keycloak, then shows the welcome page. */
+/** Signs out here and in Keycloak, then shows the welcome page. Unsent drafts go with the session. */
 export function signOut() {
-  signingOut = true;
+  markSigningOut();
   window.location.href = "/api/auth/logout";
 }
 
