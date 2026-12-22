@@ -1239,6 +1239,7 @@ public class PayablesService implements PayablesApi {
                 """).param("r", i.get("run_id")).update();
         audit.record("supplier.paid", "bill", i.get("bill_id"), null, Map.of("runNo", String.valueOf(i.get("run_no")),
                 "net", net.toPlainString(), "wht", wht.toPlainString(), "entryNo", e.entryNo()));
+        events.publishEvent(new PayablesApi.SupplierPaymentMade(Ids.newId(), "PAYMENT", itemId, currency));
     }
 
     /* ================================================================ revaluation */
@@ -1307,7 +1308,7 @@ public class PayablesService implements PayablesApi {
         out.put("lines", jdbc.sql("SELECT * FROM payables.bill_lines WHERE bill_id = :id ORDER BY line_no").param("id", id).query().listOfRows());
         out.put("taxes", jdbc.sql("SELECT * FROM payables.bill_taxes WHERE bill_id = :id").param("id", id).query().listOfRows());
         out.put("payments", jdbc.sql("""
-                SELECT i.id, r.run_no, i.amount, i.wht_amount, i.net_amount, i.status, i.payout_ref, i.paid_at
+                SELECT i.id, r.id AS run_id, r.run_no, r.status AS run_status, r.run_date, i.amount, i.wht_amount, i.net_amount, i.status, i.payout_ref, i.paid_at
                 FROM payables.payment_run_items i JOIN payables.payment_runs r ON r.id = i.run_id WHERE i.bill_id = :id ORDER BY r.created_at DESC, r.id DESC
                 """).param("id", id).query().listOfRows());
         out.put("landed", jdbc.sql("""

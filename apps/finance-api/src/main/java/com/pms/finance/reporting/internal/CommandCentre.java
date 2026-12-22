@@ -134,7 +134,7 @@ public class CommandCentre {
                        (SELECT count(*) FROM billing.billable_items WHERE status = 'UNBILLED' AND price_error IS NOT NULL) AS price_errors,
                        (SELECT count(*) FROM billing.invoices WHERE status = 'DRAFT') AS drafts,
                        (SELECT count(*) FROM billing.invoices WHERE evat_status = 'FAILED') AS evat_failed,
-                       (SELECT count(*) FROM banking.statement_lines WHERE status IN ('UNMATCHED','SUGGESTED') AND direction = 'IN') AS bank_lines,
+                       (SELECT count(*) FROM banking.statement_lines WHERE status IN ('UNMATCHED','SUGGESTED')) AS bank_lines,
                        (SELECT count(*) FROM wallets.alerts WHERE alert_date = :today) AS low_wallets,
                        (SELECT count(*) FROM creditcontrol.checks WHERE decision = 'HOLD' AND created_at >= :d0) AS loads_held_today
                 """, Map.of("today", today, "d0", dayStart)));

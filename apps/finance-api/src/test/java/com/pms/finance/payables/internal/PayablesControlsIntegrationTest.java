@@ -562,6 +562,40 @@ class PayablesControlsIntegrationTest {
     }
 
     @Test
+    void aPaymentMadeAfterItsStatementCameInIsSuggestedOnThatLineAndShownAsNotYetOnTheBankUntilMatched() {
+        UUID supplier=supplier("SERVICES",true,false);
+        UUID bill=as(OFFICER,()->payables.createBill(bill(supplier,"INV-"+tag(),"GHS",null,expense("1000"))));
+        approve(as(OFFICER,()->payables.submitBill(bill)).id(),MANAGER);
+        UUID run=as(OFFICER,()->payables.createRun(new PayablesService.RunInput(null,null,List.of(bill))));
+        UUID request=as(OFFICER,()->payables.submitRun(run)).id();approve(request,MANAGER);approve(request,EXECUTIVE);
+        UUID payment=jdbc.sql("SELECT id FROM payables.payment_run_items WHERE run_id=:r").param("r",run).query(UUID.class).single();
+        BigDecimal net=jdbc.sql("SELECT net_amount FROM payables.payment_run_items WHERE id=:i").param("i",payment).query(BigDecimal.class).single();
+        UUID ghs=jdbc.sql("SELECT id FROM banking.bank_accounts WHERE currency='GHS' AND kind='BANK' LIMIT 1").query(UUID.class).single();
+        String ref="FT"+tag();
+        // The bank statement comes in first: nothing has been paid yet, so its line stays unmatched.
+        String csv="date,description,reference,debit\n"+clock.today()+",TRF TO SUPPLIER,"+ref+","+net.toPlainString()+"\n";
+        Map<String,Object> imp=as(OFFICER,()->banking.importStatement(ghs,"late-"+tag()+".csv",csv.getBytes(StandardCharsets.UTF_8),Map.of()));
+        UUID line=jdbc.sql("SELECT id FROM banking.statement_lines WHERE import_id=:i").param("i",imp.get("importId")).query(UUID.class).single();
+        assertThat(jdbc.sql("SELECT status FROM banking.statement_lines WHERE id=:id").param("id",line).query(String.class).single()).isEqualTo("UNMATCHED");
+        // Marked paid with that bank reference: the line is suggested at once, and the payment shows as waiting on it.
+        as(OFFICER,()->{payables.confirmPayout(payment,ref,clock.now());return null;});
+        Map<String,Object> suggested=jdbc.sql("SELECT status, confidence FROM banking.statement_lines WHERE id=:id").param("id",line).query().singleRow();
+        assertThat(suggested.get("status")).isEqualTo("SUGGESTED");
+        assertThat(((Number)suggested.get("confidence")).intValue()).isEqualTo(98);
+        assertThat(bankMatches.unpresented(ghs)).filteredOn(r->payment.equals(r.get("id"))).singleElement()
+                .satisfies(r->assertThat(r.get("suggestedOn")).isNotNull());
+        as(OFFICER,()->banking.confirm(line,null,null));
+        assertThat(bankMatches.unpresented(ghs)).noneMatch(r->payment.equals(r.get("id")));
+        assertThat(payables.bill(bill).get("status")).isEqualTo("PAID");
+    }
+
+    @Test
+    void aSuppliersNameInTheNarrationFindsItsPaymentOfTheExactAmount() {
+        assertThat(com.pms.finance.banking.internal.SupplierPaymentMatching.named("TRF TO ACCRA POWER COMPRESSOR 22/12", "Accra Power & Compressor Services Ltd")).isTrue();
+        assertThat(com.pms.finance.banking.internal.SupplierPaymentMatching.named("TRF TO ACCRA READY MIX", "Accra Power & Compressor Services Ltd")).isFalse();
+    }
+
+    @Test
     void scheduledInputTaxesAgreeWithTheLedgerInTheirOwnPeriod() {
         LocalDate date=clock.today().plusYears(8).withDayOfMonth(15);
         UUID supplier=supplier("GOODS",true,true);

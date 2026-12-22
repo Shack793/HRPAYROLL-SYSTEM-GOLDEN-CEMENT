@@ -46,9 +46,11 @@ public class SupplierCredits {
     private final AuditService audit;
     private final FinanceClock clock;
     private final FinanceProperties properties;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     public SupplierCredits(JdbcClient jdbc, LedgerApi ledger, ApprovalsApi approvals, NumberSeries numbers, AuditService audit,
-                           FinanceClock clock, FinanceProperties properties) {
+                           FinanceClock clock, FinanceProperties properties, org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
         this.jdbc = jdbc;
         this.ledger = ledger;
         this.approvals = approvals;
@@ -340,6 +342,7 @@ public class SupplierCredits {
                 WHERE id = :id
                 """).param("rate", rate).param("ref", reference.trim()).param("e", e.id()).param("n", u.label()).param("id", id).update();
         audit.record("advance.paid", "advance", id, Map.of("status", "APPROVED"), Map.of("status", "PAID", "entryNo", e.entryNo()));
+        events.publishEvent(new com.pms.finance.payables.PayablesApi.SupplierPaymentMade(com.pms.finance.platform.Ids.newId(), "ADVANCE", id, currency));
         return advance(id);
     }
 

@@ -41,10 +41,10 @@ export default function BankingPage() {
   const [ignore, setIgnore] = React.useState<Line | null>(null);
 
   const confirmAll = useAction(() => api<{ confirmed: number }>("/api/v1/banking/lines/confirm-suggested", { body: { minConfidence: 85 } }), {
-    success: (r) => `${number(r.confirmed)} statement lines matched`, invalidate: ["/api/v1/banking", "/api/v1/receivables", "/api/v1/billing", "/api/v1/command-centre"],
+    success: (r) => `${number(r.confirmed)} statement lines matched`, invalidate: ["/api/v1/banking", "/api/v1/receivables", "/api/v1/billing", "/api/v1/payables", "/api/v1/command-centre"],
   });
   const confirmOne = useAction((l: Line) => api(`/api/v1/banking/lines/${l.id}/confirm`, { body: { customerId: l.suggested_customer_id, invoiceId: l.suggested_invoice_id } }), {
-    success: "Statement line matched", invalidate: ["/api/v1/banking", "/api/v1/receivables", "/api/v1/billing"],
+    success: "Statement line matched", invalidate: ["/api/v1/banking", "/api/v1/receivables", "/api/v1/billing", "/api/v1/payables", "/api/v1/command-centre"],
   });
 
   const columns = React.useMemo<ColumnDef<Line, unknown>[]>(() => [
@@ -105,9 +105,11 @@ export default function BankingPage() {
           { value: "MATCHED", label: "Matched" }, { value: "IGNORED", label: "Ignored" },
         ]} />
       </div>
+      {direction !== "IN" ? <Unpresented account={account} /> : null}
       <DataTable columns={columns} data={lines.data?.items} loading={lines.isLoading} getRowId={(l) => l.id}
         page={page} pageSize={size} onPageSizeChange={(s) => { setSize(s === 25 ? null : s); setPage(0); }} total={lines.data?.total} onPageChange={setPage}
-        empty={<EmptyState icon={<Landmark />} title={status === "SUGGESTED" ? "No suggestions waiting" : "Nothing here"} />} />
+        empty={<EmptyState icon={<Landmark />} title={({ SUGGESTED: "No suggestions waiting", UNMATCHED: "No unmatched lines", MATCHED: "No matched lines yet", IGNORED: "No lines ignored" } as Record<string, string>)[status] ?? "Nothing here"}
+          description={status === "SUGGESTED" || status === "UNMATCHED" ? "Import the latest statement to match what came in and went out." : undefined} />} />
 
       <ImportDialog open={importing} onClose={() => setImporting(false)} accounts={accounts.data ?? []} />
       <MatchDialog line={match?.direction === "IN" ? match : null} onClose={() => setMatch(null)} /><MatchOutDialog line={match?.direction === "OUT" ? match : null} onClose={() => setMatch(null)} />
@@ -226,4 +228,41 @@ function MatchOutDialog({ line, onClose }: { line: Line | null; onClose: () => v
       {candidates.isLoading ? <p className="text-sm text-muted">Finding payments…</p> : !candidates.data?.length ? <EmptyState title="No unmatched payments for this account" description="Payments must be in this currency, posted to this bank account and within 90 days before or 7 days after the statement date." /> : <div className="grid gap-2">{candidates.data.map(p => <label key={key(p)} className={cn("ap-file-card cursor-pointer", picked.includes(key(p)) && "border-accent bg-accent-soft")}><input type="checkbox" checked={picked.includes(key(p))} onChange={e => setPicked(a => e.target.checked ? [...a,key(p)] : a.filter(v => v !== key(p)))} className="size-4 accent-[var(--accent)]" /><span className="min-w-0 flex-1"><strong className="block text-[13px] font-medium text-ink">{p.supplierName}</strong><span className="text-[11.5px] text-muted">{p.ref}{p.billNo ? ` · ${p.billNo}` : " · Advance"} · {date(p.paidOn)} · {p.payoutRef}</span></span><span className="text-[13px] font-semibold tabular">{p.currency} {money(p.amount, {symbol:false})}</span></label>)}</div>}
     </div>
   </Dialog>;
+}
+
+type UnpresentedPayment = {
+  kind: "PAYMENT" | "ADVANCE"; id: string; runId: string | null; ref: string; billNo: string | null; payoutRef: string | null; supplierName: string;
+  currency: string; amount: string; paidOn: string; daysOut: number; bankAccount: string; suggestedOn: string | null;
+};
+
+/** Supplier payments marked paid that no statement line clears yet: they match once a statement showing them is imported. */
+function Unpresented({ account }: { account: string }) {
+  const rows = useApi<UnpresentedPayment[]>("/api/v1/banking/unpresented", { bankAccountId: account });
+  const list = rows.data ?? [];
+  const [all, setAll] = React.useState(false);
+  if (!list.length) return null;
+  const shown = all ? list : list.slice(0, 5);
+  const total = list.filter((r) => r.currency === "GHS").reduce((n, r) => n + toNumber(r.amount), 0);
+  return (
+    <section aria-label="Paid, not yet on a statement" className="mb-5 rounded-2xl border border-line bg-surface p-4 sm:p-5">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <p className="flex items-center gap-2 text-[14px] font-semibold text-fg"><ArrowUpRight className="size-4 text-accent" />Paid, not yet on a statement
+          <Badge tone="neutral">{list.length}</Badge></p>
+        <p className="text-[12.5px] text-muted">{total ? `GH₵ ${money(total, { symbol: false })} · ` : ""}They match once a statement showing them is imported.</p>
+      </div>
+      <ul className="grid gap-1.5">
+        {shown.map((r) => (
+          <li key={`${r.kind}:${r.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-surface-2 px-3 py-2.5 text-[13px]">
+            <span className="min-w-0 flex-1"><span className="font-medium text-fg">{r.supplierName}</span>
+              <span className="block font-mono text-[11.5px] text-faint">{r.kind === "PAYMENT" && r.runId ? <Link textOnly href={`/finance/payables/runs?open=${r.runId}`} className="text-accent hover:underline">{r.ref}</Link> : r.ref}
+                {r.billNo ? ` · ${r.billNo}` : r.kind === "ADVANCE" ? " · advance" : ""}{r.payoutRef ? ` · bank ref ${r.payoutRef}` : ""}</span></span>
+            <span className="text-muted">Paid {date(r.paidOn)}{r.daysOut > 0 ? ` · ${r.daysOut} day${r.daysOut === 1 ? "" : "s"} ago` : " · today"}</span>
+            {r.suggestedOn ? <Badge tone="good">Suggested on the {date(r.suggestedOn)} line</Badge> : r.daysOut > 7 ? <Badge tone="warn">Not on the bank yet</Badge> : null}
+            <span className="w-36 text-right font-semibold tabular text-fg">{r.currency === "GHS" ? "GH₵" : r.currency} {money(r.amount, { symbol: false })}</span>
+          </li>
+        ))}
+      </ul>
+      {list.length > 5 ? <Button size="sm" variant="ghost" className="mt-2" onClick={() => setAll(!all)}>{all ? "Show the latest 5" : `Show all ${list.length}`}</Button> : null}
+    </section>
+  );
 }

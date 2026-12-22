@@ -47,6 +47,10 @@ public interface PayablesApi {
      * {@code kind}: PAYMENT (a payment-run item; {@code ref} is the run number) or ADVANCE ({@code ref} is the advance number).
      * {@code amount}: what left the bank, in {@code currency}.
      */
+    /** A supplier payment ({@code kind} PAYMENT) or advance (ADVANCE) confirmed as paid: Banking looks for it on statements already imported. */
+    record SupplierPaymentMade(UUID eventId, String kind, UUID id, String currency) {
+    }
+
     record PaidOut(String kind, UUID id, UUID runId, String ref, String billNo, String payoutRef, UUID supplierId,
                    String supplierName, String ledgerAccount, String currency, BigDecimal amount, LocalDate paidOn) {
     }

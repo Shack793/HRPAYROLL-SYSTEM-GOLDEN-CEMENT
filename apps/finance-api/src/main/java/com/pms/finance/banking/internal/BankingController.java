@@ -79,6 +79,11 @@ public class BankingController {
         return outgoing.candidates(id);
     }
 
+    @GetMapping("/unpresented")
+    public List<Map<String, Object>> unpresented(@RequestParam(required = false) UUID bankAccountId) {
+        return outgoing.unpresented(bankAccountId);
+    }
+
     public record MatchOutInput(List<SupplierPaymentMatching.PaymentRef> payments) { }
 
     @PostMapping("/lines/{id}/match-out")

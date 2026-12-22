@@ -2,6 +2,7 @@ package com.pms.finance.banking.internal;
 
 import com.pms.finance.payables.PayablesApi;
 import com.pms.finance.payables.PayablesApi.PaidOut;
+import com.pms.finance.platform.FinanceClock;
 import com.pms.finance.platform.audit.AuditService;
 import com.pms.finance.platform.error.BusinessRuleException;
 import com.pms.finance.platform.error.NotFoundException;
@@ -16,6 +17,8 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 /** Matches existing disbursements; never posts another payment to the ledger. */
 @Service
@@ -23,11 +26,68 @@ public class SupplierPaymentMatching {
     private final JdbcClient jdbc;
     private final PayablesApi payables;
     private final AuditService audit;
+    private final FinanceClock clock;
 
-    public SupplierPaymentMatching(JdbcClient jdbc, PayablesApi payables, AuditService audit) {
+    public SupplierPaymentMatching(JdbcClient jdbc, PayablesApi payables, AuditService audit, FinanceClock clock) {
         this.jdbc = jdbc;
         this.payables = payables;
         this.audit = audit;
+        this.clock = clock;
+    }
+
+    /**
+     * A supplier was paid after its bank statement came in: look again at that currency's unmatched money-out lines, so the
+     * transfer is suggested without importing the statement again.
+     */
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT, fallbackExecution = true)
+    void onPaid(PayablesApi.SupplierPaymentMade e) {
+        jdbc.sql("""
+                SELECT l.id FROM banking.statement_lines l JOIN banking.statement_imports i ON i.id = l.import_id
+                JOIN banking.bank_accounts b ON b.id = i.bank_account_id
+                WHERE l.direction = 'OUT' AND l.status = 'UNMATCHED' AND b.currency = :c ORDER BY l.line_date, l.id
+                """).param("c", e.currency()).query(UUID.class).list().forEach(this::suggest);
+    }
+
+    /**
+     * Supplier payments and advances paid from these accounts that no statement line clears yet: the payments the bank
+     * has still to show. {@code suggestedOn}: the statement line already suggested for it, waiting to be confirmed.
+     */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> unpresented(UUID bankAccountId) {
+        LocalDate today = clock.today();
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> a : jdbc.sql("""
+                SELECT id, name, currency, ledger_account FROM banking.bank_accounts
+                WHERE (CAST(:id AS uuid) IS NULL OR id = :id) ORDER BY name
+                """).param("id", bankAccountId).query().listOfRows()) {
+            for (PaidOut p : payables.paidOut((String) a.get("currency"), today.minusDays(365), today.plusDays(1))) {
+                if (!a.get("ledger_account").equals(p.ledgerAccount())) continue;
+                Map<String, Object> m = jdbc.sql("""
+                        SELECT bool_or(m.matched) AS matched, (array_agg(l.line_date ORDER BY l.line_date) FILTER (WHERE NOT m.matched))[1] AS suggested_on
+                        FROM banking.payment_matches m JOIN banking.statement_lines l ON l.id = m.line_id
+                        WHERE m.kind = :k AND m.payment_id = :p
+                        """).param("k", p.kind()).param("p", p.id()).query().singleRow();
+                if (Boolean.TRUE.equals(m.get("matched"))) continue;
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("kind", p.kind());
+                row.put("id", p.id());
+                row.put("runId", p.runId());
+                row.put("ref", p.ref());
+                row.put("billNo", p.billNo());
+                row.put("payoutRef", p.payoutRef());
+                row.put("supplierName", p.supplierName());
+                row.put("currency", p.currency());
+                row.put("amount", p.amount());
+                row.put("paidOn", p.paidOn());
+                row.put("daysOut", java.time.temporal.ChronoUnit.DAYS.between(p.paidOn(), today));
+                row.put("bankAccountId", a.get("id"));
+                row.put("bankAccount", a.get("name"));
+                row.put("suggestedOn", m.get("suggested_on"));
+                out.add(row);
+            }
+        }
+        out.sort(java.util.Comparator.comparing((Map<String, Object> r) -> (LocalDate) r.get("paidOn")).reversed());
+        return out;
     }
 
     public record PaymentRef(String kind, UUID id) { }
@@ -57,18 +117,54 @@ public class SupplierPaymentMatching {
     void suggest(UUID id) {
         Map<String, Object> l = line(id, false);
         List<PaidOut> options = candidates(l);
+        // The guesses below (name, amount and date) only take a payment no other line is already suggested for.
+        List<PaidOut> free = options.stream().filter(p -> jdbc.sql(
+                "SELECT count(*) FROM banking.payment_matches WHERE kind = :k AND payment_id = :p AND line_id <> :l")
+                .param("k", p.kind()).param("p", p.id()).param("l", id).query(Long.class).single() == 0).toList();
+        BigDecimal amount = (BigDecimal) l.get("amount");
         String reference = l.get("reference") == null ? "" : String.valueOf(l.get("reference")).trim();
         String narration = String.valueOf(l.get("description")).toUpperCase();
-        List<PaidOut> found = options.stream().filter(p -> !reference.isBlank() && p.payoutRef() != null
-                && p.payoutRef().equalsIgnoreCase(reference)).toList();
+        String text = (narration + " " + reference.toUpperCase());
+        List<PaidOut> found = options.stream().filter(p -> p.payoutRef() != null && !p.payoutRef().isBlank()
+                && (p.payoutRef().equalsIgnoreCase(reference) || text.contains(p.payoutRef().toUpperCase()))).toList();
         int confidence = 98;
+        String reason = "The bank reference given when it was paid, and the exact amount";
         if (found.isEmpty()) {
             found = options.stream().filter(p -> !reference.isBlank() && p.ref().equalsIgnoreCase(reference)
                     || narration.contains(p.ref().toUpperCase())).toList();
             confidence = 90;
+            reason = "The payment run or advance number, and the exact amount";
         }
-        if (found.isEmpty() || found.stream().map(PaidOut::amount).reduce(BigDecimal.ZERO, BigDecimal::add)
-                .compareTo((BigDecimal) l.get("amount")) != 0) return;
+        if (found.isEmpty() || sum(found).compareTo(amount) != 0) {
+            // The supplier's name in the narration and one payment of exactly this amount.
+            List<PaidOut> named = free.stream().filter(p -> p.amount().compareTo(amount) == 0 && named(narration, p.supplierName())).toList();
+            found = named.size() == 1 ? named : List.of();
+            confidence = 80;
+            reason = "Supplier's name in the narration, and the exact amount";
+        }
+        if (found.isEmpty()) {
+            // Only one payment of exactly this amount, paid within three days of the line: worth a look, not confirmed on its own.
+            LocalDate day = ((java.sql.Date) l.get("line_date")).toLocalDate();
+            List<PaidOut> near = free.stream().filter(p -> p.amount().compareTo(amount) == 0
+                    && Math.abs(java.time.temporal.ChronoUnit.DAYS.between(p.paidOn(), day)) <= 3).toList();
+            found = near.size() == 1 ? near : List.of();
+            confidence = 60;
+            reason = "The only payment of this exact amount within three days";
+        }
+        if (found.isEmpty() || sum(found).compareTo(amount) != 0) return;
+        if (confidence >= 90) {
+            // A line with the payment's own reference takes it from any weaker guess on another line, which goes back to unmatched.
+            for (PaidOut p : found) {
+                for (UUID other : jdbc.sql("SELECT line_id FROM banking.payment_matches WHERE kind = :k AND payment_id = :p AND NOT matched AND line_id <> :l")
+                        .param("k", p.kind()).param("p", p.id()).param("l", id).query(UUID.class).list()) {
+                    jdbc.sql("DELETE FROM banking.payment_matches WHERE line_id = :o AND NOT matched").param("o", other).update();
+                    jdbc.sql("""
+                            UPDATE banking.statement_lines SET status = 'UNMATCHED', suggested_supplier_id = NULL, confidence = 0, match_reason = NULL, payment_ref = NULL
+                            WHERE id = :o AND status = 'SUGGESTED'
+                            """).param("o", other).update();
+                }
+            }
+        }
         for (PaidOut p : found) {
             jdbc.sql("INSERT INTO banking.payment_matches (line_id, kind, payment_id, amount) VALUES (:l,:k,:p,:a)")
                     .param("l", id).param("k", p.kind()).param("p", p.id()).param("a", p.amount()).update();
@@ -76,8 +172,21 @@ public class SupplierPaymentMatching {
         UUID supplier = found.stream().map(PaidOut::supplierId).distinct().count() == 1 ? found.getFirst().supplierId() : null;
         jdbc.sql("""
                 UPDATE banking.statement_lines SET status = 'SUGGESTED', suggested_supplier_id = :s, confidence = :c,
-                    match_reason = 'Supplier payment reference and exact amount', payment_ref = :ref WHERE id = :id
-                """).param("s", supplier).param("c", confidence).param("ref", found.getFirst().ref()).param("id", id).update();
+                    match_reason = :why, payment_ref = :ref WHERE id = :id
+                """).param("s", supplier).param("c", confidence).param("why", reason).param("ref", found.getFirst().ref()).param("id", id).update();
+    }
+
+    private static BigDecimal sum(List<PaidOut> ps) {
+        return ps.stream().map(PaidOut::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** The supplier's name in a narration: its first two words of three letters or more, ignoring LTD, LIMITED and the like. */
+    public static boolean named(String narration, String supplier) {
+        if (supplier == null) return false;
+        List<String> words = java.util.Arrays.stream(supplier.toUpperCase().replaceAll("[^A-Z0-9 ]", " ").split("\\s+"))
+                .filter(w -> w.length() >= 3 && !List.of("LTD", "LIMITED", "COMPANY", "SERVICES", "THE", "AND", "GHANA", "ENTERPRISE", "ENTERPRISES").contains(w))
+                .limit(2).toList();
+        return !words.isEmpty() && words.stream().allMatch(narration::contains);
     }
 
     @Transactional
