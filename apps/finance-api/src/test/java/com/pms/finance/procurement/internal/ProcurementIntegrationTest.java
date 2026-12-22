@@ -536,6 +536,35 @@ class ProcurementIntegrationTest {
     }
 
     @Test
+    void aBookedTruckBringsItsSupplierMaterialAndDriverToManualEntry() {
+        as(SYSTEM,()->businessSettings.update(com.pms.finance.platform.settings.SettingKey.OPS_SUPPLIER_APPOINTMENTS_REQUIRED.key(),"true"));
+        var gypsum=item("RAW_MATERIAL","TONNE","TPMANUAL");
+        var req=approvedRequisition("WAREHOUSE","RAW_MATERIALS","NORMAL",gypsum,"TONNE","5","400.00");
+        var po=as(BUYER,()->orders.direct(req.id(),new PurchaseDirectInput(s2,null,terms(price(req,"400.00")))));
+        as(BUYER,()->orders.issue(po.id()));
+        String plate="GK "+tag+"-26";
+        var booking=as(BUYER,()->deliveryAppointments.create(new DeliveryAppointments.SupplierDeliveryBooking(po.id(),po.lines().get(0).id(),plate,
+                "Booked Driver","0244556677",new BigDecimal("5"),clock.now().minusMinutes(10),clock.now().plusHours(2),null)));
+        // Before the gate: the booking is known, and the screen says it has not been let in yet.
+        @SuppressWarnings("unchecked") var waiting=(java.util.Map<String,Object>)as(STAFF,()->weighbridge.truck(plate)).get("supplierDelivery");
+        assertThat(waiting).isNotNull().containsEntry("appointmentNo",booking.appointmentNo()).containsEntry("onSite",false);
+        var pass=as(STAFF,()->gate.admitOther(new com.pms.finance.weighbridge.internal.Gate.OtherEntry("SUPPLIER_DELIVERY",plate,null,null,null,booking.id())));
+        @SuppressWarnings("unchecked") var inside=(java.util.Map<String,Object>)as(STAFF,()->weighbridge.truck(plate)).get("supplierDelivery");
+        assertThat(inside).containsEntry("onSite",true).containsEntry("supplierId",s2).containsEntry("itemCode",gypsum.code())
+                .containsEntry("poNo",po.poNo()).containsEntry("driverName","Booked Driver").containsEntry("driverPhone","0244556677");
+        // Logged by hand with the supplier and material left blank: the booking supplies them, and the load is received on its order.
+        var first=as(STAFF,()->weighbridge.manual(new com.pms.finance.weighbridge.internal.Tickets.ManualEntry(plate,"RECEIPT",new BigDecimal("20000"),null,
+                null,null,null,null,null,"Booked Driver","0244556677",null,"Weighbridge software offline",null,null,null,null,null,"t-"+com.pms.finance.platform.Ids.newId(),null,"ENTRY")));
+        assertThat(first.supplierId()).isEqualTo(s2);
+        assertThat(first.itemId()).isEqualTo(gypsum.id());
+        as(STAFF,()->weighbridge.manual(new com.pms.finance.weighbridge.internal.Tickets.ManualEntry(plate,"RECEIPT",null,new BigDecimal("15000"),
+                null,null,null,null,null,"Booked Driver","0244556677",null,"Weighbridge software offline",null,null,null,null,null,"t-"+com.pms.finance.platform.Ids.newId(),null,"EXIT")));
+        waitFor(()->jdbc.sql("SELECT count(*) FROM procurement.receipts WHERE delivery_appointment_id=:id").param("id",booking.id()).query(Long.class).single()==1);
+        assertThat(ledger.balance(gypsum.id(),InventoryApi.RAW_MATERIALS)).isEqualByComparingTo("5");
+        assertThat(as(STAFF,()->gate.exit(pass.id(),null)).status()).isEqualTo("LEFT");
+    }
+
+    @Test
     void aBookedTicketMustMatchItsSupplierAndMaterialBeforeAnyStockIsPosted() {
         as(SYSTEM,()->businessSettings.update(com.pms.finance.platform.settings.SettingKey.OPS_SUPPLIER_APPOINTMENTS_REQUIRED.key(),"true"));
         var wanted=item("RAW_MATERIAL","TONNE","TPWANTED");

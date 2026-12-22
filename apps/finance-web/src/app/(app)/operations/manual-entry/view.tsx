@@ -27,6 +27,7 @@ const STATION_KEY = "gc.weighbridge.station";
 const REG = /^[A-Za-z0-9][A-Za-z0-9 -]{1,18}[A-Za-z0-9]$/;
 const FROM_SLIP = "From the loading slip";
 const FROM_HISTORY = "From the truck's history";
+const FROM_BOOKING = "From the supplier booking";
 
 /** A scanned or typed loading slip: its number, the token in its QR code, or the QR's check link. Anything else is a plate. */
 function slipRef(text: string): string {
@@ -180,13 +181,24 @@ export default function ManualEntry() {
     setForm((f) => {
       const patch: Partial<Form> = {};
       for (const [k, v] of Object.entries(values) as [keyof Form, string | undefined][]) {
-        if (v && v !== f[k] && (!f[k].trim() || (from === FROM_SLIP && filledFrom.current[k] === FROM_HISTORY))) patch[k] = v;
+        if (v && v !== f[k] && (!f[k].trim() || ((from === FROM_SLIP || from === FROM_BOOKING) && filledFrom.current[k] === FROM_HISTORY))) patch[k] = v;
       }
       if (!Object.keys(patch).length) return f;
       setFilled((x) => ({ ...x, ...Object.fromEntries(Object.keys(patch).map((k) => [k, from])) }));
       return { ...f, ...patch };
     });
   };
+
+  // A booked supplier truck brings its supplier, material and driver; first, so the truck's history only fills what is left.
+  const booking = !correcting && operation === "RECEIPT" && !companyTruck ? lookedUp?.supplierDelivery ?? null : null;
+  React.useEffect(() => {
+    if (!booking || completing) return;
+    fillIn({
+      supplierId: booking.supplierId, itemCode: booking.itemCode ?? undefined,
+      driverName: booking.driverName ?? undefined, driverPhone: booking.driverPhone ?? undefined,
+    }, FROM_BOOKING);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [booking?.appointmentNo, completing]);
 
   // The slip names the driver; the truck's history fills its usual empty weight where it is weighed empty, and its last driver.
   React.useEffect(() => {
@@ -518,16 +530,26 @@ export default function ManualEntry() {
                 </p>
               ) : (
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Supplier" error={show("supplierId")}>
+                  {booking ? (
+                    <p className="rounded-xl border border-accent/30 bg-accent-soft px-3 py-2 text-[13px] text-accent-ink sm:col-span-2">
+                      Booked on <span className="font-mono font-semibold">{booking.appointmentNo}</span> for <span className="font-mono font-semibold">{booking.poNo}</span>
+                      {booking.expectedQuantity ? ` · up to ${booking.unit === "TONNE" ? qty(booking.expectedQuantity, "TONNE") : `${toNumber(booking.expectedQuantity)} ${(booking.unit ?? "").toLowerCase()}`}` : ""}{booking.material ? ` of ${booking.material}` : ""}
+                      {booking.onSite ? "" : ". Not let in at the gate yet."}
+                    </p>
+                  ) : null}
+                  <Field label="Supplier" error={show("supplierId")} hint={filled.supplierId}>
                     <NativeSelect value={form.supplierId} onChange={(e) => set("supplierId", e.target.value)} onBlur={() => setTouched((x) => ({ ...x, supplierId: true }))}>
                       <option value="">Choose…</option>
+                      {booking && !(suppliers.data ?? []).some((x) => x.id === booking.supplierId)
+                        ? <option value={booking.supplierId}>{booking.supplierName}</option> : null}
                       {(suppliers.data ?? []).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                     </NativeSelect>
                   </Field>
-                  <Field label="Material" error={show("itemCode")}>
+                  <Field label="Material" error={show("itemCode")} hint={filled.itemCode}>
                     <NativeSelect value={form.itemCode} onChange={(e) => set("itemCode", e.target.value)} onBlur={() => setTouched((x) => ({ ...x, itemCode: true }))}>
                       <option value="">Choose…</option>
-                      {(items.data ?? []).filter((i) => i.kind === "RAW_MATERIAL" && i.active).map((i) => <option key={i.id} value={i.code}>{i.name}</option>)}
+                      {(items.data ?? []).filter((i) => (i.kind === "RAW_MATERIAL" && i.active) || i.code === booking?.itemCode)
+                        .map((i) => <option key={i.id} value={i.code}>{i.name}</option>)}
                     </NativeSelect>
                   </Field>
                   <Field label="Waybill number (optional)"><Input value={form.waybillNo} onChange={(e) => set("waybillNo", e.target.value)} maxLength={60} /></Field>

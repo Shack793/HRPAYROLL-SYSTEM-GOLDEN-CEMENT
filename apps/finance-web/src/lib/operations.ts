@@ -115,6 +115,11 @@ export type TruckLookup = {
   lastDriver?: string | null; lastParty?: string | null; lastOperation?: Operation; recentTares?: string[]; recentGrosses?: string[];
   duplicate?: { ticketNo: string; source: TicketSource; weighedAt: string; minutesAgo: number; netKg: string | null };
   companyTruck?: CompanyTruck; pickup?: { apptNo: string; supplierName: string | null; itemCode: string | null; status: string };
+  /** A supplier's truck Procurement booked: who sent it, what, on which order, and whether the gate has let it in. */
+  supplierDelivery?: {
+    appointmentNo: string; poNo: string; supplierId: string; supplierName: string; itemCode: string | null; material: string | null;
+    expectedQuantity: string | null; unit: string | null; receiveMethod: string; driverName: string | null; driverPhone: string | null; onSite: boolean;
+  };
 
   cementSlip?: LoadingSlip; gate?: GateCheck; moreSlips?: number; bayConfirms?: boolean;
 

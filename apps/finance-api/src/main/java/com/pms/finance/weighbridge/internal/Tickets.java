@@ -796,6 +796,14 @@ public class Tickets {
             boolean company = fleet.vehicleByReg(reg).isPresent();
             supplierId = in.supplierId();
             itemCode = OperationsAccess.text(in.itemCode(), 40, "The material");
+            // Left blank on a booked supplier truck: the booking says who sent it and what.
+            if (!company && (supplierId == null || itemCode == null)) {
+                var booked = supplierBooking(reg).filter(a -> "WEIGHBRIDGE".equals(a.receiveMethod()) && a.itemCode() != null);
+                if (booked.isPresent()) {
+                    supplierId = supplierId != null ? supplierId : booked.get().supplierId();
+                    itemCode = itemCode != null ? itemCode : booked.get().itemCode();
+                }
+            }
             if (!company && (supplierId == null || itemCode == null)) {
                 throw new BusinessRuleException("SUPPLIER_REQUIRED", "Choose the supplier and the material delivered.");
             }
@@ -1478,6 +1486,23 @@ public class Tickets {
             out.put("companyTruck", v);
             fleet.pickupOut(v.id()).or(() -> fleet.duePickup(v.id(), clock.now())).ifPresent(a -> out.put("pickup", a));
         });
+        // A supplier's truck Procurement booked: its supplier, material, order and driver come with it.
+        supplierBooking(reg).ifPresent(a -> {
+            Map<String, Object> b = new LinkedHashMap<>();
+            b.put("appointmentNo", a.appointmentNo());
+            b.put("poNo", a.poNo());
+            b.put("supplierId", a.supplierId());
+            b.put("supplierName", a.supplierName());
+            b.put("itemCode", a.itemCode());
+            b.put("material", a.description());
+            b.put("expectedQuantity", a.expectedQuantity());
+            b.put("unit", a.unit());
+            b.put("receiveMethod", a.receiveMethod());
+            b.put("driverName", a.driverName());
+            b.put("driverPhone", a.driverPhone());
+            b.put("onSite", "ARRIVED".equals(a.status()));
+            out.put("supplierDelivery", b);
+        });
         // The slip it is here for now, how many more wait behind it, and its unfinished tickets on older slips (closed on the tare).
         List<LoadingApi.Slip> slips = openSlips(reg);
         if (!slips.isEmpty()) {
@@ -1511,6 +1536,17 @@ public class Tickets {
                 });
         usualTare(reg, null, clock.now()).ifPresent(u -> out.put("usualTare", u));
         return out;
+    }
+
+    /** The supplier booking for this truck's visit: the one the gate let it in on, else one still waiting for the gate. */
+    private Optional<com.pms.finance.operations.SupplierDeliveryApi.SupplierDeliveryArrival> supplierBooking(String reg) {
+        Optional<UUID> pass = jdbc.sql("""
+                SELECT id FROM weighbridge.gate_passes WHERE vehicle_key = :k AND status = 'ON_SITE' ORDER BY entered_at DESC LIMIT 1
+                """).param("k", OperationsAccess.regKey(reg)).query(UUID.class).optional();
+        if (pass.isPresent()) {
+            return supplierDeliveries.forVisit(pass.get()).filter(a -> "ARRIVED".equals(a.status()));
+        }
+        return supplierDeliveries.find(reg).filter(a -> Set.of("SCHEDULED", "AWAITING_EXCEPTION").contains(a.status()));
     }
 
     /**
