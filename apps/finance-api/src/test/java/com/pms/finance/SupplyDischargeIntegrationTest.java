@@ -72,6 +72,7 @@ class SupplyDischargeIntegrationTest {
     @Autowired WarehouseLoading warehouse;
     @Autowired Gate gate;
     @Autowired Tickets tickets;
+    @Autowired com.pms.finance.weighbridge.internal.Offloads offloads;
     @MockitoBean StaffApi staff;
 
     LocalDate today = LocalDate.now();
@@ -317,6 +318,7 @@ class SupplyDischargeIntegrationTest {
         assertThat(weighed.grossTonnes()).isEqualByComparingTo("40");
         assertThat(weighed.material()).startsWith("Supply test clinker");
         assertThat(weighed.status()).isEqualTo("AT_THE_PLANT");
+        offloaded(tickets.byNumber(no).orElseThrow().id());
         as(SOFTWARE, () -> tickets.ingest(new ScaleTicket(no, null, reg, "RECEIPT", null, new BigDecimal("15000"), "EXITED", null, null, null, null,
                 null, null, null, null, null, null, "Tsopoli", null)));
         as(GATE, () -> gate.exit(pass.id(), null));
@@ -328,6 +330,11 @@ class SupplyDischargeIntegrationTest {
         assertThat(as(RAW, () -> warehouse.board(null)).cement()).isNull();
     }
 
+    /** The raw materials officer confirms the load is in its bay: the exit bridge may then weigh the truck empty. */
+    private void offloaded(UUID ticketId) {
+        as(RAW, () -> offloads.offload(ticketId, "CLINKER", null));
+    }
+
     private WarehouseLoading.RawLoad supplierTruck(String passNo) {
         return as(RAW, () -> warehouse.board(null)).raw().stream().filter(l -> passNo.equals(l.passNo())).findFirst().orElseThrow();
     }
@@ -336,8 +343,8 @@ class SupplyDischargeIntegrationTest {
     private TicketView supplierLoad(Material m, String gross, String tare) {
         String no = scaleNo();
         String reg = reg("HL");
-        as(SOFTWARE, () -> tickets.ingest(new ScaleTicket(no, null, reg, "RECEIPT", new BigDecimal(gross), null, "PENDING", null, m.supplierCode(),
-                m.itemCode(), null, "WB-" + token(), new BigDecimal("30000"), null, "Haulier", null, null, "Tsopoli", null)));
+        offloaded(as(SOFTWARE, () -> tickets.ingest(new ScaleTicket(no, null, reg, "RECEIPT", new BigDecimal(gross), null, "PENDING", null, m.supplierCode(),
+                m.itemCode(), null, "WB-" + token(), new BigDecimal("30000"), null, "Haulier", null, null, "Tsopoli", null))).id());
         TicketView t = as(SOFTWARE, () -> tickets.ingest(new ScaleTicket(no, null, reg, "RECEIPT", null, new BigDecimal(tare), "EXITED", null, null,
                 null, null, null, null, null, null, null, null, "Tsopoli", null)));
         assertThat(t.outcome()).isEqualTo("RECEIVED");
@@ -346,8 +353,8 @@ class SupplyDischargeIntegrationTest {
 
     private TicketView companyLoad(String reg, String gross, String tare) {
         String no = scaleNo();
-        as(SOFTWARE, () -> tickets.ingest(new ScaleTicket(no, null, reg, "RECEIPT", new BigDecimal(gross), null, "PENDING", null, null, null, null,
-                null, null, null, null, null, null, "Tsopoli", null)));
+        offloaded(as(SOFTWARE, () -> tickets.ingest(new ScaleTicket(no, null, reg, "RECEIPT", new BigDecimal(gross), null, "PENDING", null, null, null, null,
+                null, null, null, null, null, null, "Tsopoli", null))).id());
         TicketView t = as(SOFTWARE, () -> tickets.ingest(new ScaleTicket(no, null, reg, "RECEIPT", null, new BigDecimal(tare), "EXITED", null, null,
                 null, null, null, null, null, null, null, null, "Tsopoli", null)));
         assertThat(t.outcome()).isEqualTo("RECEIVED");

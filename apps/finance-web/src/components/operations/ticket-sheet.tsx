@@ -3,7 +3,7 @@
 import { Badge, Button, cn, dateTime, Dialog, Field, Input, NativeSelect, relative, Sheet, Skeleton, time, toast, toNumber } from "@pms/ui";
 import {
   ArrowDownToLine, ArrowUpFromLine, Ban, Camera, Check, ChevronLeft, ChevronRight, CircleCheck, ClipboardCheck, Copy, DoorOpen, ExternalLink, FileText, Link2, PackageCheck,
-  PencilLine, Phone, Printer, Radio, Receipt, Scale, ShieldCheck, Sparkles, Truck, TriangleAlert, Undo2, X,
+  PencilLine, Phone, Printer, Radio, Receipt, Scale, ShieldCheck, Sparkles, Truck, TriangleAlert, Undo2, Warehouse, X,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,7 +15,7 @@ import { useCan, useMe } from "@/lib/me";
 import { MessageMenu } from "@/components/chat/drawer";
 import { slipChats } from "@/lib/chat";
 import {
-  AUTO_APPROVED, BRIDGE, bridgeFor, type Item, kg, OPERATION, OPS, OUTCOME, REVIEW, type SlipLookup, type Supplier, type Ticket, type TicketDetail, type TicketHistory, tonnesOf,
+  AUTO_APPROVED, BRIDGE, bridgeFor, type Item, kg, OFFLOAD_BAY, OPERATION, OPS, OUTCOME, REVIEW, type SlipLookup, type Supplier, type Ticket, type TicketDetail, type TicketHistory, tonnesOf,
 } from "@/lib/operations";
 import { WaybillDialog } from "@/components/operations/waybill-dialog";
 import { operatorTicket, TicketAttachment, TicketPrint, TicketViewer } from "@/components/operations/ticket-document";
@@ -290,14 +290,26 @@ function journey(t: Ticket): Step[] {
       t.grossKg ? kg(t.grossKg) : null, t.outcome === "SALES_HOLD"),
     s("Dispatched", t.outcome === "DISPATCHED", <PackageCheck />, t.dispatchedAt ? time(t.dispatchedAt) : null),
     s("Invoiced", !!t.invoiceNo, <Receipt />, t.invoiceNo),
+  ] : t.refusedAt ? [
+    // Refused at the warehouse: the truck takes its load back, so there is no empty weight and nothing goes into stock.
+    s("Weighed loaded", !!t.grossKg, <Truck />, t.grossKg ? kg(t.grossKg) : null),
+    s("Refused", false, <Ban />, t.refusedName, true),
+    s("Leaves loaded", t.gatePassStatus === "LEFT", <DoorOpen />, null),
   ] : [
     s("Weighed loaded", !!t.grossKg, <Truck />, t.grossKg ? kg(t.grossKg) : null),
-    s("Offloaded, weighed empty", !!t.tareKg, <Scale />, t.tareKg ? kg(t.tareKg) : null),
+    s("Offloaded", !!t.offloadedAt, <Warehouse />, t.offloadBay ? OFFLOAD_BAY[t.offloadBay] : null),
+    s("Weighed empty", !!t.tareKg, <Scale />, t.tareKg ? kg(t.tareKg) : null),
     s(t.outcome === "UNMATCHED" ? "To match" : "Matched", !!t.itemId && (!!t.supplierId || !!t.appointmentId), <Link2 />, t.supplierName ?? t.apptNo, t.outcome === "UNMATCHED"),
     s("In the store", t.outcome === "RECEIVED", <PackageCheck />, t.receivedKg ? tonnesOf(toNumber(t.receivedKg) / 1000) : null),
   ];
-  const first = steps.findIndex((x) => x.state === "next");
-  if (first >= 0 && !t.voidedAt) steps[first] = { ...steps[first], state: "now" };
+  // The truck goes through the steps in order: nothing after the first step it hasn't reached shows as done or held,
+  // even when its facts are already known (a delivery's supplier is matched at the first weight, but it isn't
+  // "Matched" until it has been weighed empty).
+  // A held step (refused, held for sales) is still a step reached.
+  const stop = steps.findIndex((x) => x.state === "next");
+  if (stop < 0) return steps;
+  for (let i = stop + 1; i < steps.length; i++) steps[i] = { ...steps[i], state: "next", sub: null };
+  if (!t.voidedAt) steps[stop] = { ...steps[stop], state: "now" };
   return steps;
 }
 
@@ -507,6 +519,8 @@ function Details({ t }: { t: Ticket }) {
     [t.apptNo ? "Company trip" : "Supplier", t.apptNo ? <span key="a"><Ref value={t.apptNo} what="Appointment" />{t.supplierName ? <span className="text-muted"> · from {t.supplierName}</span> : null}</span> : t.supplierName],
     ["Material", t.material],
     ["Waybill", t.waybillNo ? <span key="w"><Ref value={t.waybillNo} what="Waybill number" />{t.waybillKg ? <span className="text-muted"> · {kg(t.waybillKg)}</span> : null}</span> : null],
+    ["Offloaded", t.offloadedAt ? [t.offloadBay ? OFFLOAD_BAY[t.offloadBay] : null, t.offloadedName, dateTime(t.offloadedAt), t.offloadNote].filter(Boolean).join(" · ") : null],
+    ["Refused", t.refusedAt ? [t.refusalReason, t.refusedName, dateTime(t.refusedAt)].filter(Boolean).join(" · ") : null],
     ["Received into the store", t.receivedKg ? `${kg(t.receivedKg)} · ${tonnesOf(toNumber(t.receivedKg) / 1000)}` : null],
     ["Driver", <Driver key="d" t={t} />],
     ["Driver's licence", t.driverLicence],

@@ -1,7 +1,8 @@
-import type { Appointment, GatePass, LoadingSlip } from "./operations";
+import { OFFLOAD_BAY, type Appointment, type GatePass, type LoadingSlip } from "./operations";
 import type { TripLoad } from "./fleet";
 
-export type JourneyStop = { label: string; pending: string; at: string | null; done: boolean; sub?: string | null };
+/** bad: a stop reached the wrong way (a load refused), drawn in red rather than ticked. */
+export type JourneyStop = { label: string; pending: string; at: string | null; done: boolean; sub?: string | null; bad?: boolean };
 const positive = (n: string | null | undefined) => n != null && Number(n) > 0;
 
 export function durationText(value: number): string {
@@ -24,10 +25,15 @@ export function gateJourney(p: GatePass, slip?: LoadingSlip): JourneyStop[] {
       stop("Weighed out", "Weigh loaded", p.grossAt ?? slip?.dispatchedAt, out),
       stop("Left plant", "Awaiting exit", p.exitedAt, left)];
   } else if (p.purpose === "SUPPLIER_DELIVERY") {
-    stages = [stop("Admitted", "Awaiting admission", p.enteredAt, true),
-      stop("Weighed loaded", "Weigh loaded", p.grossAt, positive(p.grossKg)),
-      stop("Weighed empty", "Offload and weigh empty", p.tareAt, positive(p.tareKg)),
-      stop("Left plant", "Awaiting exit", p.exitedAt, left)];
+    // Weighed loaded, offloaded at the warehouse, weighed empty; or, if the warehouse refuses the load, out with it.
+    const loaded = stop("Weighed loaded", "Weigh loaded", p.grossAt, positive(p.grossKg));
+    stages = p.refusedAt ? [stop("Admitted", "Awaiting admission", p.enteredAt, true), loaded,
+      { ...stop("Load refused", "Warehouse check", p.refusedAt, true), bad: true },
+      stop("Left loaded", "Leaves with its load", p.exitedAt, left)]
+      : [stop("Admitted", "Awaiting admission", p.enteredAt, true), loaded,
+        stop("Offloaded", "Offload at the warehouse", p.offloadedAt, !!p.offloadedAt, p.offloadBay ? OFFLOAD_BAY[p.offloadBay] : null),
+        stop("Weighed empty", "Weigh empty", p.tareAt, positive(p.tareKg)),
+        stop("Left plant", "Awaiting exit", p.exitedAt, left)];
   } else stages = [stop("Admitted", "Awaiting admission", p.enteredAt, true), stop("Left plant", "Awaiting exit", p.exitedAt, left)];
   for (let i = stages.length - 2; i >= 0; i--) if (stages[i + 1].done) stages[i].done = true;
   return stages;

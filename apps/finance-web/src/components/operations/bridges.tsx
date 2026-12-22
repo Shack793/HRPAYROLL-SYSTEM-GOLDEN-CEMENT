@@ -15,7 +15,8 @@ import {
 /** Where a truck weighed once is now, in the weighbridge's words. */
 const STAGE: Record<string, [string, Tone]> = {
   LOADING: ["Loading", "accent"], READY: ["Loaded: weigh it out", "good"], HELD: ["Held for the sales manager", "bad"],
-  OFFLOADING: ["Offloading", "accent"], OUT_TO_COLLECT: ["Out to collect", "neutral"], UNMATCHED: ["Slip to match", "warn"],
+  OFFLOADING: ["At the warehouse, offloading", "accent"], OFFLOADED: ["Offloaded: weigh it empty", "good"],
+  REFUSED: ["Load refused: leaves loaded", "bad"], OUT_TO_COLLECT: ["Out to collect", "neutral"], UNMATCHED: ["Slip to match", "warn"],
   DISPATCHED: ["Dispatched", "good"], ISSUED: ["Weighed in", "accent"],
 };
 
@@ -45,7 +46,9 @@ export function BridgesBoardCard({ onTicket }: { onTicket: (id: string) => void 
         expectedKg: w.slip ? String(toNumber(w.slip.tonnes) * 1000) : w.ticket.expectedKg });
     }
     // Ready to weigh out first, then the longest waiting.
-    waiting.EXIT.sort((a, b) => Number(b.kind === "ticket" && b.stage === "READY") - Number(a.kind === "ticket" && a.stage === "READY"));
+    // Ready for the exit bridge first: cement loaded, deliveries offloaded.
+    const ready = (w: Waiting) => Number(w.kind === "ticket" && (w.stage === "READY" || w.stage === "OFFLOADED"));
+    waiting.EXIT.sort((a, b) => ready(b) - ready(a));
     for (const r of d.recent) recent[r.bridge ?? bridgeFor(r.operation, r.kind === "GROSS" ? "gross" : "tare")].push(r);
     return { waiting, recent };
   }, [d]);

@@ -72,6 +72,7 @@ class WeighbridgeIntegrationTest {
     static final CurrentUser PACKING = person("t-packing", "Esi Mensah", Roles.FINISHED_GOODS_OFFICER);
     static final CurrentUser GATE = person("t-gate", "Kofi Boakye", Roles.WEIGHBRIDGE_OPERATOR);
     static final CurrentUser APPOINTMENTS = person("t-appointments", "Nana Adjei", Roles.APPOINTMENT_OFFICER);
+    static final CurrentUser RAW = person("t-raw", "Akosua Boateng", Roles.RAW_MATERIAL_OFFICER);
     static final CurrentUser SOFTWARE = new CurrentUser("svc-weighbridge-software", "service-account-weighbridge-service", "Weighbridge software", null,
             Set.of(), Set.of(), Set.of("finance.inventory.write"), null, "weighbridge-service", "1", true);
     static final CurrentUser ENTRY_PC = new CurrentUser("svc-weighbridge-entry", "service-account-weighbridge-entry", "Entry weighbridge PC", null,
@@ -87,6 +88,7 @@ class WeighbridgeIntegrationTest {
     @Autowired OrderService orders;
     @Autowired LoadingService loading;
     @Autowired Tickets tickets;
+    @Autowired com.pms.finance.weighbridge.internal.Offloads offloads;
     @Autowired com.pms.finance.weighbridge.internal.Waybills waybills;
     @Autowired com.pms.finance.weighbridge.internal.TicketDocuments ticketDocuments;
     @Autowired com.pms.finance.documents.internal.DocumentService documentService;
@@ -939,6 +941,7 @@ class WeighbridgeIntegrationTest {
                 m.supplierCode(), m.itemCode(), null, "WB-77", new BigDecimal("25000"), null, "Kweku", null, null, "Tsopoli", null)));
         assertThat(in.outcome()).isEqualTo("RECORDED");
         assertRule(() -> as(GATE, () -> gate.exit(pass.id(), null)), "HALF_WEIGHED");
+        offloaded(in);
         TicketView out = as(SOFTWARE, () -> tickets.ingest(new ScaleTicket(no, null, reg, "RECEIPT", null, new BigDecimal("15000"), "EXITED",
                 null, null, null, null, null, null, null, null, null, null, "Tsopoli", null)));
         assertThat(out.outcome()).isEqualTo("RECEIVED");
@@ -1003,7 +1006,7 @@ class WeighbridgeIntegrationTest {
             assertThat(appointmentPasses.check(inCode).get("valid")).isEqualTo(true);
         } finally {org.springframework.security.core.context.SecurityContextHolder.clearContext();}
         String no = scaleNo();
-        scaleReceipt(no, reg, "42000", null);
+        offloaded(scaleReceipt(no, reg, "42000", null));
         TicketView done = scaleReceipt(no, reg, null, "14000");
         assertThat(done.appointmentId()).isEqualTo(trip.id());
         assertThat(done.outcome()).isEqualTo("RECEIVED");
@@ -1120,6 +1123,7 @@ class WeighbridgeIntegrationTest {
         assertThat(in.grossBridge()).isEqualTo("ENTRY");
         assertThat(in.gatePassId()).isEqualTo(pass.id());
         assertRule(() -> as(GATE, () -> gate.exit(pass.id(), null)), "HALF_WEIGHED");
+        offloaded(in);
         TicketView out = bridge("EXIT", scaleNo(), reg, "RECEIPT", null, "15000", "Bridge B");
         assertThat(out.id()).isEqualTo(in.id());
         assertThat(out.tareBridge()).isEqualTo("EXIT");
@@ -1134,6 +1138,111 @@ class WeighbridgeIntegrationTest {
             assertThat(text.replaceAll("\\s+", "").toUpperCase()).contains("TWOFIVEZEROZEROZEROKILOGRAMS", "MATCHESTHESUPPLIER'SWAYBILL");
         } catch (java.io.IOException ex) {throw new RuntimeException(ex);}
         assertThat(as(GATE, () -> gate.exit(pass.id(), null)).status()).isEqualTo("LEFT");
+    }
+
+    @Test
+    void aDeliveryIsOffloadedAtTheWarehouseIntoABayBeforeTheExitBridgeWeighsItEmpty() {
+        Material m = material();
+        String reg = reg("GW");
+        BigDecimal before = inventory.balance(m.itemId(), InventoryApi.RAW_MATERIALS);
+        Gate.PassView pass = as(GATE, () -> gate.admitOther(new Gate.OtherEntry("SUPPLIER_DELIVERY", reg, m.supplierName(), "Kweku", null)));
+        TicketView in = as(OPERATOR, () -> tickets.manual(receiptAt("ENTRY", reg, m, "40000", null)));
+        assertThat(in.outcome()).isEqualTo("RECORDED");
+        assertThat(in.outcomeNote()).contains("waiting for the warehouse");
+        // On the warehouse's list, with the bay its material usually goes into.
+        @SuppressWarnings("unchecked") List<Map<String, Object>> waiting = (List<Map<String, Object>>) as(RAW, () -> offloads.board()).get("toOffload");
+        assertThat(waiting).anySatisfy(w -> {
+            assertThat(((TicketView) w.get("ticket")).id()).isEqualTo(in.id());
+            assertThat(w.get("suggestedBay")).isEqualTo("LIMESTONE");
+        });
+        assertThat(stage(in.id())).isEqualTo("OFFLOADING");
+        // The exit bridge waits for the warehouse; only the warehouse confirms, and into a bay.
+        assertRule(() -> as(OPERATOR, () -> tickets.manual(receiptAt("EXIT", reg, m, null, "15000"))), "NOT_OFFLOADED");
+        assertRule(() -> as(OPERATOR, () -> offloads.offload(in.id(), "LIMESTONE", null)), "FORBIDDEN");
+        assertRule(() -> as(RAW, () -> offloads.offload(in.id(), null, null)), "BAY_REQUIRED");
+        assertRule(() -> as(RAW, () -> offloads.offload(in.id(), "SILO", null)), "BAY_REQUIRED");
+        TicketView done = as(RAW, () -> offloads.offload(in.id(), "limestone", "Dry, as on the waybill"));
+        assertThat(done.offloadBay()).isEqualTo("LIMESTONE");
+        assertThat(done.offloadedName()).isEqualTo("Akosua Boateng");
+        assertThat(done.offloadNote()).isEqualTo("Dry, as on the waybill");
+        assertThat(done.outcomeNote()).contains("limestone bay", "weigh it empty");
+        assertThat(stage(in.id())).isEqualTo("OFFLOADED");
+        assertThat(as(RAW, () -> offloads.offload(in.id(), "LIMESTONE", null)).offloadedAt()).as("sent again").isEqualTo(done.offloadedAt());
+        assertRule(() -> as(RAW, () -> offloads.offload(in.id(), "GYPSUM", null)), "ALREADY_OFFLOADED");
+        // A mistake is undone while the truck is still loaded on the ticket's books.
+        assertThat(as(RAW, () -> offloads.undo(in.id())).offloadedAt()).isNull();
+        assertRule(() -> as(OPERATOR, () -> tickets.manual(receiptAt("EXIT", reg, m, null, "15000"))), "NOT_OFFLOADED");
+        as(RAW, () -> offloads.offload(in.id(), "LIMESTONE", null));
+        assertThat(inventory.balance(m.itemId(), InventoryApi.RAW_MATERIALS)).as("not stock until weighed empty").isEqualByComparingTo(before);
+        TicketView out = as(OPERATOR, () -> tickets.manual(receiptAt("EXIT", reg, m, null, "15000")));
+        assertThat(out.outcome()).isEqualTo("RECEIVED");
+        assertThat(inventory.balance(m.itemId(), InventoryApi.RAW_MATERIALS)).isEqualByComparingTo(before.add(new BigDecimal("25")));
+        assertRule(() -> as(RAW, () -> offloads.undo(in.id())), "ALREADY_EMPTY");
+        assertThat(as(RAW, () -> offloads.board()).get("today")).asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.LIST)
+                .anySatisfy(t -> assertThat(((TicketView) t).id()).isEqualTo(in.id()));
+        assertThat(as(GATE, () -> gate.exit(pass.id(), null)).status()).isEqualTo("LEFT");
+        assertRule(() -> as(RAW, () -> offloads.refuse(in.id(), "Too late")), "TRUCK_LEFT");
+    }
+
+    @Test
+    void aRefusedLoadLeavesTheGateLoadedWithNothingReceived() {
+        Material m = material();
+        String reg = reg("GZ");
+        BigDecimal before = inventory.balance(m.itemId(), InventoryApi.RAW_MATERIALS);
+        Gate.PassView pass = as(GATE, () -> gate.admitOther(new Gate.OtherEntry("SUPPLIER_DELIVERY", reg, m.supplierName(), "Kweku", null)));
+        TicketView in = as(OPERATOR, () -> tickets.manual(receiptAt("ENTRY", reg, m, "40000", null)));
+        assertRule(() -> as(GATE, () -> gate.exit(pass.id(), null)), "HALF_WEIGHED");
+        assertRule(() -> as(RAW, () -> offloads.refuse(in.id(), "  ")), "REQUIRED");
+        assertRule(() -> as(OPERATOR, () -> offloads.refuse(in.id(), "Wet")), "FORBIDDEN");
+        TicketView refused = as(RAW, () -> offloads.refuse(in.id(), "Wet and lumpy, not as ordered"));
+        assertThat(refused.outcome()).isEqualTo("REFUSED");
+        assertThat(refused.refusalReason()).isEqualTo("Wet and lumpy, not as ordered");
+        assertThat(refused.refusedName()).isEqualTo("Akosua Boateng");
+        assertThat(stage(in.id())).isEqualTo("REFUSED");
+        // No empty weight and no offload once refused; the gate lets it out with its load.
+        assertRule(() -> as(OPERATOR, () -> tickets.manual(receiptAt("EXIT", reg, m, null, "15000"))), "LOAD_REFUSED");
+        assertRule(() -> as(RAW, () -> offloads.offload(in.id(), "LIMESTONE", null)), "LOAD_REFUSED");
+        // Undone and refused again: a mistake is put right while the truck is still here.
+        assertThat(as(RAW, () -> offloads.undo(in.id())).outcome()).isEqualTo("RECORDED");
+        as(RAW, () -> offloads.refuse(in.id(), "Wet and lumpy, not as ordered"));
+        Gate.PassView view = gate.get(pass.id());
+        assertThat(view.mayExit()).isTrue();
+        assertThat(view.exitReason()).contains("refused");
+        assertThat(view.ticketStatus()).isEqualTo("REFUSED");
+        assertThat(as(GATE, () -> gate.exit(pass.id(), null)).status()).isEqualTo("LEFT");
+        assertThat(inventory.balance(m.itemId(), InventoryApi.RAW_MATERIALS)).isEqualByComparingTo(before);
+        assertThat(jdbc.sql("SELECT count(*) FROM payables.goods_received WHERE ticket_no = :t").param("t", in.ticketNo()).query(Long.class).single()).isZero();
+        assertRule(() -> as(RAW, () -> offloads.undo(in.id())), "TRUCK_LEFT");
+    }
+
+    @Test
+    void aScaleWeighingEmptyBeforeTheWarehouseConfirmsWaitsForItBeforeTheLoadIsStock() {
+        Material m = material();
+        String reg = reg("GY");
+        BigDecimal before = inventory.balance(m.itemId(), InventoryApi.RAW_MATERIALS);
+        Gate.PassView pass = as(GATE, () -> gate.admitOther(new Gate.OtherEntry("SUPPLIER_DELIVERY", reg, m.supplierName(), "Kweku", null)));
+        String no = scaleNo();
+        TicketView in = as(SOFTWARE, () -> tickets.ingest(new ScaleTicket(no, null, reg, "RECEIPT", new BigDecimal("40000"), null, "PENDING", null,
+                m.supplierCode(), m.itemCode(), null, "WB-66", new BigDecimal("25000"), null, "Kweku", null, null, "Tsopoli", null)));
+        // The scale weighs what is on it: the weight is kept, but the load isn't stock until the warehouse says it is in a bay.
+        TicketView early = as(SOFTWARE, () -> tickets.ingest(new ScaleTicket(no, null, reg, "RECEIPT", null, new BigDecimal("15000"), "EXITED",
+                null, null, null, null, null, null, null, null, null, null, "Tsopoli", null)));
+        assertThat(early.tareKg()).isEqualByComparingTo("15000");
+        assertThat(early.outcome()).isEqualTo("RECORDED");
+        assertThat(early.outcomeNote()).contains("before the warehouse confirmed");
+        assertThat(inventory.balance(m.itemId(), InventoryApi.RAW_MATERIALS)).isEqualByComparingTo(before);
+        assertRule(() -> as(GATE, () -> gate.exit(pass.id(), null)), "TICKET_NOT_CLEARED");
+        assertRule(() -> as(RAW, () -> offloads.refuse(in.id(), "Wrong stone")), "ALREADY_EMPTY");
+        assertThat(as(RAW, () -> offloads.offload(in.id(), "OTHER", null)).outcome()).isEqualTo("RECEIVED");
+        assertThat(inventory.balance(m.itemId(), InventoryApi.RAW_MATERIALS)).isEqualByComparingTo(before.add(new BigDecimal("25")));
+        assertThat(as(GATE, () -> gate.exit(pass.id(), null)).status()).isEqualTo("LEFT");
+    }
+
+    /** Where the bridges board says a truck weighed once is now. */
+    @SuppressWarnings("unchecked")
+    private String stage(UUID ticketId) {
+        return ((List<Map<String, Object>>) as(OPERATOR, () -> bridges.board()).get("toWeighOut")).stream()
+                .filter(w -> ((TicketView) w.get("ticket")).id().equals(ticketId)).map(w -> (String) w.get("stage")).findFirst().orElse(null);
     }
 
     @Test
@@ -1297,6 +1406,8 @@ class WeighbridgeIntegrationTest {
         assertThat(gate.get(pass.id()).mayExit()).isFalse();
         assertRule(()->as(GATE,()->gate.exit(pass.id(),null)),"TICKET_NOT_CLEARED");
         as(OPERATOR,()->tickets.match(unmatched.id(),new Tickets.Match(null,m.supplierId(),m.itemCode())));
+        assertThat(gate.get(pass.id()).mayExit()).as("matched, but the warehouse hasn't confirmed the offload").isFalse();
+        offloaded(unmatched);
         assertThat(gate.get(pass.id()).mayExit()).isTrue();
         assertThat(as(GATE,()->gate.exit(pass.id(),null)).status()).isEqualTo("LEFT");
     }
@@ -1522,8 +1633,14 @@ class WeighbridgeIntegrationTest {
 
     /** A delivery logged by hand: loaded at the entry bridge, then empty at the exit once offloaded. */
     private TicketView receivedByHand(String reg, Material m, String gross, String tare) {
-        as(OPERATOR, () -> tickets.manual(receiptAt("ENTRY", reg, m, gross, null)));
+        TicketView loaded = as(OPERATOR, () -> tickets.manual(receiptAt("ENTRY", reg, m, gross, null)));
+        offloaded(loaded);
         return as(OPERATOR, () -> tickets.manual(receiptAt("EXIT", reg, m, null, tare)));
+    }
+
+    /** The raw materials officer confirms the load is in its bay: the exit bridge may then weigh the truck empty. */
+    private TicketView offloaded(TicketView t) {
+        return as(RAW, () -> offloads.offload(t.id(), "CLINKER", null));
     }
 
     private static ManualEntry receipt(String reg, Material m, String gross, String tare, String corrects) {

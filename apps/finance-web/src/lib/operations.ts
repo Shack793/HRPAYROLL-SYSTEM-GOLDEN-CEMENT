@@ -40,7 +40,7 @@ export type InventorySummary = {
 
 export type Operation = "DISPATCH" | "RECEIPT";
 export type TicketSource = "SCALE" | "MANUAL";
-export type Outcome = "RECORDED" | "UNMATCHED" | "NOT_CLEARED" | "WEIGHED_IN" | "SALES_HOLD" | "DISPATCHED" | "RELOADED" | "RECEIVED";
+export type Outcome = "RECORDED" | "UNMATCHED" | "NOT_CLEARED" | "WEIGHED_IN" | "SALES_HOLD" | "DISPATCHED" | "RELOADED" | "RECEIVED" | "REFUSED";
 export type ReviewStatus = "PENDING" | "APPROVED" | "REJECTED";
 
 export type Ticket = {
@@ -64,6 +64,20 @@ export type Ticket = {
   usualTareKg?: string | null; tareNote?: string | null;
 
   gateNote?: string | null;
+
+  /** Material in: the warehouse confirmed the load offloaded into a bay, or refused it, between the two weighings. */
+  offloadedAt?: string | null; offloadedName?: string | null; offloadBay?: OffloadBay | null; offloadNote?: string | null;
+  refusedAt?: string | null; refusedName?: string | null; refusalReason?: string | null;
+};
+
+export type OffloadBay = "CLINKER" | "GYPSUM" | "LIMESTONE" | "OTHER";
+export const OFFLOAD_BAY: Record<OffloadBay, string> = { CLINKER: "Clinker bay", GYPSUM: "Gypsum bay", LIMESTONE: "Limestone bay", OTHER: "Other bay" };
+
+/** The warehouse's offloading: deliveries weighed loaded, waiting to be confirmed into a bay or refused, and today's decisions. */
+export type OffloadBoard = {
+  toOffload: { ticket: Ticket; booking: { appointmentNo: string; poNo: string; expectedQuantity: string; unit: string } | null; suggestedBay: OffloadBay | null }[];
+  today: Ticket[];
+  bays: { value: OffloadBay; label: string }[];
 };
 
 export type Bridge = "ENTRY" | "EXIT";
@@ -160,7 +174,7 @@ export const OPERATION: Record<Operation, string> = { DISPATCH: "Cement out", RE
 export const OUTCOME: Record<Outcome, [string, Tone]> = {
   RECORDED: ["Recorded", "neutral"], UNMATCHED: ["To match", "warn"], NOT_CLEARED: ["Not cleared by sales", "bad"],
   WEIGHED_IN: ["Weighed in, loading", "accent"], SALES_HOLD: ["Held for the sales manager", "bad"], DISPATCHED: ["Dispatched", "good"],
-  RELOADED: ["Sent back to reload", "neutral"], RECEIVED: ["Received", "good"],
+  RELOADED: ["Sent back to reload", "neutral"], RECEIVED: ["Received", "good"], REFUSED: ["Refused at the warehouse", "bad"],
 };
 
 export const REVIEW: Record<ReviewStatus, [string, Tone]> = {
@@ -177,6 +191,8 @@ export type GatePass = {
 
   ticketId?: string | null; tareKg?: string | null; grossKg?: string | null; netKg?: string | null; tareAt?: string | null; grossAt?: string | null;
   tareBridge?: Bridge | null; grossBridge?: Bridge | null; tareNote?: string | null; loadingPoint?: number | null; expectedKg?: string | null;
+  /** A delivery's warehouse step: offloaded into a bay, or its load refused. */
+  offloadedAt?: string | null; offloadBay?: OffloadBay | null; refusedAt?: string | null;
 };
 
 export type GateExitCheck = { mayExit: boolean; code: string | null; reason: string; documentRequired: boolean; invoiceNo: string | null; waybills: string[] };
@@ -189,7 +205,7 @@ export type UnrecordedTruck = {
   weighed_at: string; bridge: Bridge | null; gate_note: string; slip_token: string | null;
 };
 
-export type BridgeStage = "LOADING" | "READY" | "OFFLOADING" | "OUT_TO_COLLECT" | "UNMATCHED" | string;
+export type BridgeStage = "LOADING" | "READY" | "OFFLOADING" | "OFFLOADED" | "REFUSED" | "OUT_TO_COLLECT" | "UNMATCHED" | string;
 
 export type BridgeWeighing = {
   id: string; ticket_no: string; second_ticket_no: string | null; vehicle_reg: string; operation: Operation; bridge: Bridge | null; kind: "TARE" | "GROSS";

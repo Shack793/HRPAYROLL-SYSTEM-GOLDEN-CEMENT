@@ -13,10 +13,15 @@ public interface SupplierDeliveryApi {
     void weighed(UUID appointmentId, UUID ticketId, BigDecimal quantity);
     void departed(UUID gatePassId);
     void voidReceipt(UUID ticketId);
+    /** The warehouse refused the visit's load: the truck takes it back and the booking is closed as refused. */
+    void refused(UUID gatePassId, String reason);
+    /** The refusal was a mistake, while the truck is still here: the booking is back to arrived. */
+    void refusalUndone(UUID gatePassId);
 
     record SupplierDeliveryArrival(UUID id, String appointmentNo, UUID orderId, String poNo, UUID orderLineId, UUID supplierId,
                    String supplierName, UUID itemId, String itemCode, String description, String receiveMethod, String unit,
                    BigDecimal expectedQuantity, String vehicleReg, String driverName, String driverPhone,
                    OffsetDateTime arrivalFrom, OffsetDateTime arrivalTo, String status, boolean exceptionApproved,
-                   String currency, UUID gatePassId, UUID ticketId, BigDecimal receivedQuantity, String exceptionReason, String exceptionApprovedByName, OffsetDateTime exceptionApprovedAt, String cancellationReason) {}
+                   String currency, UUID gatePassId, UUID ticketId, BigDecimal receivedQuantity, String exceptionReason, String exceptionApprovedByName, OffsetDateTime exceptionApprovedAt, String cancellationReason,
+                   String refusalReason, OffsetDateTime refusedAt) {}
 }

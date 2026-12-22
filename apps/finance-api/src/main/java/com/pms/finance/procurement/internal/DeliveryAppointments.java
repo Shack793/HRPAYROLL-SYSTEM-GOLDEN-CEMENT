@@ -28,7 +28,8 @@ class DeliveryAppointments implements SupplierDeliveryApi {
                l.item_id, i.code AS item_code, l.description, l.receive_method, l.unit, a.expected_quantity,
                a.vehicle_reg, a.driver_name, a.driver_phone, a.arrival_from, a.arrival_to, a.status,
                (a.exception_approved_at IS NOT NULL AND a.exception_approved_at >= now() - interval '24 hours') AS exception_approved, o.currency,
-               a.gate_pass_id, a.ticket_id, a.received_quantity, a.exception_reason, a.exception_approved_name AS exception_approved_by_name, a.exception_approved_at, a.cancellation_reason
+               a.gate_pass_id, a.ticket_id, a.received_quantity, a.exception_reason, a.exception_approved_name AS exception_approved_by_name, a.exception_approved_at, a.cancellation_reason,
+               a.refusal_reason, a.refused_at
         FROM procurement.delivery_appointments a JOIN procurement.orders o ON o.id=a.order_id
         JOIN procurement.order_lines l ON l.id=a.order_line_id JOIN payables.suppliers s ON s.id=o.supplier_id
         LEFT JOIN inventory.items i ON i.id=l.item_id
@@ -197,10 +198,33 @@ class DeliveryAppointments implements SupplierDeliveryApi {
     }
     @Override public void departed(UUID passId) {
         var a=forVisit(passId);if(a.isEmpty())return;lock(a.get().id());
+        if("REFUSED".equals(raw(a.get().id()).status())){
+            // Left with the refused load: the booking stays refused, closed with the time the truck went.
+            jdbc.sql("UPDATE procurement.delivery_appointments SET departed_at=:at WHERE id=:id").param("at",clock.now()).param("id",a.get().id()).update();
+            audit.record("procurement.delivery_departed_refused","delivery_appointment",a.get().id(),null,Map.of("pass",passId));
+            return;
+        }
         if(!"RECEIVED".equals(raw(a.get().id()).status()))throw new BusinessRuleException("DELIVERY_NOT_RECEIVED","Complete this appointment's receipt before gate exit.");
         jdbc.sql("UPDATE procurement.delivery_appointments SET status='COMPLETED',departed_at=:at WHERE id=:id")
                 .param("at",clock.now()).param("id",a.get().id()).update();
         audit.record("procurement.delivery_departed","delivery_appointment",a.get().id(),null,Map.of("pass",passId));
+    }
+    @Override public void refused(UUID passId,String reason) {
+        var a=forVisit(passId);if(a.isEmpty())return;lock(a.get().id());
+        var cur=raw(a.get().id());
+        if("REFUSED".equals(cur.status()))return;
+        if(!"ARRIVED".equals(cur.status()))throw new BusinessRuleException("APPOINTMENT_NOT_ARRIVED","This delivery's booking is "+cur.status().toLowerCase().replace('_',' ')+": it can't be refused now.");
+        jdbc.sql("UPDATE procurement.delivery_appointments SET status='REFUSED',refusal_reason=:why,refused_at=:at WHERE id=:id")
+                .param("why",reason).param("at",clock.now()).param("id",cur.id()).update();
+        audit.record("procurement.delivery_refused","delivery_appointment",cur.id(),Map.of("status",cur.status()),Map.of("status","REFUSED","reason",reason));
+    }
+    @Override public void refusalUndone(UUID passId) {
+        var a=forVisit(passId);if(a.isEmpty())return;lock(a.get().id());
+        var cur=raw(a.get().id());
+        if(!"REFUSED".equals(cur.status()))return;
+        jdbc.sql("UPDATE procurement.delivery_appointments SET status='ARRIVED',refusal_reason=NULL,refused_at=NULL WHERE id=:id AND departed_at IS NULL")
+                .param("id",cur.id()).update();
+        audit.record("procurement.delivery_refusal_undone","delivery_appointment",cur.id(),Map.of("status","REFUSED"),Map.of("status","ARRIVED"));
     }
     @Override public void voidReceipt(UUID ticketId) {
         jdbc.sql("""

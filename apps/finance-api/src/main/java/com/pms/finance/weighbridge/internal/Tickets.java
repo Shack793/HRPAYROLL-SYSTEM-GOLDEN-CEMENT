@@ -79,7 +79,7 @@ public class Tickets {
     static final String ENTRY = "ENTRY";
     static final String EXIT = "EXIT";
 
-    private static final String SELECT = """
+    static final String SELECT = """
             SELECT t.id, t.ticket_no, t.source, t.operation, t.weighed_at, t.vehicle_reg, t.vehicle_id, t.gross_kg, t.tare_kg, t.net_kg,
                    t.status, t.scale_name, t.slip_id, t.slip_no, t.order_no, t.customer_name, t.product, t.expected_kg, t.supplier_id,
                    t.supplier_name, t.item_id, coalesce(i.name, t.material) AS material, t.waybill_no, t.waybill_kg, t.appointment_id,
@@ -90,7 +90,8 @@ public class Tickets {
                    t.net_kg - t.waybill_kg AS waybill_diff_kg, t.version, t.created_at, t.updated_at,
                    t.tare_bridge, t.tare_at, t.tare_by, t.tare_source, t.gross_bridge, t.gross_at, t.gross_by, t.gross_source,
                    t.second_ticket_no, t.gate_pass_id, gp.pass_no AS gate_pass_no, gp.status AS gate_pass_status, t.usual_tare_kg,
-                   t.tare_note, t.gate_note
+                   t.tare_note, t.gate_note, t.offloaded_at, t.offloaded_name, t.offload_bay, t.offload_note, t.refused_at, t.refused_name,
+                   t.refusal_reason
             FROM weighbridge.tickets t
             LEFT JOIN weighbridge.gate_passes gp ON gp.id = t.gate_pass_id
             LEFT JOIN inventory.items i ON i.id = t.item_id
@@ -730,6 +731,15 @@ public class Tickets {
             if (DISPATCH.equals(operation)) {
                 slip = slipFor(reg, open, in.loadingSlipRef());
             }
+            if (RECEIPT.equals(operation) && !loaded && open != null) {
+                if (open.refusedAt() != null) {
+                    throw new BusinessRuleException("LOAD_REFUSED", "The warehouse refused " + reg + "'s load (" + open.refusalReason()
+                            + "). It leaves loaded, without an empty weight: the gate lets it out.");
+                }
+                if (open.offloadedAt() == null) {
+                    throw new BusinessRuleException("NOT_OFFLOADED", "Waiting for the warehouse: " + reg + " isn't marked offloaded yet.");
+                }
+            }
             if (open == null) {
                 UUID current = slip == null ? null : slip.id();
                 Optional<TicketView> already = openWeighing(reg, operation, !loaded, null, at)
@@ -830,6 +840,14 @@ public class Tickets {
             log(corrected.id(), "void", "Corrected by " + ticketNo, null, null);
             if (corrected.gatePassId() != null) {
                 jdbc.sql("UPDATE weighbridge.tickets SET gate_pass_id = :p WHERE id = :id").param("p", corrected.gatePassId()).param("id", id).update();
+            }
+            if (RECEIPT.equals(operation) && (corrected.offloadedAt() != null || corrected.refusedAt() != null)) {
+                jdbc.sql("""
+                        UPDATE weighbridge.tickets n SET offloaded_at = o.offloaded_at, offloaded_by = o.offloaded_by, offloaded_name = o.offloaded_name,
+                            offload_bay = o.offload_bay, offload_note = o.offload_note, refused_at = o.refused_at, refused_by = o.refused_by,
+                            refused_name = o.refused_name, refusal_reason = o.refusal_reason
+                        FROM weighbridge.tickets o WHERE n.id = :id AND o.id = :old
+                        """).param("id", id).param("old", corrected.id()).update();
             }
         }
         log(id, corrected != null ? "correct" : "create", (corrected != null ? "Correction of " + corrected.ticketNo() + " · " : "Manual entry · ")
@@ -1207,7 +1225,7 @@ public class Tickets {
     }
 
     /** Lets the ticket do its job, as far as its weights and links allow. Never throws for the business: it records why not. */
-    private void post(UUID id) {
+    void post(UUID id) {
         TicketView t = get(id);
         if (t.voidedAt() != null) {
             return;
@@ -1333,6 +1351,10 @@ public class Tickets {
     }
 
     private void postReceipt(TicketView t) {
+        if (t.refusedAt() != null) {
+            outcome(t, "REFUSED", "Refused at the warehouse: " + t.refusalReason() + ". It leaves loaded; nothing is received.");
+            return;
+        }
         var booking = supplierDeliveries.forVisit(t.gatePassId());
         if (booking.isPresent()) {
             var a = booking.get();
@@ -1351,12 +1373,23 @@ public class Tickets {
             outcome(t, "UNMATCHED", t.itemId() == null ? "Name the material delivered." : "Name the supplier.");
             return;
         }
-        if (t.grossKg() == null || t.tareKg() == null) {
-            outcome(t, "RECORDED", t.grossKg() == null ? "Waiting for the loaded weight." : "Waiting for the empty weight, after offloading.");
+        if (t.grossKg() == null) {
+            outcome(t, "RECORDED", "Waiting for the loaded weight.");
             return;
         }
-        if (booking.isEmpty() && settings.flag(SettingKey.OPS_SUPPLIER_APPOINTMENTS_REQUIRED) && t.appointmentId() == null) {
+        if (t.tareKg() != null && booking.isEmpty() && settings.flag(SettingKey.OPS_SUPPLIER_APPOINTMENTS_REQUIRED) && t.appointmentId() == null) {
             outcome(t, "NOT_CLEARED", "Supplier appointment and gate entry required before stock can be received. The recorded weights are retained."); return;
+        }
+        if (t.offloadedAt() == null) {
+            // The warehouse confirms what went into its bay before the load counts as stock, whichever weight came last.
+            outcome(t, "RECORDED", t.tareKg() == null ? "Weighed loaded: waiting for the warehouse to confirm offloading."
+                    : "Weighed empty before the warehouse confirmed offloading: it goes into stock once they do.");
+            return;
+        }
+        if (t.tareKg() == null) {
+            outcome(t, "RECORDED", "Offloaded" + (t.offloadBay() != null ? " into the " + Offloads.bayName(t.offloadBay()) : "")
+                    + ": weigh it empty at the exit bridge.");
+            return;
         }
         BigDecimal net = t.netKg();
         BigDecimal tonnes = net.divide(THOUSAND, 3, RoundingMode.HALF_UP);
@@ -1692,7 +1725,7 @@ public class Tickets {
                        count(*) FILTER (WHERE outcome = 'SALES_HOLD') AS sales_hold,
                        count(*) FILTER (WHERE outcome IN ('UNMATCHED', 'NOT_CLEARED')) AS unmatched,
                        count(*) FILTER (WHERE outcome = 'WEIGHED_IN') AS weighed_in,
-                       count(*) FILTER (WHERE (gross_kg IS NULL) <> (tare_kg IS NULL) AND weighed_at >= :from) AS one_weight
+                       count(*) FILTER (WHERE (gross_kg IS NULL) <> (tare_kg IS NULL) AND refused_at IS NULL AND weighed_at >= :from) AS one_weight
                 FROM weighbridge.tickets WHERE voided_at IS NULL
                 """).param("from", now.minusDays(2)).query().singleRow());
         out.put("dispatchedToday", jdbc.sql("""
@@ -1735,7 +1768,7 @@ public class Tickets {
     List<TicketView> overdue() {
         int hours = settings.integer(SettingKey.OPS_SUPPLIER_TICKET_HOURS);
         return jdbc.sql(SELECT + """
-                 WHERE t.voided_at IS NULL AND t.alerted_at IS NULL AND (t.gross_kg IS NULL) <> (t.tare_kg IS NULL)
+                 WHERE t.voided_at IS NULL AND t.alerted_at IS NULL AND (t.gross_kg IS NULL) <> (t.tare_kg IS NULL) AND t.refused_at IS NULL
                    AND t.weighed_at < :before AND t.weighed_at > :since ORDER BY t.weighed_at""")
                 .param("before", clock.now().minusHours(hours)).param("since", clock.now().minusDays(7)).query(TicketView.class).list();
     }
@@ -1788,7 +1821,7 @@ public class Tickets {
         log(id, "waybill_details", "Seals and driver's licence for the waybill", before, after);
     }
 
-    private void log(UUID ticketId, String action, String message, Object before, Object after) {
+    void log(UUID ticketId, String action, String message, Object before, Object after) {
         CurrentUser u = access.user();
         jdbc.sql("""
                 INSERT INTO weighbridge.ticket_logs (ticket_id, ticket_no, action, actor_id, actor_name, message, before_json, after_json)
@@ -2014,6 +2047,8 @@ public class Tickets {
                              String correctsTicketNo, String correctedBy, BigDecimal waybillDiffKg, int version, OffsetDateTime createdAt,
                              OffsetDateTime updatedAt, String tareBridge, OffsetDateTime tareAt, String tareBy, String tareSource,
                              String grossBridge, OffsetDateTime grossAt, String grossBy, String grossSource, String secondTicketNo,
-                             UUID gatePassId, String gatePassNo, String gatePassStatus, BigDecimal usualTareKg, String tareNote, String gateNote) {
+                             UUID gatePassId, String gatePassNo, String gatePassStatus, BigDecimal usualTareKg, String tareNote, String gateNote,
+                             OffsetDateTime offloadedAt, String offloadedName, String offloadBay, String offloadNote, OffsetDateTime refusedAt,
+                             String refusedName, String refusalReason) {
     }
 }

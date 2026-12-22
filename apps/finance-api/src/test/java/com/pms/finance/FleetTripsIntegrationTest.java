@@ -94,6 +94,7 @@ class FleetTripsIntegrationTest {
     @Autowired OrderService orders;
     @Autowired LoadingService loading;
     @Autowired Tickets tickets;
+    @Autowired com.pms.finance.weighbridge.internal.Offloads offloads;
     @Autowired Gate gate;
     @Autowired LoadingBay bay;
     @Autowired Appointments appointments;
@@ -587,8 +588,9 @@ class FleetTripsIntegrationTest {
     /** A company truck back loaded, then empty, over the weighbridge software: its receipt ticket brings in the load. */
     private TicketView receipt(String reg, String gross, String tare) {
         String no = scaleNo();
-        as(SOFTWARE, () -> tickets.ingest(new ScaleTicket(no, null, reg, "RECEIPT", new BigDecimal(gross), null, "PENDING", null, null, null, null,
+        TicketView loaded = as(SOFTWARE, () -> tickets.ingest(new ScaleTicket(no, null, reg, "RECEIPT", new BigDecimal(gross), null, "PENDING", null, null, null, null,
                 null, null, null, null, null, null, "Tsopoli", null)));
+        as(RAW, () -> offloads.offload(loaded.id(), "CLINKER", null)); // the raw materials officer confirms it in its bay
         TicketView t = as(SOFTWARE, () -> tickets.ingest(new ScaleTicket(no, null, reg, "RECEIPT", null, new BigDecimal(tare), "EXITED", null, null,
                 null, null, null, null, null, null, null, null, "Tsopoli", null)));
         assertThat(t.outcome()).isEqualTo("RECEIVED");

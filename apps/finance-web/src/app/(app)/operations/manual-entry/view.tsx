@@ -14,7 +14,7 @@ import { today } from "@/components/toolbar";
 import { api, ApiError, newKey, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 import {
-  BRIDGE, type Bridge, bridgeFor, type BridgesBoard, type Item, kg, type Operation, OPERATION, OPS, qty, REVIEW, type SlipLookup, type Supplier,
+  BRIDGE, type Bridge, bridgeFor, type BridgesBoard, type Item, kg, OFFLOAD_BAY, type Operation, OPERATION, OPS, qty, REVIEW, type SlipLookup, type Supplier,
   type Ticket, type TruckLookup, weightName,
 } from "@/lib/operations";
 import { shortDay } from "@/lib/sales";
@@ -165,6 +165,10 @@ export default function ManualEntry() {
 
   /** Why this bridge can't take a weighing for the truck now, in the order the plant checks. */
   const stop: { title: string; body?: string; switchTo?: Bridge } | null = correcting || !lookedUp ? null
+    : visit?.refusedAt ? {
+      title: `The warehouse refused this load${visit.refusalReason ? ` (${visit.refusalReason})` : ""}`,
+      body: "It leaves loaded, without an empty weight: the gate lets it out.",
+    }
     : visit && !completing ? {
       title: `Already weighed ${said(takes)} at ${time(visit[takes === "gross" ? "grossAt" : "tareAt"] ?? visit.weighedAt)} on ${visit.ticketNo}`,
       body: `Weigh it ${said(takes === "gross" ? "tare" : "gross")} at the ${BRIDGE[bridgeFor(operation, takes === "gross" ? "tare" : "gross")].toLowerCase()}.`,
@@ -176,6 +180,8 @@ export default function ManualEntry() {
         : operation === "DISPATCH" && !s ? { title: `No open loading slip for ${lookedUp.reg}`, body: "Send the driver to the sales office." }
           : null;
   const bayWait = !stop && !correcting && operation === "DISPATCH" && takes === "gross" && !!s && lookedUp?.bayConfirms !== false && s.status !== "LOADED";
+  // A delivery is weighed empty only once the warehouse has confirmed it offloaded, as cement waits for the loading bay.
+  const offloadWait = !stop && !correcting && operation === "RECEIPT" && takes === "tare" && !!visit?.grossKg && !visit.offloadedAt;
 
   const suppliers = useApi<Supplier[]>(operation === "RECEIPT" ? `${OPS}/weighbridge/suppliers` : null);
   const items = useApi<Item[]>(operation === "RECEIPT" ? `${OPS}/inventory/items` : null);
@@ -261,7 +267,7 @@ export default function ManualEntry() {
   const gross = toNumber(form.gross), tare = toNumber(form.tare);
   // Nothing is typed before the truck is known, unless it can't be checked (offline): the server checks it when it is sent.
   const known = !!lookedUp || !!truck.error || !online;
-  const typed = (w: Weight) => correcting ? true : known && !stop && !bayWait && w === takes && !(w === "gross" && fixedGross !== null);
+  const typed = (w: Weight) => correcting ? true : known && !stop && !bayWait && !offloadWait && w === takes && !(w === "gross" && fixedGross !== null);
   const value = (w: Weight): number | null => w === "gross" && fixedGross !== null ? fixedGross : typed(w) ? (form[w] ? (w === "gross" ? gross : tare) : null) : onTicket(w) ? toNumber(onTicket(w)) : null;
   const grossNow = value("gross"), tareNow = value("tare");
   const net = grossNow !== null && tareNow !== null ? grossNow - tareNow : null;
@@ -283,7 +289,7 @@ export default function ManualEntry() {
   const duplicate = lookedUp?.duplicate && !correcting && !(completing && lookedUp.duplicate.ticketNo === visit!.ticketNo) ? lookedUp.duplicate : null;
   const closing = operation === "DISPATCH" && takes === "tare" && !visit && !stop ? lookedUp?.supersedes ?? [] : [];
   const issues = Object.keys(errors).length;
-  const canSubmit = !issues && !busy && !checking && !stop && !bayWait && !slipBlocked && (!duplicate || dupAck) && can("WEIGHBRIDGE_RECORD");
+  const canSubmit = !issues && !busy && !checking && !stop && !bayWait && !offloadWait && !slipBlocked && (!duplicate || dupAck) && can("WEIGHBRIDGE_RECORD");
   const show = (k: keyof Form) => touched[k] && errors[k] ? errors[k] : undefined;
   // The empty weight against the truck's usual one: a note for the operator, never a reason to refuse.
   const usual = lookedUp?.usualTare;
@@ -415,9 +421,9 @@ export default function ManualEntry() {
     }
     if (visit && onTicket(w)) return <OtherWeight key={w} operation={operation} weight={w} open={visit} />;
     const why = !known ? "Type the truck number"
-      : w === takes ? (bayWait ? "Waiting for the loading bay" : `At the ${BRIDGE[bridge].toLowerCase()}`)
+      : w === takes ? (bayWait ? "Waiting for the loading bay" : offloadWait ? "Waiting for the warehouse" : `At the ${BRIDGE[bridge].toLowerCase()}`)
         : stop ? `At the ${BRIDGE[bridge].toLowerCase()}` : `Unlocks once the ${said(takes)} weight is logged`;
-    return <LockedWeight key={w} label={label} bridge={BRIDGE[bridge]} note={why} wait={w === takes && bayWait} />;
+    return <LockedWeight key={w} label={label} bridge={BRIDGE[bridge]} note={why} wait={w === takes && (bayWait || offloadWait)} />;
   };
   const order: Weight[] = operation === "DISPATCH" ? ["tare", "gross"] : ["gross", "tare"];
   const action = correcting ? `Replace ${correcting.ticketNo}` : checking ? "Checking the truck…" : !online ? "Keep on this device" : `Log ${said(takes)} weight`;
@@ -584,6 +590,9 @@ export default function ManualEntry() {
             ) : bayWait ? (
               <p className="flex items-start gap-2 rounded-xl border border-warn/40 bg-warn-soft px-3 py-2.5 text-[13px] text-warn" aria-live="polite">
                 <Hourglass className="mt-0.5 size-4 shrink-0" />Waiting for the loading bay to mark {s!.vehicleReg ?? "the truck"} loaded. This opens by itself.</p>
+            ) : offloadWait ? (
+              <p className="flex items-start gap-2 rounded-xl border border-warn/40 bg-warn-soft px-3 py-2.5 text-[13px] text-warn" aria-live="polite">
+                <Hourglass className="mt-0.5 size-4 shrink-0" />Waiting for the warehouse to mark {visit!.vehicleReg} offloaded. This opens by itself.</p>
             ) : completing ? (
               <p className="flex flex-wrap items-center gap-1.5 rounded-xl border border-accent/30 bg-accent-soft px-3 py-2 text-[12.5px] text-accent-ink">
                 <Scale className="size-3.5 shrink-0" />
@@ -609,8 +618,8 @@ export default function ManualEntry() {
               </p>
             ) : (
               <>
-                {!correcting && !companyPickup ? <VisitSteps operation={operation}
-                  step={!visit || !onTicket(first) ? 0 : operation === "DISPATCH" && bayWait ? 1 : 2} /> : null}
+                {!correcting && !companyPickup ? <VisitSteps operation={operation} refused={!!visit?.refusedAt} bay={visit?.offloadBay ? OFFLOAD_BAY[visit.offloadBay] : null}
+                  step={!visit || !onTicket(first) ? 0 : operation === "DISPATCH" ? (bayWait ? 1 : 2) : visit.offloadedAt ? 2 : 1} /> : null}
                 <div className="grid gap-4 sm:grid-cols-2">{order.map(weightCell)}</div>
               </>
             )}
@@ -643,7 +652,7 @@ export default function ManualEntry() {
                         <span className="text-[11px] text-faint">{relative(t.createdAt)}</span>
                       </span>
                       <span className="mt-1 flex flex-wrap items-center gap-2 text-muted">
-                        <span className="font-mono">{t.vehicleReg}</span><span>· {OPERATION[t.operation]}</span>{t.netKg ? <span>· {kg(t.netKg)}</span> : <span>· {t.tareKg ? "empty" : "loaded"} only</span>}
+                        <span className="font-mono">{t.vehicleReg}</span><span>· {OPERATION[t.operation]}</span>{t.netKg ? <span>· {kg(t.netKg)}</span> : <span>· {t.operation === "RECEIPT" && t.grossKg && !t.tareKg ? t.refusedAt ? "load refused" : t.offloadedAt ? "offloaded, to weigh empty" : "loaded, at the warehouse" : `${t.tareKg ? "empty" : "loaded"} only`}</span>}
                         {t.voidedAt ? <Badge tone="neutral" dot={false}>Voided</Badge> : t.reviewStatus && t.reviewStatus !== "APPROVED" ? <Badge tone={REVIEW[t.reviewStatus][1]} dot={false}>{REVIEW[t.reviewStatus][0]}</Badge> : null}
                       </span>
                     </button>
@@ -764,25 +773,31 @@ function LockedWeight({ label, bridge, note, wait }: { label: string; bridge: st
   );
 }
 
-/** A visit's weighings in order: a delivery is weighed loaded, offloaded, then weighed empty; cement the other way round. */
-function VisitSteps({ operation, step }: { operation: Operation; step: 0 | 1 | 2 }) {
+/**
+ * A visit's steps in order: a delivery is weighed loaded, offloaded at the warehouse (done only once the warehouse confirms
+ * it), then weighed empty; cement the other way round. A load the warehouse refused ends at the warehouse and leaves loaded.
+ */
+function VisitSteps({ operation, step, refused, bay }: { operation: Operation; step: 0 | 1 | 2; refused?: boolean; bay?: string | null }) {
   const steps = operation === "RECEIPT"
-    ? [["Loaded weight", "Entry bridge"], ["Offload", "Warehouse"], ["Empty weight", "Exit bridge"]]
+    ? refused
+      ? [["Loaded weight", "Entry bridge"], ["Refused", "Warehouse"], ["Leaves loaded", "Gate"]]
+      : [["Loaded weight", "Entry bridge"], [step > 1 ? "Offloaded" : "Offload", step > 1 && bay ? bay : "Warehouse"], ["Empty weight", "Exit bridge"]]
     : [["Empty weight", "Entry bridge"], ["Load", "Loading bay"], ["Loaded weight", "Exit bridge"]];
   return (
-    <ol className="grid grid-cols-3 gap-2" aria-label={operation === "RECEIPT" ? "Material in: the weighings" : "Cement out: the weighings"}>
+    <ol className="grid grid-cols-3 gap-2" aria-label={operation === "RECEIPT" ? "Material in: the steps" : "Cement out: the steps"}>
       {steps.map(([what, where], i) => {
-        const done = i < step, now = i === step;
+        const bad = refused && i === 1;
+        const done = !bad && i < (refused ? 1 : step), now = !bad && !refused && i === step;
         return (
-          <li key={what} aria-current={now ? "step" : undefined}
+          <li key={what} aria-current={now || bad ? "step" : undefined}
             className={cn("flex min-w-0 items-center gap-2 rounded-xl border px-2.5 py-2",
-              now ? "border-accent/50 bg-accent-soft" : done ? "border-good/30 bg-good-soft" : "border-border bg-surface-2/70")}>
+              bad ? "border-bad/40 bg-bad-soft" : now ? "border-accent/50 bg-accent-soft" : done ? "border-good/30 bg-good-soft" : "border-border bg-surface-2/70")}>
             <span className={cn("grid size-6 shrink-0 place-items-center rounded-full text-[11.5px] font-semibold",
-              now ? "bg-accent text-white" : done ? "bg-good text-white" : "bg-surface-3 text-muted")}>
-              {done ? <CircleCheck className="size-3.5" /> : i + 1}
+              bad ? "bg-bad text-white" : now ? "bg-accent text-white" : done ? "bg-good text-white" : "bg-surface-3 text-muted")}>
+              {bad ? <Ban className="size-3.5" /> : done ? <CircleCheck className="size-3.5" /> : now && i === 1 && operation === "RECEIPT" ? <Hourglass className="size-3.5" /> : i + 1}
             </span>
             <span className="min-w-0">
-              <span className={cn("block truncate text-[12.5px] font-semibold", now ? "text-accent-ink" : done ? "text-good" : "text-muted")}>{what}</span>
+              <span className={cn("block truncate text-[12.5px] font-semibold", bad ? "text-bad" : now ? "text-accent-ink" : done ? "text-good" : "text-muted")}>{what}</span>
               <span className="block truncate text-[11px] text-faint">{where}</span>
             </span>
           </li>

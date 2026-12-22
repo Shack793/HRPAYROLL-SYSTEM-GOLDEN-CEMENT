@@ -1,5 +1,5 @@
 import { cn, date, time } from "@pms/ui";
-import { Check, ShieldAlert } from "lucide-react";
+import { Ban, Check, ShieldAlert } from "lucide-react";
 import { TruckArt } from "@/components/portal/widgets";
 import { useArrived } from "./ticket-sheet";
 import type { JourneyStop } from "@/lib/vehicle-progress";
@@ -17,9 +17,9 @@ export function JourneyRoad({ id, stops, moving = false, held = false, kind, bul
       <div className="gt-road-track" aria-hidden /><div className="gt-road-fill" aria-hidden style={{ width: arrived ? `${position * 100}%` : 0 }} />
       <div className={cn("gt-road-truck", moving && !held && "is-live", held && "is-held")} aria-hidden style={{ left: arrived ? `${position * 100}%` : 0 }}><TruckArt kind={kind} bulk={bulk} /></div>
       <ol>{stops.map((stage, i) => {
-        const state = stage.done ? "done" : i === current ? held ? "held" : "now" : "next";
+        const state = stage.done ? stage.bad ? "held" : "done" : i === current ? held ? "held" : "now" : "next";
         return <li key={`${i}:${stage.label}`} aria-current={i === current ? "step" : undefined}>
-          <span className="gt-stop" data-state={state}>{stage.done ? <Check /> : i + 1}</span>
+          <span className="gt-stop" data-state={state}>{stage.done ? stage.bad ? <Ban /> : <Check /> : i + 1}</span>
           <span className={cn("gt-stop-label", state === "held" ? "text-bad" : state === "next" ? "text-faint" : "text-ink")}>{stage.done ? stage.label : stage.pending}</span>
           {stage.done ? <span className="gt-stop-time">{stage.at ? <><span className="block">{date(stage.at)}</span>{time(stage.at)}</> : "Time not recorded"}</span> : null}
           {stage.sub ? <span className="gt-stop-time">{stage.sub}</span> : null}

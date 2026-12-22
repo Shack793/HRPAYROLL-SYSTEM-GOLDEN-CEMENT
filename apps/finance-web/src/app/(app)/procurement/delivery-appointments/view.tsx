@@ -34,7 +34,7 @@ export default function SupplierDeliveries() {
       { h: "Purchase order / supplier", c: a => <span>{a.poNo}<span className="block text-xs text-muted">{a.supplierName}</span></span> },
       { h: "Expected delivery", c: a => <span>{a.description}<span className="block text-xs text-muted">{quantityText(a.expectedQuantity)} {a.unit.toLowerCase()} · {a.receiveMethod.toLowerCase()}</span></span> },
       { h: "Arrival window", c: a => <span>{dateTime(a.arrivalFrom)}<span className="block text-xs text-muted">until {dateTime(a.arrivalTo)}</span></span> },
-      { h: "Status", c: a => <Badge tone={a.status === "AWAITING_EXCEPTION" ? "warn" : a.status === "COMPLETED" ? "good" : "neutral"}>{DELIVERY_STATUS[a.status] ?? a.status}</Badge> },
+      { h: "Status", c: a => <Badge tone={a.status === "AWAITING_EXCEPTION" ? "warn" : a.status === "REFUSED" ? "bad" : a.status === "COMPLETED" ? "good" : "neutral"}>{DELIVERY_STATUS[a.status] ?? a.status}</Badge> },
     ]} /></div>
     <ContextNote title="An appointment is the arrival clearance" icon={Truck}>Gate staff scan its QR or search the truck registration. Unscheduled or out-of-window arrivals require a recorded exception approved by a different GM or operations supervisor. Accepted receipts then appear in Finance → Purchase invoices.</ContextNote>
     <Sheet open={!!open} onOpenChange={v => !v && setOpen(null)} title={one.data?.appointmentNo ?? "Supplier delivery"}>
@@ -51,14 +51,15 @@ function DeliveryDetail({ a }: { a: SupplierDelivery }) {
   const send = useAction((name: string) => api(`${DELIVERY_API}/${a.id}/${name}`, { method: "POST", body: { reason } }), { success: "Supplier appointment updated", invalidate, onSuccess: () => setAction(null) });
   const active = ["SCHEDULED", "AWAITING_EXCEPTION"].includes(a.status);
   return <div className="grid gap-5">
-    <FinanceJourney steps={["Booked", "Gate entry", "Receipt", "Gate exit"]} current={a.status === "COMPLETED" ? 4 : a.status === "RECEIVED" ? 3 : a.status === "ARRIVED" ? 2 : 1} held={["AWAITING_EXCEPTION", "VOIDED", "CANCELLED"].includes(a.status)} />
-    <div className="flex flex-wrap gap-2"><Badge tone={a.status === "AWAITING_EXCEPTION" ? "warn" : "neutral"}>{DELIVERY_STATUS[a.status]}</Badge>
+    <FinanceJourney steps={["Booked", "Gate entry", "Receipt", "Gate exit"]} current={a.status === "COMPLETED" ? 4 : a.status === "RECEIVED" ? 3 : a.status === "ARRIVED" ? 2 : 1} held={["AWAITING_EXCEPTION", "VOIDED", "CANCELLED", "REFUSED"].includes(a.status)} />
+    <div className="flex flex-wrap gap-2"><Badge tone={a.status === "AWAITING_EXCEPTION" ? "warn" : a.status === "REFUSED" ? "bad" : "neutral"}>{DELIVERY_STATUS[a.status]}</Badge>
       <Button onClick={() => download(`${DELIVERY_API}/${a.id}/pass.pdf`)}><Download />Appointment QR / PDF</Button>
       {can("GATE_RECORD") ? <Link className="text-sm text-accent" href={`/operations/gate?arrival=${a.appointmentNo}`}>Check at gate →</Link> : null}
     </div>
     <Facts cols={2} items={[["Truck", a.vehicleReg], ["Driver", `${a.driverName} · ${a.driverPhone}`], ["Purchase order", can("PROCUREMENT_VIEW") ? <Link key="po" href={`/procurement/orders?open=${a.orderId}`}>{a.poNo}</Link> : a.poNo], ["Supplier", a.supplierName], ["Material", a.description], ["Expected", `${quantityText(a.expectedQuantity)} ${a.unit.toLowerCase()}`], ["Arrival from", dateTime(a.arrivalFrom)], ["Arrival until", dateTime(a.arrivalTo)], ["Receiving", a.receiveMethod], ["Received quantity", a.receivedQuantity == null ? "Not received" : quantityText(a.receivedQuantity)]]} />
     {a.exceptionReason ? <ContextNote title={a.exceptionApproved ? "Arrival exception approved" : "Arrival exception"} tone="warn">{a.exceptionReason}{a.exceptionApprovedByName ? <p className="mt-2">Approved by {a.exceptionApprovedByName} · {a.exceptionApprovedAt ? dateTime(a.exceptionApprovedAt) : ""}. Arrival authorization is valid for 24 hours.</p> : null}</ContextNote> : null}
     {a.cancellationReason ? <ContextNote title="Appointment cancelled" tone="neutral">{a.cancellationReason}</ContextNote> : null}
+    {a.refusalReason ? <ContextNote title="Load refused at the warehouse" tone="bad">{a.refusalReason}{a.refusedAt ? <p className="mt-2">Refused {dateTime(a.refusedAt)}. The truck left with its load: book the next one.</p> : null}</ContextNote> : null}
     {a.ticketId ? <Link className="text-sm text-accent" href={`/operations/weighbridge?open=${a.ticketId}`}>Open weighbridge ticket →</Link> : null}
     {a.status === "ARRIVED" && a.receiveMethod === "STORE" ? <Link className="text-sm text-accent" href={`/procurement/orders?open=${a.orderId}`}>Record this store delivery on the PO →</Link> : null}
     <div className="flex flex-wrap gap-2">

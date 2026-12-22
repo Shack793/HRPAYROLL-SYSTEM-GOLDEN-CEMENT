@@ -10,6 +10,7 @@ import { parseAsInteger, parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { WeightBar } from "@/components/fleet/bulk-booking";
 import { TruckSearch, useTruckSearch, WarehouseLoading } from "@/components/operations/warehouse-loading";
+import { OffloadDesk } from "@/components/operations/offload-desk";
 import { ConfirmDialog, DecideDialog, OpsBadge, Tile } from "@/components/operations/bits";
 import { OutcomeBadge, TicketSheet } from "@/components/operations/ticket-sheet";
 import { today } from "@/components/toolbar";
@@ -132,7 +133,7 @@ function BulkInProgress({ raw, fg }: { raw: boolean; fg: boolean }) {
 
 /* ------------------------------------------------------------------ receiving */
 
-/** Material trucks over the weighbridge: those offloading now (one weight so far) and what came in. A receipt goes into the store when both weights are in. */
+/** Material trucks over the weighbridge: those to offload now, confirmed into a bay or refused, and what came in. A load goes into the store once offloaded and weighed empty. */
 function Receiving() {
   const [open, setOpen] = useQueryState("ticket", parseAsString);
   const [truck, setTruck] = useTruckSearch();
@@ -142,15 +143,17 @@ function Receiving() {
     { accessorKey: "ticketNo", header: "Weighing", cell: ({ row: { original: t } }) => <div><p className="font-mono text-[12.5px] font-medium text-ink">{t.ticketNo}</p><p className="text-[11.5px] text-faint">{relative(t.weighedAt)} · {t.source === "MANUAL" ? "by hand" : "scale"}</p></div> },
     { accessorKey: "vehicleReg", header: "Truck", cell: ({ row: { original: t } }) => <div><p className="font-mono font-medium text-ink">{t.vehicleReg}</p><p className="text-[11.5px] text-faint">{t.supplierName ?? (t.apptNo ? `Company trip ${t.apptNo}` : "Supplier to match")}</p></div> },
     { accessorKey: "material", header: "Material", cell: ({ row: { original: t } }) => <div><p className="text-fg">{t.material ?? "—"}</p>{t.waybillNo ? <p className="text-[11.5px] text-faint">Waybill {t.waybillNo}</p> : null}</div> },
-    { accessorKey: "netKg", header: "Weighed", meta: { align: "right" }, cell: ({ row: { original: t } }) => <div className="text-right"><p className="font-semibold tabular">{t.netKg ? kg(t.netKg) : kg(t.grossKg ?? t.tareKg)}</p><p className="text-[11.5px] text-faint">{t.netKg ? "net" : "loaded, offloading"}</p></div> },
+    { accessorKey: "netKg", header: "Weighed", meta: { align: "right" }, cell: ({ row: { original: t } }) => <div className="text-right"><p className="font-semibold tabular">{t.netKg ? kg(t.netKg) : kg(t.grossKg ?? t.tareKg)}</p><p className="text-[11.5px] text-faint">{t.netKg ? "net" : t.refusedAt ? "loaded, refused" : t.offloadedAt ? "loaded, offloaded" : "loaded, to offload"}</p></div> },
     { accessorKey: "outcome", header: "Status", cell: ({ row: { original: t } }) => <OutcomeBadge t={t} /> },
   ], []);
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[13px] text-muted">Material trucks over the weighbridge in the last two days. A load goes into the store once both weights are in.</p>
+        <p className="text-[13px] text-muted">Material trucks over the weighbridge in the last two days. A load goes into the store once offloaded and weighed empty.</p>
         <TruckSearch value={truck} onChange={setTruck} />
       </div>
+      <div className="mb-6"><OffloadDesk truck={truck} onTicket={setOpen} /></div>
+      <h2 className="mb-3 text-[15px] font-semibold text-ink">Material trucks</h2>
       <Card>
         <DataTable columns={cols} data={list.data ? rows : undefined} loading={list.isLoading} getRowId={(t) => t.id} onRowClick={(t) => setOpen(t.id)}
           empty={<EmptyState icon={<Truck />} title={truck ? `No material truck matching “${truck}” in the last two days` : "No material trucks in the last two days"} />} />

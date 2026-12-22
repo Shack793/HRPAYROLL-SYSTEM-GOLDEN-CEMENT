@@ -70,10 +70,11 @@ public class Bridges {
         return out;
     }
 
-    /** Where a truck weighed once is now: loading or ready to weigh out for cement, offloading for a delivery. */
+    /** Where a truck weighed once is now: loading or ready to weigh out for cement; offloading, offloaded or refused for a delivery. */
     private static String stage(Tickets.TicketView t, LoadingApi.Slip slip) {
         if (Tickets.RECEIPT.equals(t.operation())) {
-            return t.grossKg() != null ? "OFFLOADING" : "OUT_TO_COLLECT";
+            // Weighed loaded: at the warehouse until it confirms the offload (or refuses the load), then to weigh empty.
+            return t.grossKg() == null ? "OUT_TO_COLLECT" : t.refusedAt() != null ? "REFUSED" : t.offloadedAt() != null ? "OFFLOADED" : "OFFLOADING";
         }
         if (slip == null) {
             return "UNMATCHED";

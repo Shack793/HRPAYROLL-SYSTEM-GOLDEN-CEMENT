@@ -107,7 +107,7 @@ test("a truck with no open slip is kept out, with when it last left, and an unkn
   await expect(page.getByRole("button",{name:"Let in",exact:true})).toHaveCount(0);
   // A plate it has never seen may be half typed: said once the guard presses Enter.
   await box.fill("GN 0000-01");await expect(verdict).toContainText("Choose the truck from the list, or finish typing its number.");
-  await box.press("Enter");await expect(verdict).toContainText("No loading slip for GN 0000-01");await expect(verdict).toContainText("Ask sales for its slip.");
+  await box.press("Enter");await expect(verdict).toContainText("No loading slip for GN 0000-01");await expect(verdict).toContainText("Cement trucks need a sales loading slip");
 });
 
 test("live clearance changes disable an open exit dialog",async({page})=>{

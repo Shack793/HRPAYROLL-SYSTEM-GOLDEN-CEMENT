@@ -59,7 +59,7 @@ public class Register {
                 WHERE voided_at IS NULL AND weighed_at >= :from AND weighed_at < :to GROUP BY source ORDER BY source
                 """).param("from", from).param("to", to).query().listOfRows());
         out.put("onSite", jdbc.sql("""
-                SELECT count(*) FROM weighbridge.tickets WHERE voided_at IS NULL AND (gross_kg IS NULL) <> (tare_kg IS NULL)
+                SELECT count(*) FROM weighbridge.tickets WHERE voided_at IS NULL AND (gross_kg IS NULL) <> (tare_kg IS NULL) AND refused_at IS NULL
                   AND weighed_at > now() - interval '2 days'
                 """).query(Long.class).single());
         out.put("turnaround", jdbc.sql("""

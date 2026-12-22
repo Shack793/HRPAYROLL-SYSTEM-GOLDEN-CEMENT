@@ -65,6 +65,7 @@ class ProcurementIntegrationTest {
     @Autowired com.pms.finance.weighbridge.internal.Gate gate;
     @Autowired com.pms.finance.platform.settings.SettingsService businessSettings;
     @Autowired com.pms.finance.weighbridge.internal.Tickets weighbridge;
+    @Autowired com.pms.finance.weighbridge.internal.Offloads offloads;
     @Autowired com.pms.finance.payables.internal.PayablesService financePayables;
     @Autowired com.pms.finance.banking.internal.BankingService banking;
     @Autowired com.pms.finance.banking.internal.SupplierPaymentMatching bankMatching;
@@ -426,6 +427,7 @@ class ProcurementIntegrationTest {
                 supplierCode, gypsum.code(), "Gypsum", "WB-" + tag, new BigDecimal("5000"), null, null, null, null, "Test scale", "Test operator")));
         assertThat(entry.outcome()).isEqualTo("RECORDED");
         assertThat(ledger.balance(gypsum.id(), InventoryApi.RAW_MATERIALS)).isEqualByComparingTo("0");
+        as(RAW, () -> offloads.offload(entry.id(), "GYPSUM", null)); // offloaded into the gypsum bay before it is weighed empty
         as(SYSTEM, () -> weighbridge.ingest(new com.pms.finance.weighbridge.internal.Tickets.ScaleTicket(
                 ticketNo, clock.now(), "GT " + tag + "-26", "RECEIPT", null, new BigDecimal("15000"), "EXITED", null,
                 supplierCode, gypsum.code(), "Gypsum", "WB-" + tag, new BigDecimal("5000"), null, null, null, null, "Test scale", "Test operator")));
@@ -530,6 +532,8 @@ class ProcurementIntegrationTest {
         var booking=as(BUYER,()->deliveryAppointments.create(new DeliveryAppointments.SupplierDeliveryBooking(po.id(),po.lines().get(0).id(),"GU " + tag + "-26","Driver","0244001122",new BigDecimal("5"),clock.now().minusMinutes(10),clock.now().plusHours(2),"Unscheduled truck was weighed before gate entry")));
         as(GM,()->deliveryAppointments.approveException(booking.id()));
         var pass=as(STAFF,()->gate.admitOther(new com.pms.finance.weighbridge.internal.Gate.OtherEntry("SUPPLIER_DELIVERY",booking.vehicleReg(),null,null,null,booking.id())));
+        assertThat(ledger.balance(item.id(),InventoryApi.RAW_MATERIALS)).as("not until the warehouse confirms the offload").isEqualByComparingTo("0");
+        as(RAW,()->offloads.offload(ticket.id(),"GYPSUM",null));
         assertThat(ledger.balance(item.id(),InventoryApi.RAW_MATERIALS)).isEqualByComparingTo("5");
         waitFor(()->jdbc.sql("SELECT count(*) FROM procurement.receipts WHERE delivery_appointment_id=:id").param("id",booking.id()).query(Long.class).single()==1);
         assertThat(as(STAFF,()->gate.exit(pass.id(),null)).status()).isEqualTo("LEFT");
@@ -557,11 +561,47 @@ class ProcurementIntegrationTest {
                 null,null,null,null,null,"Booked Driver","0244556677",null,"Weighbridge software offline",null,null,null,null,null,"t-"+com.pms.finance.platform.Ids.newId(),null,"ENTRY")));
         assertThat(first.supplierId()).isEqualTo(s2);
         assertThat(first.itemId()).isEqualTo(gypsum.id());
+        // The exit bridge waits for the warehouse to confirm the offload.
+        assertRule(()->as(STAFF,()->weighbridge.manual(new com.pms.finance.weighbridge.internal.Tickets.ManualEntry(plate,"RECEIPT",null,new BigDecimal("15000"),
+                null,null,null,null,null,"Booked Driver","0244556677",null,null,null,null,null,null,null,"t-"+com.pms.finance.platform.Ids.newId(),null,"EXIT"))),"NOT_OFFLOADED");
+        as(RAW,()->offloads.offload(first.id(),"GYPSUM",null));
         as(STAFF,()->weighbridge.manual(new com.pms.finance.weighbridge.internal.Tickets.ManualEntry(plate,"RECEIPT",null,new BigDecimal("15000"),
                 null,null,null,null,null,"Booked Driver","0244556677",null,"Weighbridge software offline",null,null,null,null,null,"t-"+com.pms.finance.platform.Ids.newId(),null,"EXIT")));
         waitFor(()->jdbc.sql("SELECT count(*) FROM procurement.receipts WHERE delivery_appointment_id=:id").param("id",booking.id()).query(Long.class).single()==1);
         assertThat(ledger.balance(gypsum.id(),InventoryApi.RAW_MATERIALS)).isEqualByComparingTo("5");
         assertThat(as(STAFF,()->gate.exit(pass.id(),null)).status()).isEqualTo("LEFT");
+    }
+
+    @Test
+    void aBookedLoadTheWarehouseRefusesClosesItsBookingAsRefusedAndLeavesLoaded() {
+        var gypsum=item("RAW_MATERIAL","TONNE","TPREFUSE");
+        var req=approvedRequisition("WAREHOUSE","RAW_MATERIALS","NORMAL",gypsum,"TONNE","5","400.00");
+        var po=as(BUYER,()->orders.direct(req.id(),new PurchaseDirectInput(s2,null,terms(price(req,"400.00")))));
+        as(BUYER,()->orders.issue(po.id()));
+        String plate="GR "+tag+"-26";
+        var booking=as(BUYER,()->deliveryAppointments.create(new DeliveryAppointments.SupplierDeliveryBooking(po.id(),po.lines().get(0).id(),plate,
+                "Refused Driver","0244556600",new BigDecimal("5"),clock.now().minusMinutes(10),clock.now().plusHours(2),null)));
+        var pass=as(STAFF,()->gate.admitOther(new com.pms.finance.weighbridge.internal.Gate.OtherEntry("SUPPLIER_DELIVERY",plate,null,null,null,booking.id())));
+        var loaded=as(STAFF,()->weighbridge.manual(new com.pms.finance.weighbridge.internal.Tickets.ManualEntry(plate,"RECEIPT",new BigDecimal("20000"),null,
+                null,null,null,null,null,"Refused Driver","0244556600",null,null,null,null,null,null,null,"t-"+com.pms.finance.platform.Ids.newId(),null,"ENTRY")));
+        assertRule(()->as(STAFF,()->gate.exit(pass.id(),null)),"HALF_WEIGHED");
+        as(RAW,()->offloads.refuse(loaded.id(),"Gypsum is wet and caked"));
+        var refused=as(BUYER,()->deliveryAppointments.get(booking.id()));
+        assertThat(refused.status()).isEqualTo("REFUSED");
+        assertThat(refused.refusalReason()).isEqualTo("Gypsum is wet and caked");
+        assertThat(refused.refusedAt()).isNotNull();
+        // Undone while the truck is here, the booking is back to arrived; refused again, the truck leaves with its load.
+        as(RAW,()->offloads.undo(loaded.id()));
+        assertThat(as(BUYER,()->deliveryAppointments.get(booking.id())).status()).isEqualTo("ARRIVED");
+        as(RAW,()->offloads.refuse(loaded.id(),"Gypsum is wet and caked"));
+        assertThat(as(STAFF,()->gate.exit(pass.id(),null)).status()).isEqualTo("LEFT");
+        assertThat(as(BUYER,()->deliveryAppointments.get(booking.id())).status()).as("it stays refused after the truck leaves").isEqualTo("REFUSED");
+        assertThat(ledger.balance(gypsum.id(),InventoryApi.RAW_MATERIALS)).isEqualByComparingTo("0");
+        assertThat(jdbc.sql("SELECT count(*) FROM procurement.receipts WHERE delivery_appointment_id=:id").param("id",booking.id()).query(Long.class).single()).isZero();
+        assertThat(as(BUYER,()->orders.get(po.id())).status()).as("the order still waits for its gypsum").isEqualTo("ISSUED");
+        // Procurement books the next truck for the full quantity: the refused load took none of it.
+        assertThat(as(BUYER,()->deliveryAppointments.create(new DeliveryAppointments.SupplierDeliveryBooking(po.id(),po.lines().get(0).id(),"GS "+tag+"-26",
+                "Next Driver","0244556601",new BigDecimal("5"),clock.now().plusHours(3),clock.now().plusHours(4),null))).status()).isEqualTo("SCHEDULED");
     }
 
     @Test
@@ -580,6 +620,8 @@ class ProcurementIntegrationTest {
         assertThat(ticket.outcome()).isEqualTo("UNMATCHED");
         assertThat(ledger.balance(wanted.id(),InventoryApi.RAW_MATERIALS)).isEqualByComparingTo("0");
         assertThat(ledger.balance(wrong.id(),InventoryApi.RAW_MATERIALS)).isEqualByComparingTo("0");
+        as(RAW,()->offloads.offload(ticket.id(),"OTHER",null));
+        assertThat(ledger.balance(wanted.id(),InventoryApi.RAW_MATERIALS)).as("offloaded, but still not matched to its booking").isEqualByComparingTo("0");
         assertThat(as(STAFF,()->weighbridge.match(ticket.id(),new com.pms.finance.weighbridge.internal.Tickets.Match(null,s2,wanted.code()))).outcome()).isEqualTo("RECEIVED");
         assertThat(ledger.balance(wanted.id(),InventoryApi.RAW_MATERIALS)).isEqualByComparingTo("5");
         assertThat(as(STAFF,()->gate.exit(pass.id(),null)).status()).isEqualTo("LEFT");

@@ -47,10 +47,11 @@ public class Gate {
                    false AS may_exit, NULL::text AS exit_reason, NULL::text AS exit_code, false AS document_required,
                    round(extract(epoch FROM (coalesce(p.exited_at, now()) - p.entered_at)) / 60)::int AS minutes_on_site,
                    t.id AS ticket_id, t.tare_kg, t.gross_kg, t.net_kg, t.tare_at, t.gross_at, t.tare_bridge, t.gross_bridge, t.tare_note,
-                   l.loading_point, l.tonnes * 1000 AS expected_kg
+                   l.loading_point, l.tonnes * 1000 AS expected_kg, t.offloaded_at, t.offload_bay, t.refused_at
             FROM weighbridge.gate_passes p
-            LEFT JOIN LATERAL (SELECT x.id, x.ticket_no, CASE WHEN (x.gross_kg IS NULL) <> (x.tare_kg IS NULL) THEN 'ONE_WEIGHT' ELSE x.outcome END AS outcome,
-                                      x.tare_kg, x.gross_kg, x.net_kg, x.tare_at, x.gross_at, x.tare_bridge, x.gross_bridge, x.tare_note
+            LEFT JOIN LATERAL (SELECT x.id, x.ticket_no, CASE WHEN x.refused_at IS NOT NULL THEN 'REFUSED' WHEN (x.gross_kg IS NULL) <> (x.tare_kg IS NULL) THEN 'ONE_WEIGHT' ELSE x.outcome END AS outcome,
+                                      x.tare_kg, x.gross_kg, x.net_kg, x.tare_at, x.gross_at, x.tare_bridge, x.gross_bridge, x.tare_note,
+                                      x.offloaded_at, x.offload_bay, x.refused_at
                                FROM weighbridge.tickets x
                                WHERE x.vehicle_key = p.vehicle_key AND x.voided_at IS NULL
                                  AND (x.gate_pass_id = p.id OR (x.gate_pass_id IS NULL AND p.delivery_appointment_id IS NULL AND x.weighed_at >= p.entered_at - interval '10 minutes'
@@ -453,9 +454,9 @@ public class Gate {
             AND old.id<>:pass AND old.exited_at<=:entered AND x.weighed_at<=old.exited_at)))
         """;
     private record VisitTicket(UUID id,String ticketNo,String operation,String outcome,UUID slipId,
-                               BigDecimal grossKg,BigDecimal tareKg,String reviewStatus) {}
+                               BigDecimal grossKg,BigDecimal tareKg,String reviewStatus,OffsetDateTime offloadedAt) {}
     private List<VisitTicket> visitTickets(PassView p) {
-        return jdbc.sql("SELECT id,ticket_no,operation,outcome,slip_id,gross_kg,tare_kg,review_status FROM weighbridge.tickets x WHERE " + VISIT + " ORDER BY weighed_at DESC,id")
+        return jdbc.sql("SELECT id,ticket_no,operation,outcome,slip_id,gross_kg,tare_kg,review_status,offloaded_at FROM weighbridge.tickets x WHERE " + VISIT + " ORDER BY weighed_at DESC,id")
             .param("key",OperationsAccess.regKey(p.vehicleReg())).param("entered",p.enteredAt()).param("pass",p.id())
             .query(VisitTicket.class).list();
     }
@@ -480,7 +481,11 @@ public class Gate {
                 return blocked("LOAD_NOT_CLEARED","A cancelled slip has a recorded load. Resolve it with the weighbridge before exit.");
         }
         for (VisitTicket t:tickets) {
-            if ((t.grossKg()==null)!=(t.tareKg()==null)) return blocked("HALF_WEIGHED","Weighed once: weigh again first ("+t.ticketNo()+").");
+            if ("REFUSED".equals(t.outcome())) continue; // the warehouse refused the load: it leaves with it, not weighed empty
+            if ((t.grossKg()==null)!=(t.tareKg()==null)) return blocked("HALF_WEIGHED", "RECEIPT".equals(t.operation()) && t.grossKg()!=null
+                    ? t.offloadedAt()!=null ? "Offloaded: weigh it empty at the exit bridge first ("+t.ticketNo()+")."
+                        : "At the warehouse: offloaded, then weighed empty, before it leaves ("+t.ticketNo()+")."
+                    : "Weighed once: weigh again first ("+t.ticketNo()+").");
             if ("REJECTED".equals(t.reviewStatus())) return blocked("TICKET_REJECTED","The supervisor rejected ticket "+t.ticketNo()+". Correct or void it before exit.");
             if (Set.of("SALES_HOLD","UNMATCHED","NOT_CLEARED","RECORDED","WEIGHED_IN").contains(t.outcome()))
                 return blocked("TICKET_NOT_CLEARED","Ticket "+t.ticketNo()+" is not cleared ("+Tickets.label(t.outcome())+"). Resolve it at the weighbridge.");
@@ -488,7 +493,10 @@ public class Gate {
                 return blocked("WRONG_LOADING_SLIP","A dispatch ticket for this vehicle does not match this gate pass's loading slip.");
         }
         if (slip!=null && billedAtExit(slip)) return new ExitCheck(true,null,"Loaded at the bay: billed as it leaves",false,null,List.of());
+        boolean refused = tickets.stream().anyMatch(t -> "RECEIPT".equals(t.operation()) && "REFUSED".equals(t.outcome()));
         var supplierBooking = supplierDeliveries.forVisit(p.id());
+        if (refused && tickets.stream().noneMatch(t -> "RECEIPT".equals(t.operation()) && "RECEIVED".equals(t.outcome())))
+            return new ExitCheck(true,null,"Load refused at the warehouse: leaves loaded",false,null,List.of());
         if (supplierBooking.isPresent()) {
             var booking = supplierBooking.get();
             if (!"RECEIVED".equals(booking.status()) && !"COMPLETED".equals(booking.status()))
@@ -517,7 +525,8 @@ public class Gate {
         ExitCheck e=eligibility(p);
         return new PassView(p.id(),p.passNo(),p.purpose(),p.vehicleReg(),p.slipId(),p.slipNo(),p.orderNo(),p.party(),p.driverName(),p.note(),p.status(),
             p.enteredAt(),p.enteredName(),p.exitedAt(),p.exitedName(),p.exitRef(),p.ticketNo(),p.ticketStatus(),p.slipStatus(),p.minutesOnSite(),e.mayExit(),e.reason(),e.code(),e.documentRequired(),
-            p.ticketId(),p.tareKg(),p.grossKg(),p.netKg(),p.tareAt(),p.grossAt(),p.tareBridge(),p.grossBridge(),p.tareNote(),p.loadingPoint(),p.expectedKg());
+            p.ticketId(),p.tareKg(),p.grossKg(),p.netKg(),p.tareAt(),p.grossAt(),p.tareBridge(),p.grossBridge(),p.tareNote(),p.loadingPoint(),p.expectedKg(),
+            p.offloadedAt(),p.offloadBay(),p.refusedAt());
     }
     public record ExitCheck(boolean mayExit,String code,String reason,boolean documentRequired,String invoiceNo,List<String> waybills) {}
 
@@ -556,6 +565,7 @@ public class Gate {
                            OffsetDateTime exitedAt, String exitedName, String exitRef, String ticketNo, String ticketStatus,
                            String slipStatus, int minutesOnSite, boolean mayExit, String exitReason, String exitCode, boolean documentRequired,
                            UUID ticketId, BigDecimal tareKg, BigDecimal grossKg, BigDecimal netKg, OffsetDateTime tareAt, OffsetDateTime grossAt,
-                           String tareBridge, String grossBridge, String tareNote, Integer loadingPoint, BigDecimal expectedKg) {
+                           String tareBridge, String grossBridge, String tareNote, Integer loadingPoint, BigDecimal expectedKg,
+                           OffsetDateTime offloadedAt, String offloadBay, OffsetDateTime refusedAt) {
     }
 }

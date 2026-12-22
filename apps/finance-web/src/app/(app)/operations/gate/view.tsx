@@ -66,7 +66,9 @@ export default function Gate() {
     ) },
     { accessorKey: "ticketNo", header: "Weighbridge", cell: ({ row: { original: p } }) => (
       <div className="flex flex-col items-start gap-1">
-        {p.purpose === "CEMENT_DISPATCH" && p.slipStatus ? <OpsBadge status={p.slipStatus} context="slip" /> : p.ticketStatus ? (p.ticketStatus === "ONE_WEIGHT" ? <Badge tone="warn">Weighed once</Badge> : <OutcomeBadge t={{ outcome: p.ticketStatus as Outcome, voidedAt: null }} />) : <span className="text-[12px] text-faint">Not weighed</span>}
+        {p.purpose === "CEMENT_DISPATCH" && p.slipStatus ? <OpsBadge status={p.slipStatus} context="slip" /> : p.ticketStatus ? (p.ticketStatus === "ONE_WEIGHT" ? p.purpose === "SUPPLIER_DELIVERY" && p.grossKg && !p.tareKg
+          ? p.offloadedAt ? <Badge tone="good">Offloaded: weigh empty</Badge> : <Badge tone="warn">At the warehouse</Badge>
+          : <Badge tone="warn">Weighed once</Badge> : <OutcomeBadge t={{ outcome: p.ticketStatus as Outcome, voidedAt: null }} />) : <span className="text-[12px] text-faint">Not weighed</span>}
         {p.ticketNo ? <span className="font-mono text-[11.5px] text-faint">{p.ticketNo}</span> : null}
         {p.netKg ? <span className="text-[11.5px] text-muted">net <span className="font-semibold tabular text-ink">{kg(p.netKg)}</span></span>
           : p.tareKg || p.grossKg ? <span className="text-[11.5px] text-muted">{p.tareKg ? "empty" : "loaded"} <span className="font-semibold tabular text-ink">{kg(p.tareKg ?? p.grossKg)}</span></span> : null}
