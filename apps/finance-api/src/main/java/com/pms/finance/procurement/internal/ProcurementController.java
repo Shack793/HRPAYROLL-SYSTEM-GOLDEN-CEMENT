@@ -295,6 +295,18 @@ class ProcurementController {
         return invoices.list(view);
     }
 
+    @Operation(summary = "Check an invoice on hold against its order again")
+    @PostMapping("/invoices/{id}/recheck")
+    PurchaseInvoiceView procurementInvoiceRecheck(@PathVariable UUID id) {
+        return invoices.recheck(id);
+    }
+
+    @Operation(summary = "Reject an invoice on hold and free its deliveries")
+    @PostMapping("/invoices/{id}/reject")
+    PurchaseInvoiceView procurementInvoiceReject(@PathVariable UUID id, @RequestBody PurchaseNote in) {
+        return invoices.reject(id, in);
+    }
+
     @Operation(summary = "The source Procurement invoice for a Finance bill")
     @GetMapping("/invoices/by-bill/{billId}")
     java.util.Optional<PurchaseInvoiceView> procurementInvoiceForBill(@PathVariable UUID billId) {
@@ -400,12 +412,12 @@ class ProcurementController {
         return settings.setAccount(category, in);
     }
 
-    @Operation(summary = "The orders register as CSV")
+    @Operation(summary = "A procurement report as CSV: orders, open orders, deliveries, delivered not invoiced or invoices on hold")
     @GetMapping(path = "/report.csv", produces = "text/csv")
-    ResponseEntity<byte[]> procurementReport(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+    ResponseEntity<byte[]> procurementReport(@RequestParam(required = false) String kind, @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                              @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         return ResponseEntity.ok().contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
                 .header("Content-Disposition", "attachment; filename=\"purchase-orders.csv\"").header("X-Content-Type-Options", "nosniff")
-                .cacheControl(CacheControl.noStore()).body(dashboard.report(from, to).getBytes(StandardCharsets.UTF_8));
+                .cacheControl(CacheControl.noStore()).body(dashboard.report(kind, from, to).getBytes(StandardCharsets.UTF_8));
     }
 }

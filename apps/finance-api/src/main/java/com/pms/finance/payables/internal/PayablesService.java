@@ -367,7 +367,8 @@ public class PayablesService implements PayablesApi {
         BigDecimal rate = ledger.fxRate(currency, date);
         BigDecimal txnTotal = Amounts.sum(g.lines(), l -> Amounts.extend(l.quantity(), l.unitCost()));
         BigDecimal baseTotal = Amounts.money(txnTotal.multiply(rate));
-        String inventory = "PACKAGING".equalsIgnoreCase(g.inventory()) ? AccountPurpose.INVENTORY_PACKAGING
+        String inventory = g.inventory() != null && g.inventory().matches("[0-9]{3,8}") ? g.inventory()
+                : "PACKAGING".equalsIgnoreCase(g.inventory()) ? AccountPurpose.INVENTORY_PACKAGING
                 : "FINISHED".equalsIgnoreCase(g.inventory()) ? AccountPurpose.INVENTORY_FINISHED : AccountPurpose.INVENTORY_RAW;
         UUID id = Ids.newId();
         // Goods received without a price (weighed in at the weighbridge) are valued by the supplier's bill: nothing to post yet.

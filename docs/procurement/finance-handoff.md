@@ -7,7 +7,7 @@ Procurement owns requisitions, supplier quotations, purchase-order approval and 
 1. Sign in as Procurement. Open **Requisitions → Quotes → Purchase orders**. Issue an approved PO before receiving or invoicing it.
 2. Book the truck through **Purchase orders → Book supplier delivery**. Share its QR/PDF and have Gate verify and admit the booked truck.
 3. Open **Receiving**. Store deliveries record received and rejected quantities; weighbridge deliveries attach by supplier and material. Only accepted, uninvoiced deliveries are offered for invoicing.
-4. Sign in as a Finance officer. Open **Payables → Purchase invoices**. Choose the PO, select accepted deliveries, enter the supplier invoice and prices, and attach its scan. Supplier, currency, agreed FX rate, PO reference and material references flow into one linked bill.
+4. Sign in as a Finance officer. Open **Payables → Purchase invoices**. Choose the PO, select accepted deliveries, enter the supplier invoice and prices, and attach its scan (required; the supplier needs a TIN on file). Supplier, currency, agreed FX rate, PO reference and material references flow into one linked bill. An invoice that does not match the order is saved **On hold** with its reasons and makes no bill until it is checked again or rejected.
 5. Open **Supplier bills** to review the match, approval state and Procurement source. The source links to the original invoice; its attachments remain in Procurement's existing authenticated document store.
 6. Finance completes bill approval, any supplier credits or advance applications, payment runs and bank matching through the existing Finance controls. Procurement's recorded invoices show the live Finance bill status, credited amount and remaining balance.
 
@@ -22,7 +22,7 @@ Procurement owns requisitions, supplier quotations, purchase-order approval and 
 
 ## Accounting behavior retained
 
-Packaging store receipts create valued Finance GRNs and GRNI accruals. Weighbridge receipts remain unpriced until invoiced under the existing Finance policy; this change does not introduce PO-cost accruals for those tickets. Spares and service invoices retain Procurement's configured expense-account mapping. Physical returns and amendments continue through the existing operational processes.
+Priced store receipts create valued Finance GRNs and GRNI accruals at the PO price, cleared by the matched bill. Weighbridge receipts remain unpriced until invoiced under the existing Finance policy; this change does not introduce PO-cost accruals for those tickets. Spares and service invoices retain Procurement's configured expense-account mapping. Physical returns and amendments continue through the existing operational processes.
 
 ## Recovery when a purchase stops moving
 

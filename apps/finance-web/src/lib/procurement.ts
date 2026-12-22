@@ -73,7 +73,13 @@ export type Receipt = {
 export type Invoice = {
   id: string; orderId: string; poNo: string; supplierName: string; invoiceNo: string; invoiceDate: string; printedTotal: string; netTotal: string; vatTotal: string;
   currency: string; billId: string | null; billNo: string | null; billStatus: string | null; billStatusWords: string | null; billTotal: string | null; billPaid: string | null; billCredited: string | null; billBalance: string | null;
-  deliveryAppointments?: { id: string; appointmentNo: string; vehicleReg: string; ticketNo: string | null; grnNo: string }[]; supersededAt?: string | null; supersededReason?: string | null; billDueDate: string | null; matchNote: string | null; createdName: string | null; createdAt: string;
+  billDueDate: string | null; matchNote: string | null; createdName: string | null; createdAt: string; status: "RECORDED" | "ON_HOLD" | "REJECTED"; holdReasons: string | null;
+  deliveryAppointments?: { id: string; appointmentNo: string; vehicleReg: string; ticketNo: string | null; grnNo: string }[]; supersededAt?: string | null; supersededReason?: string | null;
+};
+
+export const REPORTS: Record<string, string> = {
+  orders: "Orders register", open: "Open orders: ordered, delivered, still to come", deliveries: "Deliveries received",
+  uninvoiced: "Delivered, not invoiced (by age)", onhold: "Invoices on hold",
 };
 
 export type Order = {

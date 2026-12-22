@@ -10489,7 +10489,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The orders register as CSV */
+        /** A procurement report as CSV: orders, open orders, deliveries, delivered not invoiced or invoices on hold */
         get: operations["procurementReport"];
         put?: never;
         post?: never;
@@ -11378,6 +11378,40 @@ export interface paths {
         get: operations["supplierDeliveryAppointmentPass"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/invoices/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject an invoice on hold and free its deliveries */
+        post: operations["procurementInvoiceReject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/invoices/{id}/recheck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check an invoice on hold against its order again */
+        post: operations["procurementInvoiceRecheck"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16703,6 +16737,8 @@ export interface components {
             createdName?: string;
             /** Format: date-time */
             createdAt?: string;
+            status?: string;
+            holdReasons?: string;
             /** Format: date-time */
             supersededAt?: string;
             supersededReason?: string;
@@ -16847,6 +16883,8 @@ export interface components {
             printedTotal?: number;
             receiptLineIds?: string[];
             prices?: components["schemas"]["PurchaseInvoicePriceInput"][];
+            /** Format: uuid */
+            invoiceId?: string;
         };
         PurchaseInvoicePriceInput: {
             /** Format: uuid */
@@ -35160,6 +35198,7 @@ export interface operations {
     procurementReport: {
         parameters: {
             query?: {
+                kind?: string;
                 from?: string;
                 to?: string;
             };
@@ -36568,6 +36607,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": string;
+                };
+            };
+        };
+    };
+    procurementInvoiceReject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseNote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoiceView"];
+                };
+            };
+        };
+    };
+    procurementInvoiceRecheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoiceView"];
                 };
             };
         };

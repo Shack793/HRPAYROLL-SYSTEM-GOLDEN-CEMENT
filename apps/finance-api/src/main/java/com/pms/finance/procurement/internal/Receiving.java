@@ -49,11 +49,12 @@ class Receiving {
     private final InventoryApi inventory;
     private final PayablesApi payables;
     private final Orders orders;
+    private final PurchaseSettings settings;
     private final DeliveryAppointments appointments;
 
     Receiving(JdbcClient jdbc, AuditService audit, OperationsAccess access, FinanceClock clock, NumberSeries numbers, InventoryApi inventory,
-              PayablesApi payables, Orders orders, DeliveryAppointments appointments) {
-        this.appointments=appointments;
+              PayablesApi payables, Orders orders, PurchaseSettings settings, DeliveryAppointments appointments) {
+        this.appointments = appointments;
         this.jdbc = jdbc;
         this.audit = audit;
         this.access = access;
@@ -62,6 +63,7 @@ class Receiving {
         this.inventory = inventory;
         this.payables = payables;
         this.orders = orders;
+        this.settings = settings;
     }
 
     PurchaseOrderView receive(UUID orderId, PurchaseReceiptInput in) {
@@ -153,6 +155,7 @@ class Receiving {
         if ("STORE".equals(kind)) {
             stockIn(id, grn, o, on, rows);
         }
+        accrue(grn, o, on, rows);
         audit.record("procurement.goods_received", "procurement_receipt", id, null, Map.of("grn", grn, "order", o.poNo(), "kind", kind));
         return id;
     }
@@ -165,9 +168,30 @@ class Receiving {
                 .update();
     }
 
+    private void accrue(String grn, Orders.Row o, LocalDate on, List<Object[]> rows) {
+        String fallback = settings.accountFor(o.category());
+        for (Object[] r : rows) {
+            PurchaseOrderLineView ol = (PurchaseOrderLineView) r[0];
+            BigDecimal accepted = ((BigDecimal) r[1]).subtract((BigDecimal) r[2]);
+            if (accepted.signum() <= 0 || ol.unitPrice().signum() <= 0) {
+                continue;
+            }
+            String account = fallback;
+            String sku = null;
+            if (ol.itemId() != null) {
+                InventoryApi.Item item = inventory.item(ol.itemId()).orElseThrow(() -> NotFoundException.of("Stock item", ol.itemId()));
+                sku = item.code();
+                account = "RAW_MATERIAL".equals(item.kind()) ? "RAW" : "PACKAGING".equals(item.kind()) ? "PACKAGING" : fallback;
+            }
+            if (account != null) {
+                payables.receiveGoods(new PayablesApi.GoodsReceived(PurchaseRules.grnRef(grn, ol.lineNo()), o.poNo(), o.supplierId().toString(), on, o.currency(), account,
+                        List.of(new PayablesApi.GoodsReceived.ReceivedLine(sku, ol.description(), accepted, ol.unit(), ol.unitPrice()))));
+            }
+        }
+    }
+
     private void stockIn(UUID receiptId, String grn, Orders.Row o, LocalDate on, List<Object[]> rows) {
         Map<String, InventoryApi.Posting.Line> stock = new LinkedHashMap<>();
-        List<PayablesApi.GoodsReceived.ReceivedLine> packaging = new ArrayList<>();
         for (Object[] r : rows) {
             PurchaseOrderLineView ol = (PurchaseOrderLineView) r[0];
             BigDecimal accepted = ((BigDecimal) r[1]).subtract((BigDecimal) r[2]);
@@ -178,16 +202,10 @@ class Receiving {
             String place = "SPARE".equals(item.kind()) ? InventoryApi.STORES : InventoryApi.RAW_MATERIALS;
             stock.merge(item.id() + place, new InventoryApi.Posting.Line(item.id(), place, accepted), (a, b) -> new InventoryApi.Posting.Line(a.itemId(), place,
                     a.quantity().add(b.quantity())));
-            if ("PACKAGING".equals(item.kind())) {
-                packaging.add(new PayablesApi.GoodsReceived.ReceivedLine(item.code(), ol.description(), accepted, item.uom(), ol.unitPrice()));
-            }
         }
         if (!stock.isEmpty()) {
             inventory.post(new InventoryApi.Posting("RECEIPT", "PROCUREMENT_RECEIPT", receiptId, grn, clock.now(), "From " + o.supplierName() + ", " + o.poNo(),
                     new ArrayList<>(stock.values())));
-        }
-        if (!packaging.isEmpty()) {
-            payables.receiveGoods(new PayablesApi.GoodsReceived(grn, o.poNo(), o.supplierId().toString(), on, o.currency(), "PACKAGING", packaging));
         }
     }
 

@@ -75,7 +75,8 @@ public final class ProcurementViews {
     public record PurchaseInvoiceView(UUID id, UUID orderId, String poNo, String supplierName, String invoiceNo, LocalDate invoiceDate,
                                       BigDecimal printedTotal, BigDecimal netTotal, BigDecimal vatTotal, String currency, UUID billId, String billNo,
                                       String billStatus, String billStatusWords, BigDecimal billTotal, BigDecimal billPaid, BigDecimal billCredited, BigDecimal billBalance, LocalDate billDueDate,
-                                      String matchNote, String createdName, OffsetDateTime createdAt, OffsetDateTime supersededAt, String supersededReason, List<PurchaseDeliveryRef> deliveryAppointments) {
+                                      String matchNote, String createdName, OffsetDateTime createdAt, String status, String holdReasons,
+                                      OffsetDateTime supersededAt, String supersededReason, List<PurchaseDeliveryRef> deliveryAppointments) {
     }
 
     public record PurchaseDeliveryRef(UUID id, String appointmentNo, String vehicleReg, String ticketNo, String grnNo) {}

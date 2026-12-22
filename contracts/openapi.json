@@ -26576,9 +26576,17 @@
         "tags": [
           "Procurement"
         ],
-        "summary": "The orders register as CSV",
+        "summary": "A procurement report as CSV: orders, open orders, deliveries, delivered not invoiced or invoices on hold",
         "operationId": "procurementReport",
         "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "from",
             "in": "query",
@@ -28670,6 +28678,80 @@
                 "schema": {
                   "type": "string",
                   "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/invoices/{id}/reject": {
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Reject an invoice on hold and free its deliveries",
+        "operationId": "procurementInvoiceReject",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/invoices/{id}/recheck": {
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Check an invoice on hold against its order again",
+        "operationId": "procurementInvoiceRecheck",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceView"
                 }
               }
             }
@@ -42648,6 +42730,12 @@
             "type": "string",
             "format": "date-time"
           },
+          "status": {
+            "type": "string"
+          },
+          "holdReasons": {
+            "type": "string"
+          },
           "supersededAt": {
             "type": "string",
             "format": "date-time"
@@ -43048,6 +43136,10 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseInvoicePriceInput"
             }
+          },
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
