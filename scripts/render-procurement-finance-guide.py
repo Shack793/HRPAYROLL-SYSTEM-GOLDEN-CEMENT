@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the team workflow guide. Requires reportlab; writes a standalone PDF to Downloads."""
+"""Render the buy-to-pay team guide: what each person does, where, and what happens next. Requires reportlab."""
 from pathlib import Path
 from xml.sax.saxutils import escape
 import math
@@ -13,15 +13,18 @@ from reportlab.pdfbase.ttfonts import TTFont
 
 parser=argparse.ArgumentParser()
 parser.add_argument('--output',type=Path,default=Path.home()/'Downloads/Golden Cement - Procurement to Finance - Team Workflow Guide - 22 Dec 2026.pdf')
+parser.add_argument('--site',default='https://gc3.169-58-166-26.sslip.io',help='The site the guide links to')
 args=parser.parse_args();args.output.parent.mkdir(parents=True,exist_ok=True)
-W,H=1280,800;TOTAL=22
+SITE=args.site.rstrip('/');HOST=SITE.split('://',1)[-1]
+W,H=1280,800;TOTAL=25;PAGE=[0]
 BG='#FAF8F2';INK='#1E3533';MUTED='#5F716D';GOLD='#A47730';PALE='#F3E8D2';LINE='#DDDCD1';WHITE='#FFFFFF';GREEN='#27745E';MINT='#E8F1EB';BLUE='#3C647D';ICE='#EAF0F5';RED='#A15C3C';BLUSH='#F8EDE5'
 fontroot=Path('/System/Library/Fonts/Supplemental')
 for name,file in [('Body','Arial.ttf'),('Bold','Arial Bold.ttf')]:pdfmetrics.registerFont(TTFont(name,str(fontroot/file)))
 pdfmetrics.registerFontFamily('Body',normal='Body',bold='Bold')
 c=canvas.Canvas(str(args.output),pagesize=(W,H),pageCompression=1)
-c.setTitle('Golden Cement | Procurement to Finance | Team Workflow Guide')
-c.setAuthor('MadsoftTech');c.setCreator('Golden Cement team workflow documentation');c.setSubject('Requisition, sourcing, purchase orders, receiving, invoices, approvals, settlement and bank matching. Verified local workflow, 22 December 2026.')
+c.setTitle('Golden Cement | Buy-to-pay: how it all works | Team guide')
+c.setAuthor('MadsoftTech');c.setCreator('Golden Cement team workflow documentation')
+c.setSubject('Sign-in, roles, suppliers, requisitions, quotes, purchase orders, truck bookings, gate, weighbridge, receiving, invoices, bills, tax, approvals, payment runs and bank matching. 22 December 2026.')
 
 def col(v):return colors.HexColor(v)
 def box(x,y,w,h,fill=WHITE,stroke=LINE,r=15):
@@ -29,9 +32,8 @@ def box(x,y,w,h,fill=WHITE,stroke=LINE,r=15):
 def para(s,x,y,w,size=14,color=INK,bold=False,maxh=None):
  st=ParagraphStyle('p',fontName='Bold' if bold else 'Body',fontSize=size,leading=size*1.37,textColor=col(color))
  p=Paragraph(s,st);_,h=p.wrap(w,1500)
- if maxh is not None and h>maxh+.1:raise ValueError(f'Text overflow ({h:.1f}>{maxh}): {s[:100]}')
+ if maxh is not None and h>maxh+.1:raise ValueError(f'Page {PAGE[0]}: text overflow ({h:.1f}>{maxh}): {s[:100]}')
  p.drawOn(c,x,H-y-h);return h
-
 def label(s,x,y,color=GOLD,size=10):return para(escape(s.upper()),x,y,1160,size,color,True)
 def rule(x,y,x2,y2,color=LINE,width=1):
  c.setStrokeColor(col(color));c.setLineWidth(width);c.line(x,H-y,x2,H-y2)
@@ -41,29 +43,28 @@ def arrow(x,y,x2,y2,color=GOLD):
 def circle(n,x,y,color=GOLD):
  c.setFillColor(col(color));c.circle(x,H-y,17,fill=1,stroke=0);para(str(n),x-11,y-11,25,15,WHITE,True)
 def base(n,section,title,sub):
+ PAGE[0]=n;assert n<=TOTAL
  c.bookmarkPage(f'page-{n}');c.addOutlineEntry(f'{n:02d}. {title}',f'page-{n}',level=0)
  c.setFillColor(col(BG));c.rect(0,0,W,H,fill=1,stroke=0)
  label('GOLDEN CEMENT  /  SMARTPROSYS',44,25,INK)
- para('TEAM WORKFLOW  •  22 DECEMBER 2026',920,25,316,9,MUTED,True)
+ para('TEAM GUIDE  •  22 DECEMBER 2026',920,25,316,9,MUTED,True)
  rule(44,53,1236,53,GOLD)
  label(section,44,76)
  para(title,44,100,1190,32,INK,True,maxh=48)
  para(sub,44,150,1180,13,MUTED,maxh=40)
  rule(44,750,1236,750)
- para('PROCUREMENT → OPERATIONS → FINANCE  |  TEAM REFERENCE',44,765,950,8,MUTED,True)
+ para(f'BUY-TO-PAY: HOW IT ALL WORKS  |  {escape(HOST.upper())}',44,765,950,8,MUTED,True)
  para(f'{n:02d} / {TOTAL}',1165,764,70,10,GOLD,True)
-
 def card(x,y,w,h,tag,title,body,accent=GOLD,fill=WHITE):
  box(x,y,w,h,fill);rule(x+19,y+20,x+19,y+h-20,accent,3)
  para(escape(tag.upper()),x+35,y+18,w-55,9,accent,True,maxh=28)
  th=para(title,x+35,y+43,w-55,18,INK,True,maxh=56)
  para(body,x+35,y+52+th,w-55,13,MUTED,maxh=h-th-69)
-
 def strip(title,body,color=INK,fill=PALE,y=656):
  box(44,y,1192,77,fill,fill,13);para(title,64,y+14,1150,14,color,True,maxh=25);para(body,64,y+39,1150,12,MUTED,maxh=34)
 def screen(path,text,x=44,y=611,w=1192):
- box(x,y,w,34,WHITE,LINE,9);para('OPEN  '+escape(text),x+12,y+8,w-24,10,BLUE,True,maxh=22)
- c.linkURL('http://localhost:3000'+path,(x,H-y-34,x+w,H-y),relative=0,thickness=0)
+ box(x,y,w,34,WHITE,LINE,9);para('OPEN  '+text,x+12,y+8,w-24,10,BLUE,True,maxh=22)
+ c.linkURL(SITE+path,(x,H-y-34,x+w,H-y),relative=0,thickness=0)
 def end():c.showPage()
 def rows(items,x=44,y=207,w=1192,h=69):
  for i,(tag,title,copy) in enumerate(items):
@@ -76,206 +77,317 @@ def table(headers,data,widths,x=44,y=205,rowh=56):
   for j,(s,w) in enumerate(zip(row,widths)):
    para(s,xx+12,yy+10,w-22,11,INK if j==0 else MUTED,j==0,maxh=rowh-16);xx+=w
 
-# 01
-base(1,'THE COMPLETE BUY-TO-PAY JOURNEY','One purchase. One connected record.','A practical visual guide: who acts, where they go, what moves the record forward, and how the team confirms completion.')
+# 01 ------------------------------------------------------------------ the journey
+base(1,'BUY-TO-PAY  /  HOW IT ALL WORKS','From a request to a paid, matched supplier bill','Every step has one owner. Find your job on page 3, then follow your pages: each says where to click, what to enter and who picks the work up next.')
 box(44,206,1192,111,INK,INK)
-para('A purchase order starts the supply process.',70,227,1120,25,WHITE,True)
-para('Accepted deliveries start Finance’s invoice work. Payment is complete only when the bill is settled and the bank evidence is matched.',70,269,1100,15,'#D9E4DC',maxh=48)
-steps=[('01','Request','State the need'),('02','Approve','GM authorizes buying'),('03','Order + book','Issue the PO; schedule its truck'),('04','Receive','Accept goods or services'),('05','Invoice','Finance records the supplier bill'),('06','Approve bill','Finance manager reviews'),('07','Pay','Two signatures, then transfer'),('08','Match + close','Bank evidence and ledger checks')]
+para('A purchase order starts the supply. An accepted delivery starts Finance’s work.',70,227,1120,23,WHITE,True,maxh=34)
+para('The purchase is finished only when the supplier is paid and the payment is matched to the bank statement.',70,269,1100,15,'#D9E4DC',maxh=48)
+steps=[('01','Request','A department states the need'),('02','Approve','The GM approves buying'),('03','Order and book','Order issued, truck booked'),('04','Receive','Weighed or counted on arrival'),('05','Invoice','Finance records the invoice'),('06','Bill','Matched posts; mismatch held'),('07','Pay','Run, two signatures, transfer'),('08','Match','Bank statement matched')]
 for i,(tag,title,body) in enumerate(steps):
  r,k=divmod(i,4);xx=44+k*304;yy=341+r*141
  card(xx,yy,280,124,tag,title,body,GREEN if i>=4 else GOLD)
  if k<3:arrow(xx+282,yy+61,xx+301,yy+61)
-strip('The handoff to remember','ISSUED PO → APPOINTMENT → GATE → ACCEPTED RECEIPT (GRNI) → MATCHED INVOICE → POSTED BILL → PAYMENT → BANK MATCH')
+strip('The chain to remember','REQUISITION → ORDER → TRUCK BOOKED → GATE → WEIGHED OR COUNTED → VALUED AT ORDER PRICE → INVOICE → BILL → PAID → BANK MATCHED')
 end()
-# 02
-base(2,'OWNERSHIP MAP','Who hands the work to whom?','Follow the numbered path. Roles change at the handoff; the purchase references remain connected.')
-lanes=['Requester','General Manager','Procurement','Receiving team','Finance officer','Finance approvers']
+
+# 02 ------------------------------------------------------------------ sign in
+base(2,'START HERE','Sign in and find your pages','Everything happens at one web address. Sign in with your job’s username: the left menu then shows only the pages that job uses.')
+box(44,200,1192,118,INK,INK)
+para('WEB ADDRESS',70,220,500,10,'#D0B579',True)
+para(escape(HOST),70,243,640,26,WHITE,True,maxh=40)
+para('Open it in Chrome or Edge and bookmark it.',70,284,640,12,'#D9E4DC')
+c.linkURL(SITE,(44,H-318,700,H-200),relative=0,thickness=0)
+rule(735,222,735,296,'#4A615E',1)
+para('PASSWORD FOR EVERY TEST SIGN-IN',765,220,450,10,'#D0B579',True)
+para('Cement@2026!',765,243,450,26,WHITE,True,maxh=40)
+para('Usernames are on page 3. Capital C, ends with !',765,284,450,12,'#D9E4DC')
+rows([('1','Sign in','Type your username and the password, then press Sign in. Five wrong tries lock the account for a minute, rising to 15 minutes: wait, then try again.'),
+      ('2','Find your menu','The menu on the left is grouped: Procurement, Plant operations, Payables, Banking. Each page of this guide ends with the exact menu path (OPEN …).'),
+      ('3','“Confirm it’s me”','Bills of GHS 50,000 or more, supplier advances and payment runs ask you to confirm it’s you: press Confirm it’s me, sign in again, then Approve.'),
+      ('4','“Page not found”','You’re signed in with an account that has no pages there. Press your name at the bottom of the left menu, Sign out, and sign in with your job’s username.'),
+      ('5','Every list','Search and filters sit above each list. Open a record to see its status, history, documents and the next button to press.')],y=338,h=62)
+strip('Test site','This is the team test site: practise freely, nothing here is a real purchase. The live site will have its own address and personal passwords.')
+end()
+
+# 03 ------------------------------------------------------------------ roles
+base(3,'WHO DOES WHAT','Your job, your sign-in, your pages','Sign in with the username for the job you are doing. Your pages in this guide are listed on the right.')
+table(['JOB','USERNAME','WHERE YOU WORK','YOUR PAGES'],[
+['Department requester','Your department’s sign-in, e.g. rawmaterials, opsupervisor','Procurement → Requisitions','2, 7'],
+['General Manager','gm','Procurement → Requisitions, Purchase orders, Supplier deliveries','7, 9, 10, 18'],
+['Procurement officer','procurement','Procurement: Requisitions, Quotes, Purchase orders, Supplier deliveries, Receiving','6–13'],
+['Weighbridge and gate operator','weighbridge','Plant operations → Gate, Weighbridge, Manual entry','11, 13'],
+['Warehouse and raw materials','warehouse, rawmaterials','Plant operations → Warehouse; Procurement → Supplier deliveries','12, 13'],
+['Operations supervisor','opsupervisor','Procurement → Supplier deliveries (late, early or unbooked trucks)','10, 11, 18'],
+['Finance officer','officer','Payables: Suppliers, Purchase invoices, Supplier bills, Payment runs; Banking','6, 14–17, 19–22'],
+['Finance manager','manager','Finance → Approvals; Payables → Suppliers (tax details); Settings','6, 16–18, 20'],
+['Executive','executive','Finance → Approvals (second signature on payment runs)','18, 20'],
+],[230,300,452,210],rowh=52)
+end()
+
+# 04 ------------------------------------------------------------------ your day
+base(4,'YOUR DAY AT A GLANCE','Where to start, what to check, when you’re done','Start on the page in the second column each morning and work down what is waiting for you.')
+table(['JOB','START ON','CHECK EACH DAY','YOU’RE DONE WHEN'],[
+['Requester','Procurement → Requisitions','Requisitions returned to you for changes','Yours show Approved, then Ordered'],
+['General Manager','Procurement → Requisitions','Requisitions and orders waiting for you; truck exceptions','Nothing is waiting for your decision'],
+['Procurement officer','Procurement dashboard','Approved requisitions to buy; quotes due; issued orders with no truck booked','Every issued order has its truck booked'],
+['Weighbridge operator','Plant operations → Gate','Expected supplier deliveries today; trucks waiting for a weight','Every truck in has both weights or has left'],
+['Warehouse','Plant operations → Warehouse','Material trucks offloading; store deliveries to count','Accepted quantities are recorded'],
+['Finance officer','Payables → Purchase invoices','To record and On hold; bills due to pay; Money out in Banking','Invoices recorded and bank lines matched'],
+['Finance manager','Finance → Approvals','Bills, advances, credits and payment runs waiting','Nothing waiting; supplier tax details current'],
+['Executive','Finance → Approvals','Payment runs waiting for the second signature','Nothing waiting'],
+],[200,250,452,290],rowh=50)
+strip('Not sure what comes next?','Open the record and read its status. This guide’s page for that stage says who acts next and which button they press.')
+end()
+
+# 05 ------------------------------------------------------------------ ownership map
+base(5,'OWNERSHIP MAP','Who hands the work to whom','Follow the numbers. The job changes at each handoff; the purchase keeps the same order number all the way to the bank.')
+lanes=['Requester','General Manager','Procurement','Gate, weighbridge, stores','Finance officer','Finance approvers']
 for i,name in enumerate(lanes):
- yy=207+i*68;box(44,yy,1192,61,WHITE if i%2==0 else '#F0F1EB',None,8);para(name,58,yy+20,153,12,INK,True)
-node=[(0,0,'1 · Requisition'),(1,1,'2 · GM review'),(2,2,'3 · Quotes'),(3,2,'4 · PO + booking'),(4,3,'5 · Acceptance'),(5,4,'6 · Invoice'),(6,5,'7 · Bill review'),(7,4,'8 · Run prepared'),(8,5,'9 · Two signatures'),(9,4,'10 · Pay + match')]
+ yy=207+i*68;box(44,yy,1192,61,WHITE if i%2==0 else '#F0F1EB',None,8);para(name,58,yy+14,150,12,INK,True,maxh=36)
+node=[(0,0,'1 · Requisition'),(1,1,'2 · GM approves'),(2,2,'3 · Quotes'),(3,2,'4 · Order + booking'),(4,3,'5 · Receive'),(5,4,'6 · Record invoice'),(6,5,'7 · Bills entered in Finance'),(7,4,'8 · Payment run'),(8,5,'9 · Two signatures'),(9,4,'10 · Paid + matched')]
 positions=[]
 for cl,r,name in node:
  xx=214+cl*101;yy=207+r*68+9;positions.append((xx+47,yy+21));box(xx,yy,95,44,MINT if r>=4 else PALE,None,8);para(name,xx+7,yy+6,81,10,INK,True,maxh=34)
 for a,b in zip(positions,positions[1:]):arrow(a[0]+45,a[1],b[0]-45,b[1],GOLD)
-strip('Two approval streams','The GM approves purchasing decisions. Finance approves the bill and payment run; the GM’s requisition approval does not replace those controls.')
+strip('Two approval streams','The GM approves buying. Finance approves bills entered in Finance, supplier advances and payment runs. A bill Procurement matched to its order and delivery posts at once.')
 end()
-# 03
-base(3,'ROLES & PAGES','The team’s navigation map','Use the role assigned to the job. These are local demo usernames; passwords are intentionally excluded from this shareable guide.')
-table(['RESPONSIBLE ROLE','LOCAL USER','WHERE THEY WORK','WHAT THEY OWN'],[
-['Requester / department','Assigned staff account','Procurement → Requisitions','Need, quantities, justification'],
-['General Manager','gm','Management / Procurement','Requisition approval; PO approval when required'],
-['Procurement officer','procurement','Requisitions, Quotes, POs, Supplier deliveries','Supplier sourcing, PO issue, non-weighed acceptance'],
-['Weighbridge operator','weighbridge','Plant operations → Gate / Weighbridge','Truck identity, supplier, material and two weights'],
-['Warehouse / raw materials','warehouse / rawmaterials','Plant operations → Warehouse','Stock visibility, offloading and stores work'],
-['Finance officer','officer','Payables; Banking; Reports','Invoice entry, payment batch, payment evidence, bank match'],
-['Finance manager','manager','Finance → Approvals','Bill review, payment signature, tax-profile controls'],
-['Executive','executive','Finance → Approvals','Second payment-run signature under the current policy'],
-], [205,170,362,455],rowh=50)
-strip('Role boundaries','Procurement does not approve Finance bills or mark payments paid. Warehouse access does not grant Procurement receiving or Finance permissions.')
+
+# 06 ------------------------------------------------------------------ suppliers
+base(6,'BEFORE YOU BUY  /  SUPPLIERS','Set the supplier up once, completely','Procurement and Finance share one supplier list. An invoice can’t be recorded for a supplier with no TIN, and Finance needs bank or mobile money details to pay.')
+card(44,212,382,380,'Finance officer','Add or update the supplier','<b>Payables → Suppliers → New supplier.</b> Enter the Name, what it Supplies, TIN, Phone, Email, Address, Terms (days) and the currency its Bills come in.<br/><br/>Add the Bank and Account number, or the Mobile money number, and the Default expense or stock account.')
+card(449,212,382,380,'Finance manager','Set the tax details','Only the finance manager sets the <b>Withholding tax</b> type and residence.<br/><br/><b>Own rate (%)</b>: leave blank to use the type’s rate (goods 3%, services 7.5%, works 5%), or enter the supplier’s own rate, 0–30%.<br/><br/>For a GRA exemption enter the <b>Exemption certificate no.</b> and <b>Certificate expires</b>. Withholding restarts by itself after that date.',GREEN,MINT)
+card(854,212,382,380,'Procurement','Check before you order','<b>Procurement → Suppliers</b> shows each supplier and its recent deliveries. New suppliers are added by Finance or the system administrator.<br/><br/>The checks at the top of a supplier’s record in Payables warn about a missing TIN or bank details, or an exemption about to expire. Ask Finance to fix them before the order goes out.',BLUE,ICE)
+screen('/finance/payables/suppliers','Finance → Payables → Suppliers   •   Procurement → Suppliers')
+strip('Why it matters','No TIN: the invoice is refused. No bank details: Finance has nowhere to send the money. Wrong tax type: the wrong withholding is taken. Fix the supplier first.')
 end()
-# 04
-base(4,'STAGE 01  /  REQUEST & AUTHORIZE','Requisition: explain what the plant needs','The requisition records the business need. It is the starting point for the GM’s purchasing approval.')
-card(44,212,382,269,'Requester','Create the requisition','Choose the department, category and stock item where applicable. Enter quantities, unit, estimated price, required date and the reason for purchase. Attach supporting information.')
-card(449,212,382,269,'General Manager','Review the need','Check purpose, quantities, urgency, estimated cost and budget. Approve to buy, return for correction, or reject with a reason. The system prevents users approving their own requests.')
-card(854,212,382,269,'Procurement','Take the approved request','An approved requisition becomes available for buying. Procurement starts sourcing quotations or uses the permitted direct-purchase route with the required justification.')
+
+# 07 ------------------------------------------------------------------ requisition
+base(7,'STAGE 01  /  REQUEST AND APPROVE','Requisition: say what the plant needs','The requisition is the department’s request to buy. The GM’s approval lets Procurement start buying.')
+card(44,212,382,269,'Requester','Create the requisition','<b>Procurement → Requisitions → New requisition.</b> Choose the department and the items (the stock item where there is one), quantity, unit, estimated price, the date you need it and why. Attach any supporting document and send it.')
+card(449,212,382,269,'General Manager','Decide','Open it from Requisitions. Check the need, quantity, cost and budget, then press <b>Approve</b>, <b>Return for changes</b> (say what to fix) or <b>Reject</b> (say why). Nobody can approve a requisition they raised.',GREEN,MINT)
+card(854,212,382,269,'Procurement','Start buying','On an approved requisition press <b>Get quotes</b> to ask suppliers for prices, or <b>Order directly</b> where the rules allow a direct purchase (the reason is required).',BLUE,ICE)
 box(44,505,1192,85,INK,INK)
 para('SUBMITTED',65,530,180,16,WHITE,True);arrow(245,548,294,548,'#D0B579');para('APPROVED',311,530,180,16,WHITE,True);arrow(496,548,549,548,'#D0B579');para('ORDERED',568,530,180,16,WHITE,True);arrow(752,548,805,548,'#D0B579');para('DONE / DELIVERED',823,530,360,16,WHITE,True)
 screen('/procurement/requisitions','Procurement → Requisitions')
-strip('Explain it to the team','“The GM has approved the need to purchase. Procurement can now arrange the supplier and order; this is not yet a supplier bill.”')
-end()
-# 05
-base(5,'STAGE 02  /  SOURCE THE SUPPLIER','Quotations make the buying decision traceable','Procurement keeps the supplier choice, prices and reasons with the approved requisition.')
-rows([('1','Request quotations','Select suppliers and send a request with the required items and response date.'),('2','Record supplier responses','Capture offered prices, currency, validity and delivery terms. Keep the quotation documents attached.'),('3','Compare the offers','Review price and suitability. If fewer quotations than required arrive, or a higher-priced offer is selected, give the required reason.'),('4','Award or use direct purchase','Choose the supplier. A direct purchase must follow the configured threshold / urgency rules and provide justification where required.'),('5','Prepare the PO','Carry the chosen supplier and prices into the order. Confirm delivery terms, quantities, currency and material references.')],h=76)
-screen('/procurement/quotes','Procurement → Quotes')
-strip('The control is the explanation','Do not invent quotations to meet a count. Record the actual responses and explain justified exceptions through the supported route.')
-end()
-# 06
-base(6,'STAGE 03  /  PURCHASE ORDER','Approved, issued, received: three different states','A PO is the instruction to the supplier. Issuing it does not create an accepted delivery or a Finance invoice.')
-card(44,212,382,279,'Prepare','Confirm the order','Review supplier, material, quantity, unit price, tax, currency, FX rate, delivery site and due date. The receiving method determines how the delivery reaches Finance.')
-card(449,212,382,279,'Approve when required','Complete the PO decision','Orders that require GM review must be approved before issue. A requisition approval and a PO approval are separate decisions; the system applies the configured purchasing rules.')
-card(854,212,382,279,'Issue','Release the PO to the supplier','Issue the approved PO and share its document. For supplier goods, book its truck before arrival. Store acceptance or a completed booked weighbridge receipt then moves it toward receiving.')
-box(44,514,1192,77,MINT,MINT);para('APPROVED = may issue     •     ISSUED = waiting for delivery     •     RECEIVED = accepted quantity fulfilled',65,535,1150,15,GREEN,True,maxh=45)
-screen('/procurement/orders','Procurement → Purchase orders')
-strip('Finance’s start condition','A PO enters Purchase invoices → To record only when it has accepted, uninvoiced delivery lines.')
-end()
-# Supplier appointment additions
-base(7,'STAGE 04  /  PLAN THE INBOUND TRUCK','Book the supplier delivery before arrival','Procurement owns the inbound appointment. It belongs to an issued PO line; company collection trips keep their existing company-truck appointment flow.')
-card(44,212,382,351,'Procurement','Schedule the delivery','Open the issued PO and choose Book supplier delivery, or use Supplier deliveries.<br/><br/>Select the PO line and expected maximum quantity. Enter truck registration, driver name / phone and an arrival window of up to 24 hours.<br/><br/>Existing active bookings reserve their quantities so the same PO cannot be overbooked.')
-card(449,212,382,351,'Supplier / driver','Carry the appointment reference','Download the appointment QR / PDF and share it through the team’s normal channels.<br/><br/>It identifies the PO, supplier, item, quantity, truck, driver and time window.<br/><br/>It is a reference for checking the live booking, not permission to enter after cancellation or outside its clearance conditions.',BLUE,ICE)
-card(854,212,382,351,'Exceptions','Handle unplanned arrivals','For an unscheduled arrival, enter the reason when booking. For a late / early existing booking, request an arrival exception.<br/><br/>A different GM or operations supervisor approves it. The gate operator cannot self-authorize it. Approval is recorded with name and time and is valid for 24 hours.',GREEN,MINT)
-screen('/procurement/delivery-appointments','Procurement → Supplier deliveries; Purchase orders → Book supplier delivery')
-strip('What the appointment does','SCHEDULED → ARRIVED → RECEIVED → COMPLETED. Cancel unused bookings to release their reserved PO quantities; a changed truck is cancelled and rebooked.')
-end()
-base(8,'STAGE 05  /  CONTROL THE GATE','Identify the expected truck and let the right load in','The gate checks the supplier booking independently of Finance. An appointment does not create an invoice, stock receipt or payment.')
-rows([('1','Find the booked arrival','Open Gate and scan / enter the appointment reference or search the truck registration. Expected supplier deliveries links to the arrival schedule.'),('2','Verify the real truck and driver','Compare the plate and driver identity with the booking. Confirm supplier, intended PO, material and quantity shown on screen.'),('3','Check its clearance','The booking must be scheduled and the PO still open. Normal entry allows 30 minutes either side of the arrival window; an approved exception handles other timing.'),('4','Confirm entry','Choose Confirm truck and let in. The gate pass retains the appointment and PO reference. Cancelled, already used, wrong-truck or uncleared bookings are refused.'),('5','Clear receipt before exit','Raw material trucks need a valid completed weighing. Store trucks need their booked receiving record. Gate exit then completes the appointment visit.')],h=76)
-screen('/operations/gate','Plant operations → Gate → arrival clearance / Expected supplier deliveries')
-strip('No appointment at arrival','Keep the delivery pending. Procurement creates the PO-linked booking and requests an unscheduled-arrival exception; a different authorized supervisor approves before admission.')
+strip('If it comes back to you','A returned requisition shows the GM’s note. Fix it and press Change and send again: it goes back to the GM. Approval is not an order yet.')
 end()
 
-# 07
-base(9,'STAGE 06  /  THREE RECEIVING PATHS','Receiving depends on what was purchased','All paths produce evidence of what was accepted. Rejected or voided quantities must not be invoiced.')
-card(44,212,382,351,'A · Weighed raw materials','Complete the weighbridge ticket','Book the truck against the issued PO, then admit it on that appointment. Loaded gross minus empty tare gives the net receipt. Both weights must be complete. Stock and receipt reference the booking’s exact PO line.',BLUE,ICE)
-card(449,212,382,351,'B · Store deliveries','Record what the store accepted','For a supplier truck, select its arrived appointment in Procurement → Receiving. Record delivered / rejected quantities and the delivery note. Accepted stock enters inventory. A priced delivery books GRNI at the PO price. Receipt completion clears the truck for gate exit.',GOLD,WHITE)
-card(854,212,382,351,'C · Services','Confirm the service was delivered','Procurement → Receiving records service acceptance against the service order. Attach the completion / acceptance evidence. Finance invoices the accepted service; this does not create physical stock.',GREEN,MINT)
-screen('/procurement/receiving','Procurement → Receiving: To be delivered / Delivered / Weighbridge')
-strip('Partial receiving is supported','If 30 of 150 tonnes are accepted, Finance can invoice those 30 tonnes. The remaining 120 tonnes stay on the PO for later delivery.')
+# 08 ------------------------------------------------------------------ quotes
+base(8,'STAGE 02  /  QUOTES','Get prices and choose the supplier','Procurement keeps every offer and the reason for the choice with the approved requisition.')
+rows([('1','Open the request','On the approved requisition press Get quotes. Choose the suppliers to ask and the date replies are due, then press Open request.'),
+      ('2','Add each quote','As each supplier replies press Add: the price, currency, how long the price holds and the delivery terms. Attach the supplier’s quotation.'),
+      ('3','Compare','Check price and suitability side by side. If fewer quotes came in than required, or you choose a dearer offer, the system asks for the reason.'),
+      ('4','Award','Choose the supplier and press Award and make the order. The supplier, items and prices go into the purchase order.'),
+      ('5','Check the order','Before it is approved or issued, confirm quantities, delivery site, currency and dates (page 9).')],h=76)
+screen('/procurement/quotes','Procurement → Quotes')
+strip('Record what really happened','Enter only the quotes suppliers actually sent. Where the rules allow fewer, give the reason; never invent a quote to reach the count.')
 end()
-# 08
-base(10,'RAW MATERIALS  /  TRUCK TO RECEIPT','Two weights turn a truck visit into invoice evidence','After booked gate entry, stock receipt is automatic when both weights and the booking match. Warehouse staff monitor receipt; no separate mandatory confirmation click is needed.')
-items=[('1','Appointment + gate','Book the PO line before arrival. Gate scans the appointment reference or searches the plate, verifies the driver and admits that scheduled truck.'),('2','Loaded weight','Weigh the loaded truck: gross weight. Identify the same active supplier and material as the purchase order.'),('3','Offload','The truck offloads the material. Warehouse and quality teams follow their operational checks.'),('4','Empty weight','Record the empty truck’s tare weight. Net kilograms = gross − tare; tonnes = net kg ÷ 1,000.'),('5','Automatic handoff','Stock receipt and Finance GRN are created against the appointment. The booked PO / line wins over older matching orders; currency and PO references carry through.'),('6','Verify the link','Verify the appointment, PO and ticket in Supplier deliveries / Receiving. Complete the truck’s gate exit after receipt; it remains linked for Finance review.')]
-rows(items,h=65)
-screen('/operations/weighbridge','Plant operations → Weighbridge; Warehouse → Material trucks',y=611)
-strip('Matching safeguards','An unbooked truck, identity mismatch, missing weight or quantity above the booking / PO prevents stock receipt. Weights are retained for controlled resolution.')
+
+# 09 ------------------------------------------------------------------ purchase order
+base(9,'STAGE 03  /  PURCHASE ORDER','Approved, issued, received: three different states','The purchase order tells the supplier what to send. Issuing it does not receive anything or create a bill.')
+card(44,212,382,279,'Procurement','Check the order','Open <b>Procurement → Purchase orders</b>. Check the supplier, item, quantity, unit price, tax, currency and exchange rate, delivery site and due date. The receiving method (weighbridge, store or service) decides how the delivery is accepted.')
+card(449,212,382,279,'General Manager','Approve when asked','When an order needs the GM, it waits with <b>Approve</b>. The GM presses Approve, or Reject with the reason. Approving the requisition does not approve the order: they are two decisions.',GREEN,MINT)
+card(854,212,382,279,'Procurement','Issue it','Press <b>Issue order</b>, download the <b>Order PDF</b> and send it to the supplier. For goods that come by truck, book the truck next (page 10).',BLUE,ICE)
+box(44,514,1192,77,MINT,MINT);para('APPROVED = may be issued     •     ISSUED = waiting for delivery     •     RECEIVED = everything ordered was accepted',65,535,1150,15,GREEN,True,maxh=45)
+screen('/procurement/orders','Procurement → Purchase orders')
+strip('Changing an order later','Close short ends an order when the rest won’t come; it needs a reason. Cancel order stops one that shouldn’t go ahead. Orders are never deleted.')
 end()
-# 09
-base(11,'FINANCE HANDOFF  /  PURCHASE INVOICES','Why “To record” may be empty','This queue is a list of accepted deliveries awaiting a supplier invoice. It is not a register of every issued purchase order.')
-card(44,212,586,180,'Check 1','Was the PO issued?','Issue the PO, then book the supplier truck. A booked or issued order alone still has no accepted quantity for Finance to invoice.')
-card(650,212,586,180,'Check 2','Was anything accepted?','An issued PO with zero accepted quantity has nothing for Finance to invoice. Complete receiving or the two weighbridge weights.')
-card(44,412,586,180,'Check 3','Was the delivery already invoiced?','Open Recorded to inspect the linked bill and its payment status. A delivery cannot be reserved by two active Procurement invoices.')
-card(650,412,586,180,'Check 4','Is the receipt valid and linked?','Check the appointment, supplier, material, quantity and PO link. Voided or wholly rejected deliveries are excluded; a booked receipt cannot be reassigned to another PO.')
+
+# 10 ------------------------------------------------------------------ book the truck
+base(10,'STAGE 04  /  BOOK THE TRUCK','Book the supplier’s truck before it arrives','Procurement books every supplier truck against an issued order line. The gate checks the booking; the weighbridge fills its details from it.')
+card(44,212,382,351,'Procurement','Make the booking','Open the issued order and press <b>Book supplier delivery</b>, or use Supplier deliveries.<br/><br/>Choose the order line and the most this truck will bring. Enter the truck number, driver name and phone, and an arrival window of up to 24 hours.<br/><br/>Booked quantities are reserved, so an order can’t be overbooked.')
+card(449,212,382,351,'Supplier and driver','Carry the reference','Download the <b>Appointment QR / PDF</b> and send it to the supplier.<br/><br/>It shows the order, supplier, item, quantity, truck, driver and time window. The driver shows it at the gate.<br/><br/>A cancelled booking, or a truck outside its window, is refused.',BLUE,ICE)
+card(854,212,382,351,'Late, early or unbooked','Ask for an exception','Book the unplanned truck with the reason, or press <b>Request arrival exception</b> on a late or early booking.<br/><br/>The GM or operations supervisor approves it in Supplier deliveries; it can’t be the person who asked. The approval lasts 24 hours.',GREEN,MINT)
+screen('/procurement/delivery-appointments','Procurement → Supplier deliveries   •   Purchase orders → Book supplier delivery')
+strip('A booking’s life','SCHEDULED → ARRIVED (let in) → RECEIVED (weighed or counted) → COMPLETED (left). Cancel unused bookings to free their quantity; a changed truck is cancelled and booked again.')
+end()
+
+# 11 ------------------------------------------------------------------ gate
+base(11,'STAGE 05  /  GATE','Let the right truck in on its booking','The weighbridge operator runs the gate. The gate checks the booking; it never creates a receipt, a bill or a payment.')
+rows([('1','Find the booking','Plant operations → Gate. Scan the appointment QR, type its reference, or search the truck number. Expected supplier deliveries lists today’s bookings.'),
+      ('2','Check truck and driver','Compare the plate and the driver with the booking. Confirm the supplier, order, material and quantity shown on screen.'),
+      ('3','Check its timing','The booking must be scheduled and its order still open. Trucks are let in from 30 minutes before to 30 minutes after their window, unless an exception is approved.'),
+      ('4','Let it in','Press Confirm truck and let in. The gate pass carries the booking and order. A cancelled, used, wrong-truck or out-of-window booking is refused.'),
+      ('5','Before it leaves','A raw material truck needs both weights. A store delivery needs its receipt from Procurement. The gate then lets it out and the booking is completed.')],h=76)
+screen('/operations/gate','Plant operations → Gate → Expected supplier deliveries')
+strip('No booking at the gate?','Keep the truck waiting. Procurement books it with the reason and asks for an exception; the GM or operations supervisor approves before it comes in.')
+end()
+
+# 12 ------------------------------------------------------------------ receiving paths
+base(12,'STAGE 06  /  THREE WAYS TO RECEIVE','How the delivery is accepted depends on what was bought','Every path records what was accepted. Only accepted quantities can be invoiced; refused ones never can.')
+card(44,212,382,351,'A · Raw materials','Two weights make the receipt','Clinker, gypsum, limestone and other bulk loads. The truck is let in on its booking and weighed loaded, then empty (page 13).<br/><br/>Loaded minus empty gives the net tonnes. The receipt is made on the booked order line and valued at the order price straight away.',BLUE,ICE)
+card(449,212,382,351,'B · Store deliveries','Count what the store accepted','<b>Procurement → Receiving → Mark as delivered.</b> Pick the Arrived supplier truck, the Date and the Delivery note no.<br/><br/>If anything was refused, tick Some items were not accepted and enter the quantity and Why.<br/><br/>Accepted stock goes into the store at the order price, and the truck may leave.',GOLD,WHITE)
+card(854,212,382,351,'C · Services','Confirm the work was done','<b>Procurement → Receiving → Mark as delivered</b>, choosing Service / non-truck receipt — no appointment.<br/><br/>Attach the completion evidence. Finance then invoices the accepted service. No stock is created.',GREEN,MINT)
+screen('/procurement/receiving','Procurement → Receiving')
+strip('Part deliveries are fine','If 30 of 150 tonnes arrive, Finance can invoice those 30 tonnes. The other 120 stay on the order for later trucks, each with its own booking.')
+end()
+
+# 13 ------------------------------------------------------------------ weighbridge
+base(13,'RAW MATERIALS  /  TRUCK TO RECEIPT','Two weights turn a truck visit into a valued receipt','Once the truck is in on its booking, the receipt is made by itself when both weights are in. Nobody needs to press a confirm button.')
+rows([('1','Gate','The truck is let in on its booking (page 11). Its booking now travels with it.'),
+      ('2','Loaded weight','Weigh it loaded on arrival (gross). The scale sends the weight; if the scale is down, use Manual entry: type the truck number and its supplier, material and driver fill in from the booking.'),
+      ('3','Offload','The truck offloads. Warehouse and quality follow their own checks.'),
+      ('4','Empty weight','Weigh it empty (tare). Net = loaded − empty; tonnes = net kg ÷ 1,000.'),
+      ('5','Received and valued','Stock goes up and the receipt is made on the booked order line, valued at tonnes × order price. Finance sees it at once as received, not yet invoiced.'),
+      ('6','Loads not on an order','A load weighed with no booking waits under Procurement → Receiving. Press Link a ticket to put it on the right order; it is valued then.')],h=65)
+screen('/operations/weighbridge','Plant operations → Weighbridge, Manual entry   •   Warehouse → Material trucks')
+strip('What stops a receipt','No booking, a different truck, supplier or material, a missing weight, or more than is left on the order. The weights are kept so a supervisor can correct the match.')
+end()
+
+# 14 ------------------------------------------------------------------ to record
+base(14,'FINANCE HANDOFF  /  PURCHASE INVOICES','Why an order may not be in “To record”','To record lists orders with accepted deliveries that have no invoice yet. It is not a list of every issued order.')
+card(44,212,586,180,'Check 1','Was the order issued and the truck booked?','An issued order with nothing received has nothing to invoice. Ask Procurement whether the truck has come.')
+card(650,212,586,180,'Check 2','Was anything accepted?','Raw materials need both weights; store deliveries need Mark as delivered; services need their confirmation (page 12).')
+card(44,412,586,180,'Check 3','Is it already invoiced?','Look under Recorded: the invoice there shows its bill and payment status. A delivery can only be on one live invoice.')
+card(650,412,586,180,'Check 4','Is the receipt on this order?','Check the booking, supplier, material and quantity. Refused or cancelled deliveries never appear; a receipt can’t be moved to another order.')
 screen('/finance/payables/purchase-invoices','Finance → Payables → Purchase invoices → To record')
-strip('Your current example','PO-2026-000009 was issued for 150 t of Gypsum with 0 t accepted at the audit. Its absence from To record is the expected receiving control.')
+strip('The rule','An order stays in To record while it has accepted deliveries without an invoice. Once every delivery is invoiced it leaves the list; find it under Recorded.')
 end()
-# 10
-base(12,'STAGE 07  /  FINANCE OFFICER','Record the supplier’s invoice once','Finance uses Procurement’s supplier, PO, currency, agreed FX rate and selected accepted delivery lines.')
-rows([('1','Open the purchase order','In Purchase invoices → To record, open the PO and choose Record invoice.'),('2','Select accepted deliveries','Select only the deliveries covered by this invoice. A single PO may be invoiced across partial deliveries.'),('3','Enter the supplier document','Enter the actual invoice number, date, printed total including tax and unit prices. Attaching the scan is required; the supplier needs a TIN on file.'),('4','Review the match','Compare PO price, accepted quantity and invoice total. A mismatch is saved On hold with its reasons: Check again once corrected, or Reject to free the deliveries.'),('5','Record and trace','The invoice creates one linked Finance bill. Open that bill to review approval, tax, attachments and its linked supplier-delivery appointment.')],h=76)
+
+# 15 ------------------------------------------------------------------ record the invoice
+base(15,'STAGE 07  /  FINANCE OFFICER','Record the supplier’s invoice once','Finance uses the order’s supplier, prices, currency and exchange rate, and the deliveries that were accepted.')
+rows([('1','Open the order','Payables → Purchase invoices → To record. Open the order and press Record invoice.'),
+      ('2','Tick the deliveries','Under Deliveries this invoice covers, tick only the deliveries this invoice bills. One order can be invoiced in parts.'),
+      ('3','Copy the invoice','Enter the Supplier’s invoice number, Invoice date, the printed total including tax and the Price on the invoice. Attach a scan or photo of the supplier’s invoice: it is required.'),
+      ('4','Read “Does it match?”','The system compares prices, quantities and the total with the order and deliveries. Matched: press Record. Not matched: it is saved On hold with the reasons (page 16).'),
+      ('5','Follow it through','The invoice makes one Finance bill. Open it from Recorded to see its status, tax, documents and the truck booking it came from.')],h=76)
 screen('/finance/payables/purchase-invoices','Finance → Payables → Purchase invoices')
-strip('Duplicate / tax safeguards','Existing active supplier invoice numbers and already invoiced delivery lines are refused. A supplier tax-profile change must not silently produce a different Finance liability.')
+strip('Refused on purpose','An invoice number already used for this supplier, a delivery already invoiced, or a supplier with no TIN is refused. To replace an invoice, reject it first (page 16).')
 end()
-# 11
-base(13,'STAGE 08  /  BILL REVIEW','The matched bill becomes the liability','A bill Procurement matched to its order and delivery posts at once; a mismatch is held. Bills entered in Finance wait for the finance manager, and Procurement bills do too when that setting is on.')
-card(44,212,382,324,'Finance officer','Review the bill pack','Check supplier and invoice reference, PO / GRN links, accepted quantities, account mapping, currency / FX, tax and attachments. Follow Open approval request from the bill.',BLUE,ICE)
-card(449,212,382,324,'Finance manager','Approve or reject','Approve the supported liability or reject with an explanation. The requester cannot approve their own request. Approval posts the bill to the ledger; it does not itself pay the supplier.',GREEN,MINT)
-card(854,212,382,324,'Matching exception','Resolve an on-hold bill','Use a corrected invoice, supplier credit note, or manager-approved PO-amendment reference as applicable. A held bill must be resolved before normal approval.',RED,BLUSH)
-box(44,553,1192,39,WHITE);para('Bill states: DRAFT → PENDING_APPROVAL → POSTED → PART_PAID / PAID   |   Exceptions: ON_HOLD, REJECTED, VOID',62,563,1150,12,INK,True,maxh=25)
-screen('/finance/payables/bills','Finance → Payables → Supplier bills; Finance → Approvals')
-strip('If the invoice is rejected or void','Open the original Procurement invoice and release its deliveries for replacement with a reason. Keep the original bill and documents; record the corrected invoice through To record.')
+
+# 16 ------------------------------------------------------------------ the bill
+base(16,'STAGE 08  /  THE BILL','Matched bills post at once; anything else waits','What happens to the bill depends on whether the invoice matched, and where it was entered.')
+card(44,212,382,324,'Matched in Procurement','Posts straight away','The bill goes to the ledger the moment it is recorded and is ready to pay. The person who recorded it shows as the approver.<br/><br/>If the finance manager turns on <b>Bills recorded in Procurement wait for the finance manager</b> (Settings → Payables), these wait in Approvals instead.',GREEN,MINT)
+card(449,212,382,324,'Not matched','On hold until fixed','<b>Purchase invoices → On hold</b> shows Why it is on hold. Get a corrected invoice or a credit note, update it, then press <b>Check again</b>.<br/><br/>If the invoice is wrong, press <b>Reject</b> with a Reason: its deliveries are freed for the replacement invoice.',RED,BLUSH)
+card(854,212,382,324,'Entered in Finance','Waits for the finance manager','A bill entered under <b>Supplier bills → Enter a bill</b> goes for approval with <b>Save and submit</b>.<br/><br/>The finance manager opens it in <b>Finance → Approvals</b> and presses Approve, or Reject with a note. From GHS 50,000, Confirm it’s me comes first.',BLUE,ICE)
+box(44,553,1192,39,WHITE);para('Bill states: PENDING_APPROVAL → POSTED → PART_PAID → PAID   |   Exceptions: ON_HOLD, REJECTED, VOID',62,563,1150,12,INK,True,maxh=25)
+screen('/finance/payables/bills','Finance → Payables → Supplier bills   •   Purchase invoices → On hold   •   Finance → Approvals')
+strip('Replacing a rejected or void invoice','Open it under Purchase invoices → Recorded and press Release deliveries for replacement with a reason. The original stays on file; record the new one from To record.')
 end()
-# 12
-base(14,'SETTLEMENT CHECK  /  BEFORE THE RUN','Pay what remains after credits and advances','Finance checks the supplier’s complete position before preparing a payment batch.')
-card(44,212,382,229,'Supplier credit','Reduce the liability','Record and approve the supplier’s credit note. A pending credit holds the bill out of a new run until the amount owed is settled.',GREEN,MINT)
-card(449,212,382,229,'Supplier advance','Apply money already paid','Review unapplied paid advances for the same supplier and currency. Apply an eligible advance to the bill before preparing the balance for payment.',BLUE,ICE)
-card(854,212,382,229,'Withholding','Separate supplier cash and WHT','WHT depends on the supplier’s configured profile and valid exemption evidence. Payment records the supplier’s net cash and the tax withheld separately.')
+
+# 17 ------------------------------------------------------------------ tax
+base(17,'TAX  /  ON SUPPLIER BILLS','Choose the VAT code; withholding follows the supplier','VAT is chosen on each invoice line. Withholding comes from the supplier’s tax details and is taken when the supplier is paid.')
+table(['VAT CODE','USE IT FOR'],[
+['Standard rate (20%)','Normal purchases from a VAT-registered supplier.'],
+['Zero-rated (0%)','Supplies the supplier’s invoice shows at 0%.'],
+['Exempt','Exempt supplies. No input tax is claimed.'],
+['Import relief (0%)','Imports under a GRA relief licence. Enter the GRA relief licence no. on the bill; it is required.'],
+['Standard rate before 2026 (21.9%)','Only invoices dated before 1 January 2026.'],
+],[250,330],x=44,y=205,rowh=62)
+table(['WITHHOLDING','RATE TAKEN AT PAYMENT'],[
+['Goods, resident supplier','3%'],
+['Services, resident supplier','7.5%'],
+['Works, resident supplier','5%'],
+['Non-resident, services or works','20%'],
+['Non-resident, imported goods','0%'],
+['Supplier’s own rate','As set by the finance manager (0–30%)'],
+['Valid GRA exemption','0% until the certificate expires'],
+],[300,280],x=656,y=205,rowh=50)
+strip('Two rules that save mistakes','Withholding is worked out at payment, not when the bill posts, as GRA requires. Import relief lines carry no input VAT; the VAT return lists them with their licence numbers.')
+end()
+
+# 18 ------------------------------------------------------------------ approvals
+base(18,'APPROVALS  /  WHO SIGNS WHAT','Every decision, its approver and its extra check','Nobody approves their own request. Rejecting always needs a note. Finance approvals are in Finance → Approvals; the GM decides on the Procurement pages.')
+table(['WHAT','WHO APPROVES','EXTRA CHECK'],[
+['Requisition','General Manager','Approve, Return for changes, or Reject with the reason'],
+['Purchase order, when it needs the GM','General Manager','Approval of the requisition does not cover the order'],
+['Late, early or unbooked truck','GM or operations supervisor, not the person who asked','Lasts 24 hours'],
+['Bill matched in Procurement','Nobody: it posts at once','Waits for the finance manager only if that setting is on'],
+['Bill entered in Finance','Finance manager','Confirm it’s me from GHS 50,000'],
+['Supplier advance','Finance manager','Confirm it’s me'],
+['Supplier credit note','Finance manager','The bill stays out of payment runs until decided'],
+['Payment run','Finance manager, then Executive','Two signatures; Confirm it’s me for each'],
+['Supplier tax details','Finance manager only (edits them directly)','Exemption needs certificate number and expiry'],
+],[330,400,462],rowh=52)
+end()
+
+# 19 ------------------------------------------------------------------ settlement check
+base(19,'BEFORE THE RUN  /  CREDITS AND ADVANCES','Pay what is really owed','Before a bill goes into a payment run, Finance checks the supplier’s whole position.')
+card(44,212,382,229,'Supplier credit','Reduce what is owed','Open the bill in <b>Supplier bills</b> and press <b>Record credit note</b>. The finance manager approves it; until then the bill stays out of new payment runs.',GREEN,MINT)
+card(449,212,382,229,'Supplier advance','Use money already paid','Check for paid advances to the same supplier in the same currency. Press <b>Apply advance</b> on the bill before paying the rest.',BLUE,ICE)
+card(854,212,382,229,'Withholding','Separate cash and tax','The run shows the supplier’s net cash and the withholding separately. The withholding is owed to GRA, not to the supplier.')
 box(44,465,1192,126,INK,INK)
-para('Remaining bill balance = total − paid / applied − approved credits',70,486,1120,23,WHITE,True,maxh=40)
-para('Payment to supplier = amount being settled − withholding still due. WHT remains a tax liability, not an extra supplier payment.',70,535,1110,14,'#D9E4DC',maxh=42)
-screen('/finance/payables/advances','Payables → Advances and credits; Supplier bills → Apply advance')
-strip('Use the system’s configured tax profile','The guide describes application behavior, not a universal tax rate. Finance manager controls tax classification and exemption details.')
+para('Left to pay = bill total − paid and applied − approved credits',70,486,1120,23,WHITE,True,maxh=40)
+para('Cash to the supplier = amount being settled − withholding. The withholding stays as tax payable for the GRA return.',70,535,1110,14,'#D9E4DC',maxh=42)
+screen('/finance/payables/advances','Finance → Payables → Advances and credits   •   Supplier bills → Apply advance')
+strip('A new advance','Press Request advance, attach the supplier’s request, and the finance manager approves it. Once paid, apply it to the supplier’s bills as they arrive.')
 end()
-# 13
-base(15,'STAGE 09  /  PAYMENT BATCH','Prepare the run, then collect both signatures','Under the current policy the Finance manager and Executive sign before payment confirmation is allowed.')
-card(44,212,382,307,'Finance officer','Prepare the batch','Open Payment runs → New payment run. Choose payment date and eligible posted bills. Review currencies, net cash, WHT and any advance warnings. Prepare, then Submit for approval.')
-card(449,212,382,307,'Finance manager','First signature','Open the approval request and review the batch. Sign as the required Finance approver. One signature alone leaves the two-signature run pending.',GREEN,MINT)
-card(854,212,382,307,'Executive','Second signature','Review and co-sign the same request. Once the required signatures are complete, the run becomes Approved and its items may be confirmed paid.',BLUE,ICE)
-box(44,542,1192,50,WHITE);para('DRAFT  →  PENDING_APPROVAL  →  APPROVED  →  PROCESSING  →  COMPLETED',66,557,1140,17,INK,True,maxh=28)
-screen('/finance/payables/runs','Finance → Payables → Payment runs; Finance → Approvals')
-strip('Avoid duplicate reservations','Bills already in an active run or waiting for a supplier credit decision are unavailable. Cancel an incorrect draft to free its bills; withdraw a pending request through Approvals.')
+
+# 20 ------------------------------------------------------------------ payment run
+base(20,'STAGE 09  /  PAYMENT RUN','Prepare the run, then collect both signatures','The finance manager signs first and the executive second. Only then can the payments be confirmed.')
+card(44,212,382,307,'Finance officer','Prepare the run','<b>Payables → Payment runs → New payment run.</b> Choose the payment date and the posted bills to pay. Check net cash, withholding and any advance warning.<br/><br/>Press <b>Prepare run</b>, then <b>Submit for approval</b>.')
+card(449,212,382,307,'Finance manager','First signature','Open the request in <b>Finance → Approvals</b>. Press <b>Confirm it’s me</b>, sign in again, then <b>Sign</b>. One signature leaves the run waiting for the executive.',GREEN,MINT)
+card(854,212,382,307,'Executive','Second signature','Open the same request in Finance → Approvals, press <b>Confirm it’s me</b>, then <b>Approve</b>. The run becomes Approved and its bills can be marked paid.',BLUE,ICE)
+box(44,542,1192,50,WHITE);para('DRAFT  →  AWAITING APPROVAL  →  APPROVED  →  PROCESSING  →  COMPLETED',66,557,1140,17,INK,True,maxh=28)
+screen('/finance/payables/runs','Finance → Payables → Payment runs   •   Finance → Approvals')
+strip('Wrong run?','A bill already in a live run, or waiting for a credit decision, can’t be picked. Cancel draft frees a wrong draft’s bills; a run awaiting approval is withdrawn from Approvals.')
 end()
-# 14
-base(16,'STAGE 10  /  PAYMENT CONFIRMATION','Record the transfer that actually happened','Mark paid records a payment and its reference in Finance. The local demo used simulated references; those were not real bank transfers.')
-card(44,212,586,221,'Finance officer','Confirm each supplier transfer','In an approved run, open the item and choose Mark paid. Enter the bank / mobile-money reference. Use real transfer evidence in live operations; never invent a reference to clear a bill.')
-card(650,212,586,221,'System','Update the connected records','The payment posts to the ledger, records WHT, reduces the bill balance and updates the supplier’s position. Foreign-currency payments use the payment-date FX rate and record exchange differences.',GREEN,MINT)
-box(44,458,1192,133,INK,INK);para('A completed run means every item is marked paid.',69,479,1130,25,WHITE,True,maxh=42);para('The Procurement invoice then reflects the paid Finance bill. Bank matching remains the separate check that the statement agrees with the recorded cash movement.',69,530,1110,15,'#D9E4DC',maxh=46)
-screen('/finance/payables/runs','Finance → Payables → Payment runs → open approved run → Mark paid')
-strip('What to show the team','Payment reference, supplier, currency, gross settlement, WHT, net transfer, bill status and remaining balance should all tell the same story.')
+
+# 21 ------------------------------------------------------------------ mark paid
+base(21,'STAGE 10  /  CONFIRM PAYMENT','Record the transfer that really happened','Mark paid after the bank or mobile money transfer has gone, using that transfer’s reference.')
+card(44,212,586,221,'Finance officer','Mark each supplier paid','In the approved run, open each supplier and press <b>Mark paid</b>. Enter the bank or mobile money reference, attach the proof, then <b>Confirm payment</b>. Never type a made-up reference to clear a bill.')
+card(650,212,586,221,'What the system does','Updates everything at once','The payment goes to the ledger with the withholding, the bill’s balance falls and the supplier’s statement updates. A foreign-currency payment uses that day’s rate and books the exchange difference.',GREEN,MINT)
+box(44,458,1192,133,INK,INK);para('A run is Completed when every supplier in it is marked paid.',69,479,1130,23,WHITE,True,maxh=42);para('Procurement then sees the invoice as Paid. Matching the bank statement is still a separate step (page 22).',69,530,1110,15,'#D9E4DC',maxh=46)
+screen('/finance/payables/runs','Finance → Payables → Payment runs → the approved run → Mark paid')
+strip('Everything should tell the same story','Reference, supplier, currency, amount settled, withholding, cash sent, bill status and what is left to pay.')
 end()
-# 15
-base(17,'STAGE 11  /  BANK EVIDENCE & CLOSE','Match the statement; do not pay the bill twice','The bank match connects an existing supplier payment to the bank statement. It does not create another supplier-payment journal.')
-rows([('1','Import the statement','Finance → Banking: choose the correct bank account and import the statement using the supported CSV column mapping.'),('2','Review money-out lines','Filter outgoing transactions. Check statement date, currency, amount and bank reference against the completed payment run.'),('3','Match the recorded payment','Use the outgoing-payment match to select eligible paid bills / advances. The bank account and currency must agree; the selected net payments must reconcile to the line.'),('4','Resolve differences','Do not force a duplicate or mismatched transfer through. Investigate bank fees, dates, amounts, missing references and previously matched payments.'),('5','Check the reports','Review supplier statement, outstanding supplier payments, payables tie-out, GRNI and applicable tax reports. Resolve differences before the Finance close process.')],h=76)
-screen('/finance/banking','Finance → Banking; Reports → Outstanding supplier payments / Payables tie-out')
-strip('Separate meanings of “closed”','PO fulfilled / closed = purchasing complete. Bill paid = supplier liability settled. Bank matched = statement evidence reconciled. Period close is a further Finance control.')
+
+# 22 ------------------------------------------------------------------ bank
+base(22,'STAGE 11  /  BANK MATCH AND CLOSE','Match the statement; never pay twice','Matching links a payment already recorded to its bank statement line. It never creates a second payment.')
+rows([('1','Import the statement','Finance → Banking → Import statement. Choose the bank account and the CSV file from the bank, then press Import.'),
+      ('2','Look at Money out','Open the Money out tab. Suggested lines already have a likely match: check date, amount and reference, then press Confirm (or Confirm strong matches).'),
+      ('3','Match the rest','On an unmatched line press Match… and pick the paid bills or advances it covers. Account and currency must agree, and the amounts must add up to the line.'),
+      ('4','Find differences','Bank charges, a wrong amount or a missing reference: find the cause first. Never match a line to a payment it doesn’t belong to.'),
+      ('5','Check the reports','Outstanding supplier payments, supplier statements, payables tie-out, goods received not invoiced and the tax reports. Clear differences before month-end.')],h=76)
+screen('/finance/banking','Finance → Banking   •   Reports')
+strip('Four different “done”s','Order received = buying complete. Bill paid = supplier settled. Bank matched = statement agrees. Month-end close is Finance’s final check.')
 end()
-# 16
-base(18,'WHEN A RECORD DOES NOT MOVE','Find the missing handoff','Start with the record’s current status. Use the supported recovery route and preserve the history.')
-table(['WHAT YOU SEE','WHAT IT MEANS','NEXT ACTION'],[
-['Issued PO; empty To record','No accepted, uninvoiced delivery exists.','Complete receiving; check both weights for raw material.'],
-['Truck / ticket not cleared','Appointment, supplier, material, timing or quantity differs.','Resolve the booking / exception; Gate must admit the correct truck before receipt.'],
-['Invoice on hold','Supplier invoice differs from the PO / accepted quantities.','Purchase invoices → On hold: Check again after correcting, or Reject.'],
-['Bill on hold','Finance matching found a variance.','Correct invoice, obtain credit note, or use manager PO-amendment release.'],
-['Rejected / void invoice','Its old delivery reservation must be explicitly released.','Purchase invoices → Recorded → Release deliveries for replacement.'],
-['Bill absent from payment picker','Not posted, settled, in an active run, or pending a credit.','Resolve the relevant approval / reservation; refresh and select again.'],
-['Run stuck in pending approval','A required signature has not been completed.','Open approval request; Finance manager and Executive review.'],
-['Bill paid but bank line unmatched','Settlement and bank matching are separate steps.','Import / review the statement and match the existing supplier payment.'],
-],[266,425,501],rowh=50)
-strip('Do not bypass the business fact','Never mark an undelivered PO received, approve without review, or mark a transfer paid solely to make a queue disappear.')
+
+# 23 ------------------------------------------------------------------ troubleshooting
+base(23,'WHEN SOMETHING DOESN’T MOVE','What you see, what it means, what to do','Start from the record’s status. Fix the cause through the normal step; the history is always kept.')
+table(['WHAT YOU SEE','WHAT IT MEANS','WHAT TO DO'],[
+['“Page not found” after signing in','Signed in with an account that has no pages there','Your name at the bottom of the menu → Sign out; sign in with your job’s username'],
+['Truck refused at the gate','Booking, truck, driver, time window or order doesn’t match','Procurement fixes or rebooks it; late, early or unbooked needs an approved exception'],
+['Manual entry: supplier and material empty','The truck has no booking','Check Supplier deliveries; Procurement books it, or choose the supplier and material yourself'],
+['Weighed load not received','No booking, or supplier or material differs','A supervisor corrects the match, or Procurement presses Link a ticket'],
+['Issued order not in To record','Nothing accepted yet, or already invoiced','Finish receiving (both weights for raw materials); look under Recorded'],
+['Invoice refused','No TIN, number already used, or delivery already invoiced','Add the TIN in Payables → Suppliers; reject the old invoice to replace it'],
+['Invoice On hold','Price, quantity or total differs from the order','Fix it and press Check again, or Reject so the replacement can be recorded'],
+['“Enter the GRA import relief licence number”','An Import relief line without its licence','Type the licence in GRA relief licence no.'],
+['Bill missing from New payment run','Not posted, already paid, in another run, or credit pending','Finish the approval or credit decision; cancel a wrong draft run'],
+['Paid, but bank line unmatched','Paying and matching are separate steps','Import the statement and match it (page 22)'],
+],[300,400,492],rowh=48)
 end()
-# 17
-base(19,'REAL APP REFERENCES  /  LOCAL DEMO','Two records that explain the entire handoff','These are local test records reviewed on 22 December 2026. Simulated payments are explicitly labelled.')
-card(44,212,586,354,'Your Gypsum order','PO-2026-000009','Order: 150 tonnes of Gypsum.<br/><br/>Audit status: Issued; 0 tonnes accepted; no receipts.<br/><br/>Receiving method: Weighbridge.<br/><br/>Next: book the supplier truck with its real registration, driver and arrival window. Admit it at the gate and complete weighing. Finance then invoices the accepted quantity.',BLUE,ICE)
-card(650,212,586,354,'Completed demonstration','PR-2026-000003','Four sample Procurement invoices were created: DEMO-PO-2026-000001, 000002, 000005 and 000006.<br/><br/>Six bills were approved. Ten simulated payments were completed with both required run signatures.<br/><br/>References begin DEMO-SIMULATED-. Procurement reflects Paid / zero balance. Bank statements for these simulated transfers were not imported.',GREEN,MINT)
-screen('/procurement/orders?open=01a29b74-1cb4-70a4-b4bc-ab99205bd9b1','Procurement → Purchase orders → PO-2026-000009',44,611,586)
-screen('/finance/payables/runs?open=01a29b80-d44f-729d-9461-51d969077561','Finance → Payment runs → PR-2026-000003',650,611,586)
-strip('Use the records to explain the difference','An issued order can legitimately wait for receiving while previously received orders are already invoiced and paid. The empty queue is not evidence of lost POs.')
-end()
-# 18
-base(20,'TEAM WALKTHROUGH  /  PRESENTER RUNBOOK','Show these pages in this order','A 25–30 minute walkthrough. Explain the business fact, show its record, then point to the next responsible role.')
-table(['TIME','SIGN IN / PAGE','WHAT TO SHOW AND SAY'],[
-['0–3 min','Requester / GM → Requisitions','“This is the need, justification, budget and GM decision. Approval authorizes buying.”'],
-['3–6 min','procurement → Quotes','“We compare supplier offers and explain any permitted purchasing exception.”'],
-['6–9 min','procurement → Purchase orders','“Issue the PO, book the supplier truck and share its QR reference. Issued is not Received.”'],
-['9–13 min','weighbridge / warehouse → Operations','“Gate checks the appointment. Both weights produce a receipt on its booked PO line.”'],
-['13–16 min','officer → Purchase invoices','“Only accepted, uninvoiced delivery lines appear. Record the actual supplier invoice here.”'],
-['16–19 min','manager → Supplier bill / Approvals','“A matched Procurement bill is already posted: check its pack and match. Bills entered in Finance post when approved here.”'],
-['19–23 min','officer / manager / executive → Payment runs','“Prepare the batch, obtain both signatures, then record payment evidence.”'],
-['23–28 min','officer → Banking / Reports','“Match the cash movement to the statement, then verify balances and tax schedules.”'],
-],[104,351,737],rowh=50)
-strip('Presenter prompt','At every screen ask: Who owns this step? What evidence do they enter? What status changes? Where does the next person pick it up?')
-end()
-# 19
-base(21,'PLAIN-ENGLISH GLOSSARY','The terms the team will hear','Use the business explanation before the abbreviation. The examples describe this application’s workflow.')
-terms=[('REQ','Requisition','The department’s request to buy something, with its need, quantity and estimate.'),('PO','Purchase Order','The approved order issued to a supplier: what to supply, how much and on which terms.'),('GRN','Goods Received Note','The receipt record showing goods received; Finance matches invoices to its quantities.'),('GRNI','Goods Received Not Invoiced','The control account for valued goods received before their supplier invoice is posted.'),('AP','Accounts Payable','The supplier liabilities Finance manages: what the business owes and settles.'),('WHT','Withholding Tax','Tax retained from the supplier settlement and recorded separately as tax payable.'),('VAT','Value Added Tax','The configured invoice tax; Finance records eligible input tax separately from net cost.'),('FX','Foreign Exchange','The exchange rate used to translate a foreign-currency receipt, bill or payment.'),('PPV','Purchase Price Variance','The difference between invoice price and the cost used for a valued receipt.'),('COGS','Cost of Goods Sold','The cost recognized for goods already sold or consumed; relevant to landed-cost allocation.')]
+
+# 24 ------------------------------------------------------------------ glossary
+base(24,'PLAIN-ENGLISH GLOSSARY','The words you will see','Say the plain meaning first; the short form follows.')
+terms=[('REQ','Requisition','A department’s request to buy, with the need, quantity and estimate.'),('PO','Purchase order','The order sent to the supplier: what, how much and on which terms.'),('GRN','Goods received note','The record of what was received; invoices are matched to it.'),('GRNI','Goods received, not invoiced','What we owe for goods received before their invoice is recorded.'),('AP','Accounts payable','What the business owes suppliers, and pays.'),('WHT','Withholding tax','Tax kept back from a supplier payment and paid to GRA.'),('VAT','Value added tax','The invoice tax; input VAT is recorded apart from the cost.'),('FX','Foreign exchange','The rate used for a bill or payment in another currency.'),('PPV','Purchase price variance','The difference between the invoice price and the order price.'),('TIN','Taxpayer identification no.','The supplier’s GRA number; needed before an invoice is recorded.')]
 for i,(tag,title,body) in enumerate(terms):
  r,k=divmod(i,2);xx=44+k*606;yy=208+r*85
  box(xx,yy,586,76,WHITE);para(tag,xx+17,yy+13,72,17,GOLD,True);para(title,xx+98,yy+10,466,12,INK,True,maxh=24);para(body,xx+98,yy+31,466,11,MUTED,maxh=36)
-strip('Useful distinction','GRN is the receiving document. GRNI is the accounting balance. A GRN can exist before it has a financial valuation.')
+strip('Useful distinction','GRN is the receiving record. GRNI is the amount owed for it until the invoice arrives. Both carry the same order number.')
 end()
-# 20
-base(22,'VERIFICATION & OPERATING CONTROLS','What was checked—and what completion means','The guide follows the implemented local application. It does not assume that an issued PO has been delivered or a recorded payment has appeared on a bank statement.')
-card(44,212,382,337,'Automated checks','Connected transaction test','An isolated integration test follows requisition approval → PO issue → supplier appointment → gate entry → both weights → stock and booked PO receipt → gate exit → Finance approval → two signatures → payment → bank match.<br/><br/>The test checks no second journal is created by bank matching.',GREEN,MINT)
-card(449,212,382,337,'Controls checked','Recovery and permissions','Checks passed: 333 backend tests, 193 frontend tests, TypeScript and production build.<br/><br/>Coverage includes booking reservations, timing / exception approval, supplier / material identity, raw and store receipts, cancellations, duplicates, tax / FX and module boundaries.<br/><br/>All seven workflow role logins were checked in the browser.',BLUE,ICE)
-card(854,212,382,337,'Accounting policy','Read the current behavior','Priced store deliveries and weighed loads linked to a priced PO line post Dr inventory / Cr GRNI at the PO price; the bill clears GRNI with any PPV or FX difference. Other categories use the configured mapping.<br/><br/>Approval rules and supplier tax profiles remain configurable. Physical returns, PO amendments and period close must follow their operational controls.')
-box(44,570,1192,73,INK,INK);para('Completion checklist',65,582,1120,16,WHITE,True);para('Booking and gate visit linked  •  Receipt accepted  •  Invoice approved  •  Settlement recorded  •  Statement matched  •  Ledger reconciled',65,611,1130,12,'#D9E4DC',maxh=26)
-strip('Share this guide; demonstrate with labelled data','The local demo contains simulated invoices and payment references. Passwords are excluded. For live operation, use actual supplier documents and bank evidence.')
+
+# 25 ------------------------------------------------------------------ what changed, who to ask
+base(25,'WHAT’S NEW  /  WHO TO ASK','Changes on 22 December, and where to get help','Read the left side if you used the system before today. Use the right side before you ask anyone.')
+card(44,212,586,380,'New on 22 December 2026','What changed',
+ '• Matched Procurement bills post at once again; mismatches go On hold.<br/><br/>'
+ '• Weighed loads are valued at the order price when received.<br/><br/>'
+ '• Manual entry fills a booked truck’s supplier, material and driver.<br/><br/>'
+ '• The finance manager can set a supplier’s own withholding rate.<br/><br/>'
+ '• New VAT code Import relief (0%), with the GRA licence number.<br/><br/>'
+ '• Supplier trucks are booked before arrival and checked at the gate.<br/><br/>'
+ '• Recording an invoice needs its scan and the supplier’s TIN.',GREEN,MINT)
+card(650,212,586,380,'Who to ask','By topic, not by person',
+ '<b>Can’t sign in, or the wrong menu:</b> system administrator.<br/><br/>'
+ '<b>Supplier TIN, bank details:</b> finance officer.<br/><br/>'
+ '<b>Withholding type, own rate, exemption:</b> finance manager.<br/><br/>'
+ '<b>Requisitions, quotes, orders, bookings:</b> procurement officer.<br/><br/>'
+ '<b>Truck at the gate or weighbridge:</b> weighbridge operator. Exceptions: operations supervisor.<br/><br/>'
+ '<b>Bill approvals and payment runs:</b> finance manager.',BLUE,ICE)
+box(44,611,1192,34,INK,INK,9);para('Done means: booking and gate visit linked  •  delivery accepted  •  invoice recorded  •  bill paid  •  statement matched  •  ledger agrees',62,620,1160,11,WHITE,True,maxh=22)
+strip('Keep this guide open','Each page ends with the menu path (OPEN …); click it to go straight there. The first page shows the whole journey.',y=660)
 end()
+
+assert PAGE[0]==TOTAL,f'{PAGE[0]} pages drawn, TOTAL says {TOTAL}'
 c.save();print(args.output)
