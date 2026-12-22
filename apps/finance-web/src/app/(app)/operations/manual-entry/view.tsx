@@ -143,11 +143,18 @@ export default function ManualEntry() {
   const scan = useApi<SlipLookup>(scanned ? `${OPS}/weighbridge/slip` : null, { ref: scanned });
 
   const lookedUp = truck.data && sameTruck(truck.data.reg, form.vehicleReg) ? truck.data : undefined;
+  // The gate already knows why the truck came in: a supplier delivery is weighed loaded first, a cement truck empty first.
+  const gatePurpose = form.vehicleReg.trim().length >= 4
+    ? waiting.data?.toWeighIn.find((p) => sameTruck(p.vehicleReg, form.vehicleReg))?.purpose ?? null : null;
   const s = !correcting ? lookedUp?.cementSlip ?? null : null;
   const open = !correcting && lookedUp?.openTicket ? lookedUp.openTicket : null;
   // An unfinished ticket on an older slip isn't this visit's: the empty weight on the slip it is here for closes it.
   const visit = open && !(open.operation === "DISPATCH" && open.slipId && s && open.slipId !== s.id) ? open : null;
-  const operation: Operation = correcting ? correcting.operation : visit ? visit.operation : kind ?? (s || !lookedUp ? "DISPATCH" : "RECEIPT");
+  const operation: Operation = correcting ? correcting.operation : visit ? visit.operation
+    : kind ?? (s ? "DISPATCH" : lookedUp?.supplierDelivery || gatePurpose === "SUPPLIER_DELIVERY" ? "RECEIPT"
+      : gatePurpose === "CEMENT_DISPATCH" || !lookedUp ? "DISPATCH" : "RECEIPT");
+  // Until the truck is known (and the gate hasn't said), the screen doesn't guess which weight comes first.
+  const undecided = !correcting && !visit && !kind && !lookedUp && !gatePurpose && !truck.error && online;
   // The weight this bridge takes: cement is weighed empty coming in and loaded going out; material the other way round.
   const takes: Weight = (operation === "DISPATCH") === (station === "EXIT") ? "gross" : "tare";
   const first: Weight = operation === "DISPATCH" ? "tare" : "gross";
@@ -386,9 +393,11 @@ export default function ManualEntry() {
     const d = waiting.data;
     if (!d) return [];
     const list = station === "ENTRY"
-      ? d.toWeighIn.map((p) => ({ reg: p.vehicleReg, note: p.party ?? p.slipNo ?? "" }))
+      ? d.toWeighIn.map((p) => ({ reg: p.vehicleReg, note: [p.party ?? p.slipNo, p.purpose === "SUPPLIER_DELIVERY" ? "weigh loaded" : p.purpose === "CEMENT_DISPATCH" ? "weigh empty" : null].filter(Boolean).join(" · ") }))
       : [];
-    for (const w of d.toWeighOut) if (w.bridge === station) list.push({ reg: w.ticket.vehicleReg, note: w.stage === "READY" ? "Loaded" : w.ticket.customerName ?? w.ticket.supplierName ?? "" });
+    for (const w of d.toWeighOut) if (w.bridge === station) list.push({ reg: w.ticket.vehicleReg,
+      note: w.ticket.operation === "RECEIPT" ? [w.ticket.supplierName, "weigh empty"].filter(Boolean).join(" · ")
+        : w.stage === "READY" ? "Loaded" : w.ticket.customerName ?? "" });
     return list.filter((x, i, all) => all.findIndex((y) => sameTruck(y.reg, x.reg)) === i).slice(0, 10);
   }, [waiting.data, station]);
 
@@ -482,7 +491,11 @@ export default function ManualEntry() {
                 {lookedUp.lastSeenAt ? `${lookedUp.companyTruck ? " · last weighed" : ""} ${relative(lookedUp.lastSeenAt)}` : ""}
                 {lookedUp.lastParty ? ` · ${lookedUp.lastParty}` : ""}</p>
             ) : null}
-            {(lookedUp || truck.error || !online) && form.vehicleReg.trim() && !visit && !correcting ? (
+            {lookedUp?.supplierDelivery && form.vehicleReg.trim() && !visit && !correcting ? (
+              <p className="flex items-center gap-2 rounded-lg border border-accent/30 bg-accent-soft px-3 py-2 text-[13px] font-medium text-accent-ink">
+                <Package className="size-4 shrink-0" />Material in: a delivery Procurement booked
+              </p>
+            ) : (lookedUp || truck.error || !online) && form.vehicleReg.trim() && !visit && !correcting ? (
               <Segmented<Operation> value={operation} onChange={setKind} className="w-full sm:w-auto [&>button]:flex-1 [&>button]:whitespace-nowrap"
                 options={[{ value: "DISPATCH", label: "Cement out" }, { value: "RECEIPT", label: "Material in" }]} />
             ) : null}
@@ -587,7 +600,20 @@ export default function ManualEntry() {
                 </label>
               </div>
             ) : null}
-            <div className="grid gap-4 sm:grid-cols-2">{order.map(weightCell)}</div>
+            {undecided ? (
+              <p className="flex items-start gap-2 rounded-xl border border-dashed border-border bg-surface-2/70 px-3 py-3 text-[13px] text-muted" aria-live="polite">
+                <Scale className="mt-0.5 size-4 shrink-0 text-faint" />
+                <span>{checking ? "Checking the truck…" : "Type the truck number."} {station === "ENTRY"
+                  ? "This bridge weighs a delivery loaded, before offloading, and a cement truck empty."
+                  : "This bridge weighs a delivery empty, after offloading, and a cement truck loaded."}</span>
+              </p>
+            ) : (
+              <>
+                {!correcting && !companyPickup ? <VisitSteps operation={operation}
+                  step={!visit || !onTicket(first) ? 0 : operation === "DISPATCH" && bayWait ? 1 : 2} /> : null}
+                <div className="grid gap-4 sm:grid-cols-2">{order.map(weightCell)}</div>
+              </>
+            )}
             {usual && typed("tare") ? (
               <p className={cn("-mt-1 flex items-start gap-2 text-[12.5px]", tareOff !== null ? "rounded-xl border border-warn/40 bg-warn-soft px-3 py-2 font-medium text-warn" : "text-muted")} aria-live="polite">
                 {tareOff !== null ? <AlertTriangle className="mt-0.5 size-4 shrink-0" /> : <Truck className="mt-0.5 size-3.5 shrink-0 text-faint" />}
@@ -735,6 +761,34 @@ function LockedWeight({ label, bridge, note, wait }: { label: string; bridge: st
         <span className="text-[17px] font-semibold tabular">—</span>
       </div>
     </div>
+  );
+}
+
+/** A visit's weighings in order: a delivery is weighed loaded, offloaded, then weighed empty; cement the other way round. */
+function VisitSteps({ operation, step }: { operation: Operation; step: 0 | 1 | 2 }) {
+  const steps = operation === "RECEIPT"
+    ? [["Loaded weight", "Entry bridge"], ["Offload", "Warehouse"], ["Empty weight", "Exit bridge"]]
+    : [["Empty weight", "Entry bridge"], ["Load", "Loading bay"], ["Loaded weight", "Exit bridge"]];
+  return (
+    <ol className="grid grid-cols-3 gap-2" aria-label={operation === "RECEIPT" ? "Material in: the weighings" : "Cement out: the weighings"}>
+      {steps.map(([what, where], i) => {
+        const done = i < step, now = i === step;
+        return (
+          <li key={what} aria-current={now ? "step" : undefined}
+            className={cn("flex min-w-0 items-center gap-2 rounded-xl border px-2.5 py-2",
+              now ? "border-accent/50 bg-accent-soft" : done ? "border-good/30 bg-good-soft" : "border-border bg-surface-2/70")}>
+            <span className={cn("grid size-6 shrink-0 place-items-center rounded-full text-[11.5px] font-semibold",
+              now ? "bg-accent text-white" : done ? "bg-good text-white" : "bg-surface-3 text-muted")}>
+              {done ? <CircleCheck className="size-3.5" /> : i + 1}
+            </span>
+            <span className="min-w-0">
+              <span className={cn("block truncate text-[12.5px] font-semibold", now ? "text-accent-ink" : done ? "text-good" : "text-muted")}>{what}</span>
+              <span className="block truncate text-[11px] text-faint">{where}</span>
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
