@@ -63,8 +63,9 @@ public class ReportingController {
     public Report run(@PathVariable String key,
                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-                      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asAt) {
-        return reports.run(key, from, to, asAt);
+                      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asAt,
+                      @RequestParam(required = false) UUID supplierId) {
+        return reports.run(key, from, to, asAt, supplierId);
     }
 
     @GetMapping("/api/v1/reports/{key}/export")
@@ -72,8 +73,9 @@ public class ReportingController {
     public ResponseEntity<byte[]> export(@PathVariable String key, @RequestParam(defaultValue = "xlsx") String format,
                                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-                                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asAt) {
-        Report r = reports.run(key, from, to, asAt);
+                                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asAt,
+                                         @RequestParam(required = false) UUID supplierId) {
+        Report r = reports.run(key, from, to, asAt, supplierId);
         boolean csv = "csv".equalsIgnoreCase(format);
         return ResponseEntity.ok()
                 .contentType(csv ? MediaType.parseMediaType("text/csv; charset=utf-8")

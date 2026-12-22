@@ -158,6 +158,8 @@ export const NAV: NavGroup[] = [
     items: [
       { href: "/finance/payables/suppliers", label: "Suppliers", icon: <Building /> },
       { href: "/finance/payables/bills", label: "Supplier bills", icon: <ScrollText /> },
+      { href: "/finance/payables/received", label: "Goods received", icon: <PackageCheck /> },
+      { href: "/finance/payables/advances", label: "Advances and credits", icon: <HandCoins /> },
       { href: "/finance/payables/runs", label: "Payment runs", icon: <ClipboardCheck /> },
     ],
   },

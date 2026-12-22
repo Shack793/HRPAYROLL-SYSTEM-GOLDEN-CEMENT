@@ -354,11 +354,8 @@ public class SalesDemoSeeder {
             event(id, created.plusMinutes(1), createdBy, createdName, "SUBMITTED", "DRAFT", "SUBMITTED", null);
             event(id, decided, MANAGER_ID, "Kwaku Mensah", "APPROVED", "SUBMITTED", "APPROVED", null);
             event(id, decided, MANAGER_ID, "Kwaku Mensah", "CONFIRMED", "APPROVED", "CONFIRMED", null);
-            // The officer sent it for loading an hour or so before the first truck, and marked it loaded.
-            CurrentUser sender = officer != null ? officer : EFUA;
-            event(id, first.minusMinutes(90), sender.id(), sender.displayName(), "SENT_FOR_LOADING", "CONFIRMED", "LOADING", null);
-            event(id, last.minusMinutes(2), sender.id(), sender.displayName(), "MARKED_LOADED", "LOADING", "LOADING",
-                    trucks.size() + (trucks.size() == 1 ? " truck loaded" : " trucks loaded"));
+            // Paid and approved, it went to the plant by itself: its first truck in at the gate started the loading.
+            event(id, first.minusMinutes(60), WEIGHBRIDGE.id(), "Gate", "LOADING_STARTED", "CONFIRMED", "LOADING", "First truck let in at the gate");
             event(id, last, WEIGHBRIDGE.id(), "Weighbridge", "DISPATCHED", "LOADING", "DISPATCHED", "All trucks have left the plant");
             if (!"DISPATCHED".equals(status)) {
                 event(id, last.plusHours(20), createdBy, createdName, "DELIVERED", "DISPATCHED", "DELIVERED", null);
@@ -408,7 +405,6 @@ public class SalesDemoSeeder {
             approve(o, 1);
             override(o, "Tema Depot's cheque for last month clears on Friday; keep their depot stocked");
             assign(dede, o, "Tema Depot Distributors");
-            sendForLoading(o, "Tema Depot Distributors", "Both trucks are at the gate");
             List<Sales.SlipView> slips = loading.forOrder(o.id());
             arrive(slips.get(0));
             weighInAndLoad(slips.get(0), "15240");
@@ -481,7 +477,7 @@ public class SalesDemoSeeder {
             approve(o, null);
             override(o, "Motorway pour scheduled; Ready-Mix has paid on time all year");
             assign(portal("seed-portal-" + readyMix, "Accra Ready-Mix Concrete", readyMix), o, "Accra Ready-Mix Concrete");
-            // Confirmed with the tankers Ready-Mix named on the portal: Efua sends it for loading in the morning.
+            // Confirmed with the tankers Ready-Mix named on the portal: paid and approved, the trucks may come.
             backdate(o.id(), 6 * 60);
         });
         // Coastal Roads: three of their trucks to Winneba today; one gone, one held at the weighbridge, one being loaded.
@@ -492,7 +488,6 @@ public class SalesDemoSeeder {
             approve(o, 3);
             override(o, "Government road contract: the ministry payment is in the pipeline");
             assign(portal("seed-portal-" + coastal, "Coastal Roads Contractors", coastal), o, "Coastal Roads Contractors");
-            sendForLoading(o, "Coastal Roads Contractors", null);
             List<Sales.SlipView> slips = loading.forOrder(o.id());
             Sales.SlipView a = slips.get(0);
             Sales.SlipView b = slips.get(1);
@@ -628,11 +623,6 @@ public class SalesDemoSeeder {
         boolean large = orders.get(o.id()).total().compareTo(new BigDecimal("100000")) > 0;
         as(large ? DemoDataSeeder.MANAGER : DemoDataSeeder.CREDIT, () -> approvals.decide(request, true, "Agreed for this order only"));
         as(MANAGER, () -> orders.recheck(o.id()));
-    }
-
-    /** The distributor's sales officer releases the order to the plant. */
-    private void sendForLoading(Sales.OrderView o, String customer, String note) {
-        as(OFFICER_OF.getOrDefault(customer, EFUA), () -> orders.sendForLoading(o.id(), note));
     }
 
     /* ================================================================ the gate and the weighbridge */

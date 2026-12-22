@@ -73,6 +73,7 @@ public class DemoDataSeeder {
     static final CurrentUser OFFICER = person("seed-officer", "Abena Asante", Roles.FINANCE_OFFICER);
     static final CurrentUser SUPERVISOR = person("seed-supervisor", "Akua Mensah", Roles.FINANCE_SUPERVISOR);
     static final CurrentUser MANAGER = person("seed-manager", "Esi Adjei", Roles.FINANCE_MANAGER);
+    static final CurrentUser EXECUTIVE = person("seed-executive", "Kojo Darko", Roles.EXECUTIVE);
     static final CurrentUser CREDIT = person("seed-credit", "Yaw Owusu", Roles.CREDIT_CONTROLLER);
     static final CurrentUser CASHIER = person("seed-cashier", "Kwame Boateng", Roles.CASHIER);
     static final CurrentUser INVENTORY = service("inventory-service");
@@ -292,11 +293,12 @@ public class DemoDataSeeder {
 
     private void suppliersAndProduction(LocalDate start, LocalDate today) {
         Map<String, UUID> sup = new HashMap<>();
-        as(OFFICER, start.atTime(9, 0), () -> {
-            sup.put("clinker", (UUID) payables.saveSupplier(null, new PayablesService.SupplierInput("Clinker Imports FZE (demo)", null, "RAW_MATERIAL", "USD", 45, "EXEMPT", false, "trade@clinker.example", null, "Jebel Ali, UAE", "Correspondent bank", "AE00 0000 0000 0001", null, "1200", false, null)).get("id"));
+        // the finance manager sets up tax profiles: an exemption needs their hand
+        as(MANAGER, start.atTime(9, 0), () -> {
+            sup.put("clinker", (UUID) payables.saveSupplier(null, new PayablesService.SupplierInput("Clinker Imports FZE (demo)", null, "RAW_MATERIAL", "USD", 45, "GOODS", false, "trade@clinker.example", null, "Jebel Ali, UAE", "Correspondent bank", "AE00 0000 0000 0001", null, "1200", false, null)).get("id"));
             sup.put("gypsum", (UUID) payables.saveSupplier(null, new PayablesService.SupplierInput("Gypsum Supply Company (demo)", "C0012345678", "RAW_MATERIAL", "GHS", 30, "GOODS", true, "sales@gypsum.example", "+233 20 000 0201", "Tema, Ghana", "Local bank", "xxxx-2201", null, "1200", true, null)).get("id"));
             sup.put("sacks", (UUID) payables.saveSupplier(null, new PayablesService.SupplierInput("Paper Sacks Ghana (demo)", "C0023456789", "PACKAGING", "GHS", 30, "GOODS", true, "orders@sacks.example", "+233 20 000 0202", "Accra, Ghana", "Local bank", "xxxx-2202", null, "1210", true, null)).get("id"));
-            sup.put("power", (UUID) payables.saveSupplier(null, new PayablesService.SupplierInput("Grid Power Distributor (demo)", "C0034567890", "ENERGY", "GHS", 21, "EXEMPT", true, "billing@power.example", "+233 20 000 0203", "Accra, Ghana", "Local bank", "xxxx-2203", null, "5200", true, null)).get("id"));
+            sup.put("power", (UUID) payables.saveSupplier(null, new PayablesService.SupplierInput("Grid Power Distributor (demo)", "C0034567890", "ENERGY", "GHS", 21, "EXEMPT", true, "billing@power.example", "+233 20 000 0203", "Accra, Ghana", "Local bank", "xxxx-2203", null, "5200", true, null, true, "GRA/WHT/EX/2026/0412", start.plusYears(1))).get("id"));
             sup.put("haulage", (UUID) payables.saveSupplier(null, new PayablesService.SupplierInput("Tema Haulage Services (demo)", "C0045678901", "LOGISTICS", "GHS", 30, "SERVICES", true, "ops@haulage.example", "+233 20 000 0204", "Tema, Ghana", null, null, "+233 24 000 0204", "6400", true, null)).get("id"));
             return null;
         });
@@ -342,6 +344,9 @@ public class DemoDataSeeder {
                     if (current && b.equals(haul)) {
                         continue;
                     }
+                    if ("ON_HOLD".equals(jdbc.sql("SELECT status FROM payables.bills WHERE id = :b").param("b", b).query(String.class).single())) {
+                        continue; // this month's clinker price is above the order: it waits for a credit note or a PO amendment
+                    }
                     var ticket = payables.submitBill(b);
                     as(ticket.requiredRole().equals(Roles.FINANCE_MANAGER) ? MANAGER : SUPERVISOR, day.atTime(15, 0),
                             () -> approvals.decide(ticket.id(), true, "Checked against the order and goods received"));
@@ -357,6 +362,7 @@ public class DemoDataSeeder {
                     UUID run = payables.createRun(new PayablesService.RunInput(payDay, payDay.plusDays(40), null));
                     var t = payables.submitRun(run);
                     as(MANAGER, payDay.atTime(11, 0), () -> approvals.decide(t.id(), true, "Cash position checked"));
+                    as(EXECUTIVE, payDay.atTime(11, 30), () -> approvals.decide(t.id(), true, "Second signature"));
                     for (Map<String, Object> item : jdbc.sql("SELECT id FROM payables.payment_run_items WHERE run_id = :r").param("r", run)
                             .query().listOfRows()) {
                         as(PAYMENTS, payDay.atTime(15, 0), () -> {

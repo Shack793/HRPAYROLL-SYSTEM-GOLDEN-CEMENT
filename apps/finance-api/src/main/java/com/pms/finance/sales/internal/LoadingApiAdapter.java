@@ -38,9 +38,12 @@ class LoadingApiAdapter implements LoadingApi {
     private final OrderService orders;
     private final SalesNotices notices;
     private final FinanceClock clock;
+    private final SalesAccess access;
 
-    LoadingApiAdapter(JdbcClient jdbc, LoadingService loading, OrderService orders, SalesNotices notices, FinanceClock clock) {
+    LoadingApiAdapter(JdbcClient jdbc, LoadingService loading, OrderService orders, SalesNotices notices, FinanceClock clock,
+                      SalesAccess access) {
         this.jdbc = jdbc;
+        this.access = access;
         this.clock = clock;
         this.loading = loading;
         this.orders = orders;
@@ -60,6 +63,18 @@ class LoadingApiAdapter implements LoadingApi {
     @Transactional(readOnly = true)
     public Optional<Slip> slip(UUID slipId) {
         return jdbc.sql(SELECT + " WHERE l.id = :id").param("id", slipId).query(Slip.class).optional();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Slip portalSlip(UUID slipId) {
+        if (!access.isPortal()) {
+            throw NotFoundException.of("Loading slip", slipId);
+        }
+        Slip s = slip(slipId).orElseThrow(() -> NotFoundException.of("Loading slip", slipId));
+        String createdBy = jdbc.sql("SELECT created_by FROM sales.orders WHERE id = :o").param("o", s.orderId()).query(String.class).single();
+        access.requirePortalOrder(s.orderId(), s.customerId(), s.orderStatus(), createdBy);
+        return s;
     }
 
     @Override
@@ -113,9 +128,7 @@ class LoadingApiAdapter implements LoadingApi {
         if (!g.payment().cleared() && !problems.contains(notCleared(g.payment().status()))) {
             problems.add(notCleared(g.payment().status()));
         }
-        if (slip.vehicleReg() == null && "ISSUED".equals(slip.status())) {
-            problems.add("No truck is named on this slip yet.");
-        }
+        // A slip without a truck is already refused by sales' own check ("No truck is named on this slip yet. …").
         return new GateCheck(slip, problems.isEmpty(), problems, g.payment().cleared());
     }
 
@@ -191,8 +204,16 @@ class LoadingApiAdapter implements LoadingApi {
     }
 
     @Override
+    @Transactional
     public void entered(UUID slipId, OffsetDateTime at) {
         jdbc.sql("UPDATE sales.loading_slips SET entered_at = coalesce(entered_at, :at) WHERE id = :id").param("at", at).param("id", slipId).update();
+        // Nobody sends an order for loading: the first of its trucks the gate lets in starts it.
+        slip(slipId).ifPresent(s -> {
+            Sales.OrderView o = orders.lock(s.orderId());
+            if ("CONFIRMED".equals(o.status())) {
+                orders.startLoading(o, s.slipNo(), (s.vehicleReg() == null ? s.slipNo() : s.vehicleReg() + " on " + s.slipNo()) + " let in at the gate");
+            }
+        });
     }
 
     @Override

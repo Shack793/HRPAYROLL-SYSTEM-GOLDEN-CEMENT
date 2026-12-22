@@ -10,7 +10,7 @@ import { MiniTable, Section, today } from "@/components/toolbar";
 import { api, download, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 import { decimalInput } from "@/lib/operations";
-import { DEPARTMENT, label, type Overview, PROC, quantityText, type QuoteRequest, type Settings, URGENCY } from "@/lib/procurement";
+import { DEPARTMENT, label, type Overview, PROC, REPORTS, quantityText, type QuoteRequest, type Settings, URGENCY } from "@/lib/procurement";
 import { Block, invalidate } from "./parts";
 
 export default function Dashboard() {
@@ -28,7 +28,7 @@ export default function Dashboard() {
       <PageHeader eyebrow="Procurement" title="Procurement dashboard" description="What is waiting to be bought, what is late and how the budgets are used."
         actions={<div className="flex flex-wrap gap-2">
           <Button asChild variant="primary"><Link href="/procurement/requisitions?new=1">New requisition</Link></Button>
-          <Button variant="ghost" onClick={() => setReport(true)}><Download />Orders report</Button>
+          <Button variant="ghost" onClick={() => setReport(true)}><Download />Reports</Button>
           {configure ? <Button variant="ghost" onClick={() => setSettings(true)}>Settings</Button> : null}
         </div>} />
       {!o ? <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-24" />)}</div> : (
@@ -103,13 +103,15 @@ export default function Dashboard() {
 }
 
 function ReportDialog({ onClose }: { onClose: () => void }) {
+  const [kind, setKind] = React.useState("orders");
   const [from, setFrom] = React.useState(`${today().slice(0, 4)}-01-01`);
   const [to, setTo] = React.useState(today());
   const ok = !!from && !!to && from <= to;
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()} title="Orders report" description="Every order in the period as a spreadsheet file, up to two years."
-      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!ok} onClick={() => { download(`${PROC}/report.csv`, { from, to }); onClose(); }}>Download</Button></>}>
+    <Dialog open onOpenChange={(o) => !o && onClose()} title="Reports" description="A spreadsheet file for the period, up to two years."
+      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!ok} onClick={() => { download(`${PROC}/report.csv`, { kind, from, to }); onClose(); }}>Download</Button></>}>
       <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Report" className="sm:col-span-2"><NativeSelect value={kind} onChange={(e) => setKind(e.target.value)}>{Object.entries(REPORTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</NativeSelect></Field>
         <Field label="From"><Input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></Field>
         <Field label="To" error={ok ? undefined : "After the start date."}><Input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} /></Field>
       </div>

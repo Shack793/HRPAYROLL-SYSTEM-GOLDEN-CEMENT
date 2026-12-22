@@ -50,10 +50,6 @@ export type NoticeView = { id: string; amount: string; method: string; reference
 export type Actions = {
   edit: boolean; submit: boolean; approve: boolean; cancel: boolean; recheck: boolean; confirmReceipt: boolean; claim: boolean;
   assignTrucks: boolean; reschedule: boolean; payNotice: boolean; askOverride: boolean;
-  /** Sales staff release a confirmed order to the plant. */
-  sendForLoading: boolean;
-  /** Sales staff record the trucks loaded: they leave, are billed, and the distributor confirms receipt. */
-  markLoaded: boolean;
   /** The distributor's wallet has free money to pay toward this order waiting for payment. */
   payFromWallet: boolean;
 };
@@ -158,7 +154,7 @@ export const EVENT_LABEL: Record<string, string> = {
   CREATED: "Order started", SUBMITTED: "Sent for approval", CHANGED: "Order changed", REPRICED: "Prices updated", APPROVED: "Approved",
   RETURNED: "Sent back for changes", REJECTED: "Not accepted", CREDIT_HOLD: "Waiting for payment or credit", CONFIRMED: "Confirmed: loading slips issued",
   OVERRIDE_REQUESTED: "Credit override asked of finance", RESCHEDULED: "Moved to another day", TRUCKS_ASSIGNED: "Trucks added", LOADING: "Loading started",
-  SENT_FOR_LOADING: "Sent for loading", LOADING_STARTED: "Loading started at the weighbridge", MARKED_LOADED: "Marked as loaded",
+  SENT_FOR_LOADING: "Sent for loading", LOADING_STARTED: "Loading started: first truck in", MARKED_LOADED: "Marked as loaded",
   WEIGHED_IN: "Truck on the weighbridge", LOADED: "Truck loaded", LOAD_RECOUNTED: "Bag count corrected", LOAD_UNDONE: "Loading undone", TRUCK_HELD: "Truck held at the weighbridge", TRUCK_RELEASED: "Held truck released",
   TRUCK_REWEIGH: "Truck sent back to reload", TRUCK_DISPATCHED: "Truck dispatched and billed", TRUCK_LEFT: "Truck left the plant", DISPATCHED: "All trucks dispatched", DELIVERED: "Delivered",
   CLOSED: "Closed: delivered and paid", CANCELLED: "Cancelled", INVOICED: "Invoiced", CLAIM_RAISED: "Problem reported", CLAIM_ACCEPTED: "Claim accepted",

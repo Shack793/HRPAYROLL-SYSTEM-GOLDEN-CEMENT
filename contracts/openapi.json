@@ -30,6 +30,18 @@
       "description": "Public sign-up for new distributors, confirmed by an e-mailed link"
     },
     {
+      "name": "Portal: weighbridge tickets",
+      "description": "A distributor's own trucks' weighbridge tickets"
+    },
+    {
+      "name": "Mill feedback",
+      "description": "Lab results that call for a mill adjustment"
+    },
+    {
+      "name": "HSE reports",
+      "description": "Safety concerns reported by plant staff"
+    },
+    {
       "name": "Warehouse and stock",
       "description": "Raw materials, packaging and finished cement"
     },
@@ -42,6 +54,10 @@
       "description": "Bulk discharges of raw material, their loads and the comparison with the tonnes expected"
     },
     {
+      "name": "HSE",
+      "description": "Health, safety and environment"
+    },
+    {
       "name": "Fleet and appointments",
       "description": "Company trucks, drivers and trips out"
     },
@@ -50,12 +66,24 @@
       "description": "Several trucks booked at once for a vessel's discharge or a large order, and their collective weight"
     },
     {
+      "name": "Corporate affairs",
+      "description": "Corporate affairs and compliance"
+    },
+    {
       "name": "Warehouse loading",
       "description": "The day's cement loading with each truck's slip and destination, and raw material loads for the store"
     },
     {
       "name": "Gate",
       "description": "Trucks in and out of the plant"
+    },
+    {
+      "name": "Quality",
+      "description": "Laboratory and quality control"
+    },
+    {
+      "name": "Suppliers",
+      "description": "Raw material suppliers, kept by the system administrator"
     },
     {
       "name": "Messages",
@@ -70,40 +98,16 @@
       "description": "Weighbridge tickets: from the weighbridge software and by Manual Entry"
     },
     {
+      "name": "Procurement",
+      "description": "Requisitions, quotes, purchase orders, receiving, supplier invoices and suppliers"
+    },
+    {
       "name": "Production",
       "description": "Bills of quantities and production orders from confirmed sales orders"
     },
     {
-      "name": "Mill feedback",
-      "description": "Lab results that call for a mill adjustment"
-    },
-    {
-      "name": "HSE reports",
-      "description": "Safety concerns reported by plant staff"
-    },
-    {
-      "name": "HSE",
-      "description": "Health, safety and environment"
-    },
-    {
-      "name": "Corporate affairs",
-      "description": "Corporate affairs and compliance"
-    },
-    {
-      "name": "Quality",
-      "description": "Laboratory and quality control"
-    },
-    {
-      "name": "Suppliers",
-      "description": "Raw material suppliers, kept by the system administrator"
-    },
-    {
       "name": "Stock planning",
       "description": "Cement forecast, materials needed, reorder points and suggested orders"
-    },
-    {
-      "name": "Procurement",
-      "description": "Requisitions, quotes, purchase orders, receiving, supplier invoices and suppliers"
     }
   ],
   "paths": {
@@ -2712,6 +2716,22 @@
             }
           },
           {
+            "name": "payment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "collection",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,
@@ -2834,47 +2854,6 @@
             }
           }
         ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrderView"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/sales/orders/{id}/send-for-loading": {
-      "post": {
-        "tags": [
-          "Sales"
-        ],
-        "summary": "Send a confirmed order for loading: the gate lets its trucks in from now on",
-        "operationId": "sendForLoading",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Note"
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
             "description": "OK",
@@ -3030,48 +3009,6 @@
             }
           }
         ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrderView"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/sales/orders/{id}/mark-loaded": {
-      "post": {
-        "tags": [
-          "Sales"
-        ],
-        "summary": "Mark selected trucks loaded and dispatch them",
-        "operationId": "markLoaded",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LoadedTruck"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "200": {
             "description": "OK",
@@ -7368,7 +7305,7 @@
         "tags": [
           "Loading bay"
         ],
-        "summary": "Marks a truck loaded (bags: up to the slip; left out, the slip's count). With the weighbridge dispatching, after its empty weigh-in; without it, once the gate let it in. Again with another count, the count is corrected",
+        "summary": "The warehouse marks a truck loaded (bags: up to the slip; left out, the slip's count). With the weighbridge dispatching, after its empty weigh-in; without it, once the gate let it in. Again with another count, the count is corrected",
         "operationId": "loaded",
         "parameters": [
           {
@@ -11070,7 +11007,7 @@
         "tags": [
           "Credit control"
         ],
-        "operationId": "releaseHold",
+        "operationId": "releaseHold_1",
         "parameters": [
           {
             "name": "id",
@@ -14701,6 +14638,15 @@
               "type": "string",
               "format": "date"
             }
+          },
+          {
+            "name": "supplierId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
@@ -14766,6 +14712,15 @@
             "schema": {
               "type": "string",
               "format": "date"
+            }
+          },
+          {
+            "name": "supplierId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -15862,7 +15817,7 @@
           "Distributor portal"
         ],
         "summary": "Retailer orders (view: OPEN, WAITING, APPROVED, DELIVERED, CLOSED or ALL; sort: newest or oldest): a retailer's own, or every retailer's for the owner",
-        "operationId": "list_10",
+        "operationId": "list_11",
         "parameters": [
           {
             "name": "view",
@@ -16915,7 +16870,7 @@
           "Weighbridge"
         ],
         "summary": "Tickets by weighing date. outcome ATTENTION lists tickets that couldn't do their job yet",
-        "operationId": "list_11",
+        "operationId": "list_12",
         "parameters": [
           {
             "name": "q",
@@ -17006,7 +16961,7 @@
         "tags": [
           "Weighbridge"
         ],
-        "summary": "A ticket with its history and any ticket it corrects or was corrected by",
+        "summary": "A ticket with its history, any ticket it corrects or was corrected by, and where its ticket document stands",
         "operationId": "detail_5",
         "parameters": [
           {
@@ -19769,7 +19724,7 @@
         "tags": [
           "Documents"
         ],
-        "operationId": "pdf",
+        "operationId": "pdf_1",
         "parameters": [
           {
             "name": "id",
@@ -20918,7 +20873,7 @@
         "tags": [
           "Approvals"
         ],
-        "operationId": "list_12",
+        "operationId": "list_13",
         "parameters": [
           {
             "name": "status",
@@ -26621,9 +26576,17 @@
         "tags": [
           "Procurement"
         ],
-        "summary": "The orders register as CSV",
+        "summary": "A procurement report as CSV: orders, open orders, deliveries, delivered not invoiced or invoices on hold",
         "operationId": "procurementReport",
         "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "from",
             "in": "query",
@@ -27032,6 +26995,1388 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PurchasePlanView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sales/orders/{id}/loading-point": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "loadingPoint",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PointInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sales/complaints/{id}": {
+      "post": {
+        "tags": [
+          "Complaints"
+        ],
+        "operationId": "handle",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComplaintView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/complaints": {
+      "post": {
+        "tags": [
+          "Complaints"
+        ],
+        "operationId": "send",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComplaintInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Followup"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sales/complaints": {
+      "get": {
+        "tags": [
+          "Complaints"
+        ],
+        "operationId": "list_10",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ComplaintView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sales/complaints/unread": {
+      "get": {
+        "tags": [
+          "Complaints"
+        ],
+        "operationId": "unread",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "integer",
+                    "format": "int64"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/slips/{slipId}/weighing": {
+      "get": {
+        "tags": [
+          "Portal: weighbridge tickets"
+        ],
+        "summary": "The truck's weighing ticket and where its document stands; ticket is null before the truck is weighed",
+        "operationId": "weighing",
+        "parameters": [
+          {
+            "name": "slipId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/slips/{slipId}/weighing/ticket.png": {
+      "get": {
+        "tags": [
+          "Portal: weighbridge tickets"
+        ],
+        "summary": "The truck's weighbridge ticket's page as a PNG, for showing it on the portal",
+        "operationId": "image",
+        "parameters": [
+          {
+            "name": "slipId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "dpi",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 144
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/slips/{slipId}/weighing/ticket.pdf": {
+      "get": {
+        "tags": [
+          "Portal: weighbridge tickets"
+        ],
+        "summary": "The truck's weighbridge ticket as a PDF",
+        "operationId": "pdf",
+        "parameters": [
+          {
+            "name": "slipId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "download",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/complaints/{reference}": {
+      "get": {
+        "tags": [
+          "Complaints"
+        ],
+        "operationId": "followup",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Followup"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/weighbridge/tickets/{id}/ticket.png": {
+      "get": {
+        "tags": [
+          "Weighbridge"
+        ],
+        "summary": "The weighbridge ticket's page as a PNG, for showing it in the app",
+        "operationId": "ticketImage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "dpi",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 144
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/weighbridge/tickets/{id}/ticket.pdf": {
+      "get": {
+        "tags": [
+          "Weighbridge"
+        ],
+        "summary": "The weighbridge ticket as a PDF: issued once the weighing is complete, drawn as it stands before then",
+        "operationId": "ticketDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "download",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payables/suppliers/{id}/wht-certificate": {
+      "post": {
+        "tags": [
+          "Payables"
+        ],
+        "operationId": "addWhtCertificate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payables/ppv/close": {
+      "post": {
+        "tags": [
+          "Payables"
+        ],
+        "operationId": "closePpv",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PpvCloseInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payables/goods-received/{grnNo}/return": {
+      "post": {
+        "tags": [
+          "Payables"
+        ],
+        "operationId": "returnGoods",
+        "parameters": [
+          {
+            "name": "grnNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payables/bills/{id}/void": {
+      "post": {
+        "tags": [
+          "Payables"
+        ],
+        "operationId": "voidBill",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payables/bills/{id}/release": {
+      "post": {
+        "tags": [
+          "Payables"
+        ],
+        "operationId": "releaseHold",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payables/bills/{id}/release-credit-note": {
+      "post": {
+        "tags": [
+          "Payables"
+        ],
+        "operationId": "releaseWithCreditNote",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreditInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payables/bills/{id}/debit-notes": {
+      "post": {
+        "tags": [
+          "Payables"
+        ],
+        "operationId": "createDebitNote",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreditInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payables/bills/{id}/apply-advance": {
+      "post": {
+        "tags": [
+          "Payables"
+        ],
+        "operationId": "applyAdvance",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyAdvanceInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payables/advances": {
+      "get": {
+        "tags": [
+          "Payables"
+        ],
+        "operationId": "advances",
+        "parameters": [
+          {
+            "name": "supplierId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Payables"
+        ],
+        "operationId": "createAdvance",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdvanceInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payables/advances/{id}/mark-paid": {
+      "post": {
+        "tags": [
+          "Payables"
+        ],
+        "operationId": "markAdvancePaid",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payables/tie-out": {
+      "get": {
+        "tags": [
+          "Payables"
+        ],
+        "operationId": "tieOut",
+        "parameters": [
+          {
+            "name": "asAt",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SubLedgerTie"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payables/suppliers/{id}/wht-certificate/{fileId}": {
+      "get": {
+        "tags": [
+          "Payables"
+        ],
+        "operationId": "whtCertificate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payables/ppv": {
+      "get": {
+        "tags": [
+          "Payables"
+        ],
+        "operationId": "ppv",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payables/goods-returned": {
+      "get": {
+        "tags": [
+          "Payables"
+        ],
+        "operationId": "returns",
+        "parameters": [
+          {
+            "name": "grnNo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payables/debit-notes": {
+      "get": {
+        "tags": [
+          "Payables"
+        ],
+        "operationId": "debitNotes",
+        "parameters": [
+          {
+            "name": "supplierId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payables/debit-notes/{id}": {
+      "get": {
+        "tags": [
+          "Payables"
+        ],
+        "operationId": "debitNote_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payables/advances/{id}": {
+      "get": {
+        "tags": [
+          "Payables"
+        ],
+        "operationId": "advance",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payables/bills/{id}/files": {
+      "post": {
+        "tags": [
+          "Payables"
+        ],
+        "operationId": "attachBillFile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "INVOICE"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/banking/lines/{id}/match-out": {
+      "post": {
+        "tags": [
+          "Banking"
+        ],
+        "operationId": "matchOut",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchOutInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payables/bills/{id}/files/{fileId}": {
+      "get": {
+        "tags": [
+          "Payables"
+        ],
+        "operationId": "billFile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Payables"
+        ],
+        "operationId": "removeBillFile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/banking/lines/{id}/outgoing-payments": {
+      "get": {
+        "tags": [
+          "Banking"
+        ],
+        "operationId": "outgoingPayments",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PaidOut"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/invoices/{id}/reject": {
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Reject an invoice on hold and free its deliveries",
+        "operationId": "procurementInvoiceReject",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/invoices/{id}/recheck": {
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Check an invoice on hold against its order again",
+        "operationId": "procurementInvoiceRecheck",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceView"
                 }
               }
             }
@@ -28285,6 +29630,13 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "approvalsRequired": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "coSignerRole": {
+            "type": "string"
           }
         }
       },
@@ -28829,6 +30181,10 @@
           },
           "loadedBy": {
             "type": "string"
+          },
+          "enteredAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -28938,6 +30294,10 @@
           },
           "note": {
             "type": "string"
+          },
+          "loadingPoint": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -28980,25 +30340,6 @@
           "loadingPoint": {
             "type": "integer",
             "format": "int32"
-          }
-        }
-      },
-      "LoadedTruck": {
-        "type": "object",
-        "properties": {
-          "slipId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "slipIds": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          "note": {
-            "type": "string"
           }
         }
       },
@@ -29886,6 +31227,16 @@
           },
           "status": {
             "type": "string"
+          },
+          "whtExempt": {
+            "type": "boolean"
+          },
+          "whtExemptCertNo": {
+            "type": "string"
+          },
+          "whtExemptExpiresOn": {
+            "type": "string",
+            "format": "date"
           }
         }
       },
@@ -30023,6 +31374,18 @@
           },
           "taxCode": {
             "type": "string"
+          },
+          "withhold": {
+            "type": "boolean"
+          },
+          "landedMethod": {
+            "type": "string"
+          },
+          "landedGrnNos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -33057,29 +34420,9 @@
       "PointInput": {
         "type": "object",
         "properties": {
-          "lat": {
-            "type": "number",
-            "format": "double"
-          },
-          "lng": {
-            "type": "number",
-            "format": "double"
-          },
-          "accuracy": {
-            "type": "number",
-            "format": "double"
-          },
-          "speed": {
-            "type": "number",
-            "format": "double"
-          },
-          "heading": {
-            "type": "number",
-            "format": "double"
-          },
-          "at": {
-            "type": "string",
-            "format": "date-time"
+          "point": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -34452,6 +35795,20 @@
           },
           "decisionNote": {
             "type": "string"
+          },
+          "approvalsRequired": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "coSignerRole": {
+            "type": "string"
+          },
+          "signatureCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "signedBy": {
+            "type": "string"
           }
         }
       },
@@ -34865,12 +36222,6 @@
             "type": "boolean"
           },
           "askOverride": {
-            "type": "boolean"
-          },
-          "sendForLoading": {
-            "type": "boolean"
-          },
-          "markLoaded": {
             "type": "boolean"
           },
           "payFromWallet": {
@@ -40993,6 +42344,12 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "status": {
+            "type": "string"
+          },
+          "holdReasons": {
+            "type": "string"
           }
         }
       },
@@ -41377,6 +42734,10 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseInvoicePriceInput"
             }
+          },
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -41759,6 +43120,255 @@
             "items": {
               "$ref": "#/components/schemas/PurchasePlanMaterialView"
             }
+          }
+        }
+      },
+      "ReplyInput": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "reply": {
+            "type": "string"
+          }
+        }
+      },
+      "ComplaintView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "receivedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string"
+          },
+          "reply": {
+            "type": "string"
+          },
+          "handledName": {
+            "type": "string"
+          },
+          "handledAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ComplaintInput": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "Followup": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          },
+          "receivedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string"
+          },
+          "reply": {
+            "type": "string"
+          }
+        }
+      },
+      "PpvCloseInput": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string"
+          },
+          "inventoryPercent": {
+            "type": "number"
+          }
+        }
+      },
+      "ReturnInput": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "ReleaseInput": {
+        "type": "object",
+        "properties": {
+          "poAmendmentRef": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "CreditInput": {
+        "type": "object",
+        "properties": {
+          "supplierCreditRef": {
+            "type": "string"
+          },
+          "netAmount": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "accountCode": {
+            "type": "string"
+          }
+        }
+      },
+      "ApplyAdvanceInput": {
+        "type": "object",
+        "properties": {
+          "advanceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "number"
+          }
+        }
+      },
+      "AdvanceInput": {
+        "type": "object",
+        "properties": {
+          "supplierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "poRef": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          }
+        }
+      },
+      "SubLedgerTie": {
+        "type": "object",
+        "properties": {
+          "area": {
+            "type": "string"
+          },
+          "subLedger": {
+            "type": "number"
+          },
+          "ledger": {
+            "type": "number"
+          },
+          "difference": {
+            "type": "number"
+          }
+        }
+      },
+      "MatchOutInput": {
+        "type": "object",
+        "properties": {
+          "payments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentRef"
+            }
+          }
+        }
+      },
+      "PaymentRef": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "PaidOut": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "billNo": {
+            "type": "string"
+          },
+          "payoutRef": {
+            "type": "string"
+          },
+          "supplierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supplierName": {
+            "type": "string"
+          },
+          "ledgerAccount": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "paidOn": {
+            "type": "string",
+            "format": "date"
           }
         }
       }

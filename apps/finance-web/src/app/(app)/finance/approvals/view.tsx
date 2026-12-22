@@ -1,4 +1,5 @@
 "use client";
+import "@/components/payables/presentation.css";
 import { Can } from "@/components/can";
 
 import type { PolicyView, RequestView } from "@pms/api-client";
@@ -24,6 +25,8 @@ const TYPE: Record<string, { label: string; icon: React.ReactNode; href?: (r: Re
   MANUAL_JOURNAL: { label: "Manual journal", icon: <BookOpen />, href: () => "/finance/ledger/journals?tab=manual" },
   SUPPLIER_BILL: { label: "Supplier bill", icon: <ScrollText />, href: (r) => `/finance/payables/bills?open=${r.subjectId}` },
   PAYMENT_RUN: { label: "Payment run", icon: <ClipboardCheck />, href: (r) => `/finance/payables/runs?open=${r.subjectId}` },
+  SUPPLIER_ADVANCE: { label: "Supplier advance", icon: <HandCoins />, href: (r) => `/finance/payables/advances?open=${r.subjectId}` },
+  SUPPLIER_DEBIT_NOTE: { label: "Supplier credit note", icon: <Undo2 />, href: (r) => `/finance/payables/advances?tab=credits&open=${r.subjectId}` },
   PRICE_LIST: { label: "Price change", icon: <Tags />, href: () => "/finance/pricing" },
   BUDGET: { label: "Budget", icon: <PiggyBank />, href: () => "/finance/budgets" },
   RECEIPT_REVERSAL: { label: "Receipt reversal", icon: <Receipt />, href: (r) => `/finance/receivables/receipts?open=${r.subjectId}` },
@@ -35,6 +38,8 @@ const TYPE: Record<string, { label: string; icon: React.ReactNode; href?: (r: Re
 const pretty = (s?: string | null) => (s ?? "").replace(/(?:GHS\s?)?\b(\d{3,}\.\d{2})\b/g, (_, n: string) => money(n));
 const typeOf = (t?: string) => TYPE[t ?? ""] ?? { label: humanize(t), icon: <FileText /> };
 const ROLE: Record<string, string> = { credit_controller: "Credit controller", finance_supervisor: "Finance supervisor", finance_manager: "Finance manager" };
+/** Who may add a second signature besides the approvers. */
+const CO_SIGNER: Record<string, string> = { executive: "Executive", finance_manager: "Finance manager" };
 
 export default function ApprovalsPage() {
   const can = useCan();
@@ -53,15 +58,15 @@ export default function ApprovalsPage() {
   const counts = useApi<{ mine: number; awaitingMe: number; pending: number }>("/api/v1/approvals/counts");
   const query = tab === "waiting" ? { awaitingMe: true, size: 100 } : tab === "mine" ? { mine: true, size: 100 } : { size: 100 };
   const list = useApi<Paged<RequestView>>(tab === "policies" ? null : "/api/v1/approvals", query);
-  const items = (list.data?.items ?? []).filter(item => item.requestedBy === me.id || item.requestedBy === me.username || canReviewRequest(me, item.requiredRole))
+  const items = (list.data?.items ?? []).filter(item => item.requestedBy === me.id || item.requestedBy === me.username || canReviewRequest(me, item.requiredRole, item.coSignerRole))
     .filter((item) => (!kind || item.actionType === kind) && matchesQuery(q, item.requestNo, item.summary, item.subjectRef, item.requestedName));
   const paged = usePaged(items, 8);
   const current = items.find((r) => r.id === selected) ?? (tab !== "policies" ? paged.rows[0] : undefined);
 
   return (
-    <>
-      <PageHeader title="Approvals" />
-      <div className="mb-4 flex flex-wrap items-center gap-2.5">
+    <div className="ap-workspace">
+      <PageHeader title="Approvals" eyebrow="Finance / Review desk" description="Every decision, backed by a clear record. Review the details, then add your signature." />
+      <div className="ap-toolbar">
         <Segmented value={tab} onChange={(v) => { setTab(v); setSelected(null); }} options={[
           ...(review ? [{ value: "waiting", label: "Waiting for me", count: counts.data?.awaitingMe }, { value: "all", label: "Everything" }] : []),
           ...(request ? [{ value: "mine", label: "I asked for", count: counts.data?.mine }] : []), ...(can("APPROVAL_POLICIES_EDIT") ? [{ value: "policies", label: "Rules" }] : []),
@@ -75,8 +80,8 @@ export default function ApprovalsPage() {
         </> : null}
       </div>
       {tab === "policies" ? <Policies /> : (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
-          <Card className="h-fit overflow-hidden">
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,370px)_minmax(0,1fr)]">
+          <Card className="h-fit overflow-hidden rounded-[18px]">
             {list.isLoading ? <div className="grid gap-2 p-3">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-16" />)}</div> : null}
             {!list.isLoading && !items.length ? <EmptyState icon={<Inbox />} title={tab === "waiting" ? "Nothing is waiting for you" : "No requests"} /> : null}
             <ul className="divide-y divide-border">
@@ -105,7 +110,7 @@ export default function ApprovalsPage() {
           {current ? <Detail key={current.id} r={current} /> : null}
         </div>
       )}
-    </>
+    </div>
   );
 }
 
@@ -117,18 +122,20 @@ function Detail({ r }: { r: RequestView }) {
   const before = React.useMemo<Record<string, unknown> | null>(() => { try { return r.beforeState ? JSON.parse(r.beforeState) : null; } catch { return null; } }, [r.beforeState]);
   const after = React.useMemo<Record<string, unknown> | null>(() => { try { return r.afterState ? JSON.parse(r.afterState) : null; } catch { return null; } }, [r.afterState]);
   const own = r.requestedBy === me.id || r.requestedBy === me.username;
-  const allowed = canReviewRequest(me, r.requiredRole);
+  const allowed = canReviewRequest(me, r.requiredRole, r.coSignerRole);
+  const signatures = r.approvalsRequired ?? 1;
+  const signed = r.signatureCount ?? 0;
   const needsStepUp = r.requireStepUp && Number(me.acr ?? 0) < 2;
 
   const decide = useAction((approve: boolean) => api<RequestView>(`/api/v1/approvals/${r.id}/${approve ? "approve" : "reject"}`, { body: { note: note || null } }), {
-    success: (out, approve) => (approve ? `Approved ${out.requestNo}` : `Rejected ${out.requestNo}`), invalidate: ["/api/v1"],
+    success: (out, approve) => (approve ? out.status === "PENDING" ? `Signature recorded for ${out.requestNo}; waiting for remaining signatures` : `Approved ${out.requestNo}` : `Rejected ${out.requestNo}`), invalidate: ["/api/v1"],
   });
   const withdraw = useAction(() => api(`/api/v1/approvals/${r.id}/withdraw`, { body: { reason: note || null } }), { success: "Request withdrawn", invalidate: ["/api/v1/approvals"] });
   const candidateLink = t.href?.(r, payload);
   const link = candidateLink && canAccessPage(me, candidateLink) ? candidateLink : null;
 
   return (
-    <Card className="h-fit overflow-hidden">
+    <Card className="ap-approval-detail h-fit overflow-hidden">
       <div className="border-b border-border p-5">
         <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted">
           <span className="font-mono">{r.requestNo}</span><span>·</span><span>{t.label}</span><StatusBadge status={r.status} />
@@ -140,7 +147,8 @@ function Detail({ r }: { r: RequestView }) {
       <div className="grid gap-5 p-5">
         <dl className="grid gap-x-6 gap-y-3 text-[13.5px] sm:grid-cols-3">
           <div><dt className="text-[12px] text-muted">Asked by</dt><dd className="font-medium">{r.requestedName}</dd><dd className="text-[12px] text-faint">{dateTime(r.requestedAt)}</dd></div>
-          <div><dt className="text-[12px] text-muted">Needs</dt><dd className="font-medium">{ROLE[r.requiredRole ?? ""] ?? humanize(r.requiredRole)} or above</dd></div>
+          <div><dt className="text-[12px] text-muted">Needs</dt><dd className="font-medium">{ROLE[r.requiredRole ?? ""] ?? humanize(r.requiredRole)} or above</dd>
+            {signatures > 1 ? <dd className="text-[12px] text-faint">{signatures} signatures{r.coSignerRole ? `, the ${(CO_SIGNER[r.coSignerRole] ?? humanize(r.coSignerRole)).toLowerCase()} may co-sign` : ""}</dd> : null}</div>
           <div><dt className="text-[12px] text-muted">Subject</dt><dd className="font-medium">{link ? <Link textOnly href={link} className="inline-flex items-center gap-1 text-accent hover:underline">{r.subjectRef ?? "Open"}<ArrowRight className="size-3.5" /></Link> : r.subjectRef}</dd></div>
         </dl>
         {before || after ? (
@@ -149,6 +157,11 @@ function Detail({ r }: { r: RequestView }) {
             <Diff title="After approval" data={after} highlight />
           </div>
         ) : null}
+        {signatures > 1 ? <div className="ap-signatures" role="group" aria-label="Approval signatures">
+          <div className="flex items-center justify-between gap-3"><span className="inline-flex items-center gap-2 text-[12px] font-semibold text-ink"><ShieldCheck className="size-4 text-accent" />Signature progress</span><span className="font-mono text-[12px] text-muted">{signed} / {signatures}</span></div>
+          <div className="ap-signatures-track" aria-hidden>{Array.from({ length: signatures }, (_, i) => <span key={i} data-signed={i < signed} />)}</div>
+          <p className="text-[12px] leading-relaxed text-muted">{r.signedBy ? `Signed by ${r.signedBy}` : "No signatures yet"}{r.coSignerRole ? ` · ${CO_SIGNER[r.coSignerRole] ?? humanize(r.coSignerRole)} co-signature required` : ""}</p>
+        </div> : null}
         {r.status !== "PENDING" ? (
           <div className={cn("rounded-xl px-4 py-3 text-[13.5px]", r.status === "APPROVED" ? "bg-good-soft text-good" : "bg-bad-soft text-bad")}>
             {humanize(r.status)} by {r.decidedName ?? "—"} {dateTime(r.decidedAt)}{r.decisionNote ? <span className="block text-fg">“{r.decisionNote}”</span> : null}
@@ -169,7 +182,7 @@ function Detail({ r }: { r: RequestView }) {
               </div>
             ) : null}
             <div className="flex gap-2">
-              <Button variant="primary" disabled={needsStepUp} loading={decide.isPending && decide.variables === true} onClick={() => decide.mutate(true)}><Check />Approve</Button>
+              <Button variant="primary" disabled={needsStepUp} loading={decide.isPending && decide.variables === true} onClick={() => decide.mutate(true)}><Check />{signatures > 1 && signed + 1 < signatures ? "Sign" : "Approve"}</Button>
               <Button variant="danger" disabled={note.trim().length < 3} loading={decide.isPending && decide.variables === false} onClick={() => decide.mutate(false)}><X />Reject</Button>
             </div>
           </div>
@@ -204,7 +217,7 @@ function Policies() {
             {ps.sort((a, b) => toNumber(a.minAmount) - toNumber(b.minAmount)).map((p) => (
               <button key={p.id} type="button" onClick={() => setEdit(p)} className={cn("flex items-center gap-3 rounded-lg px-2 py-2 text-left text-[13px] hover:bg-surface-2", !p.active && "opacity-50")}>
                 <span className="w-40 tabular text-muted">{toNumber(p.minAmount) ? `from ${money(p.minAmount, { decimals: false })}` : "any amount"}{p.maxAmount ? ` to ${money(p.maxAmount, { decimals: false })}` : ""}</span>
-                <span className="flex-1 font-medium text-fg">{ROLE[p.requiredRole ?? ""] ?? p.requiredRole}</span>
+                <span className="flex-1 font-medium text-fg">{ROLE[p.requiredRole ?? ""] ?? p.requiredRole}{(p.approvalsRequired ?? 1) > 1 ? <span className="block text-[12px] font-normal text-muted">{p.approvalsRequired} signatures{p.coSignerRole ? `, ${(CO_SIGNER[p.coSignerRole] ?? p.coSignerRole).toLowerCase()} co-signs` : ""}</span> : null}</span>
                 {p.requireStepUp ? <Fingerprint className="size-4 text-violet" aria-label="Second factor" /> : null}
               </button>
             ))}
@@ -222,12 +235,18 @@ function PolicyDialog({ p, onClose }: { p: PolicyView | null; onClose: () => voi
   const m = useAction(() => api(`/api/v1/approvals/policies/${p?.id}`, { method: "PUT", body: f }), { success: "Approval rule saved", invalidate: ["/api/v1/approvals/policies"], onSuccess: onClose });
   if (!f) return null;
   return (
-    <Dialog open={!!p} onOpenChange={(o) => !o && onClose()} title={`${typeOf(f.actionType).label} approval`} description={f.description}
+    <Dialog className="ap-modal max-w-xl" open={!!p} onOpenChange={(o) => !o && onClose()} title={`${typeOf(f.actionType).label} approval`} description={f.description}
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={m.isPending} onClick={() => m.mutate(undefined)}>Save rule</Button></>}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="From amount"><MoneyInput id="p-min" value={String(f.minAmount ?? "")} onChange={(v) => setF({ ...f, minAmount: v as unknown as number })} /></Field>
         <Field label="Up to (optional)"><MoneyInput id="p-max" value={String(f.maxAmount ?? "")} onChange={(v) => setF({ ...f, maxAmount: (v || null) as unknown as number })} /></Field>
         <Field label="Approved by"><NativeSelect value={f.requiredRole} onChange={(e) => setF({ ...f, requiredRole: e.target.value })}>{Object.entries(ROLE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</NativeSelect></Field>
+        <Field label="Signatures"><NativeSelect value={String(f.approvalsRequired ?? 1)} onChange={(e) => setF({ ...f, approvalsRequired: Number(e.target.value) })}>
+          <option value="1">One</option><option value="2">Two</option><option value="3">Three</option>
+        </NativeSelect></Field>
+        {(f.approvalsRequired ?? 1) > 1 ? <Field label="Co-signer besides approvers"><NativeSelect value={f.coSignerRole ?? ""} onChange={(e) => setF({ ...f, coSignerRole: e.target.value || undefined })}>
+          <option value="">Approvers only</option>{Object.entries(CO_SIGNER).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </NativeSelect></Field> : null}
         <div className="grid content-end gap-2">
           <label className="flex items-center gap-2 text-[13.5px]"><input type="checkbox" checked={!!f.requireStepUp} onChange={(e) => setF({ ...f, requireStepUp: e.target.checked })} className="size-4 accent-[var(--accent)]" />Needs second factor</label>
           <label className="flex items-center gap-2 text-[13.5px]"><input type="checkbox" checked={!!f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} className="size-4 accent-[var(--accent)]" />Active</label>

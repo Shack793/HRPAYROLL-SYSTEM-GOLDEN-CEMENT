@@ -24,13 +24,13 @@
 </th:block>
 
 <div class="clearance ok" th:if="${released}">
-  <strong th:text="${releasedBy != null ? 'Sent for loading' : 'Cleared for loading'}">Sent for loading</strong>
+  <strong th:text="${releasedBy != null ? 'Sent for loading' : 'Cleared for loading'}">Cleared for loading</strong>
   <span th:if="${releasedBy != null}" th:text="${' by ' + releasedBy + ' on ' + releasedAt + '.'}">by the sales officer</span>
-  <span th:if="${releasedBy == null}">: paid and approved. Bring this slip to the Tsopoli gate.</span>
+  <span th:if="${releasedBy == null}" th:text="${': paid and approved' + (releasedAt != null ? ' on ' + releasedAt : '') + '. Bring this slip to the Tsopoli gate.'}">: paid and approved. Bring this slip to the Tsopoli gate.</span>
 </div>
 <div class="clearance wait" th:unless="${released}">
   <strong>Not yet cleared for loading.</strong>
-  <span th:text="${automatic ? 'The gate admits this truck once the order is paid and approved.' : 'The gate admits this truck once the sales officer sends the order for loading.'}">The gate admits this truck once the order is paid and approved.</span>
+  <span>The gate admits this truck once the order is paid and approved.</span>
 </div>
 
 <div class="gate">

@@ -41,6 +41,7 @@ public class BankingService {
     private static final Pattern TIN = Pattern.compile("\\b([CPG]\\d{10}|GHA-?\\d{9}-?\\d)\\b");
 
     private final JdbcClient jdbc;
+    private final SupplierPaymentMatching outgoing;
     private final ReceivablesApi receivables;
     private final BillingApi billing;
     private final CustomersApi customers;
@@ -50,8 +51,9 @@ public class BankingService {
     private final TransactionTemplate tx;
 
     public BankingService(JdbcClient jdbc, ReceivablesApi receivables, BillingApi billing, CustomersApi customers,
-                          AuditService audit, FinanceClock clock, Json json, PlatformTransactionManager transactions) {
+                          AuditService audit, FinanceClock clock, Json json, PlatformTransactionManager transactions, SupplierPaymentMatching outgoing) {
         this.jdbc = jdbc;
+        this.outgoing = outgoing;
         this.receivables = receivables;
         this.billing = billing;
         this.customers = customers;
@@ -67,7 +69,7 @@ public class BankingService {
         return jdbc.sql("""
                 SELECT b.id, b.name, b.bank_name, b.account_number, b.currency, b.ledger_account, b.kind, b.active,
                        (SELECT count(*) FROM banking.statement_lines l JOIN banking.statement_imports i ON i.id = l.import_id
-                        WHERE i.bank_account_id = b.id AND l.status IN ('UNMATCHED','SUGGESTED') AND l.direction = 'IN') AS open_lines,
+                        WHERE i.bank_account_id = b.id AND l.status IN ('UNMATCHED','SUGGESTED')) AS open_lines,
                        (SELECT max(i.imported_at) FROM banking.statement_imports i WHERE i.bank_account_id = b.id) AS last_import,
                        coalesce((SELECT sum(debit) - sum(credit) FROM ledger.journal_lines WHERE account_code = b.ledger_account), 0) AS book_balance
                 FROM banking.bank_accounts b ORDER BY b.kind, b.name
@@ -124,15 +126,19 @@ public class BankingService {
             } else if ("SUGGESTED".equals(status)) {
                 suggested++;
             }
+            UUID lineId = Ids.newId();
             jdbc.sql("""
                     INSERT INTO banking.statement_lines (id, import_id, line_date, description, reference, amount, direction, status,
                         suggested_customer_id, suggested_invoice_id, receipt_id, confidence, match_reason)
                     VALUES (:id, :imp, :d, :desc, :ref, :amt, :dir, :st, :cust, :inv, :rct, :conf, :why)
-                    """).param("id", Ids.newId()).param("imp", importId).param("d", l.date()).param("desc", l.description())
+                    """).param("id", lineId).param("imp", importId).param("d", l.date()).param("desc", l.description())
                     .param("ref", l.reference()).param("amt", l.amount()).param("dir", l.direction()).param("st", status)
                     .param("cust", s.customerId()).param("inv", s.invoiceId()).param("rct", s.receiptId())
                     .param("conf", s.confidence()).param("why", s.reason()).update();
+            if ("OUT".equals(l.direction())) outgoing.suggest(lineId);
         }
+        suggested = jdbc.sql("SELECT count(*) FROM banking.statement_lines WHERE import_id = :id AND status = 'SUGGESTED'")
+                .param("id", importId).query(Integer.class).single();
         audit.record("bank.statement_imported", "statement_import", importId, null,
                 Map.of("file", fileName, "lines", lines.size(), "suggested", suggested, "reconciled", reconciled,
                         "account", String.valueOf(account.get("id"))));
@@ -211,9 +217,7 @@ public class BankingService {
         if (!List.of("UNMATCHED", "SUGGESTED").contains(l.get("status"))) {
             throw new BusinessRuleException("ALREADY_DECIDED", "This statement line has already been dealt with.");
         }
-        if (!"IN".equals(l.get("direction"))) {
-            throw new BusinessRuleException("MONEY_OUT", "Only money received can become a customer receipt.");
-        }
+        if ("OUT".equals(l.get("direction"))) return outgoing.confirmSuggested(lineId);
         UUID cust = customerId != null ? customerId : (UUID) l.get("suggested_customer_id");
         if (cust == null) {
             throw new BusinessRuleException("CUSTOMER_REQUIRED", "Choose the customer who paid.");
@@ -304,7 +308,7 @@ public class BankingService {
                 SELECT i.id, i.bank_account_id, b.name AS account_name, i.file_name, i.lines_total, i.imported_name, i.imported_at,
                        count(l.*) FILTER (WHERE l.status = 'MATCHED') AS matched,
                        count(l.*) FILTER (WHERE l.status = 'SUGGESTED') AS suggested,
-                       count(l.*) FILTER (WHERE l.status = 'UNMATCHED' AND l.direction = 'IN') AS unmatched,
+                       count(l.*) FILTER (WHERE l.status = 'UNMATCHED') AS unmatched,
                        coalesce(sum(l.amount) FILTER (WHERE l.direction = 'IN'), 0) AS money_in
                 FROM banking.statement_imports i JOIN banking.bank_accounts b ON b.id = i.bank_account_id
                 LEFT JOIN banking.statement_lines l ON l.import_id = i.id
@@ -335,20 +339,21 @@ public class BankingService {
         }
         if (q != null && !q.isBlank()) {
             // Narration, reference, suggested customer or invoice, or the receipt it became.
-            where.append(" AND (l.description ILIKE :q OR l.reference ILIKE :q OR c.name ILIKE :q OR inv.invoice_no ILIKE :q OR r.receipt_no ILIKE :q)");
+            where.append(" AND (l.description ILIKE :q OR l.reference ILIKE :q OR c.name ILIKE :q OR inv.invoice_no ILIKE :q OR r.receipt_no ILIKE :q OR sp.name ILIKE :q OR l.payment_ref ILIKE :q)");
             args.put("q", "%" + q.trim() + "%");
         }
         String base = " FROM banking.statement_lines l JOIN banking.statement_imports i ON i.id = l.import_id"
                 + " LEFT JOIN customers.customers c ON c.id = l.suggested_customer_id"
                 + " LEFT JOIN billing.invoices inv ON inv.id = l.suggested_invoice_id"
-                + " LEFT JOIN receivables.receipts r ON r.id = l.receipt_id";
+                + " LEFT JOIN receivables.receipts r ON r.id = l.receipt_id"
+                + " LEFT JOIN payables.suppliers sp ON sp.id = l.suggested_supplier_id";
         long total = jdbc.sql("SELECT count(*)" + base + where).params(args).query(Long.class).single();
         args.put("limit", PageResult.limit(size));
         args.put("offset", PageResult.offset(page, size));
         List<Map<String, Object>> items = jdbc.sql("""
                 SELECT l.id, l.import_id, l.line_date, l.description, l.reference, l.amount, l.direction, l.status, l.confidence,
                        l.match_reason, l.suggested_customer_id, c.name AS suggested_customer_name, l.suggested_invoice_id,
-                       inv.invoice_no AS suggested_invoice_no, l.receipt_id, r.receipt_no, l.decided_name, l.decided_at
+                       inv.invoice_no AS suggested_invoice_no, l.receipt_id, r.receipt_no, l.decided_name, l.decided_at, l.suggested_supplier_id, sp.name AS suggested_supplier_name, l.payment_ref
                 """ + base + where + " ORDER BY l.line_date DESC, l.id DESC LIMIT :limit OFFSET :offset")
                 .params(args).query().listOfRows();
         return new PageResult<>(items, page == null ? 0 : page, PageResult.limit(size), total);
@@ -371,7 +376,7 @@ public class BankingService {
         @Override
         public List<Issue> check(String period, LocalDate from, LocalDate to) {
             long n = jdbc.sql("""
-                    SELECT count(*) FROM banking.statement_lines WHERE direction = 'IN' AND status IN ('UNMATCHED','SUGGESTED')
+                    SELECT count(*) FROM banking.statement_lines WHERE status IN ('UNMATCHED','SUGGESTED')
                       AND line_date BETWEEN :f AND :t
                     """).param("f", from).param("t", to).query(Long.class).single();
             return n == 0 ? List.of() : List.of(new Issue("Banking", "UNMATCHED_BANK_LINES",

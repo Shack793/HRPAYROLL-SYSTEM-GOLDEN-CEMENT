@@ -1,10 +1,11 @@
 "use client";
 
+import { AmountHero, ContextNote } from "@/components/payables/presentation";
 import { SearchBox } from "@/components/toolbar";
 import {
   Badge, Button, cn, type ColumnDef, compactMoney, DataTable, date, Dialog, EmptyState, Field, money, NativeSelect, PageHeader, relative,
   Segmented, StatusBadge, Textarea, toNumber, number } from "@pms/ui";
-import { ArrowDownLeft, ArrowUpRight, CircleCheck, FileUp, Landmark, Sparkles, X } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Banknote, CircleCheck, FileUp, Landmark, Sparkles, X } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
 import { parseAsInteger, parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
@@ -15,6 +16,7 @@ import { useCan } from "@/lib/me";
 type Account = { id: string; name: string; bank_name: string; account_number: string; currency: string; ledger_account: string; kind: string; active: boolean; open_lines: number; last_import: string | null; book_balance: string };
 type Line = {
   id: string; import_id: string; line_date: string; description: string; reference: string | null; amount: string; direction: "IN" | "OUT";
+  payment_ref?: string; suggested_supplier_name?: string;
   status: string; confidence: number; match_reason: string | null; suggested_customer_id: string | null; suggested_customer_name: string | null;
   suggested_invoice_id: string | null; suggested_invoice_no: string | null; receipt_id: string | null; receipt_no: string | null; decided_name: string | null;
 };
@@ -39,10 +41,10 @@ export default function BankingPage() {
   const [ignore, setIgnore] = React.useState<Line | null>(null);
 
   const confirmAll = useAction(() => api<{ confirmed: number }>("/api/v1/banking/lines/confirm-suggested", { body: { minConfidence: 85 } }), {
-    success: (r) => `${number(r.confirmed)} lines matched and receipted`, invalidate: ["/api/v1/banking", "/api/v1/receivables", "/api/v1/billing", "/api/v1/command-centre"],
+    success: (r) => `${number(r.confirmed)} statement lines matched`, invalidate: ["/api/v1/banking", "/api/v1/receivables", "/api/v1/billing", "/api/v1/command-centre"],
   });
   const confirmOne = useAction((l: Line) => api(`/api/v1/banking/lines/${l.id}/confirm`, { body: { customerId: l.suggested_customer_id, invoiceId: l.suggested_invoice_id } }), {
-    success: "Matched and receipted", invalidate: ["/api/v1/banking", "/api/v1/receivables", "/api/v1/billing"],
+    success: "Statement line matched", invalidate: ["/api/v1/banking", "/api/v1/receivables", "/api/v1/billing"],
   });
 
   const columns = React.useMemo<ColumnDef<Line, unknown>[]>(() => [
@@ -56,10 +58,10 @@ export default function BankingPage() {
       </span>
     ) },
     { id: "match", header: "Match", cell: ({ row: { original: l } }) => {
-      if (l.status === "MATCHED") return <span className="text-[12.5px] text-muted">{l.receipt_no ? <Link textOnly href={`/finance/receivables/receipts?open=${l.receipt_id}`} className="font-mono text-accent hover:underline">{l.receipt_no}</Link> : "Matched"} · {l.decided_name}</span>;
+      if (l.status === "MATCHED") return <span className="text-[12.5px] text-muted">{l.receipt_no ? <Link textOnly href={`/finance/receivables/receipts?open=${l.receipt_id}`} className="font-mono text-accent hover:underline">{l.receipt_no}</Link> : l.payment_ref ?? "Matched"} · {l.decided_name}</span>;
       if (l.status === "SUGGESTED") return (
         <div className="grid gap-1">
-          <p className="text-[13px] text-fg">{l.suggested_customer_name}{l.suggested_invoice_no ? <span className="font-mono text-[12px] text-muted"> · {l.suggested_invoice_no}</span> : null}</p>
+          <p className="text-[13px] text-fg">{l.direction === "OUT" ? l.suggested_supplier_name ?? "Supplier payment batch" : l.suggested_customer_name}{l.suggested_invoice_no ? <span className="font-mono text-[12px] text-muted"> · {l.suggested_invoice_no}</span> : null}</p>
           <div className="flex items-center gap-2">
             <div className="h-1 w-20 overflow-hidden rounded-full bg-surface-3"><div className="h-full rounded-full" style={{ width: `${l.confidence}%`, background: l.confidence >= 85 ? "var(--good)" : "var(--warn)" }} /></div>
             <span className="text-[11.5px] text-faint">{l.confidence}% · {l.match_reason}</span>
@@ -70,8 +72,8 @@ export default function BankingPage() {
     } },
     { id: "act", header: "", cell: ({ row: { original: l } }) => can("BANK_RECONCILE") && (l.status === "SUGGESTED" || l.status === "UNMATCHED") ? (
       <div className="flex justify-end gap-1">
-        {l.status === "SUGGESTED" && l.direction === "IN" ? <Button size="sm" variant="soft" loading={confirmOne.isPending && confirmOne.variables?.id === l.id} onClick={() => confirmOne.mutate(l)}><CircleCheck />Confirm</Button> : null}
-        {l.direction === "IN" ? <Button size="sm" variant="ghost" onClick={() => setMatch(l)}>Match…</Button> : null}
+        {l.status === "SUGGESTED" ? <Button size="sm" variant="soft" loading={confirmOne.isPending && confirmOne.variables?.id === l.id} onClick={() => confirmOne.mutate(l)}><CircleCheck />Confirm</Button> : null}
+        <Button size="sm" variant="ghost" onClick={() => setMatch(l)}>Match…</Button>
         <Button size="icon-sm" variant="ghost" aria-label="Ignore line" onClick={() => setIgnore(l)}><X /></Button>
       </div>
     ) : null },
@@ -96,7 +98,7 @@ export default function BankingPage() {
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-2.5">
-        <SearchBox value={q} onChange={(v) => { setQ(v || null); setPage(0); }} placeholder="Narration, reference, distributor or invoice" />
+        <SearchBox value={q} onChange={(v) => { setQ(v || null); setPage(0); }} placeholder="Reference, distributor, supplier or invoice" />
         <Segmented value={direction} onChange={(v) => { setDirection(v || null); setPage(0); }} options={[{ value: "", label: "In and out" }, { value: "IN", label: "Money in" }, { value: "OUT", label: "Money out" }]} />
         <Segmented value={status} onChange={(v) => { setStatus(v); setPage(0); }} options={[
           { value: "SUGGESTED", label: "Suggested", count: counts.SUGGESTED }, { value: "UNMATCHED", label: "Unmatched", count: counts.UNMATCHED },
@@ -108,7 +110,7 @@ export default function BankingPage() {
         empty={<EmptyState icon={<Landmark />} title={status === "SUGGESTED" ? "No suggestions waiting" : "Nothing here"} />} />
 
       <ImportDialog open={importing} onClose={() => setImporting(false)} accounts={accounts.data ?? []} />
-      <MatchDialog line={match} onClose={() => setMatch(null)} />
+      <MatchDialog line={match?.direction === "IN" ? match : null} onClose={() => setMatch(null)} /><MatchOutDialog line={match?.direction === "OUT" ? match : null} onClose={() => setMatch(null)} />
       <IgnoreDialog line={ignore} onClose={() => setIgnore(null)} />
     </>
   );
@@ -168,7 +170,7 @@ function MatchDialog({ line, onClose }: { line: Line | null; onClose: () => void
     setInvoice(line?.suggested_invoice_id ?? "");
   }, [line]);
   const m = useAction(() => api(`/api/v1/banking/lines/${line?.id}/confirm`, { body: { customerId: c?.id, invoiceId: invoice || null } }), {
-    success: "Matched and receipted", invalidate: ["/api/v1/banking", "/api/v1/receivables", "/api/v1/billing"], onSuccess: onClose,
+    success: "Statement line matched", invalidate: ["/api/v1/banking", "/api/v1/receivables", "/api/v1/billing"], onSuccess: onClose,
   });
   return (
     <Dialog open={!!line} onOpenChange={(o) => !o && onClose()} title={`Match ${money(line?.amount)}`} description={line ? `${line.description} · ${line.reference ?? "no reference"} · ${date(line.line_date)}` : undefined}
@@ -192,11 +194,11 @@ function IgnoreDialog({ line, onClose }: { line: Line | null; onClose: () => voi
     success: "Line set aside", invalidate: ["/api/v1/banking"], onSuccess: () => { onClose(); setReason(""); },
   });
   return (
-    <Dialog open={!!line} onOpenChange={(o) => !o && onClose()} title="Set this line aside?" description="Excludes this line from distributor receipts."
+    <Dialog open={!!line} onOpenChange={(o) => !o && onClose()} title="Set this line aside?" description="Leaves this line outside reconciliation with its reason on record."
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={reason.trim().length < 3} loading={m.isPending} onClick={() => m.mutate(undefined)}>Ignore line</Button></>}>
       <div className="grid gap-3">
         <div className="flex flex-wrap gap-1.5">
-          {["Bank charges", "Transfer between own accounts", "Supplier payment, booked in payables", "MoMo settlement batch"].map((x) => (
+          {["Bank charges", "Transfer between own accounts", "MoMo settlement batch"].map((x) => (
             <button key={x} type="button" onClick={() => setReason(x)} className="rounded-full border border-border px-2.5 py-1 text-[12px] text-muted hover:border-border-strong hover:text-fg">{x}</button>
           ))}
         </div>
@@ -204,4 +206,24 @@ function IgnoreDialog({ line, onClose }: { line: Line | null; onClose: () => voi
       </div>
     </Dialog>
   );
+}
+
+
+type OutgoingPayment = { kind: string; id: string; ref: string; billNo?: string; payoutRef?: string; supplierName: string; currency: string; amount: string; paidOn: string };
+function MatchOutDialog({ line, onClose }: { line: Line | null; onClose: () => void }) {
+  const [picked, setPicked] = React.useState<string[]>([]);
+  React.useEffect(() => setPicked([]), [line?.id]);
+  const candidates = useApi<OutgoingPayment[]>(line ? `/api/v1/banking/lines/${line.id}/outgoing-payments` : null);
+  const key = (p: OutgoingPayment) => `${p.kind}:${p.id}`;
+  const selected = (candidates.data ?? []).filter(p => picked.includes(key(p)));
+  const total = selected.reduce((s,p) => s + toNumber(p.amount),0);
+  const match = useAction(() => api(`/api/v1/banking/lines/${line?.id}/match-out`, { body: { payments: selected.map(p => ({kind:p.kind,id:p.id})) } }), {
+    success: "Supplier payment matched to statement", invalidate: ["/api/v1/banking", "/api/v1/reports"], onSuccess: onClose,
+  });
+  return <Dialog className="ap-modal max-w-3xl" open={!!line} onOpenChange={o => !o && onClose()} title="Match a supplier payment" description="Choose the paid bills or advance that made up this bank debit." footer={<><span className="mr-auto text-[12px] text-muted">Selected {money(total, { symbol: false })} / {money(line?.amount, { symbol: false })}</span><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={match.isPending} disabled={!selected.length || Math.abs(total-toNumber(line?.amount)) > 0.004} onClick={() => match.mutate(undefined)}>Confirm match</Button></>}>
+    <div className="grid gap-4"><ContextNote title="Match the record already posted" icon={Banknote}>This links the statement to existing payments. It does not send money or post a second ledger entry. Account, currency and total must agree.</ContextNote>
+      {candidates.error ? <p role="alert" className="text-sm text-bad">{candidates.error.message}</p> : null}
+      {candidates.isLoading ? <p className="text-sm text-muted">Finding payments…</p> : !candidates.data?.length ? <EmptyState title="No unmatched payments for this account" description="Payments must be in this currency, posted to this bank account and within 90 days before or 7 days after the statement date." /> : <div className="grid gap-2">{candidates.data.map(p => <label key={key(p)} className={cn("ap-file-card cursor-pointer", picked.includes(key(p)) && "border-accent bg-accent-soft")}><input type="checkbox" checked={picked.includes(key(p))} onChange={e => setPicked(a => e.target.checked ? [...a,key(p)] : a.filter(v => v !== key(p)))} className="size-4 accent-[var(--accent)]" /><span className="min-w-0 flex-1"><strong className="block text-[13px] font-medium text-ink">{p.supplierName}</strong><span className="text-[11.5px] text-muted">{p.ref}{p.billNo ? ` · ${p.billNo}` : " · Advance"} · {date(p.paidOn)} · {p.payoutRef}</span></span><span className="text-[13px] font-semibold tabular">{p.currency} {money(p.amount, {symbol:false})}</span></label>)}</div>}
+    </div>
+  </Dialog>;
 }

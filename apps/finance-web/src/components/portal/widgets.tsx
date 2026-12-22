@@ -16,6 +16,7 @@ import { changeNote, collectionExpired, eventNote, eventTitle, type EventView, t
 import { ChangeRows, OrderBadge, SlipBadge } from "@/components/sales/bits";
 import { kg, tonnesOfKg, weighedFull } from "@/components/sales/weights";
 import { SearchBox } from "@/components/toolbar";
+import { hasWeighing, TicketButton } from "@/components/portal/weighbridge-ticket";
 
 export function TruckArt({ bulk = false, kind }: { bulk?: boolean; kind?: string }) {
   const tanker = kind ? kind === "TANKER" : bulk;
@@ -136,6 +137,7 @@ export function TruckBoard({ compact = false }: { compact?: boolean }) {
     { id: 'order', header: 'Order', accessorFn: s => s.orderNo, cell: ({ row: { original: s } }) => <div className="whitespace-nowrap"><Link href={slipHref(s)} onClick={e => e.stopPropagation()} className="font-mono text-[12.5px] font-medium text-accent-ink hover:underline">{s.orderNo}</Link>{s.invoiceNo ? <p className="font-mono text-[11.5px] text-faint">{s.invoiceNo}</p> : null}</div> },
     { id: 'actions', header: () => <span className="sr-only">Actions</span>, enableSorting: false, meta: { align: 'right' }, cell: ({ row: { original: s } }) => <span className="inline-flex items-center justify-end gap-1.5" onClick={e => e.stopPropagation()}>
       <Button asChild size="sm" variant="ghost" className="h-7 px-2"><a href={`/api/bff/api/v1/portal/slips/${s.id}/pdf`} target="_blank" rel="noopener" aria-label={`Loading slip ${s.slipNo}`} title="Loading slip"><FileText /></a></Button>
+      {hasWeighing(s) ? <TicketButton s={s} icon /> : null}
       {!retailer && s.vehicleReg && s.status !== 'CANCELLED' ? <MessageMenu portal compact options={truckChats(s.id)} className="h-7 px-2" /> : null}</span> },
   ], [retailer]);
 
@@ -174,7 +176,7 @@ function TruckCard({ s, retailer }: { s: SlipView; retailer: boolean }) {
     <dl className="portal-facts"><div><dt>Driver</dt><dd>{s.driverName || 'Awaiting assignment'}</dd></div><div><dt>Load</dt><dd>{truckLoad(s)}</dd></div>{gone ? <div><dt>Invoice</dt><dd className="font-mono">{s.invoiceNo ?? 'Being issued'}</dd></div> : <div><dt>Scheduled</dt><dd>{shortDay(s.scheduledDate)}</dd></div>}<div><dt>Weighing</dt><dd className="font-mono">{s.weighbridgeTicket ?? '—'}</dd></div></dl>
     <TruckLog s={s} />
     {s.holdReason ? <p className="rounded-lg bg-warn-soft p-3 text-xs text-warn">{s.holdReason}</p> : null}
-    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"><Link className="portal-truck-above text-xs font-medium text-accent-ink" href={slipHref(s)}>{s.orderNo} →</Link><span className="flex items-center gap-3"><a className="portal-truck-above text-xs text-muted hover:text-ink" href={`/api/bff/api/v1/portal/slips/${s.id}/pdf`} target="_blank" rel="noopener"><FileText className="inline size-3 mr-1" />Loading slip</a>{!retailer && s.vehicleReg && s.status !== 'CANCELLED' ? <MessageMenu portal options={truckChats(s.id)} className="portal-truck-above h-7 px-2 text-xs" /> : null}</span></div>
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"><Link className="portal-truck-above text-xs font-medium text-accent-ink" href={slipHref(s)}>{s.orderNo} →</Link><span className="flex items-center gap-3"><a className="portal-truck-above text-xs text-muted hover:text-ink" href={`/api/bff/api/v1/portal/slips/${s.id}/pdf`} target="_blank" rel="noopener"><FileText className="inline size-3 mr-1" />Loading slip</a>{hasWeighing(s) ? <TicketButton s={s} className="portal-truck-above" /> : null}{!retailer && s.vehicleReg && s.status !== 'CANCELLED' ? <MessageMenu portal options={truckChats(s.id)} className="portal-truck-above h-7 px-2 text-xs" /> : null}</span></div>
     <p className="text-[10px] text-faint">{truckNote(s)}</p>
   </article>;
 }

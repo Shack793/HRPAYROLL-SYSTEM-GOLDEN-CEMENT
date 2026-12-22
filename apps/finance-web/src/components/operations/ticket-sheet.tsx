@@ -8,7 +8,6 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { createPortal } from "react-dom";
 import { ConfirmDialog } from "@/components/operations/bits";
 import { canAccessPage } from "@/lib/access";
 import { api, url, useAction, useApi } from "@/lib/api";
@@ -19,6 +18,7 @@ import {
   AUTO_APPROVED, BRIDGE, bridgeFor, type Item, kg, OPERATION, OPS, OUTCOME, REVIEW, type SlipLookup, type Supplier, type Ticket, type TicketDetail, type TicketHistory, tonnesOf,
 } from "@/lib/operations";
 import { WaybillDialog } from "@/components/operations/waybill-dialog";
+import { operatorTicket, TicketAttachment, TicketPrint, TicketViewer } from "@/components/operations/ticket-document";
 import { HistoryFold } from "@/components/history-fold";
 
 const invalidate = ["/api/v1/operations"];
@@ -121,6 +121,7 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
   const detail = useApi<TicketDetail>(viewId ? `${OPS}/weighbridge/tickets/${viewId}` : null, undefined, { refetchInterval: viewId ? 8_000 : undefined });
   const [step, setStep] = React.useState<null | "void" | "match" | "waybill">(null);
   const [printing, setPrinting] = React.useState(false);
+  const [viewing, setViewing] = React.useState(false);
   const [photo, setPhoto] = React.useState(false);
   const [flash, setFlash] = React.useState(false);
   const t = detail.data?.ticket?.id === viewId ? detail.data.ticket : undefined;
@@ -158,17 +159,9 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
   const mayMatch = live && can("WEIGHBRIDGE_RECORD") && ["UNMATCHED", "NOT_CLEARED", "RECORDED"].includes(t!.outcome) && !!(t!.grossKg || t!.tareKg)
     && !(t!.outcome === "RECORDED" && (t!.slipId || t!.itemId));
 
+  // ← → move through the list, P prints the ticket, C copies the number; never while typing or in a dialog.
   React.useEffect(() => {
-    if (!printing) return;
-    const done = () => setPrinting(false);
-    window.addEventListener("afterprint", done);
-    const timer = setTimeout(() => window.print(), 60);
-    return () => { clearTimeout(timer); window.removeEventListener("afterprint", done); };
-  }, [printing]);
-
-  // ← → move through the list, P prints, C copies the number, A approves; never while typing or in a dialog.
-  React.useEffect(() => {
-    if (!viewId || step || photo) return;
+    if (!viewId || step || photo || viewing) return;
     const key = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (e.metaKey || e.ctrlKey || e.altKey || (el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName)))) return;
@@ -179,7 +172,7 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [viewId, step, photo, prev, next, t, go]);
+  }, [viewId, step, photo, viewing, prev, next, t, go]);
 
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} width="max-w-3xl"
@@ -232,6 +225,7 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
           <ScaleCard t={t} flash={flash} />
           {t.operation === "DISPATCH" && t.slipNo && !t.voidedAt && (t.outcome === "NOT_CLEARED" || t.outcome === "WEIGHED_IN") ? <SlipClearance slipNo={t.slipNo} /> : null}
           <Details t={t} />
+          <TicketAttachment file={operatorTicket(t, detail.data?.document)} onView={() => setViewing(true)} onPrint={() => setPrinting(true)} printing={printing} />
           {manual ? <ManualPanel t={t} detail={detail.data!} onPhoto={() => setPhoto(true)} onOpen={go} /> : null}
           <History items={detail.data!.history} />
 
@@ -241,7 +235,7 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
             {mayWithdraw && !dispatched ? <Button variant="ghost" className="text-bad hover:text-bad" onClick={() => setStep("void")}><Ban />Void</Button> : null}
             <span className="flex-1" />
             <Button variant="ghost" onClick={() => copy(`${window.location.origin}/operations/weighbridge?ticket=${t.id}`, "Link")}><Link2 />Copy link</Button>
-            <Button onClick={() => setPrinting(true)}><Printer />Print<Kbd>P</Kbd></Button>{t.grossKg && t.tareKg && t.netKg && toNumber(t.netKg) > 0 && !t.voidedAt && t.reviewStatus !== "REJECTED" && (t.operation !== "DISPATCH" || t.outcome === "DISPATCHED")
+            <Button onClick={() => setPrinting(true)} loading={printing}><Printer />Print<Kbd>P</Kbd></Button>{t.grossKg && t.tareKg && t.netKg && toNumber(t.netKg) > 0 && !t.voidedAt && t.reviewStatus !== "REJECTED" && (t.operation !== "DISPATCH" || t.outcome === "DISPATCHED")
               ? <Button onClick={() => setStep("waybill")}><FileText />Waybill</Button> : null}
           </div>
         </div>
@@ -253,6 +247,7 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
           action="Void weighing" danger note="required" noteLabel="Reason" onConfirm={(reason) => voidIt.mutateAsync(reason)} />
         <MatchDialog ticket={t} open={step === "match"} onClose={() => setStep(null)} />
         <WaybillDialog ticket={t} open={step === "waybill"} onClose={() => setStep(null)} />
+        <TicketViewer file={operatorTicket(t, detail.data?.document)} open={viewing} onClose={() => setViewing(false)} onPrint={() => setPrinting(true)} printing={printing} />
         {t.hasPhoto ? (
           <Dialog open={photo} onOpenChange={setPhoto} title={`Evidence for ${t.ticketNo}`} description={`${t.reason} · logged by ${t.operatorName}, ${dateTime(t.createdAt)}`} className="max-w-4xl">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -260,7 +255,7 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
           </Dialog>
         ) : null}
       </> : null}
-      {printing && t ? createPortal(<PrintTicket t={t} />, document.body) : null}
+      {printing && t ? <TicketPrint file={operatorTicket(t, detail.data?.document)} onDone={() => setPrinting(false)} /> : null}
     </Sheet>
   );
 }
@@ -675,43 +670,5 @@ function MatchDialog({ ticket, open, onClose }: { ticket: Ticket; open: boolean;
         <Field label="Loading slip"><Input value={slip} onChange={(e) => setSlip(e.target.value)} placeholder="LS-2026-…" className="font-mono" autoFocus /></Field>
       )}
     </ConfirmDialog>
-  );
-}
-
-/* ------------------------------------------------------------------ the printed ticket */
-
-/** The printed weighbridge ticket the driver carries: Golden Cement, the truck, the weights, the signature lines. */
-function PrintTicket({ t }: { t: Ticket }) {
-  return (
-    <div className="print-ticket" aria-hidden>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="print-ticket-watermark" src="/brand/golden-cement-watermark.jpg" alt="" />
-      <header>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/brand/golden-cement-logo.webp" alt="" />
-        <div><strong>Golden Cement Ghana Ltd.</strong><span>Tsopoli plant · Weighbridge ticket</span></div>
-        <div className="print-ticket-no"><span>{t.source === "MANUAL" ? "Manual entry" : "Weighbridge"}</span><strong>{t.ticketNo}</strong>{t.secondTicketNo ? <span>Exit bridge {t.secondTicketNo}</span> : null}</div>
-      </header>
-      <dl>
-        <div><dt>Date</dt><dd>{dateTime(t.weighedAt)}</dd></div>
-        <div><dt>Truck</dt><dd>{t.vehicleReg}</dd></div>
-        <div><dt>{t.operation === "DISPATCH" ? "Customer" : "Supplier"}</dt><dd>{party(t)}</dd></div>
-        <div><dt>{t.operation === "DISPATCH" ? "Product" : "Material"}</dt><dd>{t.operation === "DISPATCH" ? t.product : t.material}</dd></div>
-        {t.slipNo ? <div><dt>Loading slip · order</dt><dd>{t.slipNo} · {t.orderNo}</dd></div> : null}
-        {t.waybillNo ? <div><dt>Waybill</dt><dd>{t.waybillNo}</dd></div> : null}
-        <div><dt>Driver</dt><dd>{t.driverName ?? "—"}</dd></div>
-        {t.invoiceNo ? <div><dt>Invoice</dt><dd>{t.invoiceNo}</dd></div> : null}
-      </dl>
-      <table>
-        <tbody>
-          <tr><th>Gross{t.grossBridge ? ` · ${BRIDGE[t.grossBridge].toLowerCase()}${t.grossAt ? `, ${time(t.grossAt)}` : ""}` : ""}</th><td>{kg(t.grossKg)}</td></tr>
-          <tr><th>Tare{t.tareBridge ? ` · ${BRIDGE[t.tareBridge].toLowerCase()}${t.tareAt ? `, ${time(t.tareAt)}` : ""}` : ""}</th><td>{kg(t.tareKg)}</td></tr>
-          <tr className="net"><th>Net</th><td>{kg(t.netKg)}</td></tr>
-        </tbody>
-      </table>
-      {t.reviewStatus ? <p className="note">{handWeight(t) ? `${handWeight(t) === "gross" ? "Loaded" : "Empty"} weight logged` : "Logged"} by hand by {t.operatorName}{t.reason ? `: ${t.reason}` : ""}{t.supervisor ? `, authorised by ${t.supervisor}` : ""}.</p> : null}
-      <footer><span>Weighbridge operator</span><span>Driver</span><span>Printed {time(new Date().toISOString())}</span></footer>
-      <p className="mark"><ShieldCheck className="size-3" /> Recorded weights never change. <FileText className="size-3" /> {t.ticketNo}</p>
-    </div>
   );
 }

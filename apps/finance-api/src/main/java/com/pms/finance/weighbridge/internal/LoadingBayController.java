@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The loading bay screen: the day's cement trucks by loading point, and the bay marking each one loaded. */
+/** The loading bay screen, which only watches: the day's cement trucks by loading point. The warehouse marks each one loaded. */
 @Tag(name = "Loading bay", description = "Cement trucks at the loading points and bulk spouts")
 @RestController
 @RequestMapping("/api/v1/operations/loading-bay")
@@ -36,17 +36,17 @@ class LoadingBayController {
         return bay.board(date);
     }
 
-    @Operation(summary = "Marks a truck loaded (bags: up to the slip; left out, the slip's count). With the weighbridge dispatching, after"
+    @Operation(summary = "The warehouse marks a truck loaded (bags: up to the slip; left out, the slip's count). With the weighbridge dispatching, after"
             + " its empty weigh-in; without it, once the gate let it in. Again with another count, the count is corrected")
     @PostMapping("/slips/{id}/loaded")
-    @PreAuthorize("hasAnyAuthority('PERM_FINISHED_GOODS_MANAGE', 'PERM_WEIGHBRIDGE_RECORD')")
+    @PreAuthorize("hasAuthority('PERM_FINISHED_GOODS_MANAGE')")
     LoadingApi.Slip loaded(@PathVariable UUID id, @RequestBody(required = false) Loaded in) {
         return bay.confirm(id, in == null ? null : in.bags());
     }
 
     @Operation(summary = "Undoes a truck marked loaded by mistake, until it is weighed out or let out: it waits to be loaded again")
     @PostMapping("/slips/{id}/undo")
-    @PreAuthorize("hasAnyAuthority('PERM_FINISHED_GOODS_MANAGE', 'PERM_WEIGHBRIDGE_RECORD')")
+    @PreAuthorize("hasAuthority('PERM_FINISHED_GOODS_MANAGE')")
     LoadingApi.Slip undo(@PathVariable UUID id, @RequestBody(required = false) Undo in) {
         return bay.undo(id, in == null ? null : in.reason());
     }

@@ -102,3 +102,55 @@ test('the truck board pages its cards, switches to a table and keeps the choice'
   }
   expect(errors).toEqual([]);
 });
+
+const PAGE_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jh0kAAAAASUVORK5CYII=', 'base64');
+
+test('a weighed truck carries its weighbridge ticket: view, download and print, as at the weighbridge', async ({ page }) => {
+  test.setTimeout(120000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await login(page);
+  const left = trucks[4]; // weighed in and out, on the road
+  const pages: string[] = [];
+  await page.route('**/api/bff/api/v1/portal/tracking*', (r) => r.fulfill({ json: trucks }));
+  await page.route('**/api/bff/api/v1/portal/slips/*/weighing**', (r) => {
+    const u = new URL(r.request().url());
+    const slip = u.pathname.split('/slips/')[1].split('/')[0];
+    if (u.pathname.endsWith('/ticket.png')) { pages.push(`${slip}@${u.searchParams.get('dpi')}`); return r.fulfill({ contentType: 'image/png', body: PAGE_PNG }); }
+    if (slip !== left.id) return r.fulfill({ json: { ticket: null } });
+    return r.fulfill({ json: { ticket: { id: '99999999-9999-4999-8999-999999999999', ticketNo: 'WBM-2026-000042', key: '2-DISPATCHED-FINAL',
+      document: { standing: 'FINAL', issuedAt: at, note: null, fileName: 'Weighbridge ticket WBM-2026-000042.pdf' } } } });
+  });
+  await page.goto('/portal/tracking', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => localStorage.removeItem('pms-truck-board-view'));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+
+  // Only weighed trucks offer a ticket.
+  await expect(page.locator('article.portal-truck')).toHaveCount(12);
+  await expect(page.getByRole('button', { name: 'Weighbridge ticket for LS-BOARD-01' })).toHaveCount(0);
+
+  // The card opens the ticket in the viewer: the same page, Open PDF, Download and Print.
+  await page.getByRole('button', { name: `Weighbridge ticket for ${left.vehicleReg}` }).click();
+  const viewer = page.getByRole('dialog', { name: /Weighbridge ticket WBM-2026-000042/ });
+  await expect(viewer.getByRole('img', { name: 'Weighbridge ticket WBM-2026-000042' })).toBeVisible();
+  await expect(viewer).toContainText('Issued');
+  await expect(viewer).toContainText('Recorded weights never change');
+  await expect(viewer.getByRole('link', { name: 'Download' })).toHaveAttribute('href', `/api/bff/api/v1/portal/slips/${left.id}/weighing/ticket.pdf?download=true`);
+  await expect(viewer.getByRole('button', { name: 'Open PDF' })).toBeVisible();
+  await expect.poll(() => pages).toContain(`${left.id}@144`);
+  await viewer.getByRole('button', { name: 'Print' }).click();
+  await expect.poll(() => pages).toContain(`${left.id}@200`);
+  await page.keyboard.press('Escape');
+  await expect(viewer).toBeHidden();
+  await expect(page).toHaveURL(/\/portal\/tracking$/);
+
+  // In the table, the row's ticket button opens it too, without leaving the board.
+  await page.getByRole('tab', { name: 'Table' }).click();
+  await page.getByRole('button', { name: `Weighbridge ticket for ${left.vehicleReg}` }).click();
+  await expect(viewer.getByRole('img', { name: 'Weighbridge ticket WBM-2026-000042' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/\/portal\/tracking$/);
+  await page.getByRole('tab', { name: 'Grid' }).click();
+  expect(errors).toEqual([]);
+});
+

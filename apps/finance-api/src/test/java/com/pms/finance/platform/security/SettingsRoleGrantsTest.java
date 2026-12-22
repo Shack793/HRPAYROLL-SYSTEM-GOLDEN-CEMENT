@@ -12,4 +12,12 @@ class SettingsRoleGrantsTest {
                         .as("Settings access for %s", role)
                         .isEqualTo(Set.of(Roles.EXECUTIVE, Roles.SYSTEM_ADMIN).contains(role)));
     }
+
+    @Test
+    void onlyTheExecutiveOpensTheExecutiveCockpit() {
+        RoleGrants.matrix().forEach((role, permissions) ->
+                assertThat(permissions.contains(Permission.EXECUTIVE_COCKPIT))
+                        .as("Executive cockpit for %s", role)
+                        .isEqualTo(Roles.EXECUTIVE.equals(role)));
+    }
 }

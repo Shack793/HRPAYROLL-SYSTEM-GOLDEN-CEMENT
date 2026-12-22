@@ -42,7 +42,7 @@ export default function CommandCentre() {
   return (
     <div className="grid gap-6">
       <DashboardHero title="Command centre">
-        {can("EXECUTIVE_VIEW") ? <HeroLink href="/executive">Executive cockpit</HeroLink> : null}
+        {can("EXECUTIVE_COCKPIT") ? <HeroLink href="/executive">Executive cockpit</HeroLink> : null}
         {can("RECEIPTS_RECORD") ? <Button onClick={() => router.push("/finance/receivables/receipts?new=1")}><Receipt />Record receipt</Button> : null}
         {can("BILLING_RUN") ? <Button variant="primary" onClick={() => router.push("/finance/billing/runs?new=1")}><Plus />Billing run</Button> : null}
       </DashboardHero>

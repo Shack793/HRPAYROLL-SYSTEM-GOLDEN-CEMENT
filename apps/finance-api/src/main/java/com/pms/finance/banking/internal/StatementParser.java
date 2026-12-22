@@ -54,9 +54,9 @@ final class StatementParser {
         int cCredit = column(head, mapping, "credit", "credit", "money in", "deposit", "cr", "amount in", "received");
         int cDebit = column(head, mapping, "debit", "debit", "money out", "withdrawal", "dr", "amount out", "paid");
         int cAmount = column(head, mapping, "amount", "amount", "value");
-        if (cDate < 0 || (cCredit < 0 && cAmount < 0)) {
+        if (cDate < 0 || (cCredit < 0 && cDebit < 0 && cAmount < 0)) {
             throw new BusinessRuleException("COLUMNS_NOT_FOUND",
-                    "Could not find the date and amount (credit / money in) columns. Save a column mapping for this bank.");
+                    "Could not find the date and amount (credit, debit or signed amount) columns. Save a column mapping for this bank.");
         }
         List<Line> out = new ArrayList<>();
         for (List<String> r : rows.subList(headerRow + 1, rows.size())) {
@@ -101,7 +101,7 @@ final class StatementParser {
         for (int i = 0; i < Math.min(rows.size(), 15); i++) {
             String joined = String.join("|", rows.get(i)).toLowerCase(Locale.ROOT);
             if (joined.contains("date") && (joined.contains("credit") || joined.contains("amount") || joined.contains("money in")
-                    || joined.contains("deposit"))) {
+                    || joined.contains("deposit") || joined.contains("debit") || joined.contains("money out"))) {
                 return i;
             }
         }

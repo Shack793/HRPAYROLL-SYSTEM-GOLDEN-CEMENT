@@ -3,6 +3,7 @@ package com.pms.finance.ledger.internal;
 import com.pms.finance.approvals.ActionTypes;
 import com.pms.finance.approvals.ApprovalHandler;
 import com.pms.finance.approvals.ApprovalsApi;
+import com.pms.finance.ledger.AccountPurpose;
 import com.pms.finance.ledger.JournalRequest;
 import com.pms.finance.ledger.LedgerApi;
 import com.pms.finance.ledger.PeriodCloseCheck;
@@ -231,6 +232,10 @@ public class LedgerAdminService {
             Account a = account(l.accountCode());
             if (!a.active()) {
                 throw new BusinessRuleException("INACTIVE_ACCOUNT", "Account " + a.code() + " is not active.");
+            }
+            if (AccountPurpose.PAYABLES.equals(a.purpose())) {
+                throw new BusinessRuleException("PAYABLES_CONTROL",
+                        a.code() + " " + a.name() + " is kept by supplier bills, credit notes, advances and payments only: record one of those instead of a journal.");
             }
             if (a.control() && l.customerId() == null && l.supplierId() == null) {
                 throw new BusinessRuleException("CONTROL_ACCOUNT",

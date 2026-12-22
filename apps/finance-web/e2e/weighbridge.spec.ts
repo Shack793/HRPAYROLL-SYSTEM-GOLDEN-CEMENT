@@ -174,9 +174,54 @@ test("the ticket sheet shows the journey, the tolerance gauge and moves through 
   await history.click();
   await expect(sheet.locator(".fold-body").getByText("Dispatched on slip LS-2026-000001 and billed")).toBeVisible();
   await page.keyboard.press("ArrowRight");
-  await expect(sheet.getByText("TSP-E2E-2")).toBeVisible();
+  await expect(sheet.getByText("TSP-E2E-2", { exact: true })).toBeVisible();
   await expect(sheet.getByText("Held for sales")).toBeVisible();
   await expect(sheet.getByText("outside ±0.5%")).toBeVisible();
+});
+
+const PAGE_PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jh0kAAAAASUVORK5CYII=", "base64");
+
+test("a weighing carries its ticket as an attachment: final and issued once complete, provisional until then", async ({ page }) => {
+  const done = ticket({ id: "77777777-7777-4777-8777-777777777777", ticketNo: "TSP-E2E-7", vehicleReg: "GW 7001-24" });
+  const half = ticket({ id: "88888888-8888-4888-8888-888888888888", ticketNo: "TSP-E2E-8", vehicleReg: "GW 8001-24", grossKg: null, netKg: null,
+    outcome: "WEIGHED_IN", dispatchedAt: null, invoiceNo: null });
+  const pages: string[] = [];
+  await page.route("**/api/bff/api/v1/operations/weighbridge/tickets?*", (r) => r.fulfill({ json: [done, half] }));
+  for (const [t, document] of [
+    [done, { standing: "FINAL", issuedAt: now, note: null, fileName: "Weighbridge ticket TSP-E2E-7.pdf" }],
+    [half, { standing: "PROVISIONAL", issuedAt: null, note: "Waiting for the second weight", fileName: "Weighbridge ticket TSP-E2E-8.pdf" }],
+  ] as const) {
+    await page.route(`**/api/bff/api/v1/operations/weighbridge/tickets/${t.id}**`, (r) => {
+      const u = new URL(r.request().url());
+      if (u.pathname.endsWith("/ticket.png")) { pages.push(`${t.ticketNo}@${u.searchParams.get("dpi")}`); return r.fulfill({ contentType: "image/png", body: PAGE_PNG }); }
+      if (u.pathname.endsWith("/ticket.pdf")) return r.fulfill({ contentType: "application/pdf", body: "%PDF-1.4\n%%EOF" });
+      return r.fulfill({ json: { ticket: t, history: [], document } });
+    });
+  }
+  await login(page, "weighbridge", "/operations/weighbridge");
+  await page.getByText("TSP-E2E-7", { exact: true }).click();
+  const sheet = page.getByRole("dialog");
+  const attachment = sheet.getByLabel(/^Weighbridge ticket TSP-E2E-\d+$/);
+  await expect(attachment).toContainText("Weighbridge ticket TSP-E2E-7.pdf");
+  await expect(attachment).toContainText("Final");
+  await expect(attachment).toContainText("with its check code. Every copy is the same file.");
+  await expect(attachment.getByRole("link", { name: "Download" })).toHaveAttribute("href", /\/tickets\/77777777-7777-4777-8777-777777777777\/ticket\.pdf\?download=true$/);
+  await expect.poll(() => pages).toContain("TSP-E2E-7@60");
+
+  // View: the page, large, with Open, Download and Print.
+  await attachment.getByRole("button", { name: "View", exact: true }).click();
+  const viewer = page.getByRole("dialog", { name: /Weighbridge ticket TSP-E2E-7/ });
+  await expect(viewer.getByRole("img", { name: "Weighbridge ticket TSP-E2E-7" })).toBeVisible();
+  await expect(viewer.getByRole("button", { name: "Open PDF" })).toBeVisible();
+  await viewer.getByRole("button", { name: "Print" }).click();
+  await expect.poll(() => pages).toContain("TSP-E2E-7@200");
+  await page.keyboard.press("Escape");
+
+  // Weighed in only: a provisional copy that says why.
+  await page.keyboard.press("ArrowRight");
+  await expect(sheet.getByText("TSP-E2E-8", { exact: true })).toBeVisible();
+  await expect(attachment).toContainText("Provisional");
+  await expect(attachment).toContainText("Waiting for the second weight. Final once the weighing is complete.");
 });
 
 test("the waybill takes the seals and driver's licence, then prints four copies that never change", async ({ page }) => {

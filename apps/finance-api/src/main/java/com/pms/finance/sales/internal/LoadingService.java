@@ -115,8 +115,9 @@ public class LoadingService {
         if (!Set.of("CONFIRMED", "LOADING").contains(o.status())) {
             problems.add("The order is " + OrderService.label(o.status()) + ".");
         }
-        if ("CONFIRMED".equals(o.status()) && !settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH)) {
-            problems.add("Not yet sent for loading by the sales officer.");
+        if ("ISSUED".equals(s.status()) && s.vehicleReg() == null) {
+            // Each truck is checked against its own slip, so a slip without one can't come in. The order's other trucks can.
+            problems.add("No truck is named on this slip yet. The distributor adds the truck and driver on the portal.");
         }
         if (o.scheduledDate() != null && o.scheduledDate().isAfter(clock.today())) {
             problems.add("Booked for " + day(o.scheduledDate()) + ", not today.");
@@ -163,10 +164,6 @@ public class LoadingService {
         if (!Set.of("CONFIRMED", "LOADING").contains(o.status())) {
             throw new BusinessRuleException("ORDER_NOT_CONFIRMED", "Order " + o.orderNo() + " is " + OrderService.label(o.status()) + ": don't load.");
         }
-        boolean automatic = settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH);
-        if ("CONFIRMED".equals(o.status()) && !automatic) {
-            throw new BusinessRuleException("NOT_SENT_FOR_LOADING", "Order " + o.orderNo() + " hasn't been sent for loading yet: the sales officer sends it first.");
-        }
         if (o.pickupDeadline() != null && !o.pickupDeadline().isAfter(clock.now()) && "ISSUED".equals(s.status()))
             throw new BusinessRuleException("PICKUP_EXPIRED", "The 48-hour pickup deadline has expired.");
         orders.requireFunding(o);
@@ -182,8 +179,8 @@ public class LoadingService {
                     weighbridge_ticket = coalesce(:k, weighbridge_ticket), weighed_in_at = coalesce(:at, now()) WHERE id = :id
                 """).param("t", in.tareKg()).param("r", reg).param("k", in.ticket()).param("at", in.at()).param("id", s.id()).update();
         if ("CONFIRMED".equals(o.status())) {
-            // Nobody sends the order for loading: the first truck weighed in empty starts it.
-            o = orders.startLoading(o, s.slipNo());
+            // Nobody sends the order for loading: the first truck in starts it.
+            o = orders.startLoading(o, s.slipNo(), s.slipNo() + " weighed in empty at the weighbridge");
         }
         orders.event(o.id(), "WEIGHED_IN", o.status(), o.status(), s.slipNo() + " weighed in: " + (reg != null ? reg : s.vehicleReg()),
                 Map.of("slip", s.slipNo()));
@@ -357,78 +354,6 @@ public class LoadingService {
             return new WeighOutResult(get(s.id()), true, reason, null, List.of());
         }
         return dispatch(get(s.id()), in.at(), null);
-    }
-
-    /* ================================================================ the sales officer, at the plant */
-
-    /**
-     * Before the weighbridge dispatches, the sales officer marks an order loaded: every truck still at the plant is recorded
-     * as loaded with what its slip says, leaves for delivery and is billed, and the distributor is asked to confirm receipt.
-     * Once the weighbridge dispatches, this step is automatic at each truck's weigh-out.
-     */
-    public OrderView markLoaded(UUID orderId, String note) {
-        return markLoaded(orderId, note, (UUID)null);
-    }
-
-    public OrderView markLoaded(UUID orderId, String note, UUID slipId) {
-        return markLoadedBatch(orderId, note, slipId == null ? List.of() : List.of(slipId));
-    }
-
-    public OrderView markLoadedBatch(UUID orderId, String note, List<UUID> slipIds) {
-        OrderView o = orders.lock(orderId);
-        // The loading bay marks each truck loaded as it is loaded; the sales manager keeps this only as a fallback.
-        if (access.isPortal() || !access.canDecide()) {
-            throw new BusinessRuleException("FORBIDDEN", "The loading bay marks trucks loaded. Only the sales manager can do it from the order.");
-        }
-        access.requireCustomer(o.customerId());
-        if (!"LOADING".equals(o.status())) {
-            throw new BusinessRuleException("NOT_LOADING", "Order " + o.orderNo() + " is " + OrderService.label(o.status())
-                    + ": only an order sent for loading can be marked as loaded.");
-        }
-        List<SlipView> slips = forOrder(orderId);
-        String text = note == null || note.isBlank() ? null : note.trim();
-        if (settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH)) {
-            // Nothing to mark: the weighbridge records each truck loaded at its weigh-out, then dispatches and bills it.
-            throw new BusinessRuleException("LOADED_AT_WEIGHBRIDGE", "The weighbridge marks each truck of " + o.orderNo()
-                    + " loaded when it is weighed out, then dispatches and bills it.");
-        }
-        if (slipIds == null || slipIds.isEmpty() || slipIds.stream().anyMatch(java.util.Objects::isNull))
-            throw new BusinessRuleException("TRUCK_REQUIRED", "Select at least one truck to mark as loaded.");
-        Set<UUID> selected = new java.util.HashSet<>(slipIds);
-        if (selected.size() != slipIds.size()) throw new BusinessRuleException("DUPLICATE_TRUCK", "Select each truck only once.");
-        slips = slips.stream().filter(s -> selected.contains(s.id())).toList();
-        if (slips.size() != selected.size()) throw new BusinessRuleException("INVALID_TRUCK", "Every selected loading slip must belong to this order.");
-        if (slips.stream().anyMatch(s -> !Set.of("ISSUED","WEIGHED_IN","LOADED","HELD").contains(s.status())))
-            throw new BusinessRuleException("TRUCK_NOT_OPEN", "A selected truck is no longer available for loading. Refresh the order.");
-        List<String> held = slips.stream().filter(x -> "HELD".equals(x.status())).map(SlipView::slipNo).toList();
-        if (!held.isEmpty()) {
-            throw new BusinessRuleException("TRUCK_HELD", String.join(", ", held) + (held.size() == 1 ? " is" : " are")
-                    + " held at the weighbridge. The sales manager releases or reloads it first.");
-        }
-        List<SlipView> open = slips.stream().filter(x -> Set.of("ISSUED", "WEIGHED_IN", "LOADED").contains(x.status())).toList();
-        if (open.isEmpty()) {
-            return orders.get(orderId);
-        }
-        long unnamed = open.stream().filter(x -> x.vehicleReg() == null).count();
-        if (unnamed > 0) {
-            throw new BusinessRuleException("TRUCKS_MISSING", "Add the truck for every loading slip before marking it loaded.");
-        }
-        orders.event(orderId, "MARKED_LOADED", o.status(), o.status(), text != null ? text
-                : open.size() + (open.size() == 1 ? " truck loaded" : " trucks loaded"), Map.of("trucks", open.size()));
-        audit.record("order.marked_loaded", "order", orderId, Map.of("status", "LOADING"),
-                Map.of("slips", open.stream().map(SlipView::slipNo).toList()));
-        for (SlipView x : open) {
-            if (o.pickupDeadline() != null && !o.pickupDeadline().isAfter(clock.now()) && "ISSUED".equals(x.status()))
-                throw new BusinessRuleException("PICKUP_EXPIRED", "The 48-hour pickup deadline has expired.");
-            lockSlip(x.id());
-            jdbc.sql("""
-                    UPDATE sales.loading_slips SET status = 'LOADED', bags_loaded = coalesce(bags_loaded, CASE WHEN uom = 'BAG' THEN quantity END),
-                        net_kg = coalesce(net_kg, tonnes * 1000), weighed_in_at = coalesce(weighed_in_at, now()), loaded_at = coalesce(loaded_at, now())
-                    WHERE id = :id
-                    """).param("id", x.id()).update();
-            dispatch(get(x.id()), null, null);
-        }
-        return orders.get(orderId);
     }
 
     /* ================================================================ the sales manager, for held trucks */

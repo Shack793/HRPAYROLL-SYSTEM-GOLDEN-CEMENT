@@ -167,6 +167,16 @@ public class Tickets {
         return jdbc.sql(SELECT + " WHERE t.ticket_no = :no").param("no", ticketNo).query(TicketView.class).optional();
     }
 
+    /**
+     * The weighing that stands for a loading slip's truck: its newest ticket that isn't voided (a truck sent back to reload
+     * is weighed again on a new ticket, and a correction voids the ticket it replaces).
+     */
+    @Transactional(readOnly = true)
+    public Optional<TicketView> forSlip(UUID slipId) {
+        return jdbc.sql(SELECT + " WHERE t.slip_id = :s AND t.voided_at IS NULL ORDER BY t.created_at DESC, t.id DESC LIMIT 1")
+                .param("s", slipId).query(TicketView.class).optional();
+    }
+
     /** Several tickets at once, by id (a scale PC's page of tickets). */
     @Transactional(readOnly = true)
     Map<UUID, TicketView> byIds(java.util.Collection<UUID> ids) {

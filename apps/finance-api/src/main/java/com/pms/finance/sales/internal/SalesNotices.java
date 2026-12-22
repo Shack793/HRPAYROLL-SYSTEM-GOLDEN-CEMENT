@@ -105,7 +105,12 @@ class SalesNotices {
         toDistributor(o, "Order " + o.orderNo() + " confirmed for " + when, body, "confirmed");
         officer(o, "Order " + o.orderNo() + " confirmed", o.customerName() + ": " + summaryLine(o) + " for " + when + where, "confirmed");
         sms(o, "Golden Cement: order " + o.orderNo() + " confirmed for " + when + where + ". " + o.trucks()
-                + " truck(s). Add drivers in the portal.", "confirmed");
+                + " truck(s). Add your trucks in the portal, then each comes to the Tsopoli gate with its loading slip.", "confirmed");
+        // Paid and approved, the order is cleared for loading by itself: the plant hears it now, not when sales presses anything.
+        for (String to : emailsOf(Roles.WEIGHBRIDGE_OPERATOR)) {
+            email(to, "Ready for loading: " + o.orderNo(), "Paid and approved: its trucks may come to the gate from " + when
+                    + ". The gate checks each truck against its slip.\n" + trucks(o), o, "loading-plant");
+        }
     }
 
     void creditHold(OrderView o) {
@@ -165,27 +170,6 @@ class SalesNotices {
     }
 
     /* ------------------------------------------------------------ loading */
-
-    /** The order is released to the plant: the distributor and the account phone hear it. */
-    void sentForLoading(OrderView o) {
-        String when = o.scheduledDate() == null ? "" : " on " + DAY.format(o.scheduledDate());
-        String where = o.loadingPoint() == null ? "" : " at loading point " + o.loadingPoint();
-        toDistributor(o, "Order " + o.orderNo() + " is being loaded", "Order " + o.orderNo() + " has been sent for loading" + when + where + ".\n\n"
-                + "Trucks:\n" + trucks(o) + "\nEach driver brings their loading slip (printed or on a phone) to the Tsopoli gate. "
-                + "Your loading slips are here: " + portal(o), "sent-for-loading");
-        for (String to : emailsOf(Roles.WEIGHBRIDGE_OPERATOR)) {
-            email(to, "Ready for loading: " + o.orderNo(), "Order released for loading. Check each truck's cleared payment at the gate.\n" + trucks(o), o, "loading-plant");
-        }
-        jdbc.sql("SELECT id, driver_phone FROM sales.loading_slips WHERE order_id = :o AND status = 'ISSUED'")
-                .param("o", o.id()).query().listOfRows().forEach(s -> {
-                    String phone = (String) s.get("driver_phone");
-                    if (phone != null && !phone.isBlank()) send(Message.sms(phone,
-                            "Golden Cement: " + o.orderNo() + " is cleared and released for loading" + when + where + ". Bring your loading slip to the gate.",
-                            "loading-slip", (UUID) s.get("id"), "loading-driver:" + s.get("id")));
-                });
-        sms(o, "Golden Cement: order " + o.orderNo() + " has been sent for loading" + when + where + ". Drivers bring their loading slip to the gate.",
-                "sent-for-loading");
-    }
 
     /** One line per truck waiting to load. */
     private String trucks(OrderView o) {
@@ -311,7 +295,7 @@ class SalesNotices {
         officer(o,subject,body,"payment-check:"+noticeId+":"+found);
         if (found && Set.of("CONFIRMED", "LOADING").contains(o.status())) {
             String instruction = "Payment confirmed for " + o.orderNo() + ". Receipt " + receiptNo
-                    + ". " + ("LOADING".equals(o.status()) ? "Proceed for loading with your slip." : "Loading slips are ready. Await release by sales before entering for loading.");
+                    + ". Trucks may come to the gate with their loading slips.";
             for (String to : emailsOf(Roles.WEIGHBRIDGE_OPERATOR)) {
                 email(to, subject, instruction + "\n" + trucks(o), o, "payment-plant:" + noticeId);
             }

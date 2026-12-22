@@ -384,7 +384,7 @@ class Orders {
     PurchaseOrderView render(Row o, boolean detail) {
         List<PurchaseOrderLineView> lines = detail ? lines(o.id()) : List.of();
         List<PurchaseReceiptView> receipts = detail ? receipts(o.id()) : List.of();
-        List<PurchaseInvoiceView> invoices = detail ? invoices("o.id = :key", o.id()) : List.of();
+        List<PurchaseInvoiceView> invoices = detail ? invoices("o.id = :key AND i.status <> 'REJECTED'", o.id()) : List.of();
         boolean late = List.of("ISSUED", "PART_RECEIVED").contains(o.status()) && o.deliverBy().isBefore(clock.today());
         boolean pdf = !List.of("AWAITING_APPROVAL", "APPROVED", "REJECTED").contains(o.status()) && documents.latest(o.id()).isPresent();
         return new PurchaseOrderView(o.id(), o.poNo(), o.requisitionId(), o.reqNo(), o.title(), o.department(), o.category(), o.requesterId(), o.supplierId(),
@@ -444,12 +444,12 @@ class Orders {
     List<PurchaseInvoiceView> invoices(String where, Object key) {
         return jdbc.sql("""
                 SELECT i.id, i.order_id, o.po_no, s.name AS supplier_name, i.invoice_no, i.invoice_date, i.printed_total, i.net_total, i.vat_total, o.currency,
-                       i.bill_id, i.bill_no, i.match_note, i.created_name, i.created_at
+                       i.bill_id, i.bill_no, i.match_note, i.created_name, i.created_at, i.status, i.hold_reasons
                 FROM procurement.invoices i JOIN procurement.orders o ON o.id = i.order_id JOIN payables.suppliers s ON s.id = i.supplier_id
                 WHERE %s ORDER BY i.created_at DESC LIMIT 500
                 """.formatted(where)).param("key", key).query().listOfRows().stream().map(r -> {
                     UUID billId = (UUID) r.get("bill_id");
-                    var state = payables.billState(billId);
+                    var state = billId == null ? java.util.Optional.<PayablesApi.BillState>empty() : payables.billState(billId);
                     String status = state.map(PayablesApi.BillState::status).orElse(null);
                     return new PurchaseInvoiceView((UUID) r.get("id"), (UUID) r.get("order_id"), (String) r.get("po_no"), (String) r.get("supplier_name"),
                             (String) r.get("invoice_no"), ((java.sql.Date) r.get("invoice_date")).toLocalDate(), (BigDecimal) r.get("printed_total"),
@@ -458,7 +458,7 @@ class Orders {
                             state.map(PayablesApi.BillState::total).orElse(null), state.map(PayablesApi.BillState::paidTotal).orElse(null),
                             state.map(PayablesApi.BillState::dueDate).orElse(null), (String) r.get("match_note"), (String) r.get("created_name"),
                             r.get("created_at") instanceof java.sql.Timestamp t ? t.toInstant().atZone(clock.zone()).toOffsetDateTime()
-                                    : (OffsetDateTime) r.get("created_at"));
+                                    : (OffsetDateTime) r.get("created_at"), (String) r.get("status"), (String) r.get("hold_reasons"));
                 }).toList();
     }
 

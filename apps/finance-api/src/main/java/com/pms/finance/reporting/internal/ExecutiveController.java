@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/executive")
-@PreAuthorize("hasAuthority('PERM_EXECUTIVE_VIEW')")
+@PreAuthorize("hasAuthority('PERM_EXECUTIVE_COCKPIT')")
 public class ExecutiveController {
     private final ExecutiveService service; private final FinanceClock clock;
     public ExecutiveController(ExecutiveService service,FinanceClock clock){this.service=service;this.clock=clock;}

@@ -46,7 +46,7 @@ public class ExecutiveService {
               (SELECT coalesce(sum(total-paid_total-credited_total-written_off_total),0) FROM billing.invoices WHERE status IN ('ISSUED','PART_PAID') AND kind IN ('INVOICE','DEBIT_NOTE')) AS receivables,
               (SELECT coalesce(sum(total-paid_total-credited_total-written_off_total),0) FROM billing.invoices WHERE status IN ('ISSUED','PART_PAID') AND kind IN ('INVOICE','DEBIT_NOTE') AND due_date<:today) AS overdue,
               (SELECT coalesce(sum(estimated_total),0) FROM billing.billable_items WHERE status IN ('UNBILLED','ON_DRAFT')) AS unbilled,
-              (SELECT coalesce(sum((total-paid_total)*fx_rate),0) FROM payables.bills WHERE status IN ('POSTED','PART_PAID')) AS payables
+              (SELECT coalesce(sum((total-paid_total-credited_total)*fx_rate),0) FROM payables.bills WHERE status IN ('POSTED','PART_PAID')) AS payables
             """, Map.of("today",today));
         out.put("balances", balances);
         var target = row("""
@@ -124,7 +124,7 @@ public class ExecutiveService {
             SELECT coalesce(due_date,:today) AS due,sum(total-paid_total-credited_total-written_off_total) AS amount
             FROM billing.invoices WHERE status IN ('ISSUED','PART_PAID') AND kind IN ('INVOICE','DEBIT_NOTE') GROUP BY 1
             """).param("today",today).query().listOfRows();
-        List<Map<String,Object>> dueOut = jdbc.sql("SELECT due_date AS due,sum((total-paid_total)*fx_rate) AS amount FROM payables.bills WHERE status IN ('POSTED','PART_PAID') GROUP BY due_date")
+        List<Map<String,Object>> dueOut = jdbc.sql("SELECT due_date AS due,sum((total-paid_total-credited_total)*fx_rate) AS amount FROM payables.bills WHERE status IN ('POSTED','PART_PAID') GROUP BY due_date")
                 .query().listOfRows();
         var weeks = forecastWeeks(today, opening, dueIn, dueOut, delay, collection);
         return Map.of("opening",opening,"weeks",weeks,"delayDays",delay,"collectionPercent",collection,
