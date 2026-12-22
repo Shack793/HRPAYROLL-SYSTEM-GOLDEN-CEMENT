@@ -12,7 +12,13 @@ class AssetType extends BaseModel
     protected $fillable = [
         'name',
         'description',
+        'policy_text',
+        'policy_checklist',
         'created_by'
+    ];
+
+    protected $casts = [
+        'policy_checklist' => 'array',
     ];
 
     /**

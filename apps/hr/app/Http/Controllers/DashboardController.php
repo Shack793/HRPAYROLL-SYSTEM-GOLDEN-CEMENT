@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Announcement;
 use App\Models\Asset;
+use App\Models\AssetAssignment;
 use App\Models\AttendanceRecord;
 use App\Models\Branch;
 use App\Models\Candidate;
@@ -24,6 +25,7 @@ use App\Models\PlanRequest;
 use App\Models\Shift;
 use App\Models\User;
 use App\Models\Warning;
+use App\Services\AssetPolicy;
 use Inertia\Inertia;
 
 class DashboardController extends Controller
@@ -789,6 +791,35 @@ class DashboardController extends Controller
         $activeBreak = $todayBreaks->whereNull('resumed_at')->sortByDesc('started_at')->first();
         $completedBreakSeconds = $todayBreaks->whereNotNull('resumed_at')
             ->sum(fn ($break) => \App\Services\BreakAllowance::durationSeconds($break));
+        $employeeAssets = AssetAssignment::with(['asset.assetType'])
+            ->where('employee_id', $user->id)
+            ->whereNull('checkin_date')
+            ->latest('checkout_date')
+            ->get()
+            ->map(function (AssetAssignment $assignment) {
+                $policy = AssetPolicy::forAssignment($assignment);
+
+                return [
+                    'id' => $assignment->id,
+                    'checkout_date' => $assignment->checkout_date?->toDateString(),
+                    'expected_return_date' => $assignment->expected_return_date?->toDateString(),
+                    'checkout_condition' => $assignment->checkout_condition,
+                    'notes' => $assignment->notes,
+                    'is_acknowledged' => $assignment->is_acknowledged,
+                    'acknowledged_at' => $assignment->acknowledged_at,
+                    'checklist_acknowledgments' => $assignment->checklist_acknowledgments ?? [],
+                    'policy' => $policy['policy'],
+                    'checklist' => $policy['checklist'],
+                    'asset' => $assignment->asset ? [
+                        'id' => $assignment->asset->id,
+                        'name' => $assignment->asset->name,
+                        'asset_code' => $assignment->asset->asset_code,
+                        'serial_number' => $assignment->asset->serial_number,
+                        'type' => $assignment->asset->assetType?->name,
+                    ] : null,
+                ];
+            })
+            ->values();
 
         // Get employee's assigned shift
         $employeeShift = null;
@@ -855,6 +886,7 @@ class DashboardController extends Controller
             'completedBreakSeconds' => $completedBreakSeconds,
             'breakAllowanceHours' => \App\Services\BreakAllowance::hours(),
             'breakVarianceMinutes' => \App\Services\BreakAllowance::varianceMinutes(),
+            'employeeAssets' => $employeeAssets,
             'currentTime' => \Carbon\Carbon::now()->format('H:i:s'),
             'employeeShift' => $employeeShift,
             'userType' => $user->type,

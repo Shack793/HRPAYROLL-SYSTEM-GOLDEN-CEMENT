@@ -414,9 +414,17 @@ export default function PayrollRunShow() {
                                   <span className="font-mono font-medium text-red-600">{window.appSettings?.formatCurrency(entry.break_deduction_amount)}</span>
                                 </div>
                               )}
+                              {entry.income_tax_amount > 0 && (
+                                <div className="flex justify-between text-sm">
+                                  <span className="text-muted-foreground dark:text-muted-foreground">
+                                    {t('Graduated PAYE')} ({window.appSettings?.formatCurrency(entry.taxable_income || 0)} {t('taxable')})
+                                  </span>
+                                  <span className="font-mono font-medium text-red-600">{window.appSettings?.formatCurrency(entry.income_tax_amount)}</span>
+                                </div>
+                              )}
                               <div className="flex justify-between text-sm">
                                 <span className="text-muted-foreground dark:text-muted-foreground">{t('Component Deductions')}</span>
-                                <span className="font-mono font-medium text-red-600">{window.appSettings?.formatCurrency(Number(entry.total_deductions || 0) - Number(entry.break_deduction_amount || 0))}</span>
+                                <span className="font-mono font-medium text-red-600">{window.appSettings?.formatCurrency(Number(entry.total_deductions || 0) - Number(entry.break_deduction_amount || 0) - Number(entry.income_tax_amount || 0))}</span>
                               </div>
                               <div className="flex justify-between text-sm border-t border-border dark:border-border pt-2 mt-2">
                                 <span className="font-semibold text-foreground dark:text-foreground">{t('Net Pay')}</span>

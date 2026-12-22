@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\AssetType;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Validator;
 use Inertia\Inertia;
 
 class AssetTypeController extends Controller
@@ -59,18 +58,17 @@ class AssetTypeController extends Controller
      */
     public function store(Request $request)
     {
-        $validator = Validator::make($request->all(), [
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
+            'policy_text' => 'nullable|string|max:10000',
+            'policy_checklist' => 'nullable|array|max:30',
+            'policy_checklist.*' => 'required|string|max:500',
         ]);
 
-        if ($validator->fails()) {
-            return redirect()->back()->withErrors($validator)->withInput();
-        }
+        $validated['policy_checklist'] = $this->cleanChecklist($validated['policy_checklist'] ?? []);
 
-        AssetType::create([
-            'name' => $request->name,
-            'description' => $request->description,
+        AssetType::create($validated + [
             'created_by' => creatorId(),
         ]);
 
@@ -87,19 +85,17 @@ class AssetTypeController extends Controller
             return redirect()->back()->with('error', __('You do not have permission to update this asset type'));
         }
 
-        $validator = Validator::make($request->all(), [
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
+            'policy_text' => 'nullable|string|max:10000',
+            'policy_checklist' => 'nullable|array|max:30',
+            'policy_checklist.*' => 'required|string|max:500',
         ]);
 
-        if ($validator->fails()) {
-            return redirect()->back()->withErrors($validator)->withInput();
-        }
+        $validated['policy_checklist'] = $this->cleanChecklist($validated['policy_checklist'] ?? []);
 
-        $assetType->update([
-            'name' => $request->name,
-            'description' => $request->description,
-        ]);
+        $assetType->update($validated);
 
         return redirect()->back()->with('success', __('Asset type updated successfully'));
     }
@@ -122,5 +118,13 @@ class AssetTypeController extends Controller
         $assetType->delete();
 
         return redirect()->back()->with('success', __('Asset type deleted successfully'));
+    }
+
+    private function cleanChecklist(array $items): array
+    {
+        return array_values(array_unique(array_filter(
+            array_map(fn ($item) => trim($item), $items),
+            fn ($item) => $item !== ''
+        )));
     }
 }

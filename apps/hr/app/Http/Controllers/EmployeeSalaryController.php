@@ -11,6 +11,7 @@ use App\Models\SalaryComponent;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class EmployeeSalaryController extends Controller
@@ -185,7 +186,16 @@ class EmployeeSalaryController extends Controller
             // Get salary components for form
             $salaryComponents = SalaryComponent::where('status', 'active')
                 ->whereIn('created_by', getCompanyAndUsersId())
-                ->get(['id', 'name', 'type', 'calculation_type', 'default_amount', 'percentage_of_basic']);
+                ->get([
+                    'id',
+                    'name',
+                    'type',
+                    'calculation_type',
+                    'default_amount',
+                    'percentage_of_basic',
+                    'is_graduated_tax',
+                    'tax_year',
+                ]);
 
             return Inertia::render('hr/employee-salaries/index', [
                 'employeeSalaries' => $employeeSalaries,
@@ -236,6 +246,7 @@ class EmployeeSalaryController extends Controller
             'components.*' => 'exists:salary_components,id',
             'notes' => 'nullable|string',
         ]);
+        $this->ensureSingleGraduatedTaxComponent($validated['components'] ?? []);
 
         // Check if employee already has salary
         $exists = EmployeeSalary::where('employee_id', $validated['employee_id'])
@@ -272,6 +283,7 @@ class EmployeeSalaryController extends Controller
                     'is_active' => 'boolean',
                     'notes' => 'nullable|string',
                 ]);
+                $this->ensureSingleGraduatedTaxComponent($validated['components'] ?? []);
 
                 $employeeSalary->update($validated);
 
@@ -462,6 +474,11 @@ class EmployeeSalaryController extends Controller
             ? $payrollEntry->deductions_breakdown
             : (json_decode($payrollEntry->deductions_breakdown ?? '{}', true) ?? []);
         unset($deductionsBreakdown['Excess Break Time']);
+        foreach (array_keys($deductionsBreakdown) as $deductionName) {
+            if (str_starts_with((string) $deductionName, 'PAYE - ')) {
+                unset($deductionsBreakdown[$deductionName]);
+            }
+        }
 
         // Get salary breakdown from payroll entry
         $salaryBreakdown = [
@@ -474,12 +491,22 @@ class EmployeeSalaryController extends Controller
             'gross_pay'               => $payrollEntry->gross_pay,
             'total_earnings'          => $payrollEntry->total_earnings,
             'total_deductions'        => $payrollEntry->total_deductions,
-            'component_deductions'    => max(0, (float) $payrollEntry->total_deductions - (float) $payrollEntry->break_deduction_amount),
+            'component_deductions'    => max(
+                0,
+                (float) $payrollEntry->total_deductions
+                    - (float) $payrollEntry->break_deduction_amount
+                    - (float) $payrollEntry->income_tax_amount
+            ),
             'break_allowance_hours'   => $payrollEntry->break_allowance_hours ?? 0,
             'break_variance_minutes'  => $payrollEntry->break_variance_minutes ?? 15,
             'break_overage_hours'     => $payrollEntry->break_overage_hours ?? 0,
             'break_deductible_hours'  => $payrollEntry->break_deductible_hours ?? 0,
             'break_deduction_amount'  => $payrollEntry->break_deduction_amount ?? 0,
+            'taxable_income'          => $payrollEntry->taxable_income ?? 0,
+            'income_tax_amount'       => $payrollEntry->income_tax_amount ?? 0,
+            'tax_band_period'         => $payrollEntry->tax_band_period,
+            'tax_year'                => $payrollEntry->tax_year,
+            'tax_band_breakdown'      => $payrollEntry->tax_band_breakdown ?? [],
             'per_day_salary'          => $payrollEntry->per_day_salary ?? 0,
             'overtime_amount'         => $payrollEntry->overtime_amount ?? 0,
             'lop_days'                => $payrollEntry->lop_days ?? 0,
@@ -497,6 +524,20 @@ class EmployeeSalaryController extends Controller
             'attendanceRecords' => $attendanceRecords,
             'currentMonth' => $payrollRun->pay_period_end
         ];
+    }
+
+    private function ensureSingleGraduatedTaxComponent(array $componentIds): void
+    {
+        $graduatedTaxCount = SalaryComponent::whereIn('id', $componentIds)
+            ->whereIn('created_by', getCompanyAndUsersId())
+            ->where('is_graduated_tax', true)
+            ->count();
+
+        if ($graduatedTaxCount > 1) {
+            throw ValidationException::withMessages([
+                'components' => __('Select only one graduated income tax component for an employee.'),
+            ]);
+        }
     }
 
     private function calculateAttendanceSummary($attendanceRecords, $payrollRun)

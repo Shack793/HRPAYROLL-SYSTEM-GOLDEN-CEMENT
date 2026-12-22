@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use App\Services\BreakAllowance;
+use App\Services\GraduatedIncomeTax;
 
 class PayrollRun extends BaseModel
 {
@@ -82,9 +83,9 @@ class PayrollRun extends BaseModel
     }
 
     /**
-     * Process payroll for all employees.
+     * Process payroll for all eligible employees, or only the supplied employee IDs.
      */
-    public function processPayroll()
+    public function processPayroll(?array $employeeIds = null)
     {
         if ($this->status !== 'draft') {
             return false;
@@ -95,13 +96,17 @@ class PayrollRun extends BaseModel
 
         try {
             // Get all active employees
-            $employees = User::with('employee.shift')->where('type', 'employee')
+            $employeesQuery = User::with('employee.shift')->where('type', 'employee')
                 ->whereIn('created_by', getCompanyAndUsersId())
                 ->whereHas('employee', function ($q) {
                     $q->whereIn('employee_status', ['active', 'probation']);
-                })
-                ->orderby('id', 'desc')
-                ->get();
+                });
+
+            if ($employeeIds !== null) {
+                $employeesQuery->whereIn('id', $employeeIds);
+            }
+
+            $employees = $employeesQuery->orderBy('id', 'desc')->get();
 
             foreach ($employees as $employee) {
                 $this->processEmployeePayroll($employee);
@@ -206,6 +211,7 @@ class PayrollRun extends BaseModel
         $holidayDays     = (int)   $attendanceRecords->where('status', 'holiday')->count();
         $overtimeHours   = (float) $attendanceRecords->sum('overtime_hours');
         $overtimeAmount  = (float) $attendanceRecords->sum('overtime_amount');
+        $graduatedTaxComponent = $salaryBreakdown['graduated_tax_component'];
 
       
 
@@ -254,8 +260,6 @@ class PayrollRun extends BaseModel
             $dailyWorkingHours,
             $breakDeductibleHours
         );
-        $totalDeductions = $componentDeductions + $breakDeductionAmount;
-
         // ---------------------------------------------------------------
         // STEP 7: Deductions from salary
         //   lopDeduction         = perDaySalary × lopDays
@@ -264,6 +268,25 @@ class PayrollRun extends BaseModel
         // ---------------------------------------------------------------
         $lopDeduction         = round($perDaySalary * $lopDays, 2);
         $unpaidLeaveDeduction = round($perDaySalary * $unpaidLeaveDays, 2);
+        $taxableIncome = $graduatedTaxComponent
+            ? round(max(
+                0,
+                (float) $salaryBreakdown['taxable_earnings']
+                    - $lopDeduction
+                    - $unpaidLeaveDeduction
+                    + $overtimeAmount
+            ), 2)
+            : 0.0;
+        $incomeTaxResult = $graduatedTaxComponent
+            ? GraduatedIncomeTax::calculate(
+                $taxableIncome,
+                $graduatedTaxComponent->tax_bands ?? [],
+                $graduatedTaxComponent->tax_band_period,
+                $this->payroll_frequency
+            )
+            : ['tax' => 0.0, 'breakdown' => []];
+        $incomeTaxAmount = (float) $incomeTaxResult['tax'];
+        $totalDeductions = $componentDeductions + $breakDeductionAmount + $incomeTaxAmount;
 
         // ---------------------------------------------------------------
         // STEP 8: Gross and Net salary
@@ -282,6 +305,9 @@ class PayrollRun extends BaseModel
         if ($breakDeductionAmount > 0) {
             $deductionsBreakdown['Excess Break Time'] = $breakDeductionAmount;
         }
+        if ($incomeTaxAmount > 0 && $graduatedTaxComponent) {
+            $deductionsBreakdown['PAYE - '.$graduatedTaxComponent->name] = $incomeTaxAmount;
+        }
 
         // ---------------------------------------------------------------
         // STEP 9: Persist payroll entry
@@ -298,6 +324,12 @@ class PayrollRun extends BaseModel
             'break_overage_hours'  => $breakOverageHours,
             'break_deductible_hours' => $breakDeductibleHours,
             'break_deduction_amount' => $breakDeductionAmount,
+            'taxable_income' => $taxableIncome,
+            'income_tax_amount' => $incomeTaxAmount,
+            'income_tax_component_id' => $graduatedTaxComponent?->id,
+            'tax_band_period' => $graduatedTaxComponent?->tax_band_period,
+            'tax_year' => $graduatedTaxComponent?->tax_year,
+            'tax_band_breakdown' => $incomeTaxResult['breakdown'],
             'gross_pay'            => $grossSalary,
             'net_pay'              => $netSalary,
             'working_days'         => $totalWorkingDays,

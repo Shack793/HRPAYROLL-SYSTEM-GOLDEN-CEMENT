@@ -3,9 +3,10 @@ import { PageTemplate } from '@/components/page-template';
 import {
   RefreshCw, Bell, Users, Trophy, AlertTriangle, MessageSquareWarning,
   Clock, ChevronRight, ArrowUpRight, LogIn, LogOut,
-  Fingerprint, ScanFace,
+  Fingerprint, ScanFace, Package, CheckCircle2,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { useTranslation } from 'react-i18next';
 import { usePage, router, Link } from '@inertiajs/react';
 import { toast } from '@/components/custom-toast';
@@ -30,6 +31,7 @@ interface EmployeeDashboardData {
   completedBreakSeconds?: number;
   breakAllowanceHours?: number;
   breakVarianceMinutes?: number;
+  employeeAssets?: Array<any>;
   currentTime: string;
   employeeShift: any;
   userType: string;
@@ -46,6 +48,8 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
   const [clockOutTime, setClockOutTime] = useState<string | null>(null);
   const [activeBreak, setActiveBreak] = useState(dashboardData?.activeBreak ?? null);
   const [timerNow, setTimerNow] = useState(Date.now());
+  const [assetPolicyAccepted, setAssetPolicyAccepted] = useState<Record<number, boolean>>({});
+  const [assetChecklistAccepted, setAssetChecklistAccepted] = useState<Record<number, number[]>>({});
   const [hasBiometricPasskey, setHasBiometricPasskey] = useState(false);
   const [isRegisteringPasskey, setIsRegisteringPasskey] = useState(false);
   const [hasFaceProfile, setHasFaceProfile] = useState(false);
@@ -154,7 +158,7 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
         const flash = page.props.flash as { success?: string; error?: string } | undefined;
         if (flash?.success) toast.success(t(flash.success));
         else if (flash?.error) toast.error(t(flash.error));
-        router.reload({ only: ['dashboardData'], preserveScroll: true });
+        router.reload({ only: ['dashboardData'] });
       },
       onError: () => toast.error(t('Unable to update your break. Please try again.')),
     });
@@ -380,6 +384,39 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
         const error = Object.values(errors)[0];
         toast.error(t(typeof error === 'string' ? error : 'Failed to clock out. Please try again.'));
       },
+    });
+  };
+
+  const toggleAssetChecklistItem = (assignmentId: number, itemIndex: number) => {
+    setAssetChecklistAccepted((current) => {
+      const currentItems = current[assignmentId] || [];
+      const nextItems = currentItems.includes(itemIndex)
+        ? currentItems.filter((index) => index !== itemIndex)
+        : [...currentItems, itemIndex];
+
+      return { ...current, [assignmentId]: nextItems };
+    });
+  };
+
+  const submitAssetAcknowledgment = (assignment: any) => {
+    const checklist = Array.isArray(assignment.checklist) ? assignment.checklist : [];
+    const acknowledgedItems = assetChecklistAccepted[assignment.id] || [];
+    if (!assetPolicyAccepted[assignment.id] || acknowledgedItems.length !== checklist.length) {
+      toast.error(t('Accept the asset policy and confirm every checklist item.'));
+      return;
+    }
+
+    router.post(route('hr.asset-assignments.acknowledge', assignment.id), {
+      accepted_policy: true,
+      checklist_acknowledgments: acknowledgedItems,
+    }, {
+      preserveScroll: true,
+      onSuccess: (page) => {
+        const flash = page.props.flash as { success?: string; error?: string } | undefined;
+        if (flash?.success) toast.success(t(flash.success));
+        else if (flash?.error) toast.error(t(flash.error));
+      },
+      onError: () => toast.error(t('Unable to record asset acceptance. Please try again.')),
     });
   };
 
@@ -795,6 +832,114 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
 
         {/* ── Recent Activities ── */}
         <div className={`grid gap-4 lg:grid-cols-2 ${fadeUp(300)}`}>
+
+          {/* ── Assigned Assets ── */}
+          <section className={fadeUp(250)}>
+            <Card className="border border-border shadow-sm dark:bg-card">
+              <CardHeader className="pb-3 pt-5 px-5 border-b">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="text-base font-semibold">{t('My Assigned Assets')}</CardTitle>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {t('Review the asset policy and confirm each checklist when you receive an asset.')}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-blue-100 dark:bg-blue-900/40 p-2">
+                    <Package className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="p-5">
+                {(dashboardData.employeeAssets || []).length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-4">{t('No assets are currently assigned to you.')}</p>
+                ) : (
+                  <div className="space-y-4">
+                    {(dashboardData.employeeAssets || []).map((assignment) => {
+                      const checklist = Array.isArray(assignment.checklist) ? assignment.checklist : [];
+                      const checkedItems = assetChecklistAccepted[assignment.id] || [];
+                      const canAccept = assetPolicyAccepted[assignment.id] && checkedItems.length === checklist.length;
+
+                      return (
+                        <article key={assignment.id} className="rounded-xl border border-border p-4">
+                          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                            <div>
+                              <h3 className="font-semibold">{assignment.asset?.name || t('Assigned asset')}</h3>
+                              <p className="text-xs text-muted-foreground">
+                                {[assignment.asset?.type, assignment.asset?.asset_code, assignment.asset?.serial_number]
+                                  .filter(Boolean).join(' · ')}
+                              </p>
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                {t('Assigned')}: {assignment.checkout_date || '-'}
+                                {assignment.expected_return_date ? ` · ${t('Expected return')}: ${assignment.expected_return_date}` : ''}
+                              </p>
+                              {assignment.checkout_condition && (
+                                <p className="text-xs text-muted-foreground">{t('Condition at assignment')}: {t(assignment.checkout_condition)}</p>
+                              )}
+                            </div>
+                            {assignment.is_acknowledged ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700 dark:bg-green-950/30 dark:text-green-300">
+                                <CheckCircle2 className="h-3.5 w-3.5" /> {t('Accepted')}
+                              </span>
+                            ) : (
+                              <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                                {t('Acceptance required')}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="mt-4 rounded-lg bg-muted/50 p-3">
+                            <p className="text-xs font-semibold">{t('Asset use policy')}</p>
+                            <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{assignment.policy}</p>
+                          </div>
+
+                          <div className="mt-4 space-y-2">
+                            <p className="text-xs font-semibold">{t('Receipt checklist')}</p>
+                            {checklist.map((item: string, index: number) => (
+                              <label key={`${assignment.id}-${index}`} className="flex items-start gap-2 text-sm">
+                                <input
+                                  type="checkbox"
+                                  className="mt-1"
+                                  checked={assignment.is_acknowledged || checkedItems.includes(index)}
+                                  disabled={assignment.is_acknowledged}
+                                  onChange={() => toggleAssetChecklistItem(assignment.id, index)}
+                                />
+                                <span>{item}</span>
+                              </label>
+                            ))}
+                          </div>
+
+                          {!assignment.is_acknowledged && (
+                            <div className="mt-4 space-y-3 border-t border-border pt-3">
+                              <label className="flex items-start gap-2 text-sm font-medium">
+                                <input
+                                  type="checkbox"
+                                  className="mt-1"
+                                  checked={Boolean(assetPolicyAccepted[assignment.id])}
+                                  onChange={(event) => setAssetPolicyAccepted((current) => ({
+                                    ...current,
+                                    [assignment.id]: event.target.checked,
+                                  }))}
+                                />
+                                <span>{t('I have read, understand, and agree to follow this asset policy.')}</span>
+                              </label>
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={!canAccept}
+                                onClick={() => submitAssetAcknowledgment(assignment)}
+                              >
+                                {t('Accept and acknowledge receipt')}
+                              </Button>
+                            </div>
+                          )}
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </section>
 
           {/* Recent Announcements */}
           {hasPermission(permissions, 'view-announcements') && <Card className="border border-blue-100 dark:border-blue-900/40 shadow-sm dark:bg-card overflow-hidden">

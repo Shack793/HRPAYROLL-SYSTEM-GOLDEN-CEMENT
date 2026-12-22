@@ -18,6 +18,11 @@ class SalaryComponent extends BaseModel
         'percentage_of_basic',
         'is_taxable',
         'is_mandatory',
+        'is_graduated_tax',
+        'is_income_tax',
+        'tax_bands',
+        'tax_band_period',
+        'tax_year',
         'status',
         'created_by'
     ];
@@ -27,6 +32,10 @@ class SalaryComponent extends BaseModel
         'percentage_of_basic' => 'decimal:2',
         'is_taxable' => 'boolean',
         'is_mandatory' => 'boolean',
+        'is_graduated_tax' => 'boolean',
+        'is_income_tax' => 'boolean',
+        'tax_bands' => 'array',
+        'tax_year' => 'integer',
     ];
 
     /**
