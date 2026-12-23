@@ -419,6 +419,14 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
     setIsMealDialogOpen(true);
   };
 
+  // The sidebar's Meal Menus link (?meal=menu) opens today's menu straight away when the chef has posted one.
+  const pageUrl = usePage().url;
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('meal') === 'menu' && dashboardData?.mealMenus?.length) {
+      openMealSelection();
+    }
+  }, [pageUrl]);
+
   const submitMealChoice = (selectionType: 'menu' | 'none') => {
     if (selectionType === 'menu' && !selectedMealMenuId) {
       toast.error(t('Choose a menu first.'));
@@ -863,7 +871,7 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
 
         {/* Shown to every employee who clocks in, even before the chef posts a menu, so they know where lunch is chosen. */}
         {hasPermission(permissions, 'clock-in-out') && (
-            <Card className="overflow-hidden border-emerald-200 shadow-sm dark:border-emerald-900/50">
+            <Card id="todays-lunch" className="scroll-mt-24 overflow-hidden border-emerald-200 shadow-sm dark:border-emerald-900/50">
               <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3">
                   <div className="rounded-xl bg-emerald-100 p-3 dark:bg-emerald-900/40">

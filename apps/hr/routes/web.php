@@ -58,6 +58,7 @@ use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\MealMenuController;
 use App\Http\Controllers\MealSelectionController;
+use App\Http\Controllers\MyMealSubmissionController;
 use App\Http\Controllers\MercadoPagoController;
 use App\Http\Controllers\MidtransPaymentController;
 use App\Http\Controllers\MolliePaymentController;
@@ -320,6 +321,9 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
         Route::get('my-attendance', [DashboardController::class, 'myAttendance'])
             ->middleware('permission:clock-in-out')
             ->name('hr.my-attendance');
+        Route::get('my-meal-submissions', [MyMealSubmissionController::class, 'index'])
+            ->middleware('permission:clock-in-out')
+            ->name('hr.my-meal-submissions.index');
         Route::get('resources', [EmployeeResourceController::class, 'index'])->name('hr.resources.index');
         Route::post('resources', [EmployeeResourceController::class, 'store'])
             ->middleware('permission:create-hr-documents')

@@ -7,7 +7,7 @@ import { useSidebarSettings } from '@/contexts/SidebarContext';
 import { useBrand } from '@/contexts/BrandContext';
 import { type NavItem } from '@/types';
 import { Link, usePage, router } from '@inertiajs/react';
-import { BookOpen, Folder, LayoutGrid, ShoppingBag, Users, Tag, FileIcon, Settings, BarChart, BarChart2, Barcode, FileText, Briefcase, CheckSquare, Calendar, CreditCard, Ticket, Gift, DollarSign, MessageSquare, CalendarDays, Palette, Image, Mail, Mail as VCard, ChevronDown, Building2, Globe, Clock, Timer, Coins, Fingerprint, RefreshCw, UserPlus, Package, Search, X, LogOut, User, HelpCircle, ChevronRight, Factory, UserCheck, BadgeCheck, ChefHat, Utensils } from 'lucide-react';
+import { BookOpen, Folder, LayoutGrid, ShoppingBag, Users, Tag, FileIcon, Settings, BarChart, BarChart2, Barcode, FileText, Briefcase, CheckSquare, Calendar, CreditCard, Ticket, Gift, DollarSign, MessageSquare, CalendarDays, Palette, Image, Mail, Mail as VCard, ChevronDown, Building2, Globe, Clock, Timer, Coins, Fingerprint, RefreshCw, UserPlus, Package, Search, X, LogOut, User, HelpCircle, ChevronRight, Factory, UserCheck, BadgeCheck, ChefHat, Utensils, ClipboardList } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import AppLogo from './app-logo';
@@ -126,8 +126,15 @@ export function AppSidebar() {
         if (hasPermission(permissions, 'manage-own-visitors')) {
             items.push({ title: t('My Visitors'), href: route('hr.my-visitors.index'), icon: UserCheck, group: t('Overview') });
         }
+        // Food Service: the chef and HR manage the menu; every employee who clocks in views today's menu,
+        // chooses lunch (My Attendance, at the lunch card) and sees only their own choices.
         if (hasPermission(permissions, 'manage-meal-menus')) {
             items.push({ title: t('Meal Menus'), href: route('hr.meal-menus.index'), icon: Utensils, group: t('Food Service') });
+        } else if (hasPermission(permissions, 'clock-in-out')) {
+            items.push({ title: t('Meal Menus'), href: route('hr.my-attendance', { meal: 'menu' }) + '#todays-lunch', icon: Utensils, group: t('Food Service') });
+        }
+        if (hasPermission(permissions, 'clock-in-out')) {
+            items.push({ title: t('My Submissions'), href: route('hr.my-meal-submissions.index'), icon: ClipboardList, group: t('Food Service') });
         }
         if (hasPermission(permissions, 'view-meal-submissions')) {
             items.push({ title: t('Chef Submissions'), href: route('hr.chef.meal-submissions.index'), icon: ChefHat, group: t('Food Service') });
