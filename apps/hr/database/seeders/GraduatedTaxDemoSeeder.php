@@ -7,6 +7,7 @@ use App\Models\Employee;
 use App\Models\EmployeeSalary;
 use App\Models\PayrollEntry;
 use App\Models\PayrollRun;
+use App\Models\Payslip;
 use App\Models\SalaryComponent;
 use App\Models\User;
 use App\Services\GraduatedIncomeTax;
@@ -39,6 +40,59 @@ class GraduatedTaxDemoSeeder extends Seeder
         }
 
         auth()->login($company);
+
+        $demoRun = PayrollRun::where('created_by', $company->id)
+            ->where('title', 'like', 'DEMO ONLY - Ghana PAYE '.$employee->id.' %')
+            ->orderByDesc('id')
+            ->first();
+
+        if ($demoRun) {
+            $entries = PayrollEntry::where('payroll_run_id', $demoRun->id)->get();
+            $entry = $entries->first();
+            if ($demoRun->status !== 'completed'
+                || $entries->count() !== 1
+                || ! $entry
+                || $entry->employee_id !== $employee->id
+                || (float) $entry->income_tax_amount !== 854.5) {
+                throw new RuntimeException('An existing graduated-tax demo run failed safety checks; refusing to modify it.');
+            }
+
+            if (Payslip::where('payroll_entry_id', $entry->id)->exists()) {
+                throw new RuntimeException('The graduated-tax demo already has a payslip; refusing to duplicate it.');
+            }
+
+            $payslipNumber = Payslip::generatePayslipNumber($employee->id, $demoRun->pay_date);
+            if (Payslip::where('payslip_number', $payslipNumber)->exists()) {
+                throw new RuntimeException('A payslip with the demo number already exists; refusing to duplicate it.');
+            }
+
+            $payslip = DB::transaction(fn () => Payslip::create([
+                'payroll_entry_id' => $entry->id,
+                'employee_id' => $employee->id,
+                'payslip_number' => $payslipNumber,
+                'pay_period_start' => $demoRun->pay_period_start,
+                'pay_period_end' => $demoRun->pay_period_end,
+                'pay_date' => $demoRun->pay_date,
+                'status' => 'generated',
+                'created_by' => $company->id,
+            ]));
+
+            if ($this->command) {
+                $this->command->info('Added the missing payslip to the existing isolated graduated-tax demo.');
+                $this->command->table(
+                    ['Field', 'Value'],
+                    collect([
+                        'employee_id' => $employee->id,
+                        'payroll_run_id' => $demoRun->id,
+                        'payslip_id' => $payslip->id,
+                        'payslip_number' => $payslip->payslip_number,
+                        'income_tax_amount' => $entry->income_tax_amount,
+                    ])->map(fn ($value, $key) => [$key, $value])->values()->all()
+                );
+            }
+
+            return;
+        }
 
         if (EmployeeSalary::where('employee_id', $employee->id)->exists()) {
             throw new RuntimeException('The selected test employee already has a salary record; refusing to alter it.');
@@ -75,13 +129,15 @@ class GraduatedTaxDemoSeeder extends Seeder
         $demoDate = Carbon::today()->format('Ymd');
         $componentName = 'DEMO ONLY - Ghana Graduated PAYE '.$employee->id.' '.$demoDate;
         $runTitle = 'DEMO ONLY - Ghana PAYE '.$employee->id.' '.$demoDate;
+        $payDate = $sampleDates[1]->copy()->addDay();
 
         if (SalaryComponent::where('name', $componentName)->where('created_by', $company->id)->exists()
-            || PayrollRun::where('title', $runTitle)->where('created_by', $company->id)->exists()) {
+            || PayrollRun::where('title', $runTitle)->where('created_by', $company->id)->exists()
+            || Payslip::where('payslip_number', Payslip::generatePayslipNumber($employee->id, $payDate))->exists()) {
             throw new RuntimeException('Demo records already exist for this employee today; refusing to duplicate them.');
         }
 
-        $result = DB::transaction(function () use ($company, $employee, $sampleDates, $componentName, $runTitle) {
+        $result = DB::transaction(function () use ($company, $employee, $sampleDates, $componentName, $runTitle, $payDate) {
             $tax = SalaryComponent::create([
                 'name' => $componentName,
                 'description' => 'TEST DATA ONLY: Ghana 2026 resident monthly graduated PAYE bands.',
@@ -129,7 +185,7 @@ class GraduatedTaxDemoSeeder extends Seeder
                 'payroll_frequency' => 'monthly',
                 'pay_period_start' => $sampleDates[0]->toDateString(),
                 'pay_period_end' => $sampleDates[1]->toDateString(),
-                'pay_date' => $sampleDates[1]->copy()->addDay()->toDateString(),
+                'pay_date' => $payDate->toDateString(),
                 'status' => 'draft',
                 'notes' => 'TEST DATA ONLY. Isolated to one employee; do not export or use for payment.',
                 'created_by' => $company->id,
@@ -146,6 +202,17 @@ class GraduatedTaxDemoSeeder extends Seeder
                 throw new RuntimeException('The demo result did not match the expected GHS 854.50 PAYE.');
             }
 
+            $payslip = Payslip::create([
+                'payroll_entry_id' => $entry->id,
+                'employee_id' => $employee->id,
+                'payslip_number' => Payslip::generatePayslipNumber($employee->id, $payDate),
+                'pay_period_start' => $run->pay_period_start,
+                'pay_period_end' => $run->pay_period_end,
+                'pay_date' => $run->pay_date,
+                'status' => 'generated',
+                'created_by' => $company->id,
+            ]);
+
             $salary->update(['is_active' => false]);
             AttendanceRecord::whereIn('id', $attendanceIds)->delete();
 
@@ -153,6 +220,8 @@ class GraduatedTaxDemoSeeder extends Seeder
                 'employee_id' => $employee->id,
                 'tax_component_id' => $tax->id,
                 'payroll_run_id' => $run->id,
+                'payslip_id' => $payslip->id,
+                'payslip_number' => $payslip->payslip_number,
                 'gross_pay' => $entry->gross_pay,
                 'income_tax_amount' => $entry->income_tax_amount,
                 'net_pay' => $entry->net_pay,
@@ -165,7 +234,7 @@ class GraduatedTaxDemoSeeder extends Seeder
                 ['Field', 'Value'],
                 collect($result)->map(fn ($value, $key) => [$key, $value])->values()->all()
             );
-            $this->command->warn('The demo salary is inactive and synthetic attendance was removed; inspect the saved payroll run, but do not export or pay it.');
+            $this->command->warn('The demo salary is inactive and synthetic attendance was removed. The generated payslip is for UAT review only; do not export or pay it.');
         }
     }
 }

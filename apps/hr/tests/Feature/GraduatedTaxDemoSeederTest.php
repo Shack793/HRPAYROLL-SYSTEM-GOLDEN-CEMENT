@@ -4,6 +4,7 @@ use App\Models\Employee;
 use App\Models\EmployeeSalary;
 use App\Models\PayrollEntry;
 use App\Models\PayrollRun;
+use App\Models\Payslip;
 use App\Models\Setting;
 use App\Models\User;
 use Database\Seeders\GraduatedTaxDemoSeeder;
@@ -49,12 +50,20 @@ test('graduated tax demo seeder creates an isolated payroll for its selected emp
 
         $run = PayrollRun::where('title', 'like', 'DEMO ONLY - Ghana PAYE '.$employee->id.'%')->firstOrFail();
         $entry = PayrollEntry::where('payroll_run_id', $run->id)->firstOrFail();
+        $payslip = Payslip::where('payroll_entry_id', $entry->id)->firstOrFail();
         $salary = EmployeeSalary::where('employee_id', $employee->id)->firstOrFail();
+
+        $payslip->delete();
+        app(GraduatedTaxDemoSeeder::class)->run();
+        $payslip = Payslip::where('payroll_entry_id', $entry->id)->firstOrFail();
 
         expect($run->status)->toBe('completed')
             ->and($run->employee_count)->toBe(1)
             ->and((float) $entry->income_tax_amount)->toBe(854.5)
             ->and((float) $entry->net_pay)->toBe(4145.5)
+            ->and(Payslip::where('payroll_entry_id', $entry->id)->count())->toBe(1)
+            ->and($payslip->status)->toBe('generated')
+            ->and($payslip->payslip_number)->toBe(Payslip::generatePayslipNumber($employee->id, $run->pay_date))
             ->and($salary->is_active)->toBeFalse()
             ->and(\App\Models\AttendanceRecord::where('employee_id', $employee->id)->count())->toBe(0);
     } finally {

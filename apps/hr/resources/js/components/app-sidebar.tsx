@@ -241,6 +241,9 @@ export function AppSidebar() {
         if (hasPermission(permissions, 'manage-assets')) assetChildren.push({ title: t('Depreciation'), href: route('hr.assets.depreciation-report') });
         if (hasPermission(permissions, 'manage-asset-types')) assetChildren.push({ title: t('Asset Types'), href: route('hr.asset-types.index') });
         if (assetChildren.length > 0) items.push({ title: t('Asset Management'), icon: Package, children: assetChildren, group: t('Finance & Assets') });
+        if (auth.user?.type === 'employee') {
+            items.push({ title: t('My Assets'), href: route('hr.my-assets.index'), icon: Package, group: t('Finance & Assets') });
+        }
 
         // ── 5. COMMUNICATIONS & CONTENT ──────────────────────────────────────
         // Daily Use / Core Flow

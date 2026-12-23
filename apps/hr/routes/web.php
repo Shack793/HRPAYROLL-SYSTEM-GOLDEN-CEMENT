@@ -36,6 +36,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\EasebuzzPaymentController;
 use App\Http\Controllers\EmployeeController;
+use App\Http\Controllers\EmployeeAssetController;
 use App\Http\Controllers\EmployeeGoalController;
 use App\Http\Controllers\EmployeeResourceController;
 use App\Http\Controllers\EmployeeReviewController;
@@ -309,6 +310,7 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
     // All other routes require plan access check
     Route::middleware('plan.access')->group(function () {
         Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+        Route::get('my-assets', [EmployeeAssetController::class, 'index'])->name('hr.my-assets.index');
         Route::post('asset-assignments/{assetAssignment}/acknowledge', [AssetAssignmentAcknowledgmentController::class, 'acknowledge'])
             ->name('hr.asset-assignments.acknowledge');
         Route::get('dashboard/redirect', [DashboardController::class, 'redirectToFirstAvailablePage'])->name('dashboard.redirect');
