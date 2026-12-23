@@ -175,6 +175,31 @@ test('clocked-in employees can choose a reusable menu or none and chefs see the 
         ->assertForbidden();
 });
 
+test('regular employees can view the active meal menu before clocking in', function () {
+    [$company, $employee] = createMealOrderingUsers();
+    $menu = MealMenu::create([
+        'name' => 'Banku and tilapia',
+        'description' => 'Grilled tilapia with banku.',
+        'is_active' => true,
+        'created_by' => $company->id,
+    ]);
+
+    $this->actingAs($employee)
+        ->get(route('hr.my-attendance'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('dashboardData.mealSelectionRequired', false)
+            ->where('dashboardData.mealMenus.0.name', $menu->name)
+            ->where('dashboardData.todayAttendance', null));
+
+    $this->actingAs($employee)
+        ->post(route('hr.meal-selections.store'), [
+            'selection_type' => 'menu',
+            'meal_menu_id' => $menu->id,
+        ])
+        ->assertSessionHasErrors('meal_selection');
+});
+
 test('employees cannot submit a meal choice before clocking in or select another company menu', function () {
     [$company, $employee, $chef] = createMealOrderingUsers();
     $otherCompany = User::factory()->create(['type' => 'company', 'status' => 'active']);

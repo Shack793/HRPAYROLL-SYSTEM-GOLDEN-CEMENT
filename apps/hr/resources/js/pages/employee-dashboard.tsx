@@ -548,6 +548,7 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
   const recentActivities = dashboardData?.recentActivities || { announcements: [], meetings: [] };
   const mealMenus = dashboardData?.mealMenus || [];
   const selectedMealMenu = mealMenus.find((menu) => menu.id === selectedMealMenuId) || null;
+  const hasClockedInToday = Boolean(dashboardData?.todayAttendance?.clock_in);
 
   const greeting = () => {
     const h = new Date().getHours();
@@ -860,9 +861,7 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
           </div>
         )}
 
-        {hasPermission(permissions, 'clock-in-out')
-          && dashboardData?.todayAttendance?.clock_in
-          && mealMenus.length > 0 && (
+        {hasPermission(permissions, 'clock-in-out') && mealMenus.length > 0 && (
             <Card className="overflow-hidden border-emerald-200 shadow-sm dark:border-emerald-900/50">
               <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3">
@@ -881,7 +880,7 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
                   </div>
                 </div>
                 <Button type="button" variant="outline" onClick={openMealSelection}>
-                  {dashboardData.mealSelection ? t('Change selection') : t('Choose lunch')}
+                  {dashboardData.mealSelection ? t('Change selection') : t('View meal menu')}
                 </Button>
               </CardContent>
             </Card>
@@ -998,7 +997,9 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
           <DialogHeader>
             <DialogTitle>{t("Choose today's lunch")}</DialogTitle>
             <DialogDescription>
-              {t('Select a menu to see its details, then confirm your choice. You can also choose none.')}
+              {hasClockedInToday
+                ? t('Select a menu to see its details, then confirm your choice. You can also choose none.')
+                : t('Browse today’s available meals. Clock in before submitting your choice.')}
             </DialogDescription>
           </DialogHeader>
 
@@ -1049,15 +1050,18 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
                     {selectedMealMenu.description || t('No additional details provided.')}
                   </p>
                 </div>
-                <Button type="button" className="w-fit" disabled={isSubmittingMealChoice} onClick={() => submitMealChoice('menu')}>
+                <Button type="button" className="w-fit" disabled={isSubmittingMealChoice || !hasClockedInToday} onClick={() => submitMealChoice('menu')}>
                   {t('Choose this menu')}
                 </Button>
               </div>
             </div>
           )}
 
+          {!hasClockedInToday && (
+            <p className="text-sm text-muted-foreground">{t('Clock in to submit a meal choice.')}</p>
+          )}
           <DialogFooter className="gap-2 sm:justify-between">
-            <Button type="button" variant="outline" disabled={isSubmittingMealChoice} onClick={() => submitMealChoice('none')}>
+            <Button type="button" variant="outline" disabled={isSubmittingMealChoice || !hasClockedInToday} onClick={() => submitMealChoice('none')}>
               {t('None of these menus')}
             </Button>
             <Button type="button" variant="ghost" disabled={isSubmittingMealChoice} onClick={() => setIsMealDialogOpen(false)}>
