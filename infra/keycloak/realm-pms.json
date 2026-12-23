@@ -1577,6 +1577,26 @@
       ]
     },
     {
+      "id": "e782b807-864e-4b18-b700-435caeb31fbb",
+      "username": "chef",
+      "email": "chef@pms.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Cement",
+      "lastName": "Chef",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "employee",
+        "default-roles-pms"
+      ]
+    },
+    {
       "id": "7d2c4e81-3a5f-4b9e-8c10-4f6a2b9d1e10",
       "username": "driver",
       "email": "driver@pms.local",
