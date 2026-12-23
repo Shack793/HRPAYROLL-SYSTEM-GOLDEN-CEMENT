@@ -121,12 +121,13 @@ class SalesNotices {
             default -> "Pay what is overdue, or ask your sales officer about your credit limit.";
         };
         if (!"CREDIT".equals(o.paymentMethod())) {
-            // Approved first, paid second: the pro-forma is now the invoice to pay.
-            toDistributor(o, "Order " + o.orderNo() + " is approved: your invoice is ready to pay",
-                    "The sales manager approved order " + o.orderNo() + ". Your pro-forma is now your invoice, totalling GHS " + money(o.total())
-                            + ". Pay any outstanding balance by bank transfer, bank deposit or mobile money, quoting " + o.orderNo() + " as the reference.\n\n" + msg
+            // Approved first, paid second: the distributor pays against the pro-forma; the invoice follows each truck out.
+            toDistributor(o, "Order " + o.orderNo() + " is approved: pay against your pro-forma",
+                    "The sales manager approved order " + o.orderNo() + ". Your pro-forma totals GHS " + money(o.total())
+                            + ". Pay any outstanding balance against it by bank transfer, bank deposit or mobile money, quoting " + o.orderNo() + " as the reference.\n\n" + msg
                             + "\n\nThen tell us in the portal with the payment reference (\"I've paid\"). As soon as the cashier verifies it,"
-                            + " the order is confirmed and you get your loading slips.\n\nInvoice and order: " + portal(o), "credit-hold");
+                            + " the order is confirmed and you get your loading slips. Your invoice is issued as each truck leaves the plant."
+                            + "\n\nPro-forma and order: " + portal(o), "credit-hold");
         } else {
             toDistributor(o, "Order " + o.orderNo() + " is approved: payment needed",
                     "Order " + o.orderNo() + " is approved, but we can't load it yet.\n\n" + msg + "\n\n" + how

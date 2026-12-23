@@ -8,7 +8,7 @@
 <body>
 <div th:replace="~{documents/_parts :: page}"></div>
 <th:block th:with="cancelled=${order.status == 'CANCELLED'}">
-<th:block th:with="badge=${status}, badgeTone=${cancelled ? 'bad' : invoice ? 'good' : 'gold'}">
+<th:block th:with="badge=${status}, badgeTone=${cancelled ? 'bad' : approved ? 'good' : 'gold'}">
   <div th:replace="~{documents/_parts :: header(${title}, ${order.orderNo})}"></div>
 </th:block>
 
@@ -95,14 +95,14 @@
       <div class="note" th:if="${cancelled}">
         This order is cancelled. Do not pay against this document. Any money already received stays on your account for reconciliation; cancellation does not create a refund.
       </div>
-      <div class="note" th:if="${!invoice and !cancelled}">
-        Pro-forma invoice while the sales manager approves this order. Please don't pay yet: once the order is approved this becomes your invoice to pay, and we'll tell you. It is not a tax invoice or a loading authorisation.
+      <div class="note" th:if="${!approved and !cancelled}">
+        Pro-forma invoice while the sales manager approves this order. Please don't pay yet: we'll tell you once it's approved. It is not an invoice or a loading authorisation.
       </div>
-      <div class="note" th:if="${invoice and order.paymentMethod == 'CREDIT' and !cancelled}">
-        Invoice for this approved order, on your account's credit terms. It is not a tax invoice: your tax invoice follows as each truck is dispatched and is due on your terms.
+      <div class="note" th:if="${approved and order.paymentMethod == 'CREDIT' and !cancelled}">
+        Pro-forma invoice for this approved order, on your account's credit terms. It is not an invoice: your invoice is issued as each truck leaves the plant and is due on your terms.
       </div>
-      <div class="note" th:if="${invoice and order.paymentMethod != 'CREDIT' and !cancelled}">
-        Invoice for this approved order. Pay any outstanding balance by bank transfer, bank deposit or mobile money, quoting the order number as the reference, then tell us in the portal. Loading slips are issued once the cashier verifies the payment. It is not a tax invoice: your tax invoice follows as each truck is dispatched.
+      <div class="note" th:if="${approved and order.paymentMethod != 'CREDIT' and !cancelled}">
+        Pro-forma invoice for this approved order. Pay any outstanding balance against it by bank transfer, bank deposit or mobile money, quoting the order number as the reference, then tell us in the portal. Loading slips are issued once the cashier verifies the payment. It is not an invoice: your invoice is issued as each truck leaves the plant.
       </div>
       <div th:if="${cancelled}"><span class="stamp void">Cancelled</span></div>
     </td>

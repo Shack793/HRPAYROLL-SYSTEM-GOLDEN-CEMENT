@@ -67,17 +67,18 @@ class SalesDocuments implements DocumentsApi.StatusSource, DocumentsApi.Reprinte
     }
 
     /**
-     * The order PDF, printed again when {@code fresh}. Until the sales manager approves the order it is a pro-forma, not
-     * to be paid; approval turns it into the invoice the distributor pays (never a tax invoice: that follows dispatch).
+     * The order PDF, printed again when {@code fresh}. It is always a pro-forma: until the sales manager approves the order
+     * it says don't pay yet; once approved the distributor pays against it. The only invoice is the one made as each
+     * truck leaves the plant.
      */
     @Transactional
     public StoredDocument order(UUID orderId, boolean fresh) {
         jdbc.sql("SELECT id FROM sales.orders WHERE id = :id FOR UPDATE").param("id", orderId).query(UUID.class).single();
         OrderView o = orders.get(orderId);
         Optional<StoredDocument> latest = documents.latest(ORDER, orderId);
-        boolean invoice = OrderService.INVOICED.contains(o.status()) || "CANCELLED".equals(o.status()) && jdbc.sql(
+        boolean approved = OrderService.INVOICED.contains(o.status()) || "CANCELLED".equals(o.status()) && jdbc.sql(
                 "SELECT count(*) FROM sales.order_events WHERE order_id = :o AND kind = 'APPROVED'").param("o", orderId).query(Long.class).single() > 0;
-        String stage = "CANCELLED".equals(o.status()) ? "CANCELLED" : invoice ? "APPROVED" : "PROFORMA";
+        String stage = "CANCELLED".equals(o.status()) ? "CANCELLED" : approved ? "APPROVED" : "PROFORMA";
         String storedStage = jdbc.sql("SELECT order_pdf_stage FROM sales.orders WHERE id=:id").param("id", orderId).query(String.class).optional().orElse(null);
         // A truck weighed since the last print changes the weighbridge table, so the order prints again.
         java.time.OffsetDateTime lastWeighing = jdbc.sql("""
@@ -92,8 +93,8 @@ class SalesDocuments implements DocumentsApi.StatusSource, DocumentsApi.Reprinte
         }
         CustomerView c = customers.get(o.customerId());
         Map<String, Object> model = new HashMap<>();
-        model.put("title", invoice ? "Invoice" : "Pro-forma invoice");
-        model.put("invoice", invoice);
+        model.put("title", "Pro-forma invoice");
+        model.put("approved", approved);
         model.put("order", o);
         model.put("customer", c);
         model.put("lines", orders.lines(orderId));

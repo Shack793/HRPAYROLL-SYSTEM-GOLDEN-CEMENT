@@ -24,7 +24,7 @@ test(`distributor waits for approval and reports ${method} with locked fields an
  await expect(page.getByRole('button',{name:"I've paid",exact:true})).toHaveCount(0);
  detail.order={...detail.order,status:"CREDIT_HOLD",decidedAt:new Date().toISOString()};detail.can.payNotice=true;
  await page.reload({waitUntil:"domcontentloaded"});
- await expect(page.getByRole("link",{name:"Payment invoice",exact:true})).toBeVisible();
+ await expect(page.getByRole("link",{name:"Pro-forma invoice",exact:true})).toBeVisible();
  await page.getByRole('button',{name:"I've paid",exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'Tell us about your payment'});
  await expect(dialog.getByLabel('Amount paid (GH₵)')).toHaveValue('54,000.00');
@@ -37,8 +37,8 @@ test(`distributor waits for approval and reports ${method} with locked fields an
  await dialog.getByRole('button',{name:/Send/}).click();
  await expect(dialog).not.toBeVisible();expect(sent).toBe(true);
  await page.goto('/portal/orders',{waitUntil:'domcontentloaded'});
- await expect(page.getByRole('heading',{name:'Order invoices and pro-formas'})).toBeVisible({timeout:20000});
- await expect(page.getByRole('link',{name:'Invoice PDF',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Order pro-formas'})).toBeVisible({timeout:20000});
+ await expect(page.getByRole('link',{name:'Pro-forma PDF',exact:true}).first()).toBeVisible();
  for(const width of [1440,390,320]){await page.setViewportSize({width,height:1000});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);}
 });
 

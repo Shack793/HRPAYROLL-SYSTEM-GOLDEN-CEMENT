@@ -137,7 +137,7 @@ class DocumentGalleryTest {
                             "quantity", d("35.000"), "uom", "TONNE", "unitPrice", d("1790.00"), "net", d("62650.00"))),
                     "weighbridge", Map.of(), "notes", null, "evatReference", null, "evatSignature", null, "sandbox", false,
                     "taxes", List.of(m("component", "VAT", "rate", d("15"), "amount", d("12530.00"))));
-            case "sales-order" -> m("_template", "sales-order", "title", "Invoice", "invoice", true,
+            case "sales-order" -> m("_template", "sales-order", "title", "Pro-forma invoice", "approved", true,
                     "order", m("orderNo", "SO-2026-003046", "siteName", null, "siteAddress", null, "collection", "PICKUP",
                             "loadingPoint", 2, "trucks", 2, "tonnes", d("65.000"), "priceValidUntil", LocalDate.of(2026, 12, 16),
                             "notes", "Driver collects after 2 pm.", "status", "CONFIRMED", "paymentMethod", "WALLET",

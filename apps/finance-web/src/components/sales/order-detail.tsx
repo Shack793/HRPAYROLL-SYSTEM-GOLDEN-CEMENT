@@ -104,7 +104,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
             <MessageButton label="Message distributor" target={{ toType: "CUSTOMER", toKey: o.customerId, asDesk: chatDesks.includes("SALES") ? "SALES" : "ACCOUNTS", topicType: "ORDER", topicId: o.id }} />
           ) : null}
           {portal && portalMayOrder ? <SaveOrder orderId={o.id} /> : null}
-          {showMoney ? <a href={`/api/bff${base}/orders/${o.id}/pdf`} target="_blank" rel="noopener" className="inline-flex h-9 items-center gap-2 rounded-lg border border-border-strong bg-surface px-3.5 text-sm font-medium text-fg hover:bg-surface-3"><FileText className="size-4" />{["DRAFT", "CANCELLED"].includes(o.status) ? "Order PDF" : ["APPROVED", "CREDIT_HOLD", "CONFIRMED", "LOADING", "DISPATCHED", "DELIVERED", "CLOSED"].includes(o.status) ? "Payment invoice" : "Pro-forma invoice"}</a> : null}
+          {showMoney ? <a href={`/api/bff${base}/orders/${o.id}/pdf`} target="_blank" rel="noopener" className="inline-flex h-9 items-center gap-2 rounded-lg border border-border-strong bg-surface px-3.5 text-sm font-medium text-fg hover:bg-surface-3"><FileText className="size-4" />{["DRAFT", "CANCELLED"].includes(o.status) ? "Order PDF" : "Pro-forma invoice"}</a> : null}
           {["DELIVERED", "CLOSED", "DISPATCHED"].includes(o.status) && ((portal && portalMayOrder) || (!portal && canOrder("SALES_ORDERS"))) ? <Button asChild><Link href={againHref}><Copy />Order again</Link></Button> : null}
           {can.reschedule ? <Button variant="ghost" onClick={() => setDialog("reschedule")}><CalendarClock />Move day</Button> : null}
           {can.edit ? <Button asChild><Link href={editHref}><Pencil />Change</Link></Button> : null}
@@ -129,8 +129,8 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
       ) : null}
       {!portal ? <Card className="p-5"><Progress status={o.status} /></Card> : null}
 
-      {portal && !retailer && o.paymentMethod !== "CREDIT" && o.status === "SUBMITTED" ? <div className="rounded-xl border border-accent/20 bg-accent/5 p-4"><p className="font-semibold">Waiting for sales manager approval</p><p className="text-sm text-muted">Don’t pay yet. Once approved, you get an invoice to pay.</p></div> : null}
-      {portal && can.payNotice && o.status !== "CREDIT_HOLD" ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/20 bg-accent/5 p-4"><div><p className="font-semibold">Your approved order invoice</p><p className="text-sm text-muted">Paid? Send the transaction reference.</p></div><Button variant="primary" onClick={()=>setDialog("pay")}><HandCoins />I've paid</Button></div> : null}
+      {portal && !retailer && o.paymentMethod !== "CREDIT" && o.status === "SUBMITTED" ? <div className="rounded-xl border border-accent/20 bg-accent/5 p-4"><p className="font-semibold">Waiting for sales manager approval</p><p className="text-sm text-muted">Don’t pay yet. Once approved, pay against your pro-forma.</p></div> : null}
+      {portal && can.payNotice && o.status !== "CREDIT_HOLD" ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/20 bg-accent/5 p-4"><div><p className="font-semibold">Your order is approved</p><p className="text-sm text-muted">Paid against your pro-forma? Send the transaction reference.</p></div><Button variant="primary" onClick={()=>setDialog("pay")}><HandCoins />I've paid</Button></div> : null}
       {portal && can.payFromWallet && walletSummary.data ? <WalletOffer detail={q.data} available={toNumber(walletSummary.data.available)} onPay={setWalletPay} /> : null}
       <Banners detail={q.data} portal={portal} retailer={retailer} onPay={() => setDialog("pay")} onRecheck={() => act.mutate({ path: "recheck", ok: "Checked again" })}
         onReceived={() => setReceivedReview(true)} onOverride={() => setDialog("override")}
@@ -302,7 +302,7 @@ function Banners({ detail, portal, retailer = false, onPay, onRecheck, onReceive
     out.push(box("warn", <HandCoins />, `Approved: waiting for ${o.customerName}`, `Golden Cement loads it once ${o.customerName}'s account covers it. Nothing for you to do.`));
   } else if (o.status === "CREDIT_HOLD") {
     out.push(box("bad", <HandCoins />, portal ? "Approved: payment needed before loading" : "Approved, waiting for payment or credit",
-      <>{o.creditMessage}{portal && ["BANK_TRANSFER", "MOMO", "WALLET"].includes(o.paymentMethod) ? " Pay any outstanding balance on your approved invoice and report the reference. Once the cashier verifies sufficient payment, we confirm the order and send your loading slips." : ""}</>,
+      <>{o.creditMessage}{portal && ["BANK_TRANSFER", "MOMO", "WALLET"].includes(o.paymentMethod) ? " Pay any outstanding balance against your pro-forma and report the reference. Once the cashier verifies sufficient payment, we confirm the order and send your loading slips." : ""}</>,
       <>
         {can.payNotice ? <Button size="sm" variant="primary" onClick={onPay}><HandCoins />I've paid</Button> : null}
         {can.askOverride ? <Button size="sm" onClick={onOverride}><ShieldQuestion />Ask finance for an override</Button> : null}

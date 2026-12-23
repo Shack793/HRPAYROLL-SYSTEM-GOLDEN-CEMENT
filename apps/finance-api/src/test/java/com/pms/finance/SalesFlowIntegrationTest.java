@@ -780,12 +780,12 @@ class SalesFlowIntegrationTest {
         as(portal,()->portalController.orderPdf(submitted.id()));
         assertThat(orders.get(submitted.id()).proformaDocId()).isEqualTo(refreshed);
         assertThat(pdfText(submitted.proformaDocId())).contains("Pro-forma invoice");
-        // Approval turns the pro-forma into the invoice to pay; it still charges nothing until the cement leaves.
+        // Approval keeps it a pro-forma, now to pay against; nothing is invoiced until the cement leaves.
         var approved=as(MANAGER,()->orders.approve(submitted.id(),null)).order();
         assertThat(approved.status()).isEqualTo("CREDIT_HOLD");
         assertThat(jdbc.sql("SELECT order_pdf_stage FROM sales.orders WHERE id=:id").param("id",approved.id()).query(String.class).single()).isEqualTo("APPROVED");
         assertThat(approved.proformaDocId()).isNotNull().isNotEqualTo(submitted.proformaDocId());
-        assertThat(pdfText(approved.proformaDocId())).contains("Invoice","Pay any outstanding balance").doesNotContain("Pro-forma","Please don't pay yet");
+        assertThat(pdfText(approved.proformaDocId())).contains("Pro-forma invoice for this approved order","Pay any outstanding","It is not an invoice").doesNotContain("Please don't pay yet");
         as(portal,()->orders.cancel(submitted.id(),"No longer needed"));
         as(portal,()->portalController.orderPdf(submitted.id()));
         assertThat(pdfText(orders.get(submitted.id()).proformaDocId())).contains("This order is cancelled", "Do not pay").doesNotContain("Pay any outstanding balance");

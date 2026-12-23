@@ -77,7 +77,7 @@ public class OrderService {
     private static final Set<String> CANCELLABLE = Set.of("DRAFT", "SUBMITTED", "RETURNED", "APPROVED", "CREDIT_HOLD", "CONFIRMED", "LOADING");
     /** The sales manager approves first; only then is the order's invoice paid and reported to the cashier. */
     static final Set<String> PAYABLE = Set.of("APPROVED", "CREDIT_HOLD", "CONFIRMED", "LOADING");
-    /** Approved orders: their pro-forma has become the invoice to pay. */
+    /** Approved orders: the distributor pays against their pro-forma; the invoice comes as each truck leaves. */
     static final Set<String> INVOICED = Set.of("APPROVED", "CREDIT_HOLD", "CONFIRMED", "LOADING", "DISPATCHED", "DELIVERED", "CLOSED");
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -394,7 +394,7 @@ public class OrderService {
         OrderView approved = move(get(id), "APPROVED", "APPROVED", in == null ? null : trim(in.note()), data);
         audit.record("order.approved", "order", id, Map.of("status", "SUBMITTED"), Map.of("status", "APPROVED", "scheduledDate", date.toString()));
         reserve(approved);
-        // Approval turns the pro-forma into the invoice the distributor pays.
+        // Approval reprints the pro-forma as approved, for the distributor to pay against.
         if (!com.pms.finance.platform.SeedFlag.active()) documents.getObject().order(id, true);
         return new Decision(get(id), false, null);
     }

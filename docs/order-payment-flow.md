@@ -3,12 +3,12 @@
 ## Operational sequence
 
 1. The distributor (or assigned sales officer) submits an order. A stored **pro-forma invoice PDF** appears on the order and under **Order invoices and pro-formas**. It says **please don’t pay yet**. A draft creates no payable document; changes/resubmission and repricing refresh the PDF, preserving previous versions.
-2. The **Sales Manager approves first**, confirming the loading date and point. Approval reissues the pro-forma as an **Invoice** for payment. This payment invoice creates no receivable or revenue posting. An upfront-payment order with insufficient cleared funds shows **Waiting for payment**; the distributor is notified that the invoice is ready.
+2. The **Sales Manager approves first**, confirming the loading date and point. Approval reprints the pro-forma as approved, for the distributor to **pay against**. It stays a pro-forma: it creates no receivable or revenue posting, and the only invoice is made as each truck leaves the plant. An upfront-payment order with insufficient cleared funds shows **Waiting for payment**; the distributor is told to pay against the pro-forma.
 3. Only after approval may the distributor report a bank transfer/deposit or mobile-money payment with a locked outstanding amount, the original order payment method, reference, date and mandatory photo/PDF proof. The server rejects pre-approval reports, missing/invalid proof, changed methods and mismatched or stale amounts. Outstanding amounts deduct verified payments, cleared account credit reserved for the order, and notices awaiting verification. Only orders originally using bank transfer or mobile money offer external payment reporting; wallet top-ups and cash collections continue through the cashier’s receipts workflow. The portal hides the payment action when the outstanding amount is covered. Reporting alone creates no receipt or loading authorisation.
 4. The cashier reviews the notice against the actual bank/provider statement, verifies amount and method, and posts or links one matching receipt. Differences require a note. Payment verification, receipt link, audit and order-funding check commit together. A pending notice cannot bypass renewed manager approval after the order changes.
 5. Partial cleared payments are reserved against the approved order while it waits for the remainder. Once sufficient verified funds cover the order, it becomes **Confirmed** and loading slips are issued. Existing cleared account credit may cover the invoice at approval without another payment. Explicit credit orders retain approved account terms.
 6. Each slip gets its truck and driver. In the default weighbridge-controlled flow, gate entry → empty weight on the entry bridge → loading bay → loaded weight on the exit bridge → dispatch and gate exit. Gate/weigh-in and dispatch recheck live funds and account holds.
-7. Actual dispatch creates billable delivery facts and the **final tax invoice** under billing settings, based on the dispatched load. The earlier payment invoice does not double-bill the cement. Cleared deposits settle the final invoices, including eligible prepaid portions of mixed account invoices. The distributor confirms delivery in the portal.
+7. Actual dispatch creates billable delivery facts and the **final tax invoice** under billing settings, based on the dispatched load. The pro-forma charges nothing, so the cement is invoiced once. Cleared deposits settle the final invoices, including eligible prepaid portions of mixed account invoices. The distributor confirms delivery in the portal.
 
 Orders explicitly placed on **CREDIT** retain approved account terms. An ACCOUNT customer choosing BANK_TRANSFER or MOMO must use cleared deposits rather than their credit limit. A credit override cannot replace required prepayment.
 
@@ -49,7 +49,7 @@ A receipt recorded manually elsewhere may already be allocated to other invoices
 
 - Immediate stored pro-forma, PDF bytes, account listing and isolation from other distributors.
 - Reported payment leaves funds/order unchanged until a cashier verifies it.
-- Pre-approval payment reports and cashier posting are blocked; approval issues the payment invoice; verified partial funds stay reserved against the approved order.
+- Pre-approval payment reports and cashier posting are blocked; approval keeps the pro-forma, now to pay against; verified partial funds stay reserved against the approved order.
 - Correct bank/MoMo ledger account, required difference note and explicit receipt linking.
 - Replayed/simultaneous Found actions create one receipt; already-posted payments cannot be toggled away.
 - Credit-account bank/MoMo orders cannot borrow their credit limit; explicit approved-credit orders still work.
@@ -71,7 +71,7 @@ Backend integration checks cover approval-first payment reporting, invoice PDFs,
 - salesmanager: approve the order in Order approvals. An upfront-payment order waits if cleared funds are insufficient.
 - cashier: open Payment notices; check the statement and choose Found → Verify & post receipt. Partial amounts stay on payment hold; a sufficient verified receipt continues an already-approved order.
 - salesofficer: follow the assigned distributor/order, without posting payments or approving orders unless an authorised stand-in applies.
-- officer (finance): inspect receipts, final invoices/allocations and account balances after dispatch. The approved payment invoice is separate from the final dispatch tax invoice and creates no additional receivable/revenue charge.
+- officer (finance): inspect receipts, final invoices/allocations and account balances after dispatch. The approved pro-forma is not an invoice and creates no receivable/revenue charge; the dispatch invoice is the only one.
 
 Cashier verification remains a real operational check against the bank/provider statement. The tests do not certify external bank, mobile-money, scale or E-VAT connections.
 
