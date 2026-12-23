@@ -17,7 +17,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 /**
- * Prints issued documents again in the current design ({@link DocumentService#LAYOUT}), a batch at a time: each one's owning
+ * Prints issued documents again in the current design ({@link DocumentService#layoutFor}), a batch at a time: each one's owning
  * module rebuilds it from its record as a new version. Documents already in the current design are left alone, so running it
  * again only picks up what is left. Types no module reprints (a distributor's own retailer documents) are left as they are.
  */
@@ -47,12 +47,14 @@ public class DocumentReprints {
     /** Up to {@code limit} documents printed again, oldest first; call again while {@code remaining} is above zero. */
     public synchronized Result run(int limit) {
         List<Map<String, Object>> due = jdbc.sql("""
-                SELECT d.doc_type, d.subject_id, d.doc_no FROM documents.documents d
+                SELECT d.doc_type, d.subject_id, d.doc_no, d.layout FROM documents.documents d
                 WHERE d.layout < :layout
                   AND NOT EXISTS (SELECT 1 FROM documents.documents n
                                   WHERE n.doc_type = d.doc_type AND n.subject_id = d.subject_id AND n.version > d.version)
                 ORDER BY d.created_at, d.doc_no
-                """).param("layout", DocumentService.LAYOUT).query().listOfRows();
+                """).param("layout", DocumentService.newestLayout()).query().listOfRows().stream()
+                .filter(r -> ((Number) r.get("layout")).intValue() < DocumentService.layoutFor((String) r.get("doc_type")))
+                .toList();
         Map<String, Integer> byType = new LinkedHashMap<>();
         List<String> problems = new ArrayList<>();
         Set<String> unsupported = new HashSet<>();
@@ -89,7 +91,7 @@ public class DocumentReprints {
             long left = remaining;
             int failures = bad;
             tx.executeWithoutResult(t -> audit.record("documents.reprinted", "documents", null, null,
-                    Map.of("layout", DocumentService.LAYOUT, "reprinted", byType, "failed", failures, "remaining", left)));
+                    Map.of("layout", DocumentService.newestLayout(), "reprinted", byType, "failed", failures, "remaining", left)));
         }
         if (!unsupported.isEmpty()) {
             log.info("Documents of type {} are not printed again: no module reprints them", unsupported);

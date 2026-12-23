@@ -319,11 +319,71 @@ class FinanceFlowIntegrationTest {
         assertThat(jdbc.sql("SELECT document_id FROM receivables.receipts WHERE id = :id").param("id", receipt.receiptId()).query(UUID.class).single())
                 .isEqualTo(receiptNow.id());
         assertThat(documents.content(receiptDoc.id())).as("the issued file is untouched").isEqualTo(issuedBytes);
-        assertThat(jdbc.sql("SELECT layout FROM documents.documents WHERE id = :id").param("id", receiptNow.id()).query(Integer.class).single()).isEqualTo(2);
+        assertThat(jdbc.sql("SELECT layout FROM documents.documents WHERE id = :id").param("id", receiptNow.id()).query(Integer.class).single()).isEqualTo(3);
+        assertThat(jdbc.sql("SELECT layout FROM documents.documents WHERE id = :id").param("id", invoiceNow.id()).query(Integer.class).single()).isEqualTo(3);
 
         var again = as(OFFICER, () -> reprints.run(1000));
         assertThat(again.byType()).as("already in the new design: left alone").doesNotContainKeys("INVOICE", "RECEIPT");
         assertThat(documents.latest("RECEIPT", receipt.receiptId()).orElseThrow().version()).isEqualTo(2);
+    }
+
+    @Autowired com.pms.finance.banking.internal.BankingService banking;
+
+    @Test
+    void receiptsAndInvoicesPrintedBeforeTheGcglDesignPrintAgainWithTheirGcglNumbers() {
+        CustomerView c = customer("ACCOUNT", "PER_DELIVERY");
+        as(OFFICER, () -> billing.ingest(delivery(c, "DN-T-GCGL", 40)));
+        var run = as(OFFICER, () -> runs.run(new BillingRunService.RunScope(null, LocalDate.now().plusDays(1), List.of(c.id()), null)));
+        InvoiceService.Issued issued = as(OFFICER, () -> invoices.issue(run.invoiceIds().getFirst()));
+        assertThat(issued.invoiceNo()).matches("GCGL-INV-\\d{4}-\\d{6}");
+        var invoiceDoc = printed("INVOICE", issued.invoiceId());
+        var receipt = as(OFFICER, () -> receivables.recordReceipt(new ReceivablesApi.RecordReceipt(c.id(), "BANK_TRANSFER",
+                new BigDecimal("500.00"), null, null, null, null, "FT-T-GCGL", null, OffsetDateTime.now(), null, null, null, null)));
+        var receiptDoc = printed("RECEIPT", receipt.receiptId());
+        for (var doc : List.of(invoiceDoc, receiptDoc)) {
+            assertThat(jdbc.sql("SELECT layout FROM documents.documents WHERE id = :id").param("id", doc.id()).query(Integer.class).single())
+                    .as("printed in the GCGL design from the start").isEqualTo(3);
+        }
+        // As if printed in the eagle design, before the GCGL number, "Issued by" and the computer-generated note.
+        tx.executeWithoutResult(t -> {
+            jdbc.sql("ALTER TABLE documents.documents DISABLE TRIGGER USER").update();
+            jdbc.sql("UPDATE documents.documents SET layout = 2 WHERE id IN (:a, :b)").param("a", invoiceDoc.id()).param("b", receiptDoc.id()).update();
+            jdbc.sql("ALTER TABLE documents.documents ENABLE TRIGGER USER").update();
+        });
+
+        var result = as(OFFICER, () -> reprints.run(1000));
+        assertThat(result.byType()).containsEntry("RECEIPT", 1).containsEntry("INVOICE", 1);
+        var receiptNow = documents.latest("RECEIPT", receipt.receiptId()).orElseThrow();
+        var invoiceNow = documents.latest("INVOICE", issued.invoiceId()).orElseThrow();
+        assertThat(receiptNow.version()).isEqualTo(2);
+        assertThat(invoiceNow.version()).isEqualTo(2);
+        assertThat(receiptNow.docNo()).startsWith("GCGL-RCT-");
+        assertThat(invoiceNow.docNo()).isEqualTo(issued.invoiceNo());
+        assertThat(as(OFFICER, () -> reprints.run(1000)).byType()).as("in the GCGL design now: left alone").doesNotContainKeys("INVOICE", "RECEIPT");
+
+        assertThatThrownBy(() -> jdbc.sql("UPDATE receivables.receipts SET receipt_no = 'X-1' WHERE id = :id").param("id", receipt.receiptId()).update())
+                .as("the receipt number lock is back on after the prefix was added to earlier receipts").hasMessageContaining("cannot be edited");
+        assertThatThrownBy(() -> jdbc.sql("UPDATE billing.invoices SET invoice_no = 'X-1' WHERE id = :id").param("id", issued.invoiceId()).update())
+                .as("the invoice number lock is back on too").hasMessageContaining("cannot be edited");
+    }
+
+    @Test
+    void aBankLineQuotingTheInvoiceNumberWithoutGcglStillFindsTheInvoice() {
+        CustomerView c = customer("ACCOUNT", "PER_DELIVERY");
+        as(OFFICER, () -> billing.ingest(delivery(c, "DN-T-BANKNO", 40)));
+        var run = as(OFFICER, () -> runs.run(new BillingRunService.RunScope(null, LocalDate.now().plusDays(1), List.of(c.id()), null)));
+        InvoiceService.Issued issued = as(OFFICER, () -> invoices.issue(run.invoiceIds().getFirst()));
+        String bare = issued.invoiceNo().substring("GCGL-".length());
+        UUID account = jdbc.sql("SELECT id FROM banking.bank_accounts WHERE ledger_account=(SELECT code FROM ledger.accounts WHERE purpose='bank') LIMIT 1")
+                .query(UUID.class).single();
+        String csv = "date,description,reference,amount\n" + LocalDate.now() + ",TRF FROM CUSTOMER " + bare + ",FT-GCGL-" + Ids.newToken().substring(0, 8)
+                + "," + issued.total().toPlainString() + "\n";
+        Map<String, Object> imp = as(OFFICER, () -> banking.importStatement(account, "in-" + Ids.newToken().substring(0, 6) + ".csv",
+                csv.getBytes(java.nio.charset.StandardCharsets.UTF_8), Map.of()));
+        Map<String, Object> line = jdbc.sql("SELECT suggested_invoice_id, match_reason FROM banking.statement_lines WHERE import_id = :i")
+                .param("i", imp.get("importId")).query().singleRow();
+        assertThat(line.get("suggested_invoice_id")).isEqualTo(issued.invoiceId());
+        assertThat((String) line.get("match_reason")).contains(issued.invoiceNo());
     }
 
     /** The document the issuing module prints in the background once the invoice or receipt is committed. */

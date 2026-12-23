@@ -13,6 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class NumberSeries {
 
+    /** Golden Cement Ghana Ltd, in front of the numbers on its receipts, invoices and debit notes (GCGL-INV-2026-000001). */
+    public static final String COMPANY_PREFIX = "GCGL-";
+
     private final JdbcClient jdbc;
 
     public NumberSeries(JdbcClient jdbc) {

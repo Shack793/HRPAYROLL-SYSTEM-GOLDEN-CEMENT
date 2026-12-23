@@ -40,7 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ReceiptService implements ReceivablesApi, ApprovalHandler {
 
     /** Golden Cement Ghana Ltd, in front of every receipt number. */
-    static final String RECEIPT_PREFIX = "GCGL-";
+    static final String RECEIPT_PREFIX = NumberSeries.COMPANY_PREFIX;
 
     static final Map<String, String> METHOD_ACCOUNT = Map.of(
             "CASH", AccountPurpose.CASH,

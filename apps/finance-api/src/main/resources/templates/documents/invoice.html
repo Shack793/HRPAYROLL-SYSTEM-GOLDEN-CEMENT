@@ -44,6 +44,7 @@
           <tr th:if="${tonnes != null and tonnes.signum() > 0}"><td class="k">Quantity</td>
               <td class="v" th:text="${#numbers.formatDecimal(tonnes, 1, 'COMMA', 3, 'POINT')} + ' t'">t</td></tr>
           <tr><td class="k">Terms</td><td class="v" th:text="${customer.termsDays == 0 ? 'Payment before loading' : customer.termsDays + ' days'}">30 days</td></tr>
+          <tr th:if="${!proforma and issuedBy != null}"><td class="k">Issued by</td><td class="v" th:text="${issuedBy}">Abena Asante</td></tr>
         </table>
       </div>
     </td>
@@ -109,6 +110,8 @@
 </table>
 
 <div th:replace="~{documents/_parts :: verify(${proforma ? 'Pay against this pro-forma using its number as the reference. Scan to confirm it is genuine.' : 'Scan the code to confirm this invoice matches our records and to see whether it has been paid.'})}"></div>
+<p class="note" style="text-align: center; margin-top: 12pt;"
+   th:text="'This is a computer-generated ' + (${proforma} ? 'pro-forma invoice' : (${invoice.kind == 'DEBIT_NOTE'} ? 'debit note' : 'invoice')) + ' and requires no physical signature.'">This is a computer-generated invoice and requires no physical signature.</p>
 </th:block>
 </body>
 </html>

@@ -138,7 +138,7 @@ public class InvoiceDocuments implements DocumentsApi.StatusSource, DocumentsApi
         model.put("taxes", s.taxes());
         model.put("customer", c);
         model.put("validUntil", extra.get("valid_until") instanceof java.sql.Date d ? d.toLocalDate() : null);
-        model.put("issuedBy", extra.get("issued_name"));
+        model.put("issuedBy", issuedBy((String) extra.get("issued_name")));
         model.put("currency", properties.baseCurrency());
         model.put("tonnes", s.lines().stream().map(l -> l.tonnes() == null ? BigDecimal.ZERO : l.tonnes())
                 .reduce(BigDecimal.ZERO, BigDecimal::add));
@@ -164,6 +164,14 @@ public class InvoiceDocuments implements DocumentsApi.StatusSource, DocumentsApi
                         properties.baseCurrency()), fresh));
         jdbc.sql("UPDATE billing.invoices SET document_id = :d WHERE id = :id").param("d", doc.id()).param("id", invoiceId).update();
         return doc;
+    }
+
+    /** Who issued it, as printed: a person by name; the plant's own software as issued at dispatch. */
+    static String issuedBy(String name) {
+        if (name == null || name.isBlank()) {
+            return null;
+        }
+        return name.matches("(?i).*(-service|software)") ? "Plant system, at dispatch" : name;
     }
 
     /** Anything issued more than two minutes ago without a document or with a failed signature. */

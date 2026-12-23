@@ -205,7 +205,8 @@ public class InvoiceService implements BillingApi {
             throw new BusinessRuleException("ZERO_INVOICE", "This draft comes to zero. Check the prices before issuing it.");
         }
         LocalDate today = clock.today();
-        String no = numbers.next("INVOICE".equals(h.kind()) ? "INV" : "DN", today.getYear());
+        // GCGL-INV-2026-000001: Golden Cement Ghana Ltd's invoices and debit notes, counted on in the same series as before.
+        String no = NumberSeries.COMPANY_PREFIX + numbers.next("INVOICE".equals(h.kind()) ? "INV" : "DN", today.getYear());
         LocalDate due = today.plusDays(customer.termsDays());
         String token = Ids.newToken();
         boolean evat = settings.flag(SettingKey.EVAT_ENABLED) || properties.evat().enabled();

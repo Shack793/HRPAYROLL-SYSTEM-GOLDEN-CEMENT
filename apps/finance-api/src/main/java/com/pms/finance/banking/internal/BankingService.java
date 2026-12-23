@@ -36,7 +36,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class BankingService {
 
-    private static final Pattern INVOICE_NO = Pattern.compile("(INV|DN)-\\d{4}-\\d{6}");
+    /** An invoice or debit note number in a narration, with or without the GCGL- in front (customers often leave it off). */
+    private static final Pattern INVOICE_NO = Pattern.compile("(?:GCGL-)?((?:INV|DN)-\\d{4}-\\d{6})");
     private static final Pattern CUSTOMER_CODE = Pattern.compile("CUS-\\d{5}");
     private static final Pattern TIN = Pattern.compile("\\b([CPG]\\d{10}|GHA-?\\d{9}-?\\d)\\b");
 
@@ -165,13 +166,13 @@ public class BankingService {
         Matcher m = INVOICE_NO.matcher(text);
         while (m.find()) {
             Optional<Map<String, Object>> inv = jdbc.sql("""
-                    SELECT id, customer_id, total - paid_total - credited_total - written_off_total AS balance FROM billing.invoices
-                    WHERE invoice_no = :n AND status IN ('ISSUED','PART_PAID')
-                    """).param("n", m.group()).query().listOfRows().stream().findFirst();
+                    SELECT id, invoice_no, customer_id, total - paid_total - credited_total - written_off_total AS balance FROM billing.invoices
+                    WHERE invoice_no IN ('GCGL-' || :n, :n) AND status IN ('ISSUED','PART_PAID')
+                    """).param("n", m.group(1)).query().listOfRows().stream().findFirst();
             if (inv.isPresent()) {
                 boolean exact = ((BigDecimal) inv.get().get("balance")).compareTo(l.amount()) == 0;
                 return new Suggestion((UUID) inv.get().get("customer_id"), (UUID) inv.get().get("id"), null, exact ? 96 : 78,
-                        "Invoice " + m.group() + (exact ? ", amount matches the balance" : ", amount differs from the balance"));
+                        "Invoice " + inv.get().get("invoice_no") + (exact ? ", amount matches the balance" : ", amount differs from the balance"));
             }
         }
         List<String> refs = new ArrayList<>();

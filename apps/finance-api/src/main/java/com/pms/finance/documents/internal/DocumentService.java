@@ -47,6 +47,22 @@ public class DocumentService implements DocumentsApi {
      */
     public static final int LAYOUT = 2;
 
+    /**
+     * Types whose own template changed after {@link #LAYOUT}, so only they print again. 3 (23 Dec 2026): the GCGL number,
+     * "Issued by" and the computer-generated note, on receipts, invoices, debit notes and pro-formas.
+     */
+    private static final Map<String, Integer> TYPE_LAYOUT = Map.of("RECEIPT", 3, "INVOICE", 3, "DEBIT_NOTE", 3, "PROFORMA", 3);
+
+    /** The design a document of this type is printed in now. */
+    public static int layoutFor(String docType) {
+        return TYPE_LAYOUT.getOrDefault(docType, LAYOUT);
+    }
+
+    /** The newest design of any type: documents printed before it may be due to print again. */
+    static int newestLayout() {
+        return Math.max(LAYOUT, TYPE_LAYOUT.values().stream().mapToInt(Integer::intValue).max().orElse(LAYOUT));
+    }
+
     private final JdbcClient jdbc;
     private final TemplateEngine templates;
     private final SettingsService settings;
@@ -92,7 +108,7 @@ public class DocumentService implements DocumentsApi {
                 .param("id", id).param("type", r.docType()).param("subject", r.subjectId()).param("no", r.docNo())
                 .param("v", version).param("key", key).param("sha", sha).param("size", pdf.length)
                 .param("cust", r.customerId()).param("token", r.verifyToken())
-                .param("verification", json.write(r.verification())).param("layout", LAYOUT)
+                .param("verification", json.write(r.verification())).param("layout", layoutFor(r.docType()))
                 .update();
         return get(id);
     }
