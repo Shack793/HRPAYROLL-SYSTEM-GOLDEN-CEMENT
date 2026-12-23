@@ -61,7 +61,7 @@ public final class Sales {
 
     public record LineView(UUID id, int lineNo, String sku, String description, BigDecimal quantity, String uom,
                     BigDecimal unitPrice, BigDecimal listPrice, BigDecimal net, String taxCode, BigDecimal tax,
-                    BigDecimal tonnes, BigDecimal perTruck, String kind) {
+                    BigDecimal tonnes, BigDecimal perTruck, String kind, List<BigDecimal> loads) {
     }
 
     public record EventView(long id, OffsetDateTime at, String actorName, String kind, String fromStatus, String toStatus, String note) {
@@ -104,7 +104,11 @@ public final class Sales {
 
     /* ------------------------------------------------------------ inputs */
 
-    public record LineInput(String sku, BigDecimal quantity) {
+    /** {@code loads}: bulk only, the tankers chosen (tonnes each); bags are shared over trucks by the system. */
+    public record LineInput(String sku, BigDecimal quantity, List<BigDecimal> loads) {
+        public LineInput(String sku, BigDecimal quantity) {
+            this(sku, quantity, null);
+        }
     }
 
     public record OrderInput(UUID customerId, List<LineInput> lines, String collection, UUID siteId, LocalDate requestedDate,
@@ -126,12 +130,13 @@ public final class Sales {
     }
 
     public record PricedLine(String sku, String description, BigDecimal quantity, String uom, BigDecimal unitPrice, BigDecimal net,
-                      String taxCode, BigDecimal tax, BigDecimal tonnes, BigDecimal perTruck, String kind) {
+                      String taxCode, BigDecimal tax, BigDecimal tonnes, BigDecimal perTruck, String kind, List<BigDecimal> loads) {
     }
 
     /** A product a distributor can order, with their price. */
     /** {@code stock}: AVAILABLE, LIMITED or MADE_TO_ORDER (never quantities), or null when the store doesn't keep the product. */
     public record CatalogItem(String sku, String name, String category, String uom, BigDecimal kgPerUnit, BigDecimal unitPrice,
-                       String taxCode, BigDecimal taxRate, BigDecimal perTruck, String priceList, String stock) {
+                       String taxCode, BigDecimal taxRate, BigDecimal perTruck, String priceList, String stock,
+                       BigDecimal leastPerTruck, List<BigDecimal> loadSizes) {
     }
 }

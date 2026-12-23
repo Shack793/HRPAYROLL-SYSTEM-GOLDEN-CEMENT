@@ -32,7 +32,7 @@ export default function NewSalesOrder() {
       {waiting ? <Skeleton className="h-[480px]" /> : (
         <OrderForm key={`${customerId}-${edit ?? from ?? "new"}`} mode="staff" customerId={customerId} edit={editing.data ?? null} from={copying.data ?? null}
           accountType={dist.data?.customer.accountType ?? null} position={dist.data?.position ?? null}
-          customers={(list.data ?? []).map((c) => ({ id: c.id, name: c.name, code: c.code }))} onCustomerChange={pick} />
+          customers={(list.data ?? []).map((c) => ({ id: c.id, name: c.name, code: c.code, accountType: c.account_type }))} onCustomerChange={pick} />
       )}
     </>
   );

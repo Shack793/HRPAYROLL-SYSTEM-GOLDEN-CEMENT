@@ -89,7 +89,7 @@ export function ProductCard({ p, gc, index, onSettings, onAdjust, onRecord }: {
       </div>
 
       {p.reorder ? (
-        <Link href={`/portal/order?sku=${encodeURIComponent(p.sku)}&trucks=${p.reorder.trucks}`} className="stock-reorder group">
+        <Link href={`/portal/order?sku=${encodeURIComponent(p.sku)}&qty=${p.reorder.quantity}`} className="stock-reorder group">
           <Truck className="size-4 shrink-0" />
           <span className="min-w-0 flex-1"><b>Reorder {p.reorder.trucks} truck{p.reorder.trucks === 1 ? "" : "s"}</b> · {qty(p.reorder.quantity, p.uom)}</span>
           <ArrowRight className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5" />

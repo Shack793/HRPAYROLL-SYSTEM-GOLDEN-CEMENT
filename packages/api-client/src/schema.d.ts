@@ -11781,6 +11781,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales/applications/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A sales officer registers a distributor on the full form, with the business registration and the owner's Ghana Card (up to three files each); it goes straight to the sales manager. With id: a returned application, corrected */
+        post: operations["registerDistributor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -11807,6 +11824,7 @@ export interface components {
         LineInput: {
             sku?: string;
             quantity?: number;
+            loads?: number[];
         };
         OrderInput: {
             /** Format: uuid */
@@ -12543,6 +12561,7 @@ export interface components {
             tonnes?: number;
             perTruck?: number;
             kind?: string;
+            loads?: number[];
         };
         OrderPaymentVerificationDecision: {
             status?: string;
@@ -14875,6 +14894,7 @@ export interface components {
             tonnes?: number;
             perTruck?: number;
             kind?: string;
+            loads?: number[];
         };
         NoticeView: {
             /** Format: uuid */
@@ -14936,6 +14956,8 @@ export interface components {
             perTruck?: number;
             priceList?: string;
             stock?: string;
+            leastPerTruck?: number;
+            loadSizes?: number[];
         };
         QueueItem: {
             order?: components["schemas"]["OrderView"];
@@ -37732,6 +37754,35 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     }[];
+                };
+            };
+        };
+    };
+    registerDistributor: {
+        parameters: {
+            query?: {
+                id?: string;
+                accountType?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": components["schemas"]["SignUp"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };

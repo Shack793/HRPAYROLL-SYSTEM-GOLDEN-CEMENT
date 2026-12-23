@@ -1,6 +1,6 @@
 "use client";
 
-import { isTin, TIN_HINT, tinError } from "@/lib/tin";
+import { isTin, tinError } from "@/lib/tin";
 import type { CustomerView, PriceList } from "@pms/api-client";
 import { Button, Dialog, Field, humanize, Input, NativeSelect, toNumber } from "@pms/ui";
 import { useRouter } from "next/navigation";
@@ -103,7 +103,7 @@ export function CustomerForm({ open, onClose, customer }: { open: boolean; onClo
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!valid} loading={save.isPending} onClick={() => save.mutate(undefined)}>{editing ? "Save" : "Send for approval"}</Button></>}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Name" className="sm:col-span-2"><Input autoFocus value={f.name} onChange={(e) => set("name")(e.target.value)} placeholder="Registered business name" /></Field>
-        <Field label="TIN" hint={f.tin ? undefined : TIN_HINT} error={tinError(f.tin)}>
+        <Field label="TIN" error={tinError(f.tin)}>
           <Input placeholder="C0012345678" value={f.tin} onChange={(e) => set("tin")(e.target.value.toUpperCase())} className="font-mono" />
         </Field>
         <Field label="Category">
@@ -111,7 +111,7 @@ export function CustomerForm({ open, onClose, customer }: { open: boolean; onClo
             {CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
           </NativeSelect>
         </Field>
-        <Field label="Trading name" hint="If different from the registered name"><Input value={f.tradeName} onChange={(e) => set("tradeName")(e.target.value)} /></Field>
+        <Field label="Trading name"><Input value={f.tradeName} onChange={(e) => set("tradeName")(e.target.value)} /></Field>
         <Field label="Account type">
           <NativeSelect value={f.accountType} onChange={(e) => set("accountType")(e.target.value)} disabled={editing}>
             <option value="ACCOUNT">On credit (account)</option><option value="PREPAID">Prepaid wallet</option><option value="CASH">Cash</option>
@@ -124,7 +124,7 @@ export function CustomerForm({ open, onClose, customer }: { open: boolean; onClo
           </>
         ) : null}
         {f.accountType === "PREPAID" ? <Field label="Warn when the wallet falls below"><MoneyInput id="cf-low" value={f.walletLowThreshold} onChange={set("walletLowThreshold")} /></Field> : null}
-        <Field label="Statement e-mailed" hint="Cement is invoiced as each truck leaves.">
+        <Field label="Statement e-mailed">
           <NativeSelect value={f.billingPolicy} onChange={(e) => set("billingPolicy")(e.target.value)}>{STATEMENTS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</NativeSelect>
         </Field>
         <Field label="Price list">

@@ -4,8 +4,6 @@
  */
 export const TIN_FORMAT = /^([A-Z][0-9]{10}|GHA-[0-9]{9}-[0-9])$/;
 
-export const TIN_HINT = "C0012345678, or a Ghana Card number GHA-123456789-0";
-
 export function isTin(value: string | null | undefined): boolean {
   return TIN_FORMAT.test((value ?? "").trim().toUpperCase());
 }
@@ -13,5 +11,5 @@ export function isTin(value: string | null | undefined): boolean {
 /** What's wrong with a typed TIN, once something is typed; nothing while it is empty or right. */
 export function tinError(value: string | null | undefined): string | undefined {
   const v = (value ?? "").trim();
-  return v && !isTin(v) ? `As issued: ${TIN_HINT}` : undefined;
+  return v && !isTin(v) ? "Enter the TIN as issued: a letter and 10 digits, or a Ghana Card number." : undefined;
 }

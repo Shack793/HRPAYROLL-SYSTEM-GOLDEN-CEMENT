@@ -70,9 +70,12 @@ public class DistributorStock {
     private final SettingsService settings;
     private final AuditService audit;
     private final FinanceClock clock;
+    private final TruckLoads truckLoads;
 
-    DistributorStock(JdbcClient jdbc, SalesAccess access, PricingApi pricing, SettingsService settings, AuditService audit, FinanceClock clock) {
+    DistributorStock(JdbcClient jdbc, SalesAccess access, PricingApi pricing, SettingsService settings, AuditService audit, FinanceClock clock,
+                     TruckLoads truckLoads) {
         this.jdbc = jdbc;
+        this.truckLoads = truckLoads;
         this.access = access;
         this.pricing = pricing;
         this.settings = settings;
@@ -219,10 +222,9 @@ public class DistributorStock {
         jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))").param("k", "distributor-stock:" + c).query((rs, i) -> 1).list();
     }
 
-    /** A truckload of this product: 600 bags, or a bulk tanker's tonnes. */
+    /** The most a truck carries: bags, or the largest bulk tanker's tonnes. */
     BigDecimal perTruck(Product p) {
-        return "CEMENT_BULK".equals(p.category()) ? settings.decimal(SettingKey.SALES_BULK_TANKER_TONNES)
-                : new BigDecimal(settings.integer(SettingKey.SALES_BAGS_PER_TRUCK));
+        return truckLoads.perTruck("CEMENT_BULK".equals(p.category()));
     }
 
     /* ================================================================ the stock page */
@@ -275,7 +277,16 @@ public class DistributorStock {
             // Enough to cover the next two weeks at the current pace and every order (paid or not), less what is in or on the way.
             BigDecimal need = perDay.multiply(BigDecimal.valueOf(COVER_DAYS)).add(x.setAside()).add(x.unpaid()).add(x.keepBack())
                     .add(isLow ? s.alertBelow() : BigDecimal.ZERO).subtract(x.inStock()).subtract(way);
-            int trucks = need.signum() > 0 ? need.divide(truck, 0, RoundingMode.CEILING).intValue() : 0;
+            boolean bulk = "CEMENT_BULK".equals(p.category());
+            BigDecimal order = need.signum() > 0 ? truckLoads.atLeast(bulk, need) : BigDecimal.ZERO;
+            int trucks = 0;
+            if (order.signum() > 0) {
+                try {
+                    trucks = truckLoads.plan(bulk, p.name(), order, null).size();
+                } catch (com.pms.finance.platform.error.BusinessRuleException e) {
+                    trucks = order.divide(truck, 0, RoundingMode.CEILING).intValue();
+                }
+            }
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("sku", p.sku());
             m.put("name", p.name());
@@ -301,7 +312,8 @@ public class DistributorStock {
             m.put("runsOutOn", daysLeft == null ? null : today.plusDays(daysLeft));
             m.put("daily", spark);
             m.put("perTruck", truck);
-            m.put("reorder", trucks == 0 ? null : Map.of("trucks", trucks, "quantity", truck.multiply(BigDecimal.valueOf(trucks))));
+            m.put("leastPerTruck", truckLoads.leastPerTruck(bulk));
+            m.put("reorder", trucks == 0 ? null : Map.of("trucks", trucks, "quantity", order));
             items.add(m);
             BigDecimal t = tonnes(p, x.inStock());
             totalTonnes = totalTonnes.add(t);

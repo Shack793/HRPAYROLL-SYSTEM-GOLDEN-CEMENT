@@ -182,7 +182,7 @@ public class Registrations {
                 """).param("e", email).query(Boolean.class).single();
     }
 
-    private static Map<String, Object> details(SignUp in) {
+    static Map<String, Object> details(SignUp in) {
         Map<String, Object> d = new LinkedHashMap<>();
         d.put("businessName", matching(required(in.businessName(), 160, "Enter the business name as registered."), BUSINESS,
                 "Use letters, numbers, spaces and . , & ' ( ) / - in the business name."));
@@ -220,7 +220,17 @@ public class Registrations {
         return v;
     }
 
-    private static List<Upload> documents(List<Upload> files) {
+    static List<Upload> documents(List<Upload> files) {
+        List<Upload> present = uploads(files);
+        Set<String> seen = present.stream().map(Upload::kind).collect(java.util.stream.Collectors.toSet());
+        if (!seen.contains("REGISTRATION") || !seen.contains("GHANA_CARD")) {
+            throw new BusinessRuleException("DOCUMENTS_REQUIRED", "Attach the business registration certificate and the owner's Ghana Card.");
+        }
+        return present;
+    }
+
+    /** The files sent, each checked: a document the form asks for, at most three files each, an allowed type and size. */
+    static List<Upload> uploads(List<Upload> files) {
         List<Upload> present = files.stream().filter(f -> f != null && f.bytes() != null && f.bytes().length > 0).toList();
         Map<String, Integer> perKind = new HashMap<>();
         for (Upload f : present) {
@@ -232,10 +242,6 @@ public class Registrations {
                 throw new BusinessRuleException("BAD_DOCUMENT", "Attach up to " + FILES_PER_DOCUMENT + " files for each document.");
             }
             DistributorService.checkFile(f.filename(), f.contentType(), f.bytes());
-        }
-        Set<String> seen = perKind.keySet();
-        if (!seen.contains("REGISTRATION") || !seen.contains("GHANA_CARD")) {
-            throw new BusinessRuleException("DOCUMENTS_REQUIRED", "Attach the business registration certificate and the owner's Ghana Card.");
         }
         return present;
     }

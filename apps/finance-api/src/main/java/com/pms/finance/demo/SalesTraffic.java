@@ -141,7 +141,7 @@ public class SalesTraffic {
         UUID id = (UUID) c.getFirst().get("id");
         String sku = random.nextDouble() < 0.6 ? "CEM-II-32.5R-50KG" : "CEM-II-42.5R-50KG";
         int trucks = 1 + random.nextInt(3);
-        Sales.OrderInput in = new Sales.OrderInput(id, List.of(new Sales.LineInput(sku, BigDecimal.valueOf(600L * trucks))), "PICKUP", null,
+        Sales.OrderInput in = new Sales.OrderInput(id, List.of(new Sales.LineInput(sku, BigDecimal.valueOf((800L + 10L * random.nextInt(21)) * trucks))), "PICKUP", null,
                 LocalDate.now().plusDays(1 + random.nextInt(4)), null, null, true);
         CurrentUserProvider.runAs(SalesDemoSeeder.portal("seed-portal-" + id, "Accounts desk, " + c.getFirst().get("name"), id),
                 () -> orders.create(in));

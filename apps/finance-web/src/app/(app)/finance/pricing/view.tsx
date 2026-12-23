@@ -188,7 +188,7 @@ function TaxTab({ codes }: { codes?: TaxCode[] }) {
 function QuoteTab({ products }: { products: Product[] }) {
   const [c, setC] = React.useState<PickedCustomer | null>(null);
   const [sku, setSku] = React.useState("CEM-II-42.5R-50KG");
-  const [qty, setQty] = React.useState("600");
+  const [qty, setQty] = React.useState("1000");
   const p = products.find((x) => x.sku === sku);
   const quote = useApi<Quote>(c && p ? "/api/v1/pricing/quote" : null, { customerId: c?.id, sku, uom: p?.baseUom, quantity: qty });
   const tax = useApi<TaxPreview>(quote.data ? "/api/v1/pricing/tax-preview" : null, { taxCode: quote.data?.taxCode, net: quote.data?.net });

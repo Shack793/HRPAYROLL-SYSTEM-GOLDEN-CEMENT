@@ -26,6 +26,7 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
   // Anonymous complaints from distributors and retailers: the sales manager and the executive.
   "/sales/complaints": ["SALES_APPROVE", "EXECUTIVE_VIEW"],
   "/sales/applications": ["SALES_ORDERS", "SALES_APPROVE"],
+  "/sales/applications/new": ["SALES_ORDERS"],
   "/sales/team": ["SALES_VIEW"],
   "/sales/rebates": ["REBATES_MANAGE"],
   "/sales/profitability": ["MARGINS_VIEW"],

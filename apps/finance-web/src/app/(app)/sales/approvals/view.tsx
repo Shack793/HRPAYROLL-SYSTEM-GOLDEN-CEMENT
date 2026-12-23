@@ -175,7 +175,7 @@ function QueueCard({ item: i, focused, selected, onSelect, onApprove, onReturn, 
           <div className="flex flex-wrap items-center gap-2">
             <Link href={`/sales/orders/${o.id}`} className="font-mono text-[13px] font-semibold text-ink hover:text-accent">{o.orderNo}</Link>
             <Badge tone={i.late ? "bad" : "neutral"} dot={false}><Clock className="mr-0.5 size-3" />{waited(i.waitingMinutes)}</Badge>
-            {o.channel === "OFFICER" ? <Badge tone="violet" dot={false}>By {o.createdName}</Badge> : <Badge tone="accent" dot={false}>Portal</Badge>}
+            {o.channel === "OFFICER" ? <Badge tone="violet" dot={false}>Taken by {o.createdName}</Badge> : <Badge tone="accent" dot={false}>Portal</Badge>}
             {i.ownOrder ? <Badge tone="warn" dot={false}>You took this order</Badge> : null}
             {i.amendment ? <Badge tone="warn" dot={false}>Changed after approval</Badge> : null}
           </div>

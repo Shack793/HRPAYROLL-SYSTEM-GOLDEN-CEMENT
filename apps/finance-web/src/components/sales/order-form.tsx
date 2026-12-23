@@ -2,11 +2,14 @@
 
 import { Badge, Button, Card, cn, EmptyState, Dialog, Field, money, NativeSelect, number, Segmented, Skeleton, Input, Textarea, toNumber } from "@pms/ui";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, CircleAlert, Factory, MapPin, Minus, PackageOpen, Plus, Send, ShieldCheck, Truck, Wallet, X } from "lucide-react";
+import { CalendarDays, CircleAlert, Factory, MapPin, PackageOpen, Send, ShieldCheck, Truck, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { TruckArt } from "@/components/portal/widgets";
+import { BulkTanker } from "@/components/sales/bulk-tanker";
+import { CementBag } from "@/components/sales/cement-bag";
+import { DistributorSearch, type DistributorOption } from "@/components/sales/distributor-search";
+import { type BagPlan, fewestTankers, loadsText, planBags, tankerLoads } from "@/lib/truck-loads";
 import { useMe } from "@/lib/me";
 import { type PortalPreferences } from "@/lib/portal";
 import { api, ApiError, useAction, useApi } from "@/lib/api";
@@ -28,13 +31,13 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
   edit?: OrderDetail | null;
   /** An earlier order to copy (order again). */
   from?: OrderDetail | null;
-  /** Trucks to start with, by product (the stock page's reorder). */
-  start?: Record<string, number> | null;
+  /** What to start with, by product (the stock page's reorder): a quantity, or a number of full trucks. */
+  start?: Record<string, { quantity?: number; trucks?: number }> | null;
   accountType: string | null;
   position: Position | null;
   /** Staff: the distributor picker. */
   onCustomerChange?: (id: string) => void;
-  customers?: { id: string; name: string; code: string }[];
+  customers?: DistributorOption[];
   /** Portal: a retailer ordering through their distributor (no prices unless shown, no payment step). */
   retailer?: { distributor: string; pricesVisible: boolean } | null;
 }) {
@@ -55,7 +58,10 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
 
   const seed = edit ?? from ?? null;
   const [chosenVehicles, setChosenVehicles] = React.useState<Record<string,string>>(() => initialTruckChoices(edit ?? from ?? null));
-  const [trucks, setTrucks] = React.useState<Record<string, number>>({});
+  /** Bagged cement: bags, by product. */
+  const [amounts, setAmounts] = React.useState<Record<string, number>>({});
+  /** Bulk cement: tankers by size (tonnes), by product. */
+  const [tankers, setTankers] = React.useState<Record<string, Record<string, number>>>({});
   const [collection, setCollection] = React.useState<"PICKUP" | "DELIVERY">(seed?.order.collection ?? "PICKUP");
   const [siteId, setSiteId] = React.useState<string | null>(seed?.order.siteId ?? null);
   const [date, setDate] = React.useState<string>(edit?.order.requestedDate ?? "");
@@ -67,17 +73,26 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
   React.useEffect(() => {
     if (seeded.current || !catalog.data || (!seed && !start)) return;
     seeded.current = true;
+    const bags: Record<string, number> = {}, tanks: Record<string, Record<string, number>> = {};
     if (!seed && start) {
-      setTrucks(Object.fromEntries(Object.entries(start).filter(([sku, n]) => n > 0 && catalog.data!.some((c) => c.sku === sku))));
-      return;
+      for (const [sku, want] of Object.entries(start)) {
+        const c = catalog.data.find((x) => x.sku === sku);
+        if (!c) continue;
+        const per = toNumber(c.perTruck);
+        const quantity = want.quantity ?? (want.trucks ?? 1) * per;
+        if (c.uom === "BAG") bags[sku] = Math.max(Math.round(quantity), Math.round(toNumber(c.leastPerTruck ?? per)));
+        else tanks[sku] = fewestTankers(quantity, sizesOf(c)) ?? { [String(per)]: Math.max(1, Math.round(quantity / per)) };
+      }
     }
-    if (!seed) return;
-    const t: Record<string, number> = {};
-    for (const l of seed.lines.filter((x) => x.kind === "PRODUCT")) {
-      const per = toNumber(catalog.data.find((c) => c.sku === l.sku)?.perTruck ?? l.perTruck ?? 600) || 600;
-      t[l.sku] = toNumber(l.quantity) / per;
+    for (const l of seed?.lines.filter((x) => x.kind === "PRODUCT") ?? []) {
+      if (l.uom === "BAG") { bags[l.sku] = Math.round(toNumber(l.quantity)); continue; }
+      const loads = (l.loads ?? []).map(toNumber);
+      const counts: Record<string, number> = {};
+      for (const t of loads.length ? loads : [toNumber(l.quantity)]) counts[String(t)] = (counts[String(t)] ?? 0) + 1;
+      tanks[l.sku] = counts;
     }
-    setTrucks(t);
+    setAmounts(bags);
+    setTankers(tanks);
   }, [catalog.data, seed, start]);
   React.useEffect(() => {
     if (!date && days.data?.length) setDate((days.data.find((d, i) => i > 0 && d.level !== "full") ?? days.data[1] ?? days.data[0]).date);
@@ -96,9 +111,16 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
       const raw = localStorage.getItem(draftKey);
       if (raw) {
         const d = JSON.parse(raw);
-        if (d && typeof d === 'object' && d.trucks && typeof d.trucks === 'object' && !Array.isArray(d.trucks)) {
-          const restored = Object.fromEntries(Object.entries(d.trucks).filter(([sku,n]) => typeof sku === 'string' && typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 20));
-          setTrucks(restored as Record<string, number>); seeded.current = true;
+        // Drafts from before trucks of 800-1,000 bags (v1, counted in 600-bag trucks) keep everything but the products.
+        if (d && typeof d === 'object' && (d.v === 2 || (d.trucks && typeof d.trucks === 'object'))) {
+          if (d.v === 2 && d.amounts && typeof d.amounts === 'object' && !Array.isArray(d.amounts)) {
+            setAmounts(Object.fromEntries(Object.entries(d.amounts).filter(([sku, n]) => sku.length < 80 && typeof n === 'number' && Number.isInteger(n) && n > 0 && n <= 200000)) as Record<string, number>);
+          }
+          if (d.v === 2 && d.tankers && typeof d.tankers === 'object' && !Array.isArray(d.tankers)) {
+            setTankers(Object.fromEntries(Object.entries(d.tankers).filter(([sku, c]) => sku.length < 80 && c && typeof c === 'object' && !Array.isArray(c))
+              .map(([sku, c]) => [sku, Object.fromEntries(Object.entries(c as Record<string, unknown>).filter(([size, n]) => Number(size) > 0 && typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 200))])) as Record<string, Record<string, number>>);
+          }
+          seeded.current = true;
           if (['PICKUP','DELIVERY'].includes(d.collection)) setCollection(d.collection);
           if (typeof d.siteId === 'string' || d.siteId === null) setSiteId(d.siteId);
           if (typeof d.date === 'string') setDate(d.date);
@@ -118,13 +140,14 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
     const timer = setTimeout(() => {
       if (leaving.current) return;
       try {
-        if (!Object.values(trucks).some(n => n > 0) && !notes) { localStorage.removeItem(draftKey); setDraftSaved(false); return; }
-        localStorage.setItem(draftKey, JSON.stringify({ trucks,collection,siteId,date,payment,notes,chosenVehicles }));
+        const any = Object.values(amounts).some(n => n > 0) || Object.values(tankers).some(c => Object.values(c).some(n => n > 0));
+        if (!any && !notes) { localStorage.removeItem(draftKey); setDraftSaved(false); return; }
+        localStorage.setItem(draftKey, JSON.stringify({ v: 2, amounts, tankers, collection, siteId, date, payment, notes, chosenVehicles }));
         setDraftSaved(true);
       } catch { setDraftSaved(false); }
     },500);
     return () => clearTimeout(timer);
-  },[draftKey,draftReady,trucks,collection,siteId,date,payment,notes,chosenVehicles]);
+  },[draftKey,draftReady,amounts,tankers,collection,siteId,date,payment,notes,chosenVehicles]);
   const appliedPreference = React.useRef(false);
   React.useEffect(() => {
     if (mode !== 'portal' || !draftReady || recovered || seed || !prefs.data || !sites.data || appliedPreference.current) return;
@@ -132,14 +155,22 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
     if (prefs.data.preferredSite && sites.data?.some(s => s.id === prefs.data?.preferredSite)) setSiteId(prefs.data.preferredSite);
   },[mode,draftReady,recovered,seed,prefs.data,sites.data]);
 
-  const lines = Object.entries(trucks).filter(([, n]) => n > 0).map(([sku, n]) => {
-    const c = catalog.data?.find((x) => x.sku === sku);
-    return { sku, quantity: c?.uom === "BAG" ? Math.round(n * toNumber(c.perTruck)) : n * toNumber(c?.perTruck ?? 600) };
+  // Each product's trucks, worked out as the server will: bags shared evenly, bulk in the tankers chosen.
+  const plans: Record<string, BagPlan> = Object.fromEntries((catalog.data ?? []).map((c) => [c.sku, c.uom === "BAG"
+    ? planBags(amounts[c.sku] ?? 0, toNumber(c.leastPerTruck ?? c.perTruck), toNumber(c.perTruck))
+    : { ok: true as const, loads: tankerLoads(tankers[c.sku] ?? {}) }]));
+  const plansValid = Object.values(plans).every((p) => p.ok);
+  const lines = (catalog.data ?? []).flatMap((c) => {
+    const p = plans[c.sku];
+    if (!p?.ok || !p.loads.length) return [];
+    return c.uom === "BAG" ? [{ sku: c.sku, quantity: amounts[c.sku] }] : [{ sku: c.sku, quantity: p.loads.reduce((a, b) => a + b, 0), loads: p.loads }];
   });
-  const loadSlots=Object.entries(trucks).flatMap(([sku,count])=>Array.from({length:Math.ceil(count)},(_,i)=>{
-    const item=catalog.data?.find(c=>c.sku===sku);
-    return {sku,index:i+1,key:`${sku}:${i+1}`,name:item?.name ?? sku,kind:item?.uom==='TONNE'?'TANKER':'FLATBED',tonnes:item?.uom==='TONNE'?toNumber(item.perTruck):Math.min(1,count-i)*toNumber(item?.perTruck ?? 600)*toNumber(item?.kgPerUnit ?? 50)/1000};
-  }));
+  const loadSlots = (catalog.data ?? []).flatMap((item) => {
+    const p = plans[item.sku];
+    if (!p?.ok) return [];
+    return p.loads.map((load, i) => ({ sku: item.sku, index: i + 1, key: `${item.sku}:${i + 1}`, name: item.name, kind: item.uom === 'TONNE' ? 'TANKER' : 'FLATBED',
+      quantity: load, uom: item.uom, tonnes: item.uom === 'TONNE' ? load : load * toNumber(item.kgPerUnit ?? 50) / 1000 }));
+  });
   const eligible=(slot:typeof loadSlots[number],truck:SavedTruck)=>truck.kind===slot.kind&&toNumber(truck.capacity_t)>=slot.tonnes;
   // The distributor's own trucks carry every order they place, collected or delivered; sales staff don't choose them.
   const plannedTrucks=mode!=='portal'?[]:loadSlots.filter(s=>!!chosenVehicles[s.key]).map(s=>({sku:s.sku,loadIndex:s.index,truckId:chosenVehicles[s.key]}));
@@ -148,7 +179,7 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
     customerId: mode === "staff" ? customerId : undefined, lines, collection, siteId: collection === "DELIVERY" ? siteId : null,
     requestedDate: date, paymentMethod: retailer ? (seed?.order.paymentMethod ?? null) : payment || null, notes: notes.trim() || null, plannedTrucks: mode === "portal" ? plannedTrucks : undefined,
   };
-  const ready = vehicleChoicesValid && !!customerId && lines.length > 0 && !!date && (collection === "PICKUP" || !!siteId);
+  const ready = plansValid && vehicleChoicesValid && !!customerId && lines.length > 0 && !!date && (collection === "PICKUP" || !!siteId);
   const quote = useQuery<Priced, ApiError>({
     queryKey: ["quote", base, JSON.stringify({ ...input, notes: null, plannedTrucks: undefined })],
     queryFn: () => api<Priced>(`${base}/quote`, { method: "POST", body: input }),
@@ -187,11 +218,8 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
   if (mode === "staff" && !customerId) {
     return (
       <Card className="p-6">
-        <Field label="Distributor" hint="Officers see the distributors they look after.">
-          <NativeSelect value="" onChange={(e) => onCustomerChange?.(e.target.value)} aria-label="Distributor">
-            <option value="" disabled>Choose a distributor…</option>
-            {(customers ?? []).map((c) => <option key={c.id} value={c.id}>{c.name} · {c.code}</option>)}
-          </NativeSelect>
+        <Field label="Distributor" hint="Type the name or the distributor ID. The sales manager approves the order.">
+          <DistributorSearch options={customers ?? []} value={null} onChange={(id) => onCustomerChange?.(id)} autoFocus />
         </Field>
       </Card>
     );
@@ -200,13 +228,11 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
   return (
     <div className={cn("grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]", mode === "portal" && "portal-form portal-enter")}>
       <div className="grid min-w-0 gap-6">
-        {mode === 'portal' ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4"><p className="text-xs text-muted" role="status">{recovered ? 'Unfinished order restored.' : draftSaved ? 'Draft saved on this device.' : 'Saved on this device as you go.'}</p>{(recovered || draftSaved) ? <Button size="sm" onClick={() => { setTrucks({}); setChosenVehicles({}); setNotes(''); setRecovered(false); setDraftSaved(false); if (draftKey) try { localStorage.removeItem(draftKey); } catch {} }}>Clear local draft</Button> : null}</div> : null}
+        {mode === 'portal' ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4"><p className="text-xs text-muted" role="status">{recovered ? 'Unfinished order restored.' : draftSaved ? 'Draft saved on this device.' : 'Saved on this device as you go.'}</p>{(recovered || draftSaved) ? <Button size="sm" onClick={() => { setAmounts({}); setTankers({}); setChosenVehicles({}); setNotes(''); setRecovered(false); setDraftSaved(false); if (draftKey) try { localStorage.removeItem(draftKey); } catch {} }}>Clear local draft</Button> : null}</div> : null}
         {mode === "staff" && !edit ? (
           <Card className="p-5">
             <Field label="Distributor">
-              <NativeSelect value={customerId ?? ""} onChange={(e) => onCustomerChange?.(e.target.value)} aria-label="Distributor">
-                {(customers ?? []).map((c) => <option key={c.id} value={c.id}>{c.name} · {c.code}</option>)}
-              </NativeSelect>
+              <DistributorSearch options={customers ?? []} value={customerId} onChange={(id) => onCustomerChange?.(id)} />
             </Field>
           </Card>
         ) : null}
@@ -217,8 +243,12 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
             <EmptyState icon={<PackageOpen />} title="Nothing to order yet" />
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
-              {catalog.data.map((c) => (
-                <div key={c.sku} className="grid gap-2"><ProductCard item={c} trucks={trucks[c.sku] ?? 0} priced={c.unitPrice != null} onChange={(n) => setTrucks((t) => ({ ...t, [c.sku]: Math.max(0, Math.min(20, n)) }))} />{c.uom === "BAG" ? <Field label="Or enter bags" hint="Whole bags; a full truck is not required"><Input type="number" inputMode="numeric" min={0} max={20 * toNumber(c.perTruck)} step={1} placeholder="Bags" value={Math.round((trucks[c.sku] ?? 0) * toNumber(c.perTruck)) || ""} onChange={e => { const bags = e.target.value === "" ? 0 : Number(e.target.value); if (Number.isInteger(bags) && bags >= 0) setTrucks(t => ({ ...t, [c.sku]: Math.min(20, bags / toNumber(c.perTruck)) })); }} /></Field> : null}</div>
+              {catalog.data.map((c) => c.uom === "BAG" ? (
+                <BagCard key={c.sku} item={c} bags={amounts[c.sku] ?? 0} plan={plans[c.sku]} priced={c.unitPrice != null}
+                  onChange={(n) => setAmounts((a) => ({ ...a, [c.sku]: n }))} />
+              ) : (
+                <BulkCard key={c.sku} item={c} counts={tankers[c.sku] ?? {}} priced={c.unitPrice != null}
+                  onChange={(size, n) => setTankers((t) => ({ ...t, [c.sku]: { ...(t[c.sku] ?? {}), [size]: n } }))} />
               ))}
             </div>
           )}
@@ -261,7 +291,7 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
               {loadSlots.map((slot)=>{
                 const selected=fleet.data?.find(t=>t.id===chosenVehicles[slot.key]);
                 return <div key={slot.key} className={cn("rounded-xl border p-3.5 transition-colors",selected?"border-accent/30 bg-accent/5":"border-border bg-surface")}>
-                  <Field label={`${slot.name} · Load ${slot.index}`}>
+                  <Field label={`${slot.name} · Truck ${slot.index} · ${qty(slot.quantity, slot.uom)}`}>
                     <NativeSelect aria-label={`Truck for ${slot.name} load ${slot.index}`} value={chosenVehicles[slot.key]??''} onChange={e=>setChosenVehicles(old=>({...old,[slot.key]:e.target.value}))}>
                       <option value="">Assign later</option>
                       {chosenVehicles[slot.key]&&!selected?<option value={chosenVehicles[slot.key]} disabled>Truck unavailable — choose another</option>:null}
@@ -269,6 +299,7 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
                     </NativeSelect>
                   </Field>
                   {selected?<p className="mt-2 text-xs text-muted">{selected.driver_name??'Driver not yet assigned'}{selected.driver_phone?` · ${selected.driver_phone}`:''}{!eligible(slot,selected)?' · Choose a suitable truck for this load.':''}</p>:null}
+                  <TooSmall slot={slot} fleet={fleet.data ?? []} />
                 </div>;
               })}
               {!fleet.data?.length?<p className="text-xs text-muted">No saved trucks yet.</p>:null}
@@ -435,40 +466,128 @@ function StepTitle({ id, n, title, hint }: { id: string; n: number; title: strin
   );
 }
 
-function ProductCard({ item, trucks, priced = true, onChange }: { item: CatalogItem; trucks: number; priced?: boolean; onChange: (n: number) => void }) {
-  const bulk = item.category === "CEMENT_BULK";
-  const per = toNumber(item.perTruck);
-  const perTruckValue = toNumber(item.unitPrice) * per * (1 + toNumber(item.taxRate));
+/** Bagged cement: type the bags; the split over trucks shows as you type. */
+function BagCard({ item, bags, plan, priced = true, onChange }: { item: CatalogItem; bags: number; plan: BagPlan | undefined; priced?: boolean; onChange: (n: number) => void }) {
+  const least = Math.round(toNumber(item.leastPerTruck ?? item.perTruck));
+  const most = Math.round(toNumber(item.perTruck));
+  const kg = toNumber(item.kgPerUnit ?? 50);
+  const [text, setText] = React.useState(bags ? bags.toLocaleString("en-GH") : "");
+  React.useEffect(() => { setText((t) => (Number(t.replace(/[^\d]/g, "")) === bags ? t : bags ? bags.toLocaleString("en-GH") : "")); }, [bags]);
+  const loads = plan?.ok ? plan.loads : [];
+  const unitValue = toNumber(item.unitPrice) * (1 + toNumber(item.taxRate));
+  const set = (n: number) => { setText(n ? n.toLocaleString("en-GH") : ""); onChange(n); };
+  const inputId = `bags-${item.sku}`;
   return (
-    <div className={cn("portal-product grid gap-3 rounded-xl border bg-surface p-4 shadow-card transition-[border,box-shadow]", trucks > 0 ? "border-accent ring-2 ring-accent/15" : "border-border")}>
-      <div className="portal-product-art"><TruckArt bulk={bulk} /></div>
+    <div className={cn("portal-product grid gap-3 rounded-xl border bg-surface p-4 shadow-card transition-[border,box-shadow]", bags > 0 ? (plan?.ok ? "border-accent ring-2 ring-accent/15" : "border-bad ring-2 ring-bad/15") : "border-border")}>
+      <div className="cbag-stage"><CementBag name={item.name} kg={kg} stack={Math.min(3, loads.length)} bump={bags} /></div>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-faint">{bulk ? "Bulk" : "50 kg bags"}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-faint">{kg} kg bags</p>
           <p className="mt-0.5 font-semibold leading-snug text-ink">{item.name}</p>
           <StockBadge word={item.stock} />
         </div>
-        <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", bulk ? "bg-violet-soft text-violet" : "bg-accent-soft text-accent-ink")}>
-          {bulk ? <Factory className="size-4" /> : <PackageOpen className="size-4" />}
-        </span>
+        {priced ? <span className="shrink-0 text-right text-[13px] text-muted"><span className="block font-semibold text-fg tabular">{money(item.unitPrice)}</span>a bag</span> : null}
       </div>
-      <div className="flex items-baseline justify-between gap-2 text-[13px]">
-        {priced ? <span className="text-muted"><span className="font-semibold text-fg tabular">{money(item.unitPrice)}</span> per {bulk ? "tonne" : "bag"}</span>
-          : <span className="text-muted">{bulk ? "Loose, by the tonne" : `${toNumber(item.kgPerUnit ?? 50)} kg a bag`}</span>}
-        <span className="text-[12px] text-faint">{qty(per, item.uom)} a truck</span>
-      </div>
-      <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
-        <div className="flex items-center gap-1">
-          <Button size="icon-sm" variant="secondary" aria-label={`One truck fewer of ${item.name}`} disabled={trucks === 0} onClick={() => onChange(trucks - 1)}><Minus /></Button>
-          <span className="w-10 text-center text-[17px] font-semibold tabular text-ink" aria-live="polite">{Number(trucks.toFixed(3))}</span>
-          <Button size="icon-sm" variant={trucks ? "primary" : "secondary"} aria-label={`One more truck of ${item.name}`} onClick={() => onChange(trucks + 1)}><Plus /></Button>
-          <span className="ml-1.5 text-[12.5px] text-muted">{trucks === 1 ? "truck" : "trucks"}</span>
+      <div className="grid gap-2 border-t border-border pt-3">
+        <label htmlFor={inputId} className="flex items-baseline justify-between text-[12.5px] text-muted">
+          <span className="font-medium text-fg">Bags</span>
+          <span className="text-faint">{number(least)}–{number(most)} a truck</span>
+        </label>
+        <Input id={inputId} inputMode="numeric" autoComplete="off" placeholder={`e.g. ${number(most)}`} value={text}
+          aria-describedby={`${inputId}-plan`} aria-invalid={bags > 0 && plan?.ok === false}
+          className="h-11 text-[17px] font-semibold tabular"
+          onChange={(e) => { const digits = e.target.value.replace(/[^\d]/g, "").slice(0, 6); setText(digits ? Number(digits).toLocaleString("en-GH") : ""); onChange(digits ? Number(digits) : 0); }} />
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label={`Quick amounts of ${item.name}`}>
+          {[1, 2, 3].map((t) => (
+            <button key={t} type="button" onClick={() => set(most * t)}
+              className={cn("rounded-full border px-2.5 py-1 text-[12px] font-medium transition-colors", bags === most * t ? "border-accent bg-accent-soft text-accent-ink" : "border-border text-muted hover:border-accent/50 hover:text-fg")}>
+              {t} {t === 1 ? "truck" : "trucks"} · {number(most * t)}
+            </button>
+          ))}
+          {bags ? <button type="button" onClick={() => set(0)} className="rounded-full px-2 py-1 text-[12px] text-faint hover:text-fg">Clear</button> : null}
         </div>
-        {priced ? <span className="text-right text-[12px] text-muted">{trucks ? <><span className="block font-medium text-fg">{qty(trucks * per, item.uom)}</span>≈ {money(perTruckValue * trucks, { decimals: false })}</> : <>≈ {money(perTruckValue, { decimals: false })} a truck</>}</span>
-          : <span className="text-right text-[12px] text-muted">{trucks ? <span className="block font-medium text-fg">{qty(trucks * per, item.uom)}</span> : null}{item.uom === "TONNE" ? null : `${tonnesOf(item, trucks || 1)} t${trucks ? "" : " a truck"}`}</span>}
+        <div id={`${inputId}-plan`} aria-live="polite" className="min-h-[38px] text-[12.5px]">
+          {!bags ? <span className="text-faint">Each truck carries {number(least)} to {number(most)} bags.</span>
+            : plan && !plan.ok ? (
+              <div className="grid gap-1.5">
+                <span className="flex items-start gap-1.5 text-bad"><CircleAlert className="mt-0.5 size-3.5 shrink-0" />{plan.message}</span>
+                <span className="flex flex-wrap gap-1.5">{plan.suggestions.filter((x) => x.bags > 0).map((x) => (
+                  <button key={x.bags} type="button" onClick={() => set(x.bags)} className="rounded-full border border-accent/40 bg-accent-soft px-2.5 py-0.5 text-[12px] font-medium text-accent-ink hover:border-accent">
+                    {number(x.bags)} bags · {truckCount(x.trucks)}
+                  </button>
+                ))}</span>
+              </div>
+            ) : (
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-fg"><span className="flex items-center gap-1.5 font-medium"><Truck className="size-3.5 text-accent" />{truckCount(loads.length)}</span>
+                  <span className="text-muted">{loadsText(loads, "bags")} · {number(bags * kg / 1000)} t</span></span>
+                {priced ? <span className="text-right text-muted">≈ <span className="font-medium text-fg">{money(unitValue * bags, { decimals: false })}</span></span> : null}
+              </div>
+            )}
+        </div>
       </div>
     </div>
   );
+}
+
+/** Bulk cement: how many tankers of each size. */
+function BulkCard({ item, counts, priced = true, onChange }: { item: CatalogItem; counts: Record<string, number>; priced?: boolean; onChange: (size: string, n: number) => void }) {
+  const sizes = sizesOf(item);
+  // Sizes no longer offered stay visible on an order made before, so it can be changed.
+  const earlier = Object.keys(counts).map(Number).filter((t) => counts[String(t)] > 0 && !sizes.includes(t));
+  const loads = tankerLoads(counts);
+  const tonnes = loads.reduce((a, b) => a + b, 0);
+  const unitValue = toNumber(item.unitPrice) * (1 + toNumber(item.taxRate));
+  return (
+    <div className={cn("portal-product grid gap-3 rounded-xl border bg-surface p-4 shadow-card transition-[border,box-shadow]", tonnes > 0 ? "border-accent ring-2 ring-accent/15" : "border-border")}>
+      <BulkTanker loaded={tonnes > 0} />
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-faint">Bulk tankers</p>
+          <p className="mt-0.5 font-semibold leading-snug text-ink">{item.name}</p>
+          <StockBadge word={item.stock} />
+        </div>
+        {priced ? <span className="shrink-0 text-right text-[13px] text-muted"><span className="block font-semibold text-fg tabular">{money(item.unitPrice)}</span>a tonne</span>
+          : <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-violet-soft text-violet"><Factory className="size-4" /></span>}
+      </div>
+      <div className="grid gap-2 border-t border-border pt-3">
+        {[...sizes, ...earlier].sort((a, b) => b - a).map((t) => {
+          const key = String(t), n = counts[key] ?? 0, id = `tankers-${item.sku}-${key}`;
+          return (
+            <div key={key} className="flex items-center justify-between gap-3">
+              <label htmlFor={id} className="text-[13px] text-fg"><span className="font-semibold tabular">{number(t)} t</span> <span className="text-muted">tanker{sizes.includes(t) ? "" : " (earlier size)"}</span></label>
+              <Input id={id} inputMode="numeric" autoComplete="off" placeholder="0" value={n ? String(n) : ""} className="h-9 w-20 text-right font-semibold tabular"
+                aria-label={`${number(t)} tonne tankers of ${item.name}`}
+                onChange={(e) => { const d = e.target.value.replace(/[^\d]/g, "").slice(0, 3); onChange(key, d ? Math.min(200, Number(d)) : 0); }} />
+            </div>
+          );
+        })}
+        <div aria-live="polite" className="flex min-h-[20px] items-start justify-between gap-2 text-[12.5px]">
+          {tonnes ? <>
+            <span className="text-fg"><span className="font-medium">{number(tonnes)} t</span> <span className="text-muted">· {truckCount(loads.length)}</span></span>
+            {priced ? <span className="text-muted">≈ <span className="font-medium text-fg">{money(unitValue * tonnes, { decimals: false })}</span></span> : null}
+          </> : <span className="text-faint">Tankers of {sizes.map((t) => `${number(t)} t`).join(" or ")}.</span>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Saved trucks of the right kind that are too small for this load: say which, so the distributor can fix the capacity. */
+function TooSmall({ slot, fleet }: { slot: { kind: string; tonnes: number }; fleet: SavedTruck[] }) {
+  const small = fleet.filter((t) => t.kind === slot.kind && toNumber(t.capacity_t) < slot.tonnes);
+  if (!small.length) return null;
+  const names = small.slice(0, 3).map((t) => `${t.reg_no} (${number(toNumber(t.capacity_t))} t)`).join(", ");
+  return (
+    <p className="mt-1.5 text-[12px] text-faint">
+      Too small for {number(slot.tonnes)} t: {names}{small.length > 3 ? ` and ${small.length - 3} more` : ""}. <Link href="/portal/trucks" className="font-medium text-accent-ink hover:underline">Update capacity</Link>
+    </p>
+  );
+}
+
+function sizesOf(item: CatalogItem): number[] {
+  const s = (item.loadSizes ?? []).map(toNumber).filter((t) => t > 0);
+  return s.length ? [...new Set(s)].sort((a, b) => b - a) : [toNumber(item.perTruck)];
 }
 
 const STOCK: Record<StockWord, { label: string; tone: "good" | "warn" | "accent"; hint: string }> = {
@@ -482,12 +601,6 @@ function StockBadge({ word }: { word: StockWord | null | undefined }) {
   const s = word ? STOCK[word] : null;
   if (!s) return null;
   return <span className="mt-1.5 inline-flex" title={s.hint}><Badge tone={s.tone}>{s.label}</Badge></span>;
-}
-
-function tonnesOf(item: CatalogItem, trucks: number) {
-  const per = toNumber(item.perTruck) * trucks;
-  const t = item.uom === "TONNE" ? per : per * toNumber(item.kgPerUnit ?? 50) / 1000;
-  return Number(t.toFixed(2)).toLocaleString("en-GH");
 }
 
 function usePortalPreferencesForForm(mode: Mode) {

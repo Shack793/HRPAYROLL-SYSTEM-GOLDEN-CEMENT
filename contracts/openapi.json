@@ -29634,6 +29634,56 @@
           }
         }
       }
+    },
+    "/api/v1/sales/applications/register": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "A sales officer registers a distributor on the full form, with the business registration and the owner's Ghana Card (up to three files each); it goes straight to the sales manager. With id: a returned application, corrected",
+        "operationId": "registerDistributor",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "accountType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/SignUp"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -29700,6 +29750,12 @@
           },
           "quantity": {
             "type": "number"
+          },
+          "loads": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
           }
         }
       },
@@ -31567,6 +31623,12 @@
           },
           "kind": {
             "type": "string"
+          },
+          "loads": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
           }
         }
       },
@@ -37707,6 +37769,12 @@
           },
           "kind": {
             "type": "string"
+          },
+          "loads": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
           }
         }
       },
@@ -37893,6 +37961,15 @@
           },
           "stock": {
             "type": "string"
+          },
+          "leastPerTruck": {
+            "type": "number"
+          },
+          "loadSizes": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
           }
         }
       },

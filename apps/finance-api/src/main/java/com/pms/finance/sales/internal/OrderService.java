@@ -35,7 +35,9 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -99,13 +101,15 @@ public class OrderService {
     private final OrderChanges changes;
     private final WalletConfirmation confirmation;
     private final org.springframework.beans.factory.ObjectProvider<SpecialPrices> specialPrices;
+    private final TruckLoads truckLoads;
 
     public OrderService(JdbcClient jdbc, SalesAccess access, CustomersApi customers, PricingApi pricing, CreditControlApi credit,
                         NumberSeries numbers, AuditService audit, SettingsService settings, FinanceClock clock,
                         ApplicationEventPublisher events, SalesNotices notices, Json json, org.springframework.beans.factory.ObjectProvider<SalesDocuments> documents, com.pms.finance.receivables.ReceivablesApi receipts,OrderTruckPlans truckPlans,
                         StockPosition stock, DistributorStock distributorStock, OrderChanges changes, WalletConfirmation confirmation,
-                        org.springframework.beans.factory.ObjectProvider<SpecialPrices> specialPrices) {
+                        org.springframework.beans.factory.ObjectProvider<SpecialPrices> specialPrices, TruckLoads truckLoads) {
         this.jdbc = jdbc;
+        this.truckLoads = truckLoads;
         this.specialPrices = specialPrices;
         this.confirmation = confirmation;
         this.changes = changes;
@@ -152,8 +156,9 @@ public class OrderService {
             }
             pricing.tryQuote(customerId, p.sku(), p.baseUom(), BigDecimal.ONE, today).ifPresent(q -> {
                 BigDecimal rate = pricing.tax(q.taxCode(), new BigDecimal("100.00")).totalTax().divide(new BigDecimal("100"), 4, RoundingMode.HALF_UP);
+                boolean bulk = "CEMENT_BULK".equals(p.category());
                 out.add(new CatalogItem(p.sku(), p.name(), p.category(), p.baseUom(), p.kgPerUnit(), q.unitPrice(), q.taxCode(), rate,
-                        perTruck(p), q.priceListCode(), inStock.get(p.sku())));
+                        perTruck(p), q.priceListCode(), inStock.get(p.sku()), truckLoads.leastPerTruck(bulk), bulk ? truckLoads.rules().tankers() : null));
             });
         }
         return out;
@@ -163,10 +168,9 @@ public class OrderService {
         return "CEMENT_BAGGED".equals(p.category()) || "CEMENT_BULK".equals(p.category());
     }
 
-    /** Units in one truckload: bags for bagged cement, tonnes for a bulk tanker. */
+    /** The most a truck carries: bags for bagged cement, tonnes for the largest bulk tanker. */
     BigDecimal perTruck(Product p) {
-        return "CEMENT_BULK".equals(p.category()) ? settings.decimal(SettingKey.SALES_BULK_TANKER_TONNES)
-                : new BigDecimal(settings.integer(SettingKey.SALES_BAGS_PER_TRUCK));
+        return truckLoads.perTruck("CEMENT_BULK".equals(p.category()));
     }
 
     /** Prices an order without saving it: what the order screen shows while the distributor builds it. */
@@ -231,7 +235,7 @@ public class OrderService {
             throw new BusinessRuleException("LOADING_STARTED", "A truck for this order is already at the plant, so it can't be changed.");
         }
         CustomerView c = customers.get(o.customerId());
-        Priced p = price(c, in, false);
+        Priced p = price(c, in, false, lines(id));
         // Different products or quantities: a special price asked for or approved on the old ones no longer applies.
         specialPrices.getObject().beforeChange(id, p);
         boolean afterApproval = Set.of("CONFIRMED", "CREDIT_HOLD").contains(o.status());
@@ -923,14 +927,32 @@ public class OrderService {
 
     List<Sales.LineView> lines(UUID orderId) {
         return jdbc.sql("""
-                SELECT id, line_no, sku, description, quantity, uom, unit_price, list_price, net, tax_code, tax, tonnes, per_truck, kind
+                SELECT id, line_no, sku, description, quantity, uom, unit_price, list_price, net, tax_code, tax, tonnes, per_truck, kind,
+                       array_to_string(loads, ',') AS loads
                 FROM sales.order_lines WHERE order_id = :o ORDER BY line_no
-                """).param("o", orderId).query(Sales.LineView.class).list();
+                """).param("o", orderId).query((rs, i) -> {
+                    BigDecimal quantity = rs.getBigDecimal("quantity"), per = rs.getBigDecimal("per_truck");
+                    String kind = rs.getString("kind"), loads = rs.getString("loads");
+                    List<BigDecimal> plan = loads != null && !loads.isBlank()
+                            ? Arrays.stream(loads.split(",")).map(String::trim).map(BigDecimal::new).toList()
+                            : "PRODUCT".equals(kind) ? TruckLoads.split(quantity, per) : null;
+                    return new Sales.LineView(rs.getObject("id", UUID.class), rs.getInt("line_no"), rs.getString("sku"), rs.getString("description"),
+                            quantity, rs.getString("uom"), rs.getBigDecimal("unit_price"), rs.getBigDecimal("list_price"), rs.getBigDecimal("net"),
+                            rs.getString("tax_code"), rs.getBigDecimal("tax"), rs.getBigDecimal("tonnes"), per, kind, plan);
+                }).list();
     }
 
     /* ================================================================ pricing */
 
     Priced price(CustomerView c, OrderInput in, boolean ignoreDate) {
+        return price(c, in, ignoreDate, List.of());
+    }
+
+    /**
+     * {@code ignoreDate}: an order already sent, priced again; its trucks stay as they are. {@code before}: the order's
+     * lines before a change; a product whose quantity didn't change keeps its trucks.
+     */
+    Priced price(CustomerView c, OrderInput in, boolean ignoreDate, List<Sales.LineView> before) {
         if (in.lines() == null || in.lines().isEmpty()) {
             throw new BusinessRuleException("NO_LINES", "Choose at least one product.");
         }
@@ -941,38 +963,37 @@ public class OrderService {
         if (!ignoreDate && (date.isBefore(clock.today()) || date.isAfter(clock.today().plusDays(60)))) {
             throw new BusinessRuleException("DATE_OUT_OF_RANGE", "Choose a date between today and 60 days ahead.");
         }
-        boolean whole = settings.flag(SettingKey.SALES_WHOLE_TRUCKLOADS);
         LocalDate priceDate = clock.today();
         List<PricedLine> lines = new ArrayList<>();
         BigDecimal tonnes = BigDecimal.ZERO;
         int trucks = 0;
         Map<String, BigDecimal> merged = new LinkedHashMap<>();
+        Map<String, List<BigDecimal>> chosen = new HashMap<>();
         for (LineInput l : in.lines()) {
             if (l == null || l.sku() == null || l.quantity() == null || l.quantity().signum() <= 0) {
                 throw new BusinessRuleException("BAD_LINE", "Each product needs a quantity above zero.");
             }
             merged.merge(l.sku(), l.quantity(), BigDecimal::add);
+            if (l.loads() != null && !l.loads().isEmpty()) chosen.computeIfAbsent(l.sku(), k -> new ArrayList<>()).addAll(l.loads());
         }
+        Map<String, Sales.LineView> kept = new HashMap<>();
+        for (Sales.LineView l : before) if ("PRODUCT".equals(l.kind())) kept.put(l.sku(), l);
         for (Map.Entry<String, BigDecimal> e : merged.entrySet()) {
             Product p = pricing.product(e.getKey()).filter(Product::active).filter(OrderService::orderable)
                     .orElseThrow(() -> new BusinessRuleException("UNKNOWN_PRODUCT", e.getKey() + " can't be ordered."));
             BigDecimal qty = e.getValue();
             BigDecimal per = perTruck(p);
-            BigDecimal loads = qty.divide(per, 6, RoundingMode.HALF_UP);
             if ("BAG".equals(p.baseUom()) && qty.stripTrailingZeros().scale() > 0) {
                 throw new BusinessRuleException("WHOLE_BAGS", "Enter a whole number of bags.");
             }
-            if (whole && !"BAG".equals(p.baseUom()) && loads.stripTrailingZeros().scale() > 0) {
-                throw new BusinessRuleException("WHOLE_TRUCKLOADS", p.name() + " is ordered in whole truckloads of "
-                        + Amounts.quantityText(per) + ("TONNE".equals(p.baseUom()) ? " t" : " bags") + ".");
-            }
+            List<BigDecimal> loads = loadsFor(p, qty, chosen.get(p.sku()), ignoreDate, kept.get(p.sku()));
             Quote q = pricing.quote(c.id(), p.sku(), p.baseUom(), qty, priceDate);
             BigDecimal net = Amounts.money(q.net());
             BigDecimal tax = pricing.tax(q.taxCode(), net).totalTax();
             BigDecimal t = pricing.tonnes(p.sku(), qty, p.baseUom());
             tonnes = tonnes.add(t);
-            trucks += loads.setScale(0, RoundingMode.CEILING).intValueExact();
-            lines.add(new PricedLine(p.sku(), p.name(), qty, p.baseUom(), q.unitPrice(), net, q.taxCode(), tax, t, per, "PRODUCT"));
+            trucks += loads.size();
+            lines.add(new PricedLine(p.sku(), p.name(), qty, p.baseUom(), q.unitPrice(), net, q.taxCode(), tax, t, per, "PRODUCT", loads));
         }
         if ("DELIVERY".equals(collection(in))) {
             if (in.siteId() == null) {
@@ -986,11 +1007,31 @@ public class OrderService {
             Quote q = pricing.quote(c.id(), sku, haul.baseUom(), tonnes, priceDate);
             BigDecimal net = Amounts.money(q.net());
             lines.add(new PricedLine(sku, haul.name(), tonnes, haul.baseUom(), q.unitPrice(), net, q.taxCode(),
-                    pricing.tax(q.taxCode(), net).totalTax(), BigDecimal.ZERO, null, "DELIVERY"));
+                    pricing.tax(q.taxCode(), net).totalTax(), BigDecimal.ZERO, null, "DELIVERY", null));
         }
         BigDecimal net = lines.stream().map(PricedLine::net).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal tax = lines.stream().map(PricedLine::tax).reduce(BigDecimal.ZERO, BigDecimal::add);
         return new Priced(lines, Amounts.money(net), Amounts.money(tax), Amounts.money(net.add(tax)), tonnes.setScale(3, RoundingMode.HALF_UP), trucks);
+    }
+
+    /** One quantity per truck for a product line: kept as it was, or worked out under today's truck rules. */
+    private List<BigDecimal> loadsFor(Product p, BigDecimal qty, List<BigDecimal> chosen, boolean existing, Sales.LineView before) {
+        boolean bulk = "CEMENT_BULK".equals(p.category());
+        if (existing && chosen != null && !chosen.isEmpty()
+                && chosen.stream().reduce(BigDecimal.ZERO, BigDecimal::add).compareTo(qty) == 0) {
+            return List.copyOf(chosen);
+        }
+        if (before != null && before.quantity().compareTo(qty) == 0 && before.loads() != null && !before.loads().isEmpty()
+                && (chosen == null || chosen.isEmpty() || sameLoads(chosen, before.loads()))) {
+            return before.loads();
+        }
+        return truckLoads.plan(bulk, p.name(), qty, chosen);
+    }
+
+    private static boolean sameLoads(List<BigDecimal> a, List<BigDecimal> b) {
+        List<BigDecimal> x = a.stream().map(BigDecimal::stripTrailingZeros).sorted().toList();
+        List<BigDecimal> y = b.stream().map(BigDecimal::stripTrailingZeros).sorted().toList();
+        return x.equals(y);
     }
 
     private void writeLines(UUID orderId, Priced p) {
@@ -998,17 +1039,19 @@ public class OrderService {
         for (PricedLine l : p.lines()) {
             jdbc.sql("""
                     INSERT INTO sales.order_lines (id, order_id, line_no, sku, description, quantity, uom, unit_price, list_price,
-                        net, tax_code, tax, tonnes, per_truck, kind)
-                    VALUES (:id, :o, :n, :sku, :d, :q, :u, :p, :p, :net, :tc, :tax, :t, :per, :k)
+                        net, tax_code, tax, tonnes, per_truck, kind, loads)
+                    VALUES (:id, :o, :n, :sku, :d, :q, :u, :p, :p, :net, :tc, :tax, :t, :per, :k, CAST(:loads AS numeric(14,3)[]))
                     """).param("id", Ids.newId()).param("o", orderId).param("n", n++).param("sku", l.sku()).param("d", l.description())
                     .param("q", l.quantity()).param("u", l.uom()).param("p", l.unitPrice()).param("net", l.net()).param("tc", l.taxCode())
-                    .param("tax", l.tax()).param("t", l.tonnes()).param("per", l.perTruck()).param("k", l.kind()).update();
+                    .param("tax", l.tax()).param("t", l.tonnes()).param("per", l.perTruck()).param("k", l.kind())
+                    .param("loads", l.loads() == null || l.loads().isEmpty() ? null
+                            : "{" + String.join(",", l.loads().stream().map(BigDecimal::toPlainString).toList()) + "}").update();
         }
     }
 
     private OrderInput inputOf(OrderView o) {
         List<LineInput> lines = lines(o.id()).stream().filter(l -> "PRODUCT".equals(l.kind()))
-                .map(l -> new LineInput(l.sku(), l.quantity())).toList();
+                .map(l -> new LineInput(l.sku(), l.quantity(), l.loads())).toList();
         return new OrderInput(o.customerId(), lines, o.collection(), o.siteId(), o.requestedDate(), o.paymentMethod(), o.notes(), false);
     }
 
@@ -1017,13 +1060,11 @@ public class OrderService {
     private void issueSlips(OrderView o) {
         int seq = jdbc.sql("SELECT coalesce(max(truck_seq),0)+1 FROM sales.loading_slips WHERE order_id=:id").param("id",o.id()).query(Integer.class).single();
         for (Sales.LineView l : lines(o.id())) {
-            if (!"PRODUCT".equals(l.kind()) || l.perTruck() == null) {
+            if (!"PRODUCT".equals(l.kind()) || l.loads() == null) {
                 continue;
             }
-            BigDecimal left = l.quantity();
             int loadIndex=1;
-            while (left.signum() > 0) {
-                BigDecimal q = left.min(l.perTruck());
+            for (BigDecimal q : l.loads()) {
                 var selected=truckPlans.forLoad(o.id(),o.customerId(),l.sku(),loadIndex++,l.uom(),pricing.tonnes(l.sku(),q,l.uom()));
                 UUID slipId = Ids.newId();
                 jdbc.sql("""
@@ -1038,7 +1079,6 @@ public class OrderService {
                     notices.driverSlip(o,slipId);
                 }
                 slipChanged(slipId);
-                left = left.subtract(q);
             }
         }
     }

@@ -35,7 +35,7 @@ export default function CustomersPage() {
   const [size, setSize] = useQueryState("size", parseAsInteger.withDefault(25));
   const [rawFlag, setFlag] = useQueryState("show", parseAsString.withDefault(""));
   const flag = FLAGS[rawFlag] ? rawFlag : "";
-  // A card filter needs every distributor's balance, so it reads the whole list (at most 500) and pages in the browser.
+  // A card filter needs every customer's balance, so it reads the whole list (at most 500) and pages in the browser.
   const list = useApi<Paged<CustomerView>>("/api/v1/customers", flag ? { q, accountType: type, category, page: 0, size: 500 } : { q, accountType: type, category, page, size }, { keepPrevious: true });
   const desk = useApi<DeskRow[]>("/api/v1/credit/desk");
 
@@ -54,7 +54,7 @@ export default function CustomersPage() {
   const show = (f: string) => { setFlag(flag === f ? null : f); setPage(0); };
 
   const columns = React.useMemo<ColumnDef<Row, unknown>[]>(() => [
-    { accessorKey: "name", header: "Distributor", cell: ({ row: { original: c } }) => (
+    { accessorKey: "name", header: "Customer", cell: ({ row: { original: c } }) => (
       <div className="min-w-0"><p className="truncate font-medium text-fg">{c.name}</p><p className="text-[11.5px] text-faint">{c.code}{c.tin ? ` · ${c.tin}` : ""}</p></div>
     ) },
     { accessorKey: "category", header: "Category", cell: ({ row: { original: c } }) => <span className="text-muted">{categoryLabel(c.category)}</span> },
@@ -78,13 +78,13 @@ export default function CustomersPage() {
 
   return (
     <>
-      <PageHeader title="Distributor accounts"
-        actions={can("CUSTOMERS_EDIT") ? <Button variant="primary" onClick={() => setCreating(true)}><Plus />New distributor</Button> : null} />
+      <PageHeader title="Customers"
+        actions={can("CUSTOMERS_EDIT") ? <Button variant="primary" onClick={() => setCreating(true)}><Plus />New customer</Button> : null} />
       <StatGrid className="mb-5">
         <StatCard label="Trade receivables" value={desk.data ? sum((r) => r.open_balance) : null} money onClick={() => show("owing")} active={flag === "owing"}
-          sub={`${owing.length} distributor${owing.length === 1 ? "" : "s"} with open invoices`} />
+          sub={`${owing.length} customer${owing.length === 1 ? "" : "s"} with open invoices`} />
         <StatCard label="Overdue" value={desk.data ? sum((r) => r.overdue) : null} money tone={late.length ? "bad" : undefined} onClick={() => show("overdue")} active={flag === "overdue"}
-          sub={late.length ? <span className="text-bad">{late.length} distributor{late.length === 1 ? "" : "s"} · oldest {oldest} day{oldest === 1 ? "" : "s"}</span> : "Nobody is overdue"} />
+          sub={late.length ? <span className="text-bad">{late.length} customer{late.length === 1 ? "" : "s"} · oldest {oldest} day{oldest === 1 ? "" : "s"}</span> : "Nobody is overdue"} />
         <StatCard label="On hold or over limit" value={desk.data ? attention.length : null} tone={attention.length ? "warn" : undefined} onClick={() => show("attention")} active={flag === "attention"}
           sub={`${d.filter((r) => r.hold_reasons).length} on credit hold · ${d.filter((r) => toNumber(r.utilisation) >= 100).length} over their limit`} />
         <StatCard label="In prepaid wallets" value={desk.data ? sum((r) => r.deposits, wallets) : null} money tone="violet" onClick={() => show("wallet")} active={flag === "wallet"}
@@ -102,17 +102,17 @@ export default function CustomersPage() {
       </Toolbar>
       {flag ? (
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-accent-soft px-3 py-1.5 text-[12.5px] text-accent-ink">
-          <span className="min-w-0 flex-1">{rows?.length ?? 0} distributor{rows?.length === 1 ? "" : "s"} {FLAGS[flag].label}</span>
+          <span className="min-w-0 flex-1">{rows?.length ?? 0} customer{rows?.length === 1 ? "" : "s"} {FLAGS[flag].label}</span>
           <button type="button" onClick={() => setFlag(null)} className="font-semibold hover:underline">Show all</button>
         </div>
       ) : null}
       {flag ? (
         <DataTable key={flag} columns={columns} data={rows} loading={list.isLoading || desk.isLoading} onRowClick={(c) => router.push(`/finance/customers/${c.id}`)} getRowId={(c) => c.id!}
-          empty={<EmptyState icon={<Users />} title="No distributors match" />} />
+          empty={<EmptyState icon={<Users />} title="No customers match" />} />
       ) : (
         <DataTable columns={columns} data={rows} loading={list.isLoading} onRowClick={(c) => router.push(`/finance/customers/${c.id}`)} getRowId={(c) => c.id!}
           page={page} pageSize={size} onPageSizeChange={(s) => { setSize(s === 25 ? null : s); setPage(0); }} total={list.data?.total} onPageChange={setPage}
-          empty={<EmptyState icon={<Users />} title="No distributors match" />} />
+          empty={<EmptyState icon={<Users />} title="No customers match" />} />
       )}
       <Can any={["CUSTOMERS_EDIT"]}><CustomerForm open={creating && can("CUSTOMERS_EDIT")} onClose={() => setCreating(null)} /></Can>
     </>

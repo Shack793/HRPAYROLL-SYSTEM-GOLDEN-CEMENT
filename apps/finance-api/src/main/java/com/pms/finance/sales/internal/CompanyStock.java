@@ -38,9 +38,11 @@ public class CompanyStock {
     private final PricingApi pricing;
     private final SettingsService settings;
     private final FinanceClock clock;
+    private final TruckLoads truckLoads;
 
-    CompanyStock(JdbcClient jdbc, StockPosition stock, PricingApi pricing, SettingsService settings, FinanceClock clock) {
+    CompanyStock(JdbcClient jdbc, StockPosition stock, PricingApi pricing, SettingsService settings, FinanceClock clock, TruckLoads truckLoads) {
         this.jdbc = jdbc;
+        this.truckLoads = truckLoads;
         this.stock = stock;
         this.pricing = pricing;
         this.settings = settings;
@@ -143,7 +145,7 @@ public class CompanyStock {
             m.put("daily", daily);
             m.put("dailyMade", dailyMade);
             m.put("price", price);
-            m.put("perTruck", bulk ? settings.decimal(SettingKey.SALES_BULK_TANKER_TONNES) : new BigDecimal(settings.integer(SettingKey.SALES_BAGS_PER_TRUCK)));
+            m.put("perTruck", truckLoads.perTruck(bulk));
             m.put("paidOrders", counts[0]);
             m.put("unpaidOrders", counts[1]);
             m.put("lastMoveAt", lastMove.get(l.sku()));

@@ -40,6 +40,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
@@ -520,6 +521,28 @@ public class SalesController {
     @PreAuthorize("hasAuthority('PERM_SALES_ORDERS')")
     public Map<String, Object> saveApplication(@PathVariable UUID id, @RequestBody ApplicationInput in) {
         return distributors.saveApplication(id, in);
+    }
+
+    @Operation(summary = "A sales officer registers a distributor on the full form, with the business registration and the owner's Ghana Card (up to three files each); it goes straight to the sales manager. With id: a returned application, corrected")
+    @PostMapping(path = "/applications/register", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('PERM_SALES_ORDERS')")
+    public Map<String, Object> registerDistributor(@ModelAttribute Registrations.SignUp in,
+                                                   @RequestParam(required = false) UUID id,
+                                                   @RequestParam(required = false) String accountType,
+                                                   @RequestPart(name = "registration", required = false) List<MultipartFile> registration,
+                                                   @RequestPart(name = "ghanaCard", required = false) List<MultipartFile> ghanaCard,
+                                                   @RequestPart(name = "tinCertificate", required = false) List<MultipartFile> tinCertificate) throws IOException {
+        List<Registrations.Upload> files = new ArrayList<>();
+        for (var part : List.of(Map.entry("REGISTRATION", registration == null ? List.<MultipartFile>of() : registration),
+                Map.entry("GHANA_CARD", ghanaCard == null ? List.<MultipartFile>of() : ghanaCard),
+                Map.entry("TIN", tinCertificate == null ? List.<MultipartFile>of() : tinCertificate))) {
+            for (MultipartFile file : part.getValue()) {
+                if (file != null && !file.isEmpty()) {
+                    files.add(new Registrations.Upload(part.getKey(), file.getOriginalFilename(), file.getContentType(), file.getBytes()));
+                }
+            }
+        }
+        return distributors.registerApplication(id, in, accountType, files);
     }
 
     @PostMapping(path = "/applications/{id}/files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

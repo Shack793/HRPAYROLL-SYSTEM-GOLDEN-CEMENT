@@ -93,24 +93,24 @@ public class SalesDemoSeeder {
 
     /** reg, kind, capacity, driver, phone. */
     static final Map<String, List<String[]>> TRUCKS = Map.ofEntries(
-            Map.entry("Tema Depot Distributors", rows(new String[] {"GR 4521-22", "FLATBED", "30", "Kofi Asante", "+233 24 411 2201"},
-                    new String[] {"GT 8812-21", "FLATBED", "30", "Yaw Mensah", "+233 24 411 2202"},
-                    new String[] {"GN 3307-23", "FLATBED", "30", "Ibrahim Sulley", "+233 20 611 4403"})),
-            Map.entry("Accra Ready-Mix Concrete", rows(new String[] {"GT 6650-23", "TANKER", "35", "Nii Armah", "+233 24 300 1188"},
-                    new String[] {"GT 6651-23", "TANKER", "35", "Kwesi Appiah", "+233 24 300 1189"})),
-            Map.entry("Coastal Roads Contractors", rows(new String[] {"CR 5521-19", "FLATBED", "30", "Ebo Quansah", "+233 27 455 0912"},
-                    new String[] {"CR 5522-19", "FLATBED", "30", "Fiifi Mensah", "+233 27 455 0913"},
-                    new String[] {"CR 7730-22", "FLATBED", "30", "Kobina Arthur", "+233 27 455 0914"})),
-            Map.entry("Kasoa Cement Traders", rows(new String[] {"CR 2210-21", "FLATBED", "30", "Akwasi Darko", "+233 24 880 3301"})),
-            Map.entry("Takoradi Hardware Centre", rows(new String[] {"WR 7745-22", "FLATBED", "30", "Kweku Eshun", "+233 24 902 7710"})),
-            Map.entry("Kumasi Building Supplies", rows(new String[] {"AS 3310-23", "FLATBED", "30", "Osei Bonsu", "+233 24 512 6601"},
-                    new String[] {"AS 3311-23", "FLATBED", "30", "Kwabena Frimpong", "+233 24 512 6602"},
-                    new String[] {"AS 9120-20", "FLATBED", "30", "Yaw Boakye", "+233 24 512 6603"})),
-            Map.entry("Volta Housing Projects", rows(new String[] {"VR 2231-21", "FLATBED", "30", "Selorm Agbeko", "+233 24 771 4520"})),
-            Map.entry("Northern Star Blocks", rows(new String[] {"NR 1180-22", "FLATBED", "30", "Abdul-Rahman Issah", "+233 24 620 0081"})),
-            Map.entry("Ho Builders Mart", rows(new String[] {"VR 4410-23", "FLATBED", "30", "Elikem Dzansi", "+233 24 771 9033"})),
-            Map.entry("Cape Coast Block Factory", rows(new String[] {"CR 9012-20", "FLATBED", "30", "Paa Kwesi Ansah", "+233 24 330 6644"})),
-            Map.entry("Sunyani Agro & Hardware", rows(new String[] {"BA 2290-21", "FLATBED", "30", "Kofi Owusu", "+233 24 245 8100"})));
+            Map.entry("Tema Depot Distributors", rows(new String[] {"GR 4521-22", "FLATBED", "50", "Kofi Asante", "+233 24 411 2201"},
+                    new String[] {"GT 8812-21", "FLATBED", "50", "Yaw Mensah", "+233 24 411 2202"},
+                    new String[] {"GN 3307-23", "FLATBED", "50", "Ibrahim Sulley", "+233 20 611 4403"})),
+            Map.entry("Accra Ready-Mix Concrete", rows(new String[] {"GT 6650-23", "TANKER", "50", "Nii Armah", "+233 24 300 1188"},
+                    new String[] {"GT 6651-23", "TANKER", "50", "Kwesi Appiah", "+233 24 300 1189"})),
+            Map.entry("Coastal Roads Contractors", rows(new String[] {"CR 5521-19", "FLATBED", "50", "Ebo Quansah", "+233 27 455 0912"},
+                    new String[] {"CR 5522-19", "FLATBED", "50", "Fiifi Mensah", "+233 27 455 0913"},
+                    new String[] {"CR 7730-22", "FLATBED", "50", "Kobina Arthur", "+233 27 455 0914"})),
+            Map.entry("Kasoa Cement Traders", rows(new String[] {"CR 2210-21", "FLATBED", "50", "Akwasi Darko", "+233 24 880 3301"})),
+            Map.entry("Takoradi Hardware Centre", rows(new String[] {"WR 7745-22", "FLATBED", "50", "Kweku Eshun", "+233 24 902 7710"})),
+            Map.entry("Kumasi Building Supplies", rows(new String[] {"AS 3310-23", "FLATBED", "50", "Osei Bonsu", "+233 24 512 6601"},
+                    new String[] {"AS 3311-23", "FLATBED", "50", "Kwabena Frimpong", "+233 24 512 6602"},
+                    new String[] {"AS 9120-20", "FLATBED", "50", "Yaw Boakye", "+233 24 512 6603"})),
+            Map.entry("Volta Housing Projects", rows(new String[] {"VR 2231-21", "FLATBED", "50", "Selorm Agbeko", "+233 24 771 4520"})),
+            Map.entry("Northern Star Blocks", rows(new String[] {"NR 1180-22", "FLATBED", "50", "Abdul-Rahman Issah", "+233 24 620 0081"})),
+            Map.entry("Ho Builders Mart", rows(new String[] {"VR 4410-23", "FLATBED", "50", "Elikem Dzansi", "+233 24 771 9033"})),
+            Map.entry("Cape Coast Block Factory", rows(new String[] {"CR 9012-20", "FLATBED", "50", "Paa Kwesi Ansah", "+233 24 330 6644"})),
+            Map.entry("Sunyani Agro & Hardware", rows(new String[] {"BA 2290-21", "FLATBED", "50", "Kofi Owusu", "+233 24 245 8100"})));
 
     static final String[] DRIVERS = {"Kofi Asante", "Yaw Mensah", "Kwame Ofori", "Ibrahim Sulley", "Kwesi Appiah", "Osei Bonsu",
         "Ebo Quansah", "Selorm Agbeko", "Abdul-Rahman Issah", "Nii Armah"};
@@ -417,7 +417,7 @@ public class SalesDemoSeeder {
             backdate(o.id(), 25);
         });
         step("tema draft", () -> as(dede, () -> orders.create(new Sales.OrderInput(tema,
-                List.of(new Sales.LineInput("CEM-II-42.5R-50KG", new BigDecimal("600"))), "PICKUP", null, today.plusDays(6), null,
+                List.of(new Sales.LineInput("CEM-II-42.5R-50KG", new BigDecimal("1000"))), "PICKUP", null, today.plusDays(6), null,
                 "For the Ashaiman shop", false))));
 
         // Kumasi: Kojo took a big order by phone this morning; it has waited too long.
@@ -431,20 +431,20 @@ public class SalesDemoSeeder {
         UUID volta = ids.get("Volta Housing Projects");
         step("volta waiting", () -> {
             Sales.OrderView o = as(portal("seed-portal-volta", "Accounts desk, Volta Housing Projects", volta),
-                    () -> orders.create(order(volta, "CEM-II-42.5R-50KG", 600, "DELIVERY", site(volta), today.plusDays(2), null)));
+                    () -> orders.create(order(volta, "CEM-II-42.5R-50KG", 1000, "DELIVERY", site(volta), today.plusDays(2), null)));
             backdate(o.id(), 70);
         });
         // Takoradi and Cape Coast: clean orders, ready for "approve all clear".
         UUID takoradi = ids.get("Takoradi Hardware Centre");
         step("takoradi waiting", () -> {
-            Sales.OrderView o = as(EFUA, () -> orders.create(order(takoradi, "CEM-II-32.5R-50KG", 600, "DELIVERY", site(takoradi),
+            Sales.OrderView o = as(EFUA, () -> orders.create(order(takoradi, "CEM-II-32.5R-50KG", 1000, "DELIVERY", site(takoradi),
                     today.plusDays(3), null)));
             backdate(o.id(), 45);
         });
         UUID cape = ids.get("Cape Coast Block Factory");
         step("cape waiting", () -> {
             Sales.OrderView o = as(portal("seed-portal-cape", "Accounts desk, Cape Coast Block Factory", cape),
-                    () -> orders.create(order(cape, "CEM-II-32.5R-50KG", 600, "PICKUP", null, today.plusDays(2), null)));
+                    () -> orders.create(order(cape, "CEM-II-32.5R-50KG", 1000, "PICKUP", null, today.plusDays(2), null)));
             backdate(o.id(), 12);
         });
         // Kasoa: sent back with a note.
@@ -459,7 +459,7 @@ public class SalesDemoSeeder {
         step("northern credit hold", () -> {
             CurrentUser buyer = portal("seed-portal-northern", "Accounts desk, Northern Star Blocks", northern);
             int truckloads = trucksBeyond(northern, "CEM-II-32.5R-50KG");
-            Sales.OrderView o = as(buyer, () -> orders.create(order(northern, "CEM-II-32.5R-50KG", 600 * truckloads, "PICKUP", null,
+            Sales.OrderView o = as(buyer, () -> orders.create(order(northern, "CEM-II-32.5R-50KG", 1000 * truckloads, "PICKUP", null,
                     today.plusDays(2), null)));
             approve(o, null);
             Sales.OrderView now = orders.get(o.id());
@@ -472,7 +472,7 @@ public class SalesDemoSeeder {
         // Accra Ready-Mix: two bulk tankers tomorrow.
         UUID readyMix = ids.get("Accra Ready-Mix Concrete");
         step("readymix confirmed", () -> {
-            Sales.OrderView o = as(EFUA, () -> orders.create(order(readyMix, "CEM-I-52.5N-BULK", 70, "PICKUP", null, tomorrow,
+            Sales.OrderView o = as(EFUA, () -> orders.create(order(readyMix, "CEM-I-52.5N-BULK", 80, "PICKUP", null, tomorrow,
                     "Tankers to the Spintex plant")));
             approve(o, null);
             override(o, "Motorway pour scheduled; Ready-Mix has paid on time all year");
@@ -483,7 +483,7 @@ public class SalesDemoSeeder {
         // Coastal Roads: three of their trucks to Winneba today; one gone, one held at the weighbridge, one being loaded.
         UUID coastal = ids.get("Coastal Roads Contractors");
         step("coastal loading", () -> {
-            Sales.OrderView o = as(EFUA, () -> orders.create(order(coastal, "CEM-II-42.5R-50KG", 1800, "PICKUP", null, today,
+            Sales.OrderView o = as(EFUA, () -> orders.create(order(coastal, "CEM-II-42.5R-50KG", 2700, "PICKUP", null, today,
                     "Our trucks to the Winneba site: it's needed before the concrete pour on Friday")));
             approve(o, 3);
             override(o, "Government road contract: the ministry payment is in the pipeline");
@@ -494,10 +494,10 @@ public class SalesDemoSeeder {
             Sales.SlipView c = slips.get(2);
             // On weight: dispatched, billed and out of the gate with its invoice.
             arrive(a);
-            leave(a, weighOut(weighInAndLoad(a, "14880"), "44910"));
-            // 710 kg light against the 600 bags: held for the sales manager.
+            leave(a, weighOut(weighInAndLoad(a, "14880"), "59910"));
+            // 710 kg light against the 900 bags: held for the sales manager.
             arrive(b);
-            weighOut(weighInAndLoad(b, "15020"), "44310");
+            weighOut(weighInAndLoad(b, "15020"), "59310");
             // Weighed in empty and on the loading bay now.
             arrive(c);
             weighIn(c, "15110");
@@ -507,14 +507,14 @@ public class SalesDemoSeeder {
         UUID ho = ids.get("Ho Builders Mart");
         step("ho confirmed", () -> {
             Sales.OrderView o = as(portal("seed-portal-ho", "Accounts desk, Ho Builders Mart", ho),
-                    () -> orders.create(order(ho, "CEM-II-32.5R-50KG", 600, "PICKUP", null, tomorrow, null)));
+                    () -> orders.create(order(ho, "CEM-II-32.5R-50KG", 1000, "PICKUP", null, tomorrow, null)));
             approve(o, 4);
             backdate(o.id(), 8 * 60);
         });
         // Volta Housing: delivered on a Golden Cement truck tomorrow; the appointment officer books the truck, which names it on the slip.
         UUID voltaHousing = ids.get("Volta Housing Projects");
         step("volta delivery", () -> {
-            Sales.OrderView o = as(KOJO, () -> orders.create(order(voltaHousing, "CEM-II-42.5R-50KG", 600, "DELIVERY", site(voltaHousing), tomorrow,
+            Sales.OrderView o = as(KOJO, () -> orders.create(order(voltaHousing, "CEM-II-42.5R-50KG", 1000, "DELIVERY", site(voltaHousing), tomorrow,
                     "Block 7 foundations; the site foreman takes delivery")));
             approve(o, 2);
             override(o, "Housing authority instalment is due this week; deliveries keep the site on schedule");

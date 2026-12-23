@@ -144,7 +144,7 @@ function LowStrip({ low }: { low: StockProduct[] }) {
       <div className="flex flex-wrap gap-2">
         {low.slice(0, 3).map((p) => (
           <Button key={p.sku} size="sm" asChild>
-            <Link href={`/portal/order?sku=${encodeURIComponent(p.sku)}&trucks=${p.reorder?.trucks ?? 1}`}><Truck />Order {p.name.replace(/^Cement\s+/i, "")}<ArrowRight /></Link>
+            <Link href={`/portal/order?sku=${encodeURIComponent(p.sku)}&${p.reorder ? `qty=${p.reorder.quantity}` : "trucks=1"}`}><Truck />Order {p.name.replace(/^Cement\s+/i, "")}<ArrowRight /></Link>
           </Button>
         ))}
       </div>

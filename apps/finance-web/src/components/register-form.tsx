@@ -1,9 +1,11 @@
 "use client";
 
-import { Button, Field, Input, NativeSelect } from "@pms/ui";
-import { Building2, CircleCheck, FileText, MailCheck, MapPin, UserRound } from "lucide-react";
+import { Button, Field, Input, NativeSelect, toast } from "@pms/ui";
+import { Building2, CircleCheck, FileText, MailCheck, MapPin, Paperclip, UserRound } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import * as React from "react";
+import { api, ApiError } from "@/lib/api";
 import { FileDrop } from "@/components/file-drop";
 import { Steps } from "@/components/public-shell";
 import { MB, PROOF_RULES } from "@/lib/files";
@@ -11,9 +13,9 @@ import { MB, PROOF_RULES } from "@/lib/files";
 const REGIONS = ["Greater Accra", "Ashanti", "Central", "Eastern", "Western", "Western North", "Volta", "Oti", "Bono", "Bono East", "Ahafo", "Northern", "Savannah", "North East", "Upper East", "Upper West"];
 /** Each document takes up to three files (both sides of the Ghana Card, a certificate page by page). */
 const DOCUMENTS = [
-  { name: "registration", label: "Business registration certificate", required: true, hint: "Every page, if it has more than one", title: "Add the registration certificate" },
-  { name: "ghanaCard", label: "Owner's Ghana Card", required: true, hint: "Front and back", title: "Add photos of the Ghana Card" },
-  { name: "tinCertificate", label: "TIN certificate", required: false, hint: undefined, title: "Add the TIN certificate" },
+  { name: "registration", kind: "REGISTRATION", label: "Business registration certificate", required: true, hint: "Every page, if it has more than one", title: "Add the registration certificate" },
+  { name: "ghanaCard", kind: "GHANA_CARD", label: "Owner's Ghana Card", required: true, hint: "Front and back", title: "Add photos of the Ghana Card" },
+  { name: "tinCertificate", kind: "TIN", label: "TIN certificate", required: false, hint: undefined, title: "Add the TIN certificate" },
 ] as const;
 /** All the documents together, so the form fits in one upload. */
 const ALL_DOCUMENTS = 18 * MB;
@@ -25,12 +27,24 @@ const REQUIRED: Record<string, string> = {
 const FIELD_OF: Record<string, string> = {
   EMAIL_INVALID: "email", BAD_PHONE: "phone", BAD_TIN: "tin", TIN_REQUIRED: "tin", BAD_REGION: "region", BAD_GPS: "digitalAddress",
   DOCUMENTS_REQUIRED: "documents", BAD_DOCUMENT: "documents", FILE_TYPE: "documents", FILE_TOO_LARGE: "documents", FILE_EMPTY: "documents",
+  EMAIL_TAKEN: "email", BAD_TYPE: "accountType",
+};
+
+/** An application a sales officer is changing (a draft, or one the sales manager declined). */
+export type StaffApplication = {
+  id: string; appNo: string; businessName: string; tin: string | null; accountType: string; contactFirst: string; contactLast: string;
+  email: string; phone: string; region: string | null; address: string | null; digitalAddress: string | null; note: string | null;
+  documents: { kind: string; filename: string }[];
 };
 
 type Errors = Record<string, string>;
 
-/** The public sign-up for a new distributor: details and documents, then a link by email to confirm. */
-export function RegisterForm() {
+/**
+ * The sign-up for a new distributor: details and documents. Online, a link by email confirms it; when a sales officer
+ * fills it in for a distributor ({@code staff}), it goes straight to the sales manager.
+ */
+export function RegisterForm({ staff = false, value = null }: { staff?: boolean; value?: StaffApplication | null } = {}) {
+  const router = useRouter();
   const [busy, setBusy] = React.useState(false);
   const [errors, setErrors] = React.useState<Errors>({});
   const [sentTo, setSentTo] = React.useState<string | null>(null);
@@ -42,7 +56,8 @@ export function RegisterForm() {
     const found: Errors = {};
     for (const [name, message] of Object.entries(REQUIRED)) if (!String(form.get(name) ?? "").trim()) found[name] = message;
     for (const d of DOCUMENTS) {
-      if (d.required && !files[d.name]?.length) found.documents ??= `Attach the ${d.label.toLowerCase()}.`;
+      const kept = value?.documents.some((x) => x.kind === d.kind);
+      if (d.required && !files[d.name]?.length && !kept) found.documents ??= `Attach the ${d.label.toLowerCase()}.`;
     }
     setErrors(found);
     if (Object.keys(found).length) return;
@@ -51,6 +66,21 @@ export function RegisterForm() {
       for (const f of files[d.name] ?? []) form.append(d.name, f, f.name);
     }
     setBusy(true);
+    if (staff) {
+      form.delete("website");
+      if (value) form.set("id", value.id);
+      try {
+        const saved = await api<{ id: string; app_no?: string }>("/api/v1/sales/applications/register", { body: form });
+        toast.success(`${String(form.get("businessName") ?? "").trim()} sent to the sales manager`);
+        router.push(`/sales/applications?status=SUBMITTED&open=${saved.id}`);
+      } catch (err) {
+        const p = err instanceof ApiError ? err.problem as { detail?: string; code?: string } : null;
+        const field = p?.code ? FIELD_OF[p.code] : undefined;
+        setErrors({ [field ?? "form"]: p?.detail ?? "The registration could not be sent. Check your connection and try again." });
+        setBusy(false);
+      }
+      return;
+    }
     try {
       const res = await fetch("/api/register", { method: "POST", body: form, headers: { "x-pms-csrf": "1" } });
       const body = (await res.json().catch(() => ({}))) as { detail?: string; code?: string };
@@ -86,47 +116,63 @@ export function RegisterForm() {
 
   return (
     <>
-      <Steps at={1} />
-      <h1 className="font-semibold text-ink" style={{ fontSize: 24, letterSpacing: "-0.02em" }}>Register as a distributor</h1>
-      <p className="mt-1.5 text-[13.5px] text-muted">For businesses that want to buy cement from Golden Cement Ghana Ltd. New accounts start on prepaid terms.</p>
-      <section className="mt-6 rounded-xl border border-border p-4" aria-label="Distributor qualifications"><h2 className="font-semibold">Distributor application requirements</h2><ul className="mt-2 list-disc pl-5 text-sm text-muted"><li>A registered business and its registration certificate.</li><li>The owner's Ghana Card and complete contact and business address details.</li><li>An email address you can verify using the confirmation link.</li><li>Sales management review and approval before the distributor account is activated.</li></ul><p className="mt-2 text-sm text-muted">A TIN certificate can be supplied where available. Credit terms require separate approval. Contact sales for commercial terms and any minimum purchase requirements.</p></section>
+      {staff ? null : <Steps at={1} />}
+      {staff ? null : <>
+        <h1 className="font-semibold text-ink" style={{ fontSize: 24, letterSpacing: "-0.02em" }}>Register as a distributor</h1>
+        <p className="mt-1.5 text-[13.5px] text-muted">For businesses that want to buy cement from Golden Cement Ghana Ltd. New accounts start on prepaid terms.</p>
+      </>}
+      {value?.note ? <p className="mt-4 rounded-lg bg-bad-soft px-3 py-2 text-[13px] text-bad">Declined: {value.note}</p> : null}
+      <section className={`${staff && !value?.note ? "" : "mt-6 "}rounded-xl border border-border p-4`} aria-label="Distributor qualifications"><h2 className="font-semibold">Distributor application requirements</h2><ul className="mt-2 list-disc pl-5 text-sm text-muted"><li>A registered business and its registration certificate.</li><li>The owner's Ghana Card and complete contact and business address details.</li><li>{staff ? "An email address the owner uses: it becomes their portal sign-in." : "An email address you can verify using the confirmation link."}</li><li>Sales management review and approval before the distributor account is activated.</li></ul><p className="mt-2 text-sm text-muted">A TIN certificate can be supplied where available. Credit terms require separate approval. Contact sales for commercial terms and any minimum purchase requirements.</p></section>
       <form onSubmit={submit} className="mt-6 grid gap-6" noValidate>
         <Section icon={<Building2 />} title="Business" hint="As registered with the Registrar-General's Department">
-          <Field className="content-start sm:col-span-2" label="Business name" error={errors.businessName}><Input name="businessName" maxLength={160} autoComplete="organization" /></Field>
-          <Field className="content-start" label="TIN" hint={errors.tin ? undefined : "Or your Ghana Card number"} error={errors.tin}><Input name="tin" required maxLength={20} placeholder="C0012345678" autoCapitalize="characters" /></Field>
+          <Field className="content-start sm:col-span-2" label="Business name" error={errors.businessName}><Input name="businessName" maxLength={160} autoComplete={staff ? "off" : "organization"} defaultValue={value?.businessName} /></Field>
+          <Field className="content-start" label="TIN" hint={errors.tin ? undefined : staff ? "Or the owner's Ghana Card number" : "Or your Ghana Card number"} error={errors.tin}><Input name="tin" required maxLength={20} placeholder={staff ? undefined : "C0012345678"} autoCapitalize="characters" defaultValue={value?.tin ?? undefined} /></Field>
+          {staff ? (
+            <Field className="content-start" label="Pays" error={errors.accountType}>
+              <NativeSelect name="accountType" defaultValue={value?.accountType ?? "PREPAID"}>
+                <option value="PREPAID">Prepaid (pays before loading)</option><option value="CASH">Cash</option><option value="ACCOUNT">Credit account (finance sets the limit)</option>
+              </NativeSelect>
+            </Field>
+          ) : null}
         </Section>
         <Section icon={<UserRound />} title="Contact person" hint="The account owner">
-          <Field className="content-start" label="First name" error={errors.contactFirst}><Input name="contactFirst" maxLength={80} autoComplete="given-name" /></Field>
-          <Field className="content-start" label="Last name" error={errors.contactLast}><Input name="contactLast" maxLength={80} autoComplete="family-name" /></Field>
-          <Field className="content-start" label="Email" hint="Becomes your portal sign-in" error={errors.email}><Input name="email" type="email" maxLength={254} autoComplete="email" /></Field>
-          <Field className="content-start" label="Phone" error={errors.phone}><Input name="phone" inputMode="tel" maxLength={20} autoComplete="tel" placeholder="024 412 3456" /></Field>
+          <Field className="content-start" label="First name" error={errors.contactFirst}><Input name="contactFirst" maxLength={80} autoComplete={staff ? "off" : "given-name"} defaultValue={value?.contactFirst} /></Field>
+          <Field className="content-start" label="Last name" error={errors.contactLast}><Input name="contactLast" maxLength={80} autoComplete={staff ? "off" : "family-name"} defaultValue={value?.contactLast} /></Field>
+          <Field className="content-start" label="Email" hint={staff ? "Becomes their portal sign-in" : "Becomes your portal sign-in"} error={errors.email}><Input name="email" type="email" maxLength={254} autoComplete={staff ? "off" : "email"} defaultValue={value?.email} /></Field>
+          <Field className="content-start" label="Phone" error={errors.phone}><Input name="phone" inputMode="tel" maxLength={20} autoComplete={staff ? "off" : "tel"} placeholder="024 412 3456" defaultValue={value?.phone} /></Field>
         </Section>
-        <Section icon={<MapPin />} title="Location" hint="Your first delivery site">
+        <Section icon={<MapPin />} title="Location" hint={staff ? "Their first delivery site" : "Your first delivery site"}>
           <Field className="content-start" label="Region" error={errors.region}>
-            <NativeSelect name="region" defaultValue=""><option value="" disabled>Choose…</option>{REGIONS.map((r) => <option key={r}>{r}</option>)}</NativeSelect>
+            <NativeSelect name="region" defaultValue={value?.region ?? ""}><option value="" disabled>Choose…</option>{REGIONS.map((r) => <option key={r}>{r}</option>)}</NativeSelect>
           </Field>
-          <Field className="content-start" label="GhanaPost digital address (optional)" error={errors.digitalAddress}><Input name="digitalAddress" maxLength={20} placeholder="GA-123-4567" /></Field>
-          <Field className="content-start sm:col-span-2" label="Business address" error={errors.address}><Input name="address" maxLength={300} autoComplete="street-address" placeholder="Street, area and town" /></Field>
+          <Field className="content-start" label="GhanaPost digital address (optional)" error={errors.digitalAddress}><Input name="digitalAddress" maxLength={20} placeholder="GA-123-4567" defaultValue={value?.digitalAddress ?? undefined} /></Field>
+          <Field className="content-start sm:col-span-2" label="Business address" error={errors.address}><Input name="address" maxLength={300} autoComplete={staff ? "off" : "street-address"} placeholder="Street, area and town" defaultValue={value?.address ?? undefined} /></Field>
         </Section>
         <Section icon={<FileText />} title="Documents" hint="PDFs or photos, up to 3 for each, 5 MB each" single>
           {DOCUMENTS.map((d) => {
             const others = DOCUMENTS.filter((o) => o.name !== d.name).flatMap((o) => files[o.name] ?? []).reduce((sum, f) => sum + f.size, 0);
+            const kept = (value?.documents ?? []).filter((x) => x.kind === d.kind);
             return (
-              <FileDrop key={d.name} compact label={`${d.label}${d.required ? "" : " (optional)"}`} hint={d.hint} files={files[d.name] ?? []} busy={busy}
+              <div key={d.name} className="grid gap-1.5">
+              <FileDrop compact label={`${d.label}${d.required && !kept.length ? "" : " (optional)"}`} hint={kept.length ? "New files replace the ones attached" : d.hint} files={files[d.name] ?? []} busy={busy}
                 rules={{ ...PROOF_RULES, max: 3, totalBytes: Math.max(0, ALL_DOCUMENTS - others) }} title={d.title}
                 onChange={(next) => setFiles((all) => ({ ...all, [d.name]: next }))} />
+              {kept.length && !files[d.name]?.length ? <p className="flex items-center gap-1.5 text-[12px] text-muted"><Paperclip className="size-3.5" />Attached: {kept.map((x) => x.filename).join(", ")}</p> : null}
+              </div>
             );
           })}
           {errors.documents ? <p className="text-[12.5px] text-bad">{errors.documents}</p> : null}
         </Section>
         {/* Left empty by people; robots that fill every field are ignored. */}
-        <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+        {staff ? null : <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
           <label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
-        </div>
+        </div>}
         {errors.form ? <p role="alert" className="rounded-lg bg-bad-soft px-3 py-2 text-[13px] text-bad">{errors.form}</p> : null}
         <div className="grid gap-3 border-t border-border pt-5">
-          <Button type="submit" variant="primary" loading={busy} className="h-11 w-full text-[14px]">Send registration</Button>
-          <p className="text-center text-[12px] text-faint">Our sales manager checks every registration. Once approved, you get an email to set your password.</p>
+          <Button type="submit" variant="primary" loading={busy} className="h-11 w-full text-[14px]">{staff ? "Send to the sales manager" : "Send registration"}</Button>
+          <p className="text-center text-[12px] text-faint">{staff
+            ? "The sales manager checks it. Once approved, the distributor gets an email to set their password."
+            : "Our sales manager checks every registration. Once approved, you get an email to set your password."}</p>
         </div>
       </form>
     </>

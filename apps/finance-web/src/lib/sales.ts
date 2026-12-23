@@ -25,6 +25,8 @@ export const priced = (o: { total?: string | null } | null | undefined) => o?.to
 export type LineView = {
   id: string; lineNo: number; sku: string; description: string; quantity: string; uom: string; unitPrice: string; listPrice: string;
   net: string; taxCode: string; tax: string; tonnes: string; perTruck: string | null; kind: "PRODUCT" | "DELIVERY";
+  /** One quantity per truck: bags, or a tanker's tonnes. */
+  loads?: string[] | null;
 };
 
 export type SlipStatus = "ISSUED" | "WEIGHED_IN" | "LOADED" | "HELD" | "DISPATCHED" | "CANCELLED";
@@ -80,6 +82,10 @@ export type CatalogItem = {
   taxCode: string; taxRate: string; perTruck: string; priceList: string | null;
   /** Whether there is cement free for new orders: a word, never a quantity. Null when the plant does not track the product. */
   stock: StockWord | null;
+  /** The fewest bags on a truck, or the smallest tanker. */
+  leastPerTruck?: string;
+  /** Bulk: the tanker sizes to choose from, in tonnes. */
+  loadSizes?: string[] | null;
 };
 export type StockWord = "AVAILABLE" | "LIMITED" | "MADE_TO_ORDER";
 /**
@@ -90,7 +96,7 @@ export type StockLine = {
   sku: string; name: string; uom: string; inStore: string; promised: string; free: string; waiting: string;
   awaitingApproval: string; awaitingPayment: string; reorderLevel: string | null; level: "OK" | "LOW" | "OUT";
 };
-export type PricedLine = { sku: string; description: string; quantity: string; uom: string; unitPrice: string; net: string; taxCode: string; tax: string; tonnes: string; perTruck: string | null; kind: string };
+export type PricedLine = { sku: string; description: string; quantity: string; uom: string; unitPrice: string; net: string; taxCode: string; tax: string; tonnes: string; perTruck: string | null; kind: string; loads?: string[] | null };
 export type Priced = { lines: PricedLine[]; net: string; tax: string; total: string; tonnes: string; trucks: number };
 export type Position = {
   customerId: string; accountType: string; limit: string; exposure: string; reserved: string; available: string; overdue: string;
@@ -101,7 +107,7 @@ export type Truck = { id: string; reg_no: string; kind: "FLATBED" | "TANKER"; ca
 export type Day = { date: string; booked: number; capacity: number; level: "open" | "busy" | "full" };
 export type PlannedTruck = {sku:string;loadIndex:number;truckId:string;vehicleReg:string;driverName:string|null;driverPhone:string|null;kind:string;capacityT:string};
 export type OrderInput = {
-  customerId?: string | null; lines: { sku: string; quantity: number }[]; collection: "PICKUP" | "DELIVERY"; siteId?: string | null;
+  customerId?: string | null; lines: { sku: string; quantity: number; loads?: number[] }[]; collection: "PICKUP" | "DELIVERY"; siteId?: string | null;
   requestedDate: string; paymentMethod?: string | null; notes?: string | null; submit?: boolean; plannedTrucks?: {sku:string;loadIndex:number;truckId:string}[];
 };
 

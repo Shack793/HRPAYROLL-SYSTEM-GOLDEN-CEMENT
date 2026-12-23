@@ -37,8 +37,8 @@ export const NAV: NavGroup[] = [
       { href: "/sales/complaints", label: "Complaints", icon: <EyeOff />, badge: "complaints" },
       { href: "/sales/applications", label: "New distributors", icon: <UserPlus />, badge: "applications" },
       { href: "/sales/team", label: "Team and targets", icon: <Target /> },
-      { href: "/sales/rebates", label: "Volume rebates", icon: <BadgePercent /> },
-      { href: "/sales/profitability", label: "Profitability", icon: <TrendingUp /> },
+      { href: "/sales/rebates", label: "Volume rebates", icon: <BadgePercent />, menuFor: ["SALES_APPROVE"] },
+      { href: "/sales/profitability", label: "Profitability", icon: <TrendingUp />, menuFor: ["SALES_APPROVE"] },
     ],
   },
   {
@@ -125,7 +125,7 @@ export const NAV: NavGroup[] = [
     label: "General manager",
     items: [
       { href: "/management", label: "Plant overview", icon: <Gauge /> },
-      { href: "/management/profitability", label: "Profitability", icon: <TrendingUp /> },
+      { href: "/management/profitability", label: "Profitability", icon: <TrendingUp />, menuFor: ["MANAGEMENT_VIEW"] },
     ],
   },
   {
@@ -149,8 +149,8 @@ export const NAV: NavGroup[] = [
     items: [
       { href: "/finance/receivables/receipts", label: "Receipts", icon: <Receipt /> },
       { href: "/finance/receivables/allocation", label: "Cash allocation", icon: <HandCoins /> },
-      { href: "/finance/receivables/rebates", label: "Volume rebates", icon: <BadgePercent /> },
-      { href: "/finance/customers", label: "Distributor accounts", icon: <Users /> },
+      { href: "/finance/receivables/rebates", label: "Volume rebates", icon: <BadgePercent />, menuHiddenFor: ["SALES_APPROVE"] },
+      { href: "/finance/customers", label: "Customers", icon: <Users /> },
       { href: "/finance/receivables/notices", label: "Payment notices", icon: <BellRing />, badge: "notices" },
       { href: "/finance/credit", label: "Credit control", icon: <ShieldCheck /> },
       { href: "/finance/wallets", label: "Distributor wallets", icon: <Wallet /> },
@@ -175,7 +175,7 @@ export const NAV: NavGroup[] = [
       { href: "/finance/ledger/journals", label: "Journals", icon: <BookOpen /> },
       { href: "/finance/ledger/trial-balance", label: "Trial balance", icon: <Scale /> },
       { href: "/finance/ledger/close", label: "Month close", icon: <CalendarCheck /> },
-      { href: "/finance/profitability", label: "Profitability", icon: <TrendingUp /> },
+      { href: "/finance/profitability", label: "Profitability", icon: <TrendingUp />, menuFor: ["COMMAND_CENTRE"] },
       { href: "/finance/costing", label: "Production costing", icon: <Factory /> },
       { href: "/finance/budgets", label: "Budgets", icon: <PiggyBank /> },
     ],

@@ -82,7 +82,7 @@ test('unfinished orders recover and submission requires review with a fresh quot
   await login(page);
   const orders=await(await page.request.get('/api/bff/api/v1/portal/orders?status=ALL&size=10')).json();
   await page.goto('/portal/order');
-  const add=page.getByRole('button',{name:/One more truck of/}).first();
+  const add=page.getByRole('button',{name:/^1 truck · /}).first();
   await expect(add).toBeVisible();
   await add.click();
   await page.getByRole('textbox',{name:'Notes for the plant (optional)'}).fill('Recovered browser draft');
@@ -115,7 +115,7 @@ test('unfinished orders recover and submission requires review with a fresh quot
 test('signing out leaves nothing behind: the next sign-in starts at home with no unfinished order',async({page})=>{
   await login(page);
   await page.goto('/portal/order');
-  await page.getByRole('button',{name:/One more truck of/}).first().click();
+  await page.getByRole('button',{name:/^1 truck · /}).first().click();
   await page.getByRole('textbox',{name:'Notes for the plant (optional)'}).fill('Left before signing out');
   await expect(page.getByText('Draft saved on this device.',{exact:true})).toBeVisible();
   // Signing out wipes the draft from the browser at once.
@@ -159,7 +159,7 @@ test('viewer sees no ordering actions and reduced motion is honored',async({page
   expect(await page.locator('.portal-shell').evaluate(shell=>[shell,...shell.querySelectorAll('*')].filter(el=>getComputedStyle(el).animationName!=='none').length)).toBe(0);
   await page.goto('/portal/order');
   await expect(page.getByText('Ordering is managed by your buying team')).toBeVisible();
-  await expect(page.getByRole('button',{name:/One more truck/})).toHaveCount(0);
+  await expect(page.getByRole('textbox',{name:/^Bags/})).toHaveCount(0);
 });
 
 test('delivery confirmation asks first and interrupted claim evidence retries without duplicate claims',async({page})=>{

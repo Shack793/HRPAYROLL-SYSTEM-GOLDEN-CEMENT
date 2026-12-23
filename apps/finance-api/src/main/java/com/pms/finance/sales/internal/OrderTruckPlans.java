@@ -29,15 +29,15 @@ public class OrderTruckPlans {
  public void save(UUID order,UUID customer,List<Selection> requested,List<Sales.PricedLine> lines){
   Map<String,Sales.PricedLine> products=new HashMap<>();lines.stream().filter(l->"PRODUCT".equals(l.kind())).forEach(l->products.put(l.sku(),l));
   List<Selection> selections=requested;
-  if(selections==null)selections=get(order).stream().filter(p->{var l=products.get(p.sku());return l!=null&&p.loadIndex()<=l.quantity().divide(l.perTruck(),0,RoundingMode.CEILING).intValue();}).map(p->new Selection(p.sku(),p.loadIndex(),p.truckId())).toList();
+  if(selections==null)selections=get(order).stream().filter(p->{var l=products.get(p.sku());return l!=null&&l.loads()!=null&&p.loadIndex()<=l.loads().size();}).map(p->new Selection(p.sku(),p.loadIndex(),p.truckId())).toList();
   if(selections.size()>200)throw new BusinessRuleException("TRUCK_SELECTIONS","Select at most 200 truckloads.");
   Set<String> slots=new HashSet<>(),vehicles=new HashSet<>();
   for(Selection selection:selections){
    if(selection==null||selection.truckId()==null)throw new BusinessRuleException("TRUCK_REQUIRED","Choose a saved truck or leave this load to be assigned later.");
    var l=products.get(selection.sku());
-   if(l==null||selection.loadIndex()<1||selection.loadIndex()>l.quantity().divide(l.perTruck(),0,RoundingMode.CEILING).intValue())throw new BusinessRuleException("TRUCK_LOAD","The selected truck must belong to an actual product load in this order.");
+   if(l==null||l.loads()==null||selection.loadIndex()<1||selection.loadIndex()>l.loads().size())throw new BusinessRuleException("TRUCK_LOAD","The selected truck must belong to an actual product load in this order.");
    if(!slots.add(selection.sku()+":"+selection.loadIndex()))throw new BusinessRuleException("DUPLICATE_LOAD","Choose only one truck per load.");
-   BigDecimal quantity=l.quantity().subtract(l.perTruck().multiply(BigDecimal.valueOf(selection.loadIndex()-1))).min(l.perTruck());
+   BigDecimal quantity=l.loads().get(selection.loadIndex()-1);
    BigDecimal tonnes=l.tonnes().multiply(quantity).divide(l.quantity(),3,RoundingMode.HALF_UP);
    Vehicle v=validate(customer,selection.truckId(),l.uom(),tonnes);
    if(!vehicles.add(v.vehicleReg().toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]","")))throw new BusinessRuleException("DUPLICATE_TRUCK","Choose different trucks for the loads in this order.");

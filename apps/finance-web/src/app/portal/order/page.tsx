@@ -23,8 +23,14 @@ function GoldenCementOrder() {
   const edit = params.get("edit");
   const from = params.get("from");
   const sku = params.get("sku");
-  const trucks = Number(params.get("trucks") ?? 1);
-  const start = React.useMemo(() => (sku ? { [sku]: Number.isFinite(trucks) && trucks > 0 ? Math.min(trucks, 20) : 1 } : null), [sku, trucks]);
+  // ?sku=&qty= (bags or tonnes) from the stock page; older links say ?trucks=.
+  const qty = Number(params.get("qty"));
+  const trucks = Number(params.get("trucks"));
+  const start = React.useMemo(() => {
+    if (!sku) return null;
+    if (Number.isFinite(qty) && qty > 0) return { [sku]: { quantity: Math.min(qty, 200000) } };
+    return { [sku]: { trucks: Number.isFinite(trucks) && trucks > 0 ? Math.min(trucks, 20) : 1 } };
+  }, [sku, qty, trucks]);
   const home = useApi<{ position: Position | null; access: string }>("/api/v1/portal/home");
   const editing = useApi<OrderDetail>(edit ? `/api/v1/portal/orders/${edit}` : null);
   const copying = useApi<OrderDetail>(from ? `/api/v1/portal/orders/${from}` : null);

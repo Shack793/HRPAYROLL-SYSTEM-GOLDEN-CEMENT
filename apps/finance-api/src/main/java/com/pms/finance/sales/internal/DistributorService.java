@@ -19,6 +19,7 @@ import com.pms.finance.staff.StaffApi;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -390,7 +391,7 @@ public class DistributorService {
         if (!Set.of("FLATBED", "TANKER").contains(kind)) {
             throw new BusinessRuleException("BAD_KIND", "A truck is a flatbed (bags) or a tanker (bulk).");
         }
-        BigDecimal cap = in.capacityT() != null ? in.capacityT() : ("TANKER".equals(kind) ? new BigDecimal("35") : new BigDecimal("30"));
+        BigDecimal cap = in.capacityT() != null ? in.capacityT() : new BigDecimal("50");
         UUID id = truckId != null ? truckId : Ids.newId();
         try {
             if (truckId != null) {
@@ -880,6 +881,79 @@ public class DistributorService {
                     .param("f", in.contactFirst().trim()).param("l", in.contactLast().trim()).param("e", email).param("p", in.phone().trim())
                     .param("r", blank(in.region())).param("a", blank(in.address())).param("g", blank(in.digitalAddress())).param("id", id).update();
         }
+        return application(id);
+    }
+
+    /**
+     * A sales officer registers a distributor on the full registration form: the same details, checks and documents as
+     * the public page, without the e-mailed link (the officer is signed in). It goes straight to the sales manager.
+     * {@code id}: an application the manager sent back, corrected; new files for a document replace the old ones.
+     */
+    public Map<String, Object> registerApplication(UUID id, Registrations.SignUp in, String accountType, List<Registrations.Upload> files) {
+        if (!access.isOfficer()) {
+            throw new BusinessRuleException("FORBIDDEN", "Sales staff register distributors.");
+        }
+        Map<String, Object> d = Registrations.details(in);
+        String type = Objects.toString(blank(accountType), "PREPAID").toUpperCase(Locale.ROOT);
+        if (!Set.of("PREPAID", "CASH", "ACCOUNT").contains(type)) {
+            throw new BusinessRuleException("BAD_TYPE", "Choose prepaid, cash or credit account.");
+        }
+        Map<String, Object> before = id == null ? null : appRow(id);
+        if (before != null && !Set.of("DRAFT", "REJECTED").contains(before.get("status"))) {
+            throw new BusinessRuleException("NOT_EDITABLE", "This application is with the sales manager.");
+        }
+        if (before != null && "SELF".equals(before.get("source"))) {
+            throw new BusinessRuleException("NOT_EDITABLE", "The distributor registered this one online; it can't be changed here.");
+        }
+        List<Registrations.Upload> uploads = before == null ? Registrations.documents(files) : Registrations.uploads(files);
+        if (before != null) {
+            Set<String> kinds = new HashSet<>(jdbc.sql("SELECT DISTINCT kind FROM sales.application_files WHERE application_id = :a")
+                    .param("a", id).query(String.class).list());
+            uploads.forEach(u -> kinds.add(u.kind()));
+            if (!kinds.contains("REGISTRATION") || !kinds.contains("GHANA_CARD")) {
+                throw new BusinessRuleException("DOCUMENTS_REQUIRED", "Attach the business registration certificate and the owner's Ghana Card.");
+            }
+        }
+        String email = (String) d.get("email");
+        boolean taken = jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM sales.distributor_users WHERE lower(email) = :e)
+                    OR EXISTS (SELECT 1 FROM sales.applications WHERE lower(email) = :e AND status IN ('DRAFT','SUBMITTED','APPROVED')
+                               AND id IS DISTINCT FROM :id)
+                """).param("e", email).param("id", id).query(Boolean.class).single();
+        if (taken) {
+            throw new BusinessRuleException("EMAIL_TAKEN", "This email already has a portal sign-in or an application waiting.");
+        }
+        CurrentUser u = access.user();
+        if (before == null) {
+            id = Ids.newId();
+            jdbc.sql("""
+                    INSERT INTO sales.applications (id, app_no, business_name, tin, segment, account_type, contact_first, contact_last,
+                        email, phone, region, address, digital_address, officer_id, officer_name, source, status)
+                    VALUES (:id, :no, :b, :tin, 'DISTRIBUTOR', :t, :f, :l, :e, :p, :r, :a, :g, :o, :on, 'OFFICER', 'SUBMITTED')
+                    """).param("id", id).param("no", numbers.next("DA", clock.today().getYear()))
+                    .param("b", d.get("businessName")).param("tin", d.get("tin")).param("t", type).param("f", d.get("contactFirst"))
+                    .param("l", d.get("contactLast")).param("e", email).param("p", d.get("phone")).param("r", d.get("region"))
+                    .param("a", d.get("address")).param("g", d.get("digitalAddress")).param("o", u.id()).param("on", u.label()).update();
+        } else {
+            jdbc.sql("""
+                    UPDATE sales.applications SET business_name = :b, tin = :tin, account_type = :t, contact_first = :f, contact_last = :l,
+                        email = :e, phone = :p, region = :r, address = :a, digital_address = :g, status = 'SUBMITTED', note = NULL, updated_at = now()
+                    WHERE id = :id
+                    """).param("b", d.get("businessName")).param("tin", d.get("tin")).param("t", type).param("f", d.get("contactFirst"))
+                    .param("l", d.get("contactLast")).param("e", email).param("p", d.get("phone")).param("r", d.get("region"))
+                    .param("a", d.get("address")).param("g", d.get("digitalAddress")).param("id", id).update();
+            for (String kind : uploads.stream().map(Registrations.Upload::kind).distinct().toList()) {
+                jdbc.sql("DELETE FROM sales.application_files WHERE application_id = :a AND kind = :k").param("a", id).param("k", kind).update();
+            }
+        }
+        for (Registrations.Upload f : uploads) {
+            jdbc.sql("INSERT INTO sales.application_files (id, application_id, kind, filename, content_type, bytes) VALUES (:id, :a, :k, :f, :t, :b)")
+                    .param("id", Ids.newId()).param("a", id).param("k", f.kind()).param("f", safeName(f.filename()))
+                    .param("t", f.contentType().toLowerCase(Locale.ROOT)).param("b", f.bytes()).update();
+        }
+        Map<String, Object> a = appRow(id);
+        audit.record("sales.application_submitted", "application", id, null, Map.of("appNo", a.get("app_no"), "business", a.get("business_name")));
+        notices.applicationSubmitted((String) a.get("app_no"), (String) a.get("business_name"), u.label(), id);
         return application(id);
     }
 

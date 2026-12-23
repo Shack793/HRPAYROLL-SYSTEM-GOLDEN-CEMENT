@@ -79,7 +79,7 @@ export default function CustomerPage() {
 
   return (
     <div className="grid gap-6">
-      <AccountHeader back={{ href: "/finance/customers", label: "Distributor accounts" }} code={`${c.code}${c.tin ? ` · TIN ${c.tin}` : ""}`} title={c.name}
+      <AccountHeader back={{ href: "/finance/customers", label: "Customers" }} code={`${c.code}${c.tin ? ` · TIN ${c.tin}` : ""}`} title={c.name}
         badges={<>
           <Badge tone={account ? "accent" : "violet"} dot={false}>{account ? `On credit · ${c.terms_days} days` : humanize(c.account_type)}</Badge>
           <StatusBadge status={c.status} />

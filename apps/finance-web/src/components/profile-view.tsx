@@ -1,9 +1,7 @@
 "use client";
 
 import { Badge, Button, Card, CardHeader, cn, dateTime, PageHeader, Segmented, time, toast } from "@pms/ui";
-import {
-  Building, ExternalLink, Fingerprint, KeyRound, LockKeyhole, LogOut, Mail, MonitorSmartphone, Palette, Pencil, ShieldCheck, Smartphone, UserRound,
-} from "lucide-react";
+import { Building, ExternalLink, Fingerprint, Hash, KeyRound, LockKeyhole, LogOut, Mail, MonitorSmartphone, Palette, Pencil, ShieldCheck, Smartphone, UserRound } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { AccessLink as Link } from "@/components/access-link";
@@ -129,7 +127,10 @@ export function ProfileView({ signedInAt, sessionEndsAt, accountUrl, portal = fa
             <Detail icon={<Mail />} label="Email" value={me.email ?? "—"} />
             <Detail icon={<LockKeyhole />} label="Username" value={me.username} />
             {portal ? (
-              <Detail icon={<Building />} label="Distributor account" value={customer.data ? `${customer.data.customer.name} · ${customer.data.customer.code}` : "—"} />
+              <>
+                <Detail icon={<Building />} label="Distributor account" value={customer.data?.customer.name ?? "—"} />
+                <Detail icon={<Hash />} label="Distributor ID" value={customer.data ? <span className="font-mono">{customer.data.customer.code}</span> : "—"} hint="Quote it when you call your sales officer." />
+              </>
             ) : (
               <Detail icon={<ShieldCheck />} label="Role" value={roles.map((r) => ROLES[r].label).join(", ") || "—"} />
             )}

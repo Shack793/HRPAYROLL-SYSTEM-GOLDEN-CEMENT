@@ -1,6 +1,5 @@
 "use client";
 
-import { isTin, TIN_HINT, tinError } from "@/lib/tin";
 import { Badge, Button, Card, Dialog, EmptyState, Field, humanize, Input, NativeSelect, PageHeader, relative, Segmented, Sheet, Skeleton, Textarea, toast } from "@pms/ui";
 import { CheckCheck, FileUp, KeyRound, Paperclip, Send, UserPlus, X } from "lucide-react";
 import Link from "next/link";
@@ -20,7 +19,6 @@ type App = {
 };
 const TONE = { DRAFT: "neutral", SUBMITTED: "warn", APPROVED: "good", REJECTED: "bad" } as const;
 const LABEL = { DRAFT: "Draft", SUBMITTED: "With the sales manager", APPROVED: "Approved", REJECTED: "Declined" };
-const REGIONS = ["Greater Accra", "Ashanti", "Central", "Eastern", "Western", "Western North", "Volta", "Oti", "Bono", "Bono East", "Ahafo", "Northern", "Savannah", "North East", "Upper East", "Upper West"];
 const DOCS: Record<string, string> = { REGISTRATION: "Business registration", TIN: "TIN certificate", GHANA_CARD: "Owner's Ghana Card", OTHER: "Other" };
 
 /** New distributors: an officer prepares the application with documents; the sales manager approves and the account opens. */
@@ -29,12 +27,11 @@ export default function Applications() {
   const manager = can("SALES_APPROVE");
   const [status, setStatus] = useQueryState("status", parseAsString.withDefault(manager ? "SUBMITTED" : "ALL"));
   const [open, setOpen] = useQueryState("open", parseAsString);
-  const [isNew, setNew] = useQueryState("new", parseAsString);
   const list = useApi<App[]>("/api/v1/sales/applications", { status });
   return (
     <>
       <PageHeader eyebrow="Sales" title="New distributors"
-        actions={can("SALES_ORDERS") ? <Button variant="primary" onClick={() => setNew("1")}><UserPlus />New application</Button> : null} />
+        actions={can("SALES_ORDERS") ? <Button variant="primary" asChild><Link href="/sales/applications/new"><UserPlus />Register a distributor</Link></Button> : null} />
       <Segmented className="mb-4" value={status} onChange={setStatus} options={[
         { value: "SUBMITTED", label: "Waiting" }, { value: "DRAFT", label: "Drafts" }, { value: "APPROVED", label: "Approved" }, { value: "REJECTED", label: "Declined" }, { value: "ALL", label: "All" },
       ]} />
@@ -53,7 +50,6 @@ export default function Applications() {
         </div>
       )}
       <AppSheet id={open} onClose={() => setOpen(null)} manager={manager} />
-      <AppForm open={!!isNew} onClose={() => setNew(null)} onSaved={(id) => { setNew(null); setOpen(id); }} />
     </>
   );
 }
@@ -61,7 +57,6 @@ export default function Applications() {
 function AppSheet({ id, onClose, manager }: { id: string | null; onClose: () => void; manager: boolean }) {
   const { data: a } = useApi<App>(id ? `/api/v1/sales/applications/${id}` : null);
   const [kind, setKind] = React.useState("REGISTRATION");
-  const [edit, setEdit] = React.useState(false);
   const [decide, setDecide] = React.useState<"approve" | "decline" | null>(null);
   const [opened, setOpened] = React.useState<{ code: string; sent: boolean; password: string | null } | null>(null);
   const fileRef = React.useRef<HTMLInputElement>(null);
@@ -82,7 +77,7 @@ function AppSheet({ id, onClose, manager }: { id: string | null; onClose: () => 
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} title={a ? a.business_name : "Application"} subtitle={a ? `${a.app_no} · ${LABEL[a.status]}` : null}
       actions={a ? <div className="flex gap-2">
-        {editable ? <Button size="sm" onClick={() => setEdit(true)}>Edit</Button> : null}
+        {editable ? <Button size="sm" asChild><Link href={`/sales/applications/new?id=${a.id}`}>Edit</Link></Button> : null}
         {editable ? <Button size="sm" variant="primary" loading={submit.isPending} onClick={() => submit.mutate(undefined)}><Send />Send for approval</Button> : null}
         {a.status === "SUBMITTED" && manager ? <><Button size="sm" variant="ghost" className="text-bad hover:text-bad" onClick={() => setDecide("decline")}><X />Decline</Button>
           <Button size="sm" variant="primary" onClick={() => setDecide("approve")}><CheckCheck />Approve</Button></> : null}
@@ -116,7 +111,6 @@ function AppSheet({ id, onClose, manager }: { id: string | null; onClose: () => 
           </div>
         </div>
       )}
-      <AppForm open={edit} onClose={() => setEdit(false)} value={a ?? undefined} onSaved={() => setEdit(false)} />
       <DecideDialog id={id} self={a?.source === "SELF"} mode={decide} onClose={() => setDecide(null)} onApproved={(r) => setOpened(r)} />
       <Dialog open={!!opened} onOpenChange={(o) => !o && setOpened(null)} title={`Account ${opened?.code ?? ""} is open`} footer={<Button variant="primary" onClick={() => setOpened(null)}>Done</Button>}>
         {opened?.sent ? <p className="text-[13.5px]">The owner has been emailed a link to set a password.</p> : (
@@ -150,36 +144,6 @@ function DecideDialog({ id, self, mode, onClose, onApproved }: { id: string | nu
         </Field>
       ) : null}
       <Field label={mode === "approve" ? "Note (optional)" : "What is missing or why"}><Textarea rows={3} autoFocus={!self || mode !== "approve"} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
-    </Dialog>
-  );
-}
-
-function AppForm({ open, onClose, value, onSaved }: { open: boolean; onClose: () => void; value?: App; onSaved: (id: string) => void }) {
-  const blank = { businessName: "", tin: "", accountType: "PREPAID", contactFirst: "", contactLast: "", email: "", phone: "", region: "Greater Accra", address: "", digitalAddress: "" };
-  const [f, setF] = React.useState(blank);
-  React.useEffect(() => {
-    if (!open) return;
-    setF(value ? { businessName: value.business_name, tin: value.tin ?? "", accountType: value.account_type, contactFirst: value.contact_first, contactLast: value.contact_last,
-      email: value.email, phone: value.phone, region: value.region ?? "Greater Accra", address: value.address ?? "", digitalAddress: value.digital_address ?? "" } : blank);
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-  const save = useAction(() => api<App>(value ? `/api/v1/sales/applications/${value.id}` : "/api/v1/sales/applications", { method: value ? "PUT" : "POST", body: { ...f, segment: "DISTRIBUTOR" } }),
-    { success: value ? "Saved" : "Application started: attach the documents next", invalidate: ["/api/v1/sales/applications"], onSuccess: (a) => onSaved(a.id) });
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
-  return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()} title={value ? `Edit ${value.business_name}` : "New distributor application"} className="max-w-2xl"
-      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!f.businessName.trim() || !isTin(f.tin) || !f.contactFirst.trim() || !f.contactLast.trim() || !f.email.includes("@") || !f.phone.trim()} loading={save.isPending} onClick={() => save.mutate(undefined)}>Save</Button></>}>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Business name" className="sm:col-span-2"><Input autoFocus value={f.businessName} onChange={set("businessName")} /></Field>
-        <Field label="TIN" hint={f.tin ? undefined : TIN_HINT} error={tinError(f.tin)}><Input value={f.tin} onChange={(e) => setF({ ...f, tin: e.target.value.toUpperCase() })} placeholder="C0012345678" className="font-mono" /></Field>
-        <Field label="Pays"><NativeSelect value={f.accountType} onChange={set("accountType")}><option value="PREPAID">Prepaid (pays before loading)</option><option value="CASH">Cash</option><option value="ACCOUNT">Credit account (finance sets the limit)</option></NativeSelect></Field>
-        <Field label="Contact first name"><Input value={f.contactFirst} onChange={set("contactFirst")} /></Field>
-        <Field label="Contact last name"><Input value={f.contactLast} onChange={set("contactLast")} /></Field>
-        <Field label="Email" hint="Becomes their portal sign-in"><Input type="email" value={f.email} onChange={set("email")} /></Field>
-        <Field label="Phone"><Input inputMode="tel" value={f.phone} onChange={set("phone")} placeholder="+233 24 000 0000" /></Field>
-        <Field label="Region"><NativeSelect value={f.region} onChange={set("region")}>{REGIONS.map((r) => <option key={r}>{r}</option>)}</NativeSelect></Field>
-        <Field label="GhanaPost digital address"><Input value={f.digitalAddress} onChange={set("digitalAddress")} placeholder="GA-123-4567" /></Field>
-        <Field label="Address" className="sm:col-span-2" hint="Becomes their first delivery site"><Input value={f.address} onChange={set("address")} /></Field>
-      </div>
     </Dialog>
   );
 }

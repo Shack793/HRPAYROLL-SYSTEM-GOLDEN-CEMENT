@@ -1659,3 +1659,38 @@ a.shop-chip:hover { border-color:var(--accent); color:var(--accent-ink); }
   .bay-sheet > div:last-child button { flex:1; }
 }
 @media (prefers-reduced-motion:reduce) { .bay-card-new { animation:none; box-shadow:0 0 0 3px var(--accent-soft); } }
+
+/* Golden Cement bag on the order cards: tilts toward the pointer, settles with dust when tapped, stacks as bags are added. */
+.cbag-stage { position:relative; height:184px; border-radius:12px; display:grid; place-items:center; overflow:hidden; background:radial-gradient(110% 85% at 50% 12%, var(--surface) 0%, var(--surface-2) 58%, var(--accent-soft) 100%); }
+.cbag-stage::after { content:""; position:absolute; inset:auto 0 0; height:38%; background:linear-gradient(to top, rgb(124 83 16 / .10), transparent); pointer-events:none; }
+.cbag-stage .cbag { width:158px; height:176px; }
+.cbag { --cb-x:0; --cb-y:0; --cb-lift:0; position:relative; perspective:720px; cursor:pointer; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+.cbag-svg { width:100%; height:100%; overflow:visible; transform:rotateY(calc(var(--cb-x) * 12deg)) rotateX(calc(var(--cb-y) * -9deg)) translateY(calc(var(--cb-lift) * -1px)); transition:transform .55s cubic-bezier(.2,.8,.2,1); filter:drop-shadow(0 12px 16px rgb(27 16 7 / .16)); will-change:transform; }
+.cbag:hover { --cb-lift:5; }
+.cbag:hover .cbag-svg { transition-duration:.14s; }
+.cbag text { font-family:inherit; }
+.cbag-sheen { transform-box:fill-box; transform-origin:center; transform:translate(calc(var(--cb-x) * 46px), calc(var(--cb-y) * 52px)); opacity:.5; mix-blend-mode:soft-light; transition:transform .22s ease-out, opacity .3s; }
+.cbag:hover .cbag-sheen { opacity:1; }
+.cbag-floor { transform-box:fill-box; transform-origin:center; transition:transform .45s, opacity .45s; }
+.cbag:hover .cbag-floor { transform:scale(1.08, 1.2); opacity:.26; }
+.cbag-front.is-thump { transform-box:fill-box; transform-origin:50% 100%; animation:cbag-thump .48s cubic-bezier(.3,1.6,.5,1); }
+.cbag.is-drop .cbag-front { transform-box:fill-box; transform-origin:50% 100%; animation:cbag-drop .52s cubic-bezier(.3,1.5,.5,1); }
+.cbag-back { transition:transform .45s cubic-bezier(.2,.9,.3,1.2); animation:cbag-in .5s cubic-bezier(.2,.9,.3,1.25) both; }
+.cbag-dust circle { transform-box:fill-box; transform-origin:center; opacity:0; animation:cbag-dust .75s ease-out forwards; }
+.cbag-word { font-weight:800; font-size:15.5px; letter-spacing:2.2px; }
+.cbag-sub { font-weight:700; font-size:5.4px; letter-spacing:2.4px; }
+.cbag-type { font-weight:700; font-size:9.4px; letter-spacing:.6px; }
+.cbag-strength { font-weight:900; font-size:13px; letter-spacing:.3px; }
+.cbag-fine { font-weight:800; font-size:5.6px; letter-spacing:1px; }
+.cbag-micro { font-weight:600; font-size:4.2px; letter-spacing:1.2px; }
+.cbag-foot { font-weight:800; font-size:6.4px; letter-spacing:2px; }
+.cbag-kg { font-weight:900; font-size:13px; }
+.cbag-kgu { font-weight:800; font-size:4.6px; letter-spacing:.8px; }
+@keyframes cbag-thump { 0% { transform:none } 30% { transform:scale(1.04, .94) } 62% { transform:scale(.985, 1.025) } 100% { transform:none } }
+@keyframes cbag-drop { 0% { transform:translateY(-16px) scale(.97, 1.04) } 55% { transform:translateY(0) scale(1.045, .94) } 80% { transform:scale(.99, 1.012) } 100% { transform:none } }
+@keyframes cbag-in { from { transform:translate(0, 0); opacity:0 } }
+@keyframes cbag-dust { 0% { opacity:.75; transform:translate(0, 0) scale(.5) } 100% { opacity:0; transform:translate(var(--dx), -12px) scale(2.4) } }
+@media (prefers-reduced-motion: reduce) {
+  .cbag-svg, .cbag-sheen, .cbag-floor { transition:none; transform:none; }
+  .cbag-front.is-thump, .cbag.is-drop .cbag-front, .cbag-back, .cbag-dust circle { animation:none; }
+}

@@ -93,7 +93,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
             {portal && !retailer && o.reviewStatus ? <Badge tone="accent" dot={false}>Retailer · {o.createdName}</Badge> : null}
           </div>
           <p className="mt-1 text-[13.5px] text-muted">
-            {!portal ? <><Link href={`/sales/distributors/${o.customerId}`} className="font-medium text-fg hover:text-accent">{o.customerName}</Link> · </> : null}
+            {!portal ? <><Link href={`/sales/distributors/${o.customerId}`} className="font-medium text-fg hover:text-accent">{o.customerName}</Link> <span className="font-mono text-[12px] text-faint">{o.customerCode}</span> · </> : null}
             {o.collection === "DELIVERY" ? "Delivery" : "Pickup"} {longDay(o.scheduledDate ?? o.requestedDate)}
             {o.scheduledDate && o.scheduledDate !== o.requestedDate ? <span className="text-faint"> (asked for {shortDay(o.requestedDate)})</span> : null}
           </p>
