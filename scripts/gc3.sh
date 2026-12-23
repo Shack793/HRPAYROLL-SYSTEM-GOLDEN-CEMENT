@@ -6,7 +6,7 @@
 #   scripts/gc3.sh release <commit> <label> <service>...  e.g. scripts/gc3.sh release HEAD signout finance-web
 #   scripts/gc3.sh rollback <release-id>                   undo that release (it must be the live one)
 #   scripts/gc3.sh reset-finance --yes                     fresh Finance & Plant demo data; HR is kept
-#   scripts/gc3.sh seed-admin                              idempotently seed platformadmin and admin in live Keycloak, platformadmin in HR
+#   scripts/gc3.sh seed-admin                              idempotently seed platformadmin, admin and chef in live Keycloak, platformadmin and chef in HR
 #
 # Services: finance-web, finance-api, hr, keycloak. A release builds while the old one keeps serving, keeps gc3's own
 # settings (infra/3in1 on the server: .env, Keycloak realm, compose), tags the images it replaces as
@@ -79,6 +79,10 @@ seed_platform_admin_keycloak() {
       PLATFORM_ADMIN_PASSWORD="$test_pw" node "$REPO/scripts/seed-platform-admin.mjs" \
       && KEYCLOAK_URL="http://127.0.0.1:$port" KEYCLOAK_ADMIN="$admin_user" KEYCLOAK_ADMIN_PASSWORD="$admin_pw" \
       PLATFORM_ADMIN_USERNAME=admin PLATFORM_ADMIN_EMAIL=admin@pms.local PLATFORM_ADMIN_FIRST_NAME=System \
+      PLATFORM_ADMIN_PASSWORD='Cement@2026!' node "$REPO/scripts/seed-platform-admin.mjs" \
+      && KEYCLOAK_URL="http://127.0.0.1:$port" KEYCLOAK_ADMIN="$admin_user" KEYCLOAK_ADMIN_PASSWORD="$admin_pw" \
+      PLATFORM_ADMIN_USERNAME=chef PLATFORM_ADMIN_EMAIL=chef@pms.local PLATFORM_ADMIN_FIRST_NAME=Cement \
+      PLATFORM_ADMIN_LAST_NAME=Chef PLATFORM_ADMIN_ROLES=employee \
       PLATFORM_ADMIN_PASSWORD='Cement@2026!' node "$REPO/scripts/seed-platform-admin.mjs"; then
       ok=0
       break
@@ -94,7 +98,10 @@ seed_admin() {
   seed_platform_admin_keycloak || die "Keycloak admin seed failed; check connectivity and retry: scripts/gc3.sh seed-admin"
   remote "cd $ROOT/current/src/infra/3in1 && docker compose exec -T hr php artisan db:seed --class='Database\\Seeders\\PlatformAdminSeeder' --force" \
     || die "HR admin seed failed; deploy the HR release first, then retry: scripts/gc3.sh seed-admin"
-  echo "gc3: platformadmin is seeded in Keycloak and HR; admin in Keycloak (HR makes its account at first sign-in)"
+  # The chef's HR account carries HR's own chef role (Meal Menus, Chef Submissions), which Keycloak doesn't hold.
+  remote "cd $ROOT/current/src/infra/3in1 && docker compose exec -T hr php artisan db:seed --class='Database\\Seeders\\ChefSignInSeeder' --force" \
+    || die "HR chef seed failed; deploy the HR release first, then retry: scripts/gc3.sh seed-admin"
+  echo "gc3: platformadmin and chef are seeded in Keycloak and HR; admin in Keycloak (HR makes its account at first sign-in)"
 }
 
 status() {

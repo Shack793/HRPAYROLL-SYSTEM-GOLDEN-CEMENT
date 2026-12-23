@@ -11,6 +11,9 @@
  *     node scripts/seed-platform-admin.mjs
  *   PLATFORM_ADMIN_USERNAME=admin PLATFORM_ADMIN_EMAIL=admin@pms.local PLATFORM_ADMIN_FIRST_NAME=System \
  *     PLATFORM_ADMIN_PASSWORD='...' node scripts/seed-platform-admin.mjs   (the same roles under another sign-in)
+ *   PLATFORM_ADMIN_USERNAME=chef PLATFORM_ADMIN_EMAIL=chef@pms.local PLATFORM_ADMIN_FIRST_NAME=Cement \
+ *     PLATFORM_ADMIN_LAST_NAME=Chef PLATFORM_ADMIN_ROLES=employee PLATFORM_ADMIN_PASSWORD='...' \
+ *     node scripts/seed-platform-admin.mjs   (another sign-in with its own realm roles, comma-separated)
  */
 const base = (process.env.KEYCLOAK_URL ?? 'http://localhost:8180').replace(/\/$/, '');
 const realm = process.env.KEYCLOAK_REALM ?? 'pms';
@@ -20,7 +23,8 @@ const username = process.env.PLATFORM_ADMIN_USERNAME ?? 'platformadmin';
 const email = process.env.PLATFORM_ADMIN_EMAIL ?? 'platformadmin@pms.local';
 const firstName = process.env.PLATFORM_ADMIN_FIRST_NAME ?? 'Platform';
 const lastName = process.env.PLATFORM_ADMIN_LAST_NAME ?? 'Administrator';
-const roles = ['hr_admin', 'system_admin', 'operations_supervisor', 'employee'];
+const roles = (process.env.PLATFORM_ADMIN_ROLES ?? 'hr_admin,system_admin,operations_supervisor,employee')
+  .split(',').map((name) => name.trim()).filter(Boolean);
 const resetPassword = process.env.PLATFORM_ADMIN_RESET_PASSWORD === 'true';
 const local = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(base).hostname);
 const password = process.env.PLATFORM_ADMIN_PASSWORD ?? process.env.TEST_USER_PASSWORD
