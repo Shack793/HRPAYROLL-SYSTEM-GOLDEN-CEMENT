@@ -861,7 +861,8 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
           </div>
         )}
 
-        {hasPermission(permissions, 'clock-in-out') && mealMenus.length > 0 && (
+        {/* Shown to every employee who clocks in, even before the chef posts a menu, so they know where lunch is chosen. */}
+        {hasPermission(permissions, 'clock-in-out') && (
             <Card className="overflow-hidden border-emerald-200 shadow-sm dark:border-emerald-900/50">
               <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3">
@@ -875,13 +876,17 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
                         ? dashboardData.mealSelection.selection_type === 'none'
                           ? t("You selected none of today's menus.")
                           : t('Your selection: {{menu}}', { menu: dashboardData.mealSelection.menu_name || t('Selected menu') })
-                        : t('Choose a menu or select none.')}
+                        : mealMenus.length > 0
+                          ? t('Choose a menu or select none.')
+                          : t("Today's menu isn't posted yet.")}
                     </p>
                   </div>
                 </div>
-                <Button type="button" variant="outline" onClick={openMealSelection}>
-                  {dashboardData.mealSelection ? t('Change selection') : t('View meal menu')}
-                </Button>
+                {mealMenus.length > 0 && (
+                  <Button type="button" variant="outline" onClick={openMealSelection}>
+                    {dashboardData.mealSelection ? t('Change selection') : t('View meal menu')}
+                  </Button>
+                )}
               </CardContent>
             </Card>
           )}
