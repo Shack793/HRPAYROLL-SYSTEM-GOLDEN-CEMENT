@@ -1,4 +1,4 @@
-import { BadgeCheck, BadgePercent, BellRing, BookCheck, BookOpen, Boxes, Briefcase, Building, CalendarCheck, ChartColumn, ChartSpline, ClipboardCheck, ClipboardList, Coins, DoorOpen, EyeOff, Factory, FileCheck2, FileInput, FilePen, FileText, FlaskConical, Fuel, Gauge, HandCoins, Handshake, HardHat, Inbox, Landmark, LayoutDashboard, Leaf, ListChecks, MapPinned, MessageSquareWarning, Navigation, PackageCheck, PackageOpen, PackageSearch, PencilLine, PiggyBank, Receipt, ReceiptText, Route, Scale, ScrollText, Settings, ShieldCheck, Ship, Siren, Store, Sun, Tags, Target, TestTubes, TriangleAlert, Truck, Undo2, UserCog, UserPlus, Users, Wallet, Warehouse, Weight } from "lucide-react";
+import { BadgeCheck, BadgePercent, TrendingUp, BellRing, BookCheck, BookOpen, Boxes, Briefcase, Building, CalendarCheck, ChartColumn, ChartSpline, ClipboardCheck, ClipboardList, Coins, DoorOpen, EyeOff, Factory, FileCheck2, FileInput, FilePen, FileText, FlaskConical, Fuel, Gauge, HandCoins, Handshake, HardHat, Inbox, Landmark, LayoutDashboard, Leaf, ListChecks, MapPinned, MessageSquareWarning, Navigation, PackageCheck, PackageOpen, PackageSearch, PencilLine, PiggyBank, Receipt, ReceiptText, Route, Scale, ScrollText, Settings, ShieldCheck, Ship, Siren, Store, Sun, Tags, Target, TestTubes, TriangleAlert, Truck, Undo2, UserCog, UserPlus, Users, Wallet, Warehouse, Weight } from "lucide-react";
 import type * as React from "react";
 
 export type NavItem = {
@@ -38,6 +38,7 @@ export const NAV: NavGroup[] = [
       { href: "/sales/applications", label: "New distributors", icon: <UserPlus />, badge: "applications" },
       { href: "/sales/team", label: "Team and targets", icon: <Target /> },
       { href: "/sales/rebates", label: "Volume rebates", icon: <BadgePercent /> },
+      { href: "/sales/profitability", label: "Profitability", icon: <TrendingUp /> },
     ],
   },
   {
@@ -124,6 +125,7 @@ export const NAV: NavGroup[] = [
     label: "General manager",
     items: [
       { href: "/management", label: "Plant overview", icon: <Gauge /> },
+      { href: "/management/profitability", label: "Profitability", icon: <TrendingUp /> },
     ],
   },
   {
@@ -173,6 +175,7 @@ export const NAV: NavGroup[] = [
       { href: "/finance/ledger/journals", label: "Journals", icon: <BookOpen /> },
       { href: "/finance/ledger/trial-balance", label: "Trial balance", icon: <Scale /> },
       { href: "/finance/ledger/close", label: "Month close", icon: <CalendarCheck /> },
+      { href: "/finance/profitability", label: "Profitability", icon: <TrendingUp /> },
       { href: "/finance/costing", label: "Production costing", icon: <Factory /> },
       { href: "/finance/budgets", label: "Budgets", icon: <PiggyBank /> },
     ],

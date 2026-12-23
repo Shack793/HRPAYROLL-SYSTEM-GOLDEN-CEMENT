@@ -9,6 +9,9 @@ public interface CostingApi {
     /** A month's production for one product. Replaces an earlier report with the same source reference. */
     UUID recordProduction(ProductionReport report);
 
+    /** Profit per bag and per tonne for cement, by product ("byProduct") and by customer ("byCustomer"), with "rebates" left out. */
+    java.util.Map<String, Object> margins(java.time.LocalDate from, java.time.LocalDate to);
+
     record ProductionReport(String period, String sku, BigDecimal tonnesProduced, String sourceRef, List<Input> inputs) {
 
         /** {@code type}: MATERIAL, ENERGY, PACKAGING, LABOUR or OVERHEAD. Amount in cedis. */

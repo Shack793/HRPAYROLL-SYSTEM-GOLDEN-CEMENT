@@ -175,6 +175,10 @@ public class CostingService implements CostingApi {
         CurrentUserProvider.runAs(CurrentUser.system("Cost of sales"), () -> postCogs(e));
     }
 
+    /**
+     * Cost of sales for each cement product on the invoice, at the weighted average cost of a tonne in the store (item 14);
+     * the standard cost when the store's average can't be worked out yet (nothing produced is on hand).
+     */
     @Transactional
     public void postCogs(BillingEvents.InvoiceIssued e) {
         if (jdbc.sql("SELECT count(*) FROM costing.cogs_postings WHERE invoice_id = :i").param("i", e.invoiceId())
@@ -184,6 +188,8 @@ public class CostingService implements CostingApi {
         BigDecimal total = Amounts.ZERO;
         BigDecimal tonnes = BigDecimal.ZERO;
         List<String> missing = new ArrayList<>();
+        Map<String, Optional<BigDecimal>> average = new LinkedHashMap<>();
+        List<Object[]> rows = new ArrayList<>();
         JournalRequest.Builder j = JournalRequest.on(e.invoiceDate()).source("cogs", e.invoiceId(), e.invoiceNo())
                 .memo("Cost of sales · " + e.invoiceNo());
         for (BillingEvents.InvoiceIssued.InvoicedLine l : e.lines()) {
@@ -191,7 +197,9 @@ public class CostingService implements CostingApi {
             if (!cement || l.tonnes() == null || l.tonnes().signum() == 0) {
                 continue;
             }
-            Optional<BigDecimal> cpt = costPerTonne(l.sku(), e.invoiceDate());
+            Optional<BigDecimal> avg = average.computeIfAbsent(l.sku(), this::averageCost);
+            Optional<BigDecimal> std = costPerTonne(l.sku(), e.invoiceDate());
+            Optional<BigDecimal> cpt = avg.isPresent() ? avg : std;
             if (cpt.isEmpty()) {
                 missing.add(l.sku());
                 continue;
@@ -201,6 +209,8 @@ public class CostingService implements CostingApi {
             j.credit(AccountPurpose.INVENTORY_FINISHED, cost).sku(l.sku());
             total = total.add(cost);
             tonnes = tonnes.add(l.tonnes());
+            rows.add(new Object[] {l.sku(), l.tonnes(), l.quantity(), l.uom(), cpt.get(), std.orElse(null), cost,
+                    avg.isPresent() ? "WEIGHTED_AVERAGE" : "STANDARD"});
         }
         UUID entryId = null;
         if (total.signum() > 0) {
@@ -212,6 +222,66 @@ public class CostingService implements CostingApi {
                 VALUES (:i, :no, :c, :e, :t, :a, :m)
                 """).param("i", e.invoiceId()).param("no", e.invoiceNo()).param("c", e.customerId()).param("e", entryId)
                 .param("t", tonnes).param("a", total).param("m", missing.isEmpty() ? null : String.join(",", missing)).update();
+        for (Object[] r : rows) {
+            jdbc.sql("""
+                    INSERT INTO costing.cogs_lines (id, kind, on_date, invoice_id, invoice_no, customer_id, sku, tonnes, quantity, uom,
+                        cost_per_tonne, standard_cost_per_tonne, amount, method, entry_id)
+                    VALUES (:id, 'SALE', :d, :i, :no, :c, :sku, :t, :q, :u, :cpt, :std, :a, :m, :e)
+                    """).param("id", Ids.newId()).param("d", e.invoiceDate()).param("i", e.invoiceId()).param("no", e.invoiceNo())
+                    .param("c", e.customerId()).param("sku", r[0]).param("t", r[1]).param("q", r[2]).param("u", r[3]).param("cpt", r[4])
+                    .param("std", r[5]).param("a", r[6]).param("m", r[7]).param("e", entryId).update();
+        }
+    }
+
+    /**
+     * The weighted average cost of a tonne of the product in the store now: what the production reports put in, less what
+     * left at cost on invoices, plus returns taken back. Empty when nothing produced is on hand.
+     */
+    Optional<BigDecimal> averageCost(String sku) {
+        Map<String, Object> r = jdbc.sql("""
+                WITH made AS (
+                  SELECT coalesce(sum(o.tonnes), 0) AS tonnes,
+                         coalesce(sum((SELECT sum(i.amount) FROM costing.production_inputs i WHERE i.period = o.period AND i.sku = o.sku)), 0) AS value
+                  FROM costing.production_output o WHERE o.sku = :s AND o.entry_id IS NOT NULL),
+                moved AS (
+                  SELECT coalesce(sum(CASE kind WHEN 'RETURN' THEN tonnes ELSE -tonnes END), 0) AS tonnes,
+                         coalesce(sum(CASE kind WHEN 'RETURN' THEN amount ELSE -amount END), 0) AS value
+                  FROM costing.cogs_lines WHERE sku = :s AND NOT reversed)
+                SELECT made.tonnes + moved.tonnes AS tonnes, made.value + moved.value AS value FROM made, moved
+                """).param("s", sku).query().singleRow();
+        BigDecimal t = (BigDecimal) r.get("tonnes");
+        BigDecimal v = (BigDecimal) r.get("value");
+        if (t == null || v == null || t.compareTo(new BigDecimal("0.001")) < 0 || v.signum() <= 0) {
+            return Optional.empty();
+        }
+        return Optional.of(v.divide(t, 4, RoundingMode.HALF_UP));
+    }
+
+    /** The store's cement on hand by product, its value and average cost per tonne, as costing sees it. */
+    public List<Map<String, Object>> onHand() {
+        return jdbc.sql("""
+                WITH made AS (
+                  SELECT o.sku, sum(o.tonnes) AS tonnes,
+                         sum((SELECT sum(i.amount) FROM costing.production_inputs i WHERE i.period = o.period AND i.sku = o.sku)) AS value
+                  FROM costing.production_output o WHERE o.entry_id IS NOT NULL GROUP BY o.sku),
+                moved AS (
+                  SELECT sku, sum(CASE kind WHEN 'RETURN' THEN tonnes ELSE -tonnes END) AS tonnes,
+                         sum(CASE kind WHEN 'RETURN' THEN amount ELSE -amount END) AS value
+                  FROM costing.cogs_lines WHERE NOT reversed GROUP BY sku)
+                SELECT coalesce(made.sku, moved.sku) AS sku, p.name AS product_name,
+                       coalesce(made.tonnes, 0) + coalesce(moved.tonnes, 0) AS tonnes,
+                       coalesce(made.value, 0) + coalesce(moved.value, 0) AS value
+                FROM made FULL JOIN moved ON moved.sku = made.sku LEFT JOIN pricing.products p ON p.sku = coalesce(made.sku, moved.sku)
+                ORDER BY 1
+                """).query().listOfRows().stream().map(r -> {
+            Map<String, Object> m = new LinkedHashMap<>(r);
+            BigDecimal t = (BigDecimal) r.get("tonnes");
+            BigDecimal v = (BigDecimal) r.get("value");
+            m.put("average_cost_per_tonne", t != null && t.compareTo(new BigDecimal("0.001")) >= 0 && v != null && v.signum() > 0
+                    ? v.divide(t, 2, RoundingMode.HALF_UP) : null);
+            m.put("standard_cost_per_tonne", costPerTonne((String) r.get("sku"), clock.today()).orElse(null));
+            return (Map<String, Object>) m;
+        }).toList();
     }
 
     private static JournalRequest rebuild(JournalRequest r, LocalDate date) {
@@ -231,6 +301,8 @@ public class CostingService implements CostingApi {
                     LedgerApi.PostedEntry r = ledger.reverse(entry, clock.today(), "Cost of sales reversed: invoice voided");
                     jdbc.sql("UPDATE costing.cogs_postings SET reversed_entry_id = :r WHERE invoice_id = :i")
                             .param("r", r.id()).param("i", invoiceId).update();
+                    jdbc.sql("UPDATE costing.cogs_lines SET reversed = true WHERE invoice_id = :i AND kind = 'SALE'")
+                            .param("i", invoiceId).update();
                 });
     }
 
@@ -241,8 +313,14 @@ public class CostingService implements CostingApi {
             return new ReturnCost(null, Amounts.ZERO, null);
         }
         Optional<BigDecimal> cpt = invoiceCostPerTonne(r.invoiceId(), r.sku());
+        String method = "INVOICE";
+        if (cpt.isEmpty()) {
+            cpt = averageCost(r.sku());
+            method = "WEIGHTED_AVERAGE";
+        }
         if (cpt.isEmpty()) {
             cpt = costPerTonne(r.sku(), clock.today());
+            method = "STANDARD";
         }
         if (cpt.isEmpty()) {
             return new ReturnCost(null, Amounts.ZERO, null);
@@ -257,6 +335,22 @@ public class CostingService implements CostingApi {
                 .credit(AccountPurpose.COST_OF_SALES, cost).sku(r.sku()).customer(r.customerId())
                 .build();
         UUID entry = ledger.post(j).id();
+        Map<String, Object> sold = jdbc.sql("""
+                SELECT min(uom) AS uom, sum(quantity) AS quantity, sum(tonnes) AS tonnes FROM costing.cogs_lines
+                WHERE invoice_id = :i AND sku = :s AND kind = 'SALE'
+                """).param("i", r.invoiceId()).param("s", r.sku()).query().singleRow();
+        BigDecimal soldTonnes = (BigDecimal) sold.get("tonnes");
+        BigDecimal soldQty = (BigDecimal) sold.get("quantity");
+        BigDecimal qty = soldTonnes != null && soldTonnes.signum() > 0 && soldQty != null
+                ? soldQty.multiply(r.tonnes()).divide(soldTonnes, 3, RoundingMode.HALF_UP) : null;
+        jdbc.sql("""
+                INSERT INTO costing.cogs_lines (id, kind, on_date, invoice_id, invoice_no, customer_id, credit_note_id, sku, tonnes, quantity, uom,
+                    cost_per_tonne, standard_cost_per_tonne, amount, method, entry_id)
+                VALUES (:id, 'RETURN', :d, :i, :no, :c, :cn, :sku, :t, :q, :u, :cpt, :std, :a, :m, :e)
+                """).param("id", Ids.newId()).param("d", clock.today()).param("i", r.invoiceId()).param("no", r.invoiceNo())
+                .param("c", r.customerId()).param("cn", r.creditNoteId()).param("sku", r.sku()).param("t", r.tonnes()).param("q", qty)
+                .param("u", sold.get("uom")).param("cpt", cpt.get()).param("std", costPerTonne(r.sku(), clock.today()).orElse(null))
+                .param("a", cost).param("m", method).param("e", entry).update();
         audit.record("costing.return_to_stock", "credit_note", r.creditNoteId(), null,
                 Map.of("sku", r.sku(), "tonnes", r.tonnes().toPlainString(), "cost", cost.toPlainString()));
         return new ReturnCost(cpt.get(), cost, entry);
@@ -264,6 +358,13 @@ public class CostingService implements CostingApi {
 
     /** What a tonne of the product cost on this invoice's cost of sales entry. */
     Optional<BigDecimal> invoiceCostPerTonne(UUID invoiceId, String sku) {
+        Map<String, Object> line = jdbc.sql("""
+                SELECT sum(amount) AS amount, sum(tonnes) AS tonnes FROM costing.cogs_lines
+                WHERE invoice_id = :i AND sku = :s AND kind = 'SALE' AND NOT reversed
+                """).param("i", invoiceId).param("s", sku).query().singleRow();
+        if (line.get("tonnes") instanceof BigDecimal t && t.signum() > 0 && line.get("amount") instanceof BigDecimal a && a.signum() > 0) {
+            return Optional.of(a.divide(t, 4, RoundingMode.HALF_UP));
+        }
         Optional<UUID> entry = jdbc.sql("""
                 SELECT entry_id FROM costing.cogs_postings WHERE invoice_id = :i AND entry_id IS NOT NULL AND reversed_entry_id IS NULL
                 """).param("i", invoiceId).query(UUID.class).optional();
@@ -300,47 +401,86 @@ public class CostingService implements CostingApi {
                 """).param("p", period).param("s", sku).query().listOfRows();
     }
 
-    /** Revenue, cost of sales and margin by product (and by customer) for invoices dated in the range. */
+    /**
+     * Profit per bag and per tonne for cement, by product and by customer, for the dates in the range (item 15). Sales are
+     * invoices dated in the range, less approved credit notes decided in it (a part credit spread over its invoice's lines);
+     * cost is cost of sales at the cost each invoice took, less returns taken back. Haulage is left out, and so are volume
+     * rebates, which have their own account and are shown as one total.
+     */
+    @Override
     public Map<String, Object> margins(LocalDate from, LocalDate to) {
-        List<Map<String, Object>> byProduct = jdbc.sql("""
-                WITH rev AS (
-                  SELECT l.sku, sum(l.net_amount) AS revenue, sum(coalesce(l.tonnes, 0)) AS tonnes
-                  FROM billing.invoice_lines l JOIN billing.invoices i ON i.id = l.invoice_id
+        String base = """
+                WITH cement AS (SELECT sku, name, category, base_uom, kg_per_unit FROM pricing.products WHERE category LIKE 'CEMENT%'),
+                sold AS (
+                  SELECT l.sku, i.customer_id, sum(l.net_amount) AS sales, sum(coalesce(l.tonnes, 0)) AS tonnes,
+                         sum(CASE WHEN l.uom = 'BAG' THEN l.quantity ELSE 0 END) AS bags
+                  FROM billing.invoice_lines l JOIN billing.invoices i ON i.id = l.invoice_id JOIN cement p ON p.sku = l.sku
                   WHERE i.kind = 'INVOICE' AND i.status NOT IN ('DRAFT','DISCARDED','VOID') AND i.invoice_date BETWEEN :f AND :t
-                  GROUP BY l.sku),
-                cogs AS (
-                  SELECT jl.sku, sum(jl.debit) - sum(jl.credit) AS cost FROM ledger.journal_lines jl
-                  WHERE jl.account_code = (SELECT code FROM ledger.accounts WHERE purpose = 'cost_of_sales') AND jl.entry_date BETWEEN :f AND :t
-                  GROUP BY jl.sku)
-                SELECT rev.sku, p.name AS product_name, p.category, rev.tonnes, rev.revenue, coalesce(cogs.cost, 0) AS cost,
-                       rev.revenue - coalesce(cogs.cost, 0) AS margin,
-                       CASE WHEN rev.revenue > 0 THEN round((rev.revenue - coalesce(cogs.cost, 0)) * 100 / rev.revenue, 1) END AS margin_pct,
-                       CASE WHEN rev.tonnes > 0 THEN round(rev.revenue / rev.tonnes, 2) END AS revenue_per_tonne,
-                       CASE WHEN rev.tonnes > 0 THEN round(coalesce(cogs.cost, 0) / rev.tonnes, 2) END AS cost_per_tonne
-                FROM rev LEFT JOIN cogs ON cogs.sku = rev.sku LEFT JOIN pricing.products p ON p.sku = rev.sku
-                ORDER BY rev.revenue DESC
+                  GROUP BY l.sku, i.customer_id),
+                credits AS (
+                  SELECT l.sku, n.customer_id, sum(n.net_amount * l.net_amount / nullif(x.net, 0)) AS net, 0::numeric AS tonnes, 0::numeric AS bags
+                  FROM receivables.credit_notes n
+                  JOIN billing.invoice_lines l ON l.invoice_id = n.invoice_id JOIN cement p ON p.sku = l.sku
+                  JOIN (SELECT invoice_id, sum(net_amount) AS net FROM billing.invoice_lines GROUP BY invoice_id) x ON x.invoice_id = n.invoice_id
+                  WHERE n.status = 'APPROVED' AND n.kind IN ('PARTIAL','FULL') AND (n.decided_at AT TIME ZONE 'Africa/Accra')::date BETWEEN :f AND :t
+                  GROUP BY l.sku, n.customer_id
+                  UNION ALL
+                  SELECT n.return_sku, n.customer_id, sum(n.net_amount), sum(coalesce(n.return_tonnes, 0)),
+                         sum(CASE WHEN n.return_uom = 'BAG' THEN n.return_quantity ELSE 0 END)
+                  FROM receivables.credit_notes n JOIN cement p ON p.sku = n.return_sku
+                  WHERE n.status = 'APPROVED' AND n.kind = 'RETURN' AND (n.decided_at AT TIME ZONE 'Africa/Accra')::date BETWEEN :f AND :t
+                  GROUP BY n.return_sku, n.customer_id),
+                cost AS (
+                  SELECT sku, customer_id, sum(CASE kind WHEN 'SALE' THEN amount ELSE -amount END) AS cost
+                  FROM costing.cogs_lines WHERE NOT reversed AND on_date BETWEEN :f AND :t GROUP BY sku, customer_id),
+                keys AS (SELECT sku, customer_id FROM sold UNION SELECT sku, customer_id FROM credits UNION SELECT sku, customer_id FROM cost),
+                facts AS (
+                  SELECT k.sku, k.customer_id, coalesce(s.sales, 0) AS sales, coalesce(c.net, 0) AS credits,
+                         coalesce(s.tonnes, 0) - coalesce(c.tonnes, 0) AS tonnes, coalesce(s.bags, 0) - coalesce(c.bags, 0) AS bags,
+                         coalesce(g.cost, 0) AS cost
+                  FROM keys k
+                  LEFT JOIN sold s ON s.sku = k.sku AND s.customer_id = k.customer_id
+                  LEFT JOIN (SELECT sku, customer_id, sum(net) AS net, sum(tonnes) AS tonnes, sum(bags) AS bags FROM credits GROUP BY 1, 2) c
+                         ON c.sku = k.sku AND c.customer_id = k.customer_id
+                  LEFT JOIN cost g ON g.sku = k.sku AND g.customer_id = k.customer_id)
+                """;
+        String measures = """
+                       sum(tonnes) AS tonnes, sum(bags) AS bags, sum(sales) AS gross_revenue, round(sum(credits), 2) AS credits,
+                       round(sum(sales) - sum(credits), 2) AS revenue, sum(cost) AS cost, round(sum(sales) - sum(credits) - sum(cost), 2) AS margin,
+                       CASE WHEN sum(sales) - sum(credits) > 0 THEN round((sum(sales) - sum(credits) - sum(cost)) * 100 / (sum(sales) - sum(credits)), 1) END AS margin_pct,
+                       CASE WHEN sum(tonnes) > 0 THEN round((sum(sales) - sum(credits)) / sum(tonnes), 2) END AS revenue_per_tonne,
+                       CASE WHEN sum(tonnes) > 0 THEN round(sum(cost) / sum(tonnes), 2) END AS cost_per_tonne,
+                       CASE WHEN sum(tonnes) > 0 THEN round((sum(sales) - sum(credits) - sum(cost)) / sum(tonnes), 2) END AS profit_per_tonne,
+                       CASE WHEN sum(bags) > 0 THEN round((sum(sales) - sum(credits) - sum(cost)) / sum(bags), 2) END AS profit_per_bag
+                """;
+        List<Map<String, Object>> byProduct = jdbc.sql(base + """
+                SELECT f.sku, p.name AS product_name, p.category, p.kg_per_unit,
+                """ + measures + """
+                FROM facts f JOIN cement p ON p.sku = f.sku GROUP BY f.sku, p.name, p.category, p.kg_per_unit
+                ORDER BY sum(sales) - sum(credits) DESC
                 """).param("f", from).param("t", to).query().listOfRows();
-        List<Map<String, Object>> byCustomer = jdbc.sql("""
-                WITH rev AS (
-                  SELECT i.customer_id, sum(l.net_amount) AS revenue, sum(coalesce(l.tonnes, 0)) AS tonnes
-                  FROM billing.invoice_lines l JOIN billing.invoices i ON i.id = l.invoice_id
-                  WHERE i.kind = 'INVOICE' AND i.status NOT IN ('DRAFT','DISCARDED','VOID') AND i.invoice_date BETWEEN :f AND :t
-                  GROUP BY i.customer_id),
-                cogs AS (
-                  SELECT jl.customer_id, sum(jl.debit) - sum(jl.credit) AS cost FROM ledger.journal_lines jl
-                  WHERE jl.account_code = (SELECT code FROM ledger.accounts WHERE purpose = 'cost_of_sales') AND jl.entry_date BETWEEN :f AND :t
-                  GROUP BY jl.customer_id)
-                SELECT c.id, c.code, c.name, c.segment, rev.tonnes, rev.revenue, coalesce(cogs.cost, 0) AS cost,
-                       rev.revenue - coalesce(cogs.cost, 0) AS margin,
-                       CASE WHEN rev.revenue > 0 THEN round((rev.revenue - coalesce(cogs.cost, 0)) * 100 / rev.revenue, 1) END AS margin_pct
-                FROM rev JOIN customers.customers c ON c.id = rev.customer_id LEFT JOIN cogs ON cogs.customer_id = rev.customer_id
-                ORDER BY rev.revenue DESC LIMIT 50
+        List<Map<String, Object>> byCustomer = jdbc.sql(base + """
+                SELECT c.id, c.code, c.name, c.segment,
+                """ + measures + """
+                FROM facts f JOIN customers.customers c ON c.id = f.customer_id GROUP BY c.id, c.code, c.name, c.segment
+                ORDER BY sum(sales) - sum(credits) DESC LIMIT 200
                 """).param("f", from).param("t", to).query().listOfRows();
         long missing = jdbc.sql("""
                 SELECT count(*) FROM costing.cogs_postings c JOIN billing.invoices i ON i.id = c.invoice_id
                 WHERE c.missing_costs IS NOT NULL AND i.invoice_date BETWEEN :f AND :t
                 """).param("f", from).param("t", to).query(Long.class).single();
-        return Map.of("from", from, "to", to, "byProduct", byProduct, "byCustomer", byCustomer, "invoicesMissingCosts", missing);
+        BigDecimal rebates = jdbc.sql("""
+                SELECT coalesce(sum(net_amount), 0) FROM receivables.credit_notes
+                WHERE kind = 'REBATE' AND status = 'APPROVED' AND (decided_at AT TIME ZONE 'Africa/Accra')::date BETWEEN :f AND :t
+                """).param("f", from).param("t", to).query(BigDecimal.class).single();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("from", from);
+        out.put("to", to);
+        out.put("byProduct", byProduct);
+        out.put("byCustomer", byCustomer);
+        out.put("invoicesMissingCosts", missing);
+        out.put("rebates", rebates);
+        return out;
     }
 
     @Tag(name = "Costing")
@@ -373,7 +513,15 @@ public class CostingService implements CostingApi {
             return Map.of("id", s.recordProduction(in));
         }
 
+        @GetMapping("/on-hand")
+        @PreAuthorize("hasAuthority('PERM_MARGINS_VIEW') or hasAuthority('PERM_COSTING_EDIT')")
+        public List<Map<String, Object>> onHand() {
+            return s.onHand();
+        }
+
+        /** Profit is for finance, the sales manager, the general manager and the executive only. */
         @GetMapping("/margins")
+        @PreAuthorize("hasAuthority('PERM_MARGINS_VIEW')")
         public Map<String, Object> margins(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
             LocalDate t = to != null ? to : clock.today();

@@ -1,6 +1,9 @@
 package com.pms.finance.reporting.internal;
 
+import com.pms.finance.costing.CostingApi;
 import com.pms.finance.payables.PayablesApi;
+import com.pms.finance.platform.security.CurrentUserProvider;
+import com.pms.finance.platform.security.Permission;
 import com.pms.finance.platform.Amounts;
 import com.pms.finance.platform.FinanceClock;
 import com.pms.finance.platform.settings.SettingsService;
@@ -54,17 +57,26 @@ public class ReportsService {
             new Definition("credit-notes", "Credit notes and write-offs", "Receivables", "Every approved correction in the period.", List.of("from", "to")),
             new Definition("wht-certificates", "Withholding certificates", "Tax", "WHT and VAT-withholding certificates received from customers.", List.of("from", "to")),
             new Definition("vat-return", "VAT, NHIL and GETFund return", "Tax", "Output and input tax for the GRA return.", List.of("from", "to")),
+            new Definition("output-tax-register", "Output VAT and levies register", "Tax",
+                    "Every invoice, debit note and credit note with the customer's TIN, its VAT, NHIL and GETFund and its E-VAT status.", List.of("from", "to")),
             new Definition("wht-receivable", "Withholding tax deducted by customers", "Tax",
                     "Tax customers withheld from Golden Cement, by customer category: the credit claimed from GRA.", List.of("from", "to")),
             new Definition("wht-exempt-invoices", "Invoices under the withholding exemption", "Tax",
                     "Invoices to withholding agents while Golden Cement's exemption was valid, and the tax not withheld.", List.of("from", "to")),
             new Definition("revenue", "Revenue by product", "Sales", "Net revenue, tonnes and price per tonne by product.", List.of("from", "to")),
             new Definition("revenue-customers", "Revenue by customer", "Sales", "Net revenue and tonnes by customer.", List.of("from", "to")),
+            new Definition("sales-register", "Sales register", "Sales", "Each customer's opening balance, sales, credits, payments and closing balance.",
+                    List.of("from", "to")),
+            new Definition("profit-products", "Profit by product", "Sales", "Gross profit per bag and per tonne for each cement product.", List.of("from", "to")),
+            new Definition("profit-customers", "Gross margin by customer", "Sales", "Gross profit and margin per bag and per tonne for each customer.",
+                    List.of("from", "to")),
             new Definition("tonnage", "Tonnage reconciliation", "Sales", "Tonnes dispatched against tonnes invoiced, by day.", List.of("from", "to")),
             new Definition("unbilled", "Unbilled deliveries", "Sales", "Deliveries received but not invoiced.", List.of("asAt")),
             new Definition("dispatch-invoicing", "Dispatch and invoicing reconciliation", "Sales",
                     "Every truck dispatched, with its gate pass, weighing and tax invoice; any truck without an invoice is flagged.", List.of("from", "to")),
             new Definition("trial-balance", "Trial balance", "Accounting", "Debit and credit balance of every account.", List.of("asAt")),
+            new Definition("cost-variance", "Cost of sales against standard cost", "Accounting",
+                    "Cost of sales at the weighted average against the standard cost, per tonne and per bag.", List.of("from", "to")),
             new Definition("income-statement", "Income statement", "Accounting", "Revenue, cost of sales and expenses for the period.", List.of("from", "to")),
             new Definition("balance-sheet", "Balance sheet", "Accounting", "Assets, liabilities and equity at a date.", List.of("asAt")),
             new Definition("payables-ageing", "Aged payables", "Payables", "What finance owes each supplier, by due date.", List.of("asAt")),
@@ -91,18 +103,24 @@ public class ReportsService {
     private final PayablesApi payables;
     private final TaxReconciliation taxReconciliation;
     private final SettingsService settings;
+    private final CostingApi costing;
 
     public ReportsService(JdbcClient jdbc, FinanceClock clock, PayablesApi payables, TaxReconciliation taxReconciliation,
-                          SettingsService settings) {
+                          SettingsService settings, CostingApi costing) {
         this.jdbc = jdbc;
+        this.costing = costing;
         this.settings = settings;
         this.clock = clock;
         this.payables = payables;
         this.taxReconciliation = taxReconciliation;
     }
 
+    /** Profit reports are left out for anyone who may not see profit. */
+    static final java.util.Set<String> MARGIN_REPORTS = java.util.Set.of("profit-products", "profit-customers");
+
     public List<Definition> catalog() {
-        return CATALOG;
+        boolean margins = CurrentUserProvider.current().has(Permission.MARGINS_VIEW);
+        return margins ? CATALOG : CATALOG.stream().filter(d -> !MARGIN_REPORTS.contains(d.key())).toList();
     }
 
     public Report run(String key, LocalDate from, LocalDate to, LocalDate asAt) {
@@ -137,8 +155,9 @@ public class ReportsService {
             case "aged-receivables" -> table("Aged receivables", "As at " + fmt(at), List.of(
                     col("code", "Code"), col("name", "Customer"), col("contact", "Contact"), col("segment", "Segment"), money("current", "Current"),
                     money("d1_30", "1–30 days"), money("d31_60", "31–60 days"), money("d61_90", "61–90 days"),
-                    money("d90_plus", "Over 90 days"), money("total", "Total")), """
-                    SELECT c.code, c.name,
+                    money("d90_plus", "Over 90 days"), money("total", "Total"), money("credit_limit", "Credit limit"), percent("limit_used", "Limit used")), """
+                    SELECT c.code, c.name, c.credit_limit,
+                           CASE WHEN c.credit_limit > 0 THEN round(a.total * 100 / c.credit_limit, 1) END AS limit_used,
                            nullif(concat_ws(' · ', ct.name, coalesce(nullif(ct.phone, ''), nullif(c.phone, ''), nullif(ct.email, ''), nullif(c.email, ''))), '') AS contact,
                            c.segment, a.current, a.d1_30, a.d31_60, a.d61_90, a.d90_plus, a.total
                     FROM (SELECT customer_id,
@@ -208,6 +227,85 @@ public class ReportsService {
                       AND (r.received_at AT TIME ZONE 'Africa/Accra')::date BETWEEN :f AND :t ORDER BY 1
                     """, Map.of("f", f, "t", t), List.of("wht_amount", "vat_withheld_amount"));
             case "vat-return" -> vatReturn(f, t);
+            case "output-tax-register" -> table("Output VAT and levies register", period, List.of(
+                    date("day", "Date"), col("document", "Document"), col("kind", "Kind"), col("customer", "Customer"), col("tin", "TIN"),
+                    money("net", "Net"), money("vat", "VAT"), money("nhil", "NHIL"), money("getfund", "GETFund"), money("other", "Other levies"),
+                    money("total", "Total"), col("evat", "E-VAT")), """
+                    SELECT * FROM (
+                      SELECT i.invoice_date AS day, i.invoice_no AS document,
+                             CASE i.kind WHEN 'DEBIT_NOTE' THEN 'Debit note' ELSE 'Invoice' END || CASE WHEN i.status = 'VOID' THEN ' (void)' ELSE '' END AS kind,
+                             c.name AS customer, c.tin, i.subtotal AS net,
+                             coalesce(sum(t.amount) FILTER (WHERE t.component = 'VAT'), 0) AS vat,
+                             coalesce(sum(t.amount) FILTER (WHERE t.component = 'NHIL'), 0) AS nhil,
+                             coalesce(sum(t.amount) FILTER (WHERE t.component = 'GETFund'), 0) AS getfund,
+                             coalesce(sum(t.amount) FILTER (WHERE t.component NOT IN ('VAT','NHIL','GETFund')), 0) AS other,
+                             i.total, initcap(replace(i.evat_status, '_', ' ')) AS evat
+                      FROM billing.invoices i JOIN customers.customers c ON c.id = i.customer_id
+                      LEFT JOIN billing.invoice_taxes t ON t.invoice_id = i.id
+                      WHERE i.kind IN ('INVOICE','DEBIT_NOTE') AND i.status NOT IN ('DRAFT','DISCARDED') AND i.invoice_date BETWEEN :f AND :t
+                      GROUP BY i.id, c.name, c.tin
+                      UNION ALL
+                      SELECT (n.decided_at AT TIME ZONE 'Africa/Accra')::date, n.cn_no,
+                             CASE n.kind WHEN 'RETURN' THEN 'Credit note (return)' WHEN 'REBATE' THEN 'Credit note (rebate)' ELSE 'Credit note' END,
+                             c.name, c.tin, -n.net_amount,
+                             -coalesce(sum(CAST(s->>'amount' AS numeric)) FILTER (WHERE s->>'component' = 'VAT'), 0),
+                             -coalesce(sum(CAST(s->>'amount' AS numeric)) FILTER (WHERE s->>'component' = 'NHIL'), 0),
+                             -coalesce(sum(CAST(s->>'amount' AS numeric)) FILTER (WHERE s->>'component' = 'GETFund'), 0),
+                             -coalesce(sum(CAST(s->>'amount' AS numeric)) FILTER (WHERE s->>'component' NOT IN ('VAT','NHIL','GETFund')), 0),
+                             -n.total, NULL
+                      FROM receivables.credit_notes n JOIN customers.customers c ON c.id = n.customer_id
+                      LEFT JOIN LATERAL jsonb_array_elements(n.tax_split) s ON true
+                      WHERE n.status = 'APPROVED' AND (n.decided_at AT TIME ZONE 'Africa/Accra')::date BETWEEN :f AND :t
+                      GROUP BY n.id, c.name, c.tin
+                    ) x ORDER BY day, document
+                    """, Map.of("f", f, "t", t), List.of("net", "vat", "nhil", "getfund", "other", "total"));
+            case "sales-register" -> table("Sales register", period, List.of(
+                    col("code", "Code"), col("name", "Customer"), money("opening", "Opening balance"), money("sales", "Sales"),
+                    money("credit_notes", "Credit notes"), money("payments", "Payments"), money("write_offs", "Write-offs"),
+                    money("adjustments", "Other"), money("closing", "Closing balance")), """
+                    WITH ar AS (
+                      SELECT l.customer_id, e.source_type, l.entry_date, l.debit, l.credit FROM ledger.journal_lines l
+                      JOIN ledger.journal_entries e ON e.id = l.entry_id
+                      WHERE l.account_code = (SELECT code FROM ledger.accounts WHERE purpose = 'receivables') AND l.customer_id IS NOT NULL
+                        AND l.entry_date <= :t),
+                    r AS (
+                      SELECT customer_id,
+                             coalesce(sum(debit - credit) FILTER (WHERE entry_date < :f), 0) AS opening,
+                             coalesce(sum(debit - credit) FILTER (WHERE entry_date >= :f AND source_type IN ('invoice','debit_note')), 0) AS sales,
+                             coalesce(sum(credit - debit) FILTER (WHERE entry_date >= :f AND source_type = 'credit_note'), 0) AS credit_notes,
+                             coalesce(sum(credit - debit) FILTER (WHERE entry_date >= :f AND source_type IN ('receipt','credit_application')), 0) AS payments,
+                             coalesce(sum(credit - debit) FILTER (WHERE entry_date >= :f AND source_type = 'write_off'), 0) AS write_offs,
+                             coalesce(sum(debit - credit) FILTER (WHERE entry_date >= :f AND source_type NOT IN
+                                      ('invoice','debit_note','credit_note','receipt','credit_application','write_off')), 0) AS adjustments,
+                             coalesce(sum(debit - credit), 0) AS closing
+                      FROM ar GROUP BY customer_id)
+                    SELECT c.code, c.name, r.opening, r.sales, r.credit_notes, r.payments, r.write_offs, r.adjustments, r.closing
+                    FROM r JOIN customers.customers c ON c.id = r.customer_id
+                    WHERE r.opening <> 0 OR r.closing <> 0 OR r.sales <> 0 OR r.credit_notes <> 0 OR r.payments <> 0
+                    ORDER BY c.name
+                    """, Map.of("f", f, "t", t), List.of("opening", "sales", "credit_notes", "payments", "write_offs", "adjustments", "closing"));
+            case "cost-variance" -> table("Cost of sales against standard cost", period, List.of(
+                    col("month", "Month"), col("product", "Product"), tonnes("tonnes", "Tonnes"), money("actual", "Cost of sales"),
+                    money("standard", "At standard cost"), money("variance", "Variance"), money("actual_per_tonne", "Cost a tonne"),
+                    money("standard_per_tonne", "Standard a tonne"), money("actual_per_bag", "Cost a bag"), money("standard_per_bag", "Standard a bag")), """
+                    SELECT x.*, x.actual - x.standard AS variance,
+                           CASE WHEN x.tonnes > 0 THEN round(x.actual / x.tonnes, 2) END AS actual_per_tonne,
+                           CASE WHEN x.tonnes > 0 THEN round(x.standard / x.tonnes, 2) END AS standard_per_tonne,
+                           CASE WHEN x.tonnes > 0 AND x.bag_kg > 0 THEN round(x.actual / x.tonnes * x.bag_kg / 1000, 2) END AS actual_per_bag,
+                           CASE WHEN x.tonnes > 0 AND x.bag_kg > 0 THEN round(x.standard / x.tonnes * x.bag_kg / 1000, 2) END AS standard_per_bag
+                    FROM (
+                      SELECT to_char(l.on_date, 'YYYY-MM') AS month, coalesce(p.name, l.sku) AS product,
+                             CASE WHEN p.base_uom = 'BAG' THEN p.kg_per_unit END AS bag_kg,
+                             sum(CASE l.kind WHEN 'SALE' THEN l.tonnes ELSE -l.tonnes END) AS tonnes,
+                             sum(CASE l.kind WHEN 'SALE' THEN l.amount ELSE -l.amount END) AS actual,
+                             round(sum(CASE l.kind WHEN 'SALE' THEN 1 ELSE -1 END * l.tonnes * coalesce(l.standard_cost_per_tonne, l.cost_per_tonne)), 2) AS standard
+                      FROM costing.cogs_lines l LEFT JOIN pricing.products p ON p.sku = l.sku
+                      WHERE NOT l.reversed AND l.on_date BETWEEN :f AND :t
+                      GROUP BY 1, 2, 3) x
+                    ORDER BY month DESC, product
+                    """, Map.of("f", f, "t", t), List.of("tonnes", "actual", "standard", "variance"));
+            case "profit-products" -> profit("profit-products", period, f, t, true);
+            case "profit-customers" -> profit("profit-customers", period, f, t, false);
             case "wht-receivable" -> table("Withholding tax deducted by customers", period, List.of(
                     col("category", "Category"), date("day", "Date"), col("receipt_no", "Receipt"), col("customer", "Customer"),
                     col("tin", "TIN"), col("wht_certificate_no", "Certificate"), money("wht_amount", "Tax withheld")), """
@@ -425,6 +523,32 @@ public class ReportsService {
             case "payables-tie-out" -> tieOut(at);
             default -> throw new BusinessRuleException("UNKNOWN_REPORT", "There is no report called " + key + ".");
         };
+    }
+
+    /** Profit per bag and per tonne (item 15), by product or by customer: finance, the sales manager, the GM and the executive. */
+    @SuppressWarnings("unchecked")
+    private Report profit(String key, String period, LocalDate f, LocalDate t, boolean products) {
+        requireMargins();
+        Map<String, Object> m = costing.margins(f, t);
+        List<Map<String, Object>> rows = new ArrayList<>((List<Map<String, Object>>) m.get(products ? "byProduct" : "byCustomer"));
+        Map<String, Object> totals = new LinkedHashMap<>();
+        for (String k : List.of("tonnes", "bags", "revenue", "cost", "margin")) {
+            totals.put(k, rows.stream().map(r -> r.get(k) instanceof BigDecimal b ? b : BigDecimal.ZERO).reduce(BigDecimal.ZERO, BigDecimal::add));
+        }
+        BigDecimal rebates = (BigDecimal) m.get("rebates");
+        String subtitle = period + " · cement only, after credit notes; haulage left out"
+                + (rebates != null && rebates.signum() > 0 ? "; volume rebates of GHS " + Amounts.money(rebates).toPlainString() + " not included" : "");
+        List<Column> cols = new ArrayList<>(products ? List.of(col("product_name", "Product")) : List.of(col("code", "Code"), col("name", "Customer")));
+        cols.addAll(List.of(tonnes("tonnes", "Tonnes"), num("bags", "Bags"), money("revenue", "Sales"), money("cost", "Cost of sales"),
+                money("margin", "Gross profit"), percent("margin_pct", "Margin"), money("profit_per_tonne", "Profit a tonne"),
+                money("profit_per_bag", "Profit a bag")));
+        return new Report(key, products ? "Profit by product" : "Gross margin by customer", subtitle, cols, rows, totals);
+    }
+
+    private static void requireMargins() {
+        if (!CurrentUserProvider.current().has(Permission.MARGINS_VIEW)) {
+            throw new BusinessRuleException("NOT_ALLOWED", "Profit is shown to finance, the sales manager, the general manager and the executive.");
+        }
     }
 
     private Report vatReturn(LocalDate f, LocalDate t) {
@@ -734,6 +858,10 @@ public class ReportsService {
 
     private static Column num(String k, String l) {
         return new Column(k, l, "number");
+    }
+
+    private static Column percent(String k, String l) {
+        return new Column(k, l, "percent");
     }
 
     private static Column tonnes(String k, String l) {

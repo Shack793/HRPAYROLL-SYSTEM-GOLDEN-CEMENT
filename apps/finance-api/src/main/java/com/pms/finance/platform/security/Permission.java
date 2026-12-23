@@ -45,6 +45,8 @@ public enum Permission {
     TAX_EXEMPTION_MANAGE,
     /** Volume rebate agreements with customers (sales manager, finance manager). */
     REBATES_MANAGE,
+    /** Profit per bag and per tonne, by product and customer: finance, the sales manager, the general manager and the executive. */
+    MARGINS_VIEW,
     COSTING_EDIT,
     BUDGETS_EDIT,
     /** Create, edit, suspend and delete sign-ins for staff and distributors (Keycloak). */

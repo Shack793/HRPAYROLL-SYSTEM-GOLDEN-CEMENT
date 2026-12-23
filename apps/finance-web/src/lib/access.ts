@@ -28,6 +28,7 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
   "/sales/applications": ["SALES_ORDERS", "SALES_APPROVE"],
   "/sales/team": ["SALES_VIEW"],
   "/sales/rebates": ["REBATES_MANAGE"],
+  "/sales/profitability": ["MARGINS_VIEW"],
   "/finance/receivables/notices": ["RECEIPTS_RECORD"],
   "/finance/billing/unbilled": ["BILLING_RUN"],
   "/finance/billing/runs": ["BILLING_RUN"],
@@ -52,6 +53,7 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
   "/finance/ledger/close": ["PERIOD_CLOSE"],
   "/finance/ledger/accounts": ["LEDGER_ADMIN"],
   "/finance/costing": ["COSTING_EDIT"],
+  "/finance/profitability": ["MARGINS_VIEW"],
   "/finance/budgets": ["BUDGETS_EDIT"],
   "/finance/pricing": ["PRICING_EDIT"],
   "/finance/staff": ["STAFF_MANAGE"],
@@ -100,6 +102,7 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
   "/procurement/suppliers": ["PROCUREMENT_VIEW"],
   "/procurement/stock": ["PROCUREMENT_VIEW"],
   "/management": ["MANAGEMENT_VIEW"],
+  "/management/profitability": ["MARGINS_VIEW"],
   "/corporate": ["COMPLIANCE_VIEW"],
   "/finance/suppliers": ["SUPPLIERS_MANAGE"],
   // A company driver's own trips, from their phone.

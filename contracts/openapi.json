@@ -29610,6 +29610,30 @@
           }
         }
       }
+    },
+    "/api/v1/costing/on-hand": {
+      "get": {
+        "tags": [
+          "Costing"
+        ],
+        "operationId": "onHand",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
