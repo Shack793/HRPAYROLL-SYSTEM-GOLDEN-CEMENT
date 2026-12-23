@@ -77,7 +77,9 @@ identities are in the generated realm. The generated realm also includes
 `operations_supervisor`, and `employee`; HR's idempotent `PlatformAdminSeeder`
 creates its local HR account and Employee attendance setup. Normal
 `scripts/gc3.sh release` runs the Keycloak seeder idempotently after switching;
-`scripts/gc3.sh seed-admin` runs both the Keycloak and HR seeders. Existing
+`scripts/gc3.sh seed-admin` runs both the Keycloak and HR seeders. They also
+seed `chef` (`chef@pms.local`, realm role `employee`), whose HR account gets HR's
+own chef role from `ChefSignInSeeder` (Meal Menus, Chef Submissions). Existing
 shared Keycloak realms can also be brought in line directly with
 `scripts/seed-platform-admin.mjs`.
 Retrieve credentials locally from the private state directory after deployment;

@@ -127,10 +127,10 @@ export function AppSidebar() {
             items.push({ title: t('My Visitors'), href: route('hr.my-visitors.index'), icon: UserCheck, group: t('Overview') });
         }
         if (hasPermission(permissions, 'manage-meal-menus')) {
-            items.push({ title: t('Meal Menus'), href: route('hr.meal-menus.index'), icon: <Utensils />, group: t('Food Service') });
+            items.push({ title: t('Meal Menus'), href: route('hr.meal-menus.index'), icon: Utensils, group: t('Food Service') });
         }
         if (hasPermission(permissions, 'view-meal-submissions')) {
-            items.push({ title: t('Chef Submissions'), href: route('hr.chef.meal-submissions.index'), icon: <ChefHat />, group: t('Food Service') });
+            items.push({ title: t('Chef Submissions'), href: route('hr.chef.meal-submissions.index'), icon: ChefHat, group: t('Food Service') });
         }
 
         // ── 2. WORKFORCE MANAGEMENT ──────────────────────────────────────────
