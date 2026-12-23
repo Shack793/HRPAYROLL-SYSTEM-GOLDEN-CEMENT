@@ -39,6 +39,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ReceiptService implements ReceivablesApi, ApprovalHandler {
 
+    /** Golden Cement Ghana Ltd, in front of every receipt number. */
+    static final String RECEIPT_PREFIX = "GCGL-";
+
     static final Map<String, String> METHOD_ACCOUNT = Map.of(
             "CASH", AccountPurpose.CASH,
             "BANK_TRANSFER", AccountPurpose.BANK,
@@ -149,7 +152,8 @@ public class ReceiptService implements ReceivablesApi, ApprovalHandler {
         OffsetDateTime receivedAt = c.receivedAt() != null ? c.receivedAt() : clock.now();
         LocalDate date = receivedAt.atZoneSameInstant(clock.zone()).toLocalDate();
         UUID id = Ids.newId();
-        String no = numbers.next("RCT", date.getYear());
+        // GCGL-RCT-2026-000170: Golden Cement Ghana Ltd's receipts, counted on in the same RCT series as before.
+        String no = RECEIPT_PREFIX + numbers.next("RCT", date.getYear());
         CurrentUser user = CurrentUserProvider.current();
         jdbc.sql("""
                 INSERT INTO receivables.receipts (id, receipt_no, customer_id, method, amount, wht_amount, wht_certificate_no,

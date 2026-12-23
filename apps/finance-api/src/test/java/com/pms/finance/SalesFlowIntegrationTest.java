@@ -1047,6 +1047,7 @@ class SalesFlowIntegrationTest {
         assertThat(gate.cleared()).isTrue();
         assertThat(gate.problems()).isEmpty();
         assertThat(loading.gate(slip.slipNo()).payment().receipts()).singleElement().satisfies(r->assertThat(r.receiptNo()).isEqualTo(found.get("receipt_no")));
+        assertThat((String) found.get("receipt_no")).matches("GCGL-RCT-\\d{4}-\\d{6}");
 
         // Weighed in empty, then out full: nobody marks it loaded, the weigh-out does, then dispatches and bills it.
         String no="TST"+java.util.concurrent.ThreadLocalRandom.current().nextLong(1_000_000_000L,9_999_999_999L);

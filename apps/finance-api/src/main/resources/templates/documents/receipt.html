@@ -28,7 +28,7 @@
           <tr><td class="k">Date</td><td class="v" th:text="${#temporals.format(receiptDate, 'd MMMM yyyy')}">date</td></tr>
           <tr><td class="k">Method</td><td class="v" th:text="${#strings.capitalize(#strings.replace(#strings.toLowerCase(receipt.method), '_', ' '))}">method</td></tr>
           <tr th:if="${receipt.reference != null}"><td class="k">Reference</td><td class="v mono" th:text="${receipt.reference}">ref</td></tr>
-          <tr><td class="k">Received by</td><td class="v" th:text="${receipt.cashierName == 'payments-service' ? 'Bank feed, matched automatically' : receipt.cashierName}">cashier</td></tr>
+          <tr><td class="k">Issued by</td><td class="v" th:text="${receipt.cashierName == 'payments-service' ? 'Bank feed, matched automatically' : receipt.cashierName}">cashier</td></tr>
         </table>
       </div>
     </td>
@@ -79,5 +79,6 @@
 </table>
 
 <div th:replace="~{documents/_parts :: verify('Scan the code to confirm this receipt is genuine.')}"></div>
+<p class="note" style="text-align: center; margin-top: 12pt;">This is a computer-generated receipt and requires no physical signature.</p>
 </body>
 </html>

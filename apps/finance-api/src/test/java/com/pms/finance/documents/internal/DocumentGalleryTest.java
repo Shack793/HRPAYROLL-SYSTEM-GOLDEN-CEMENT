@@ -99,7 +99,7 @@ class DocumentGalleryTest {
     private static Map<String, Object> sample(String name) {
         return switch (name) {
             case "receipt" -> m("_template", "receipt", "title", "Official receipt",
-                    "receipt", m("receiptNo", "RCT-2026-001026", "payerName", "Sunyani Agro & Hardware", "method", "BANK_TRANSFER",
+                    "receipt", m("receiptNo", "GCGL-RCT-2026-001026", "payerName", "Sunyani Agro & Hardware", "method", "BANK_TRANSFER",
                             "reference", "FT26656818886", "cashierName", "Akosua Boateng", "amount", d("150060.00"), "whtAmount", d("0"),
                             "whtCertificateNo", null, "vatWithheldAmount", d("0"), "vatWithholdingCertificateNo", null,
                             "settledAmount", d("150060.00"), "status", "POSTED"),
