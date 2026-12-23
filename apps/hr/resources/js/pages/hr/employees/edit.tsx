@@ -62,6 +62,8 @@ export default function EmployeeEdit() {
   const [currentStep, setCurrentStep] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isChef, setIsChef] = useState(Boolean(employee.is_chef));
+  const [isUpdatingChefRole, setIsUpdatingChefRole] = useState(false);
   const [profileImage, setProfileImage] = useState<File | null>(null);
   const [profileImagePreview, setProfileImagePreview] = useState<string | null>(
     employee.avatar ? employee.avatar : null
@@ -127,6 +129,24 @@ export default function EmployeeEdit() {
         designation_id: ''
       }));
     }
+  };
+
+  const updateChefRole = (enabled: boolean) => {
+    setIsUpdatingChefRole(true);
+    router.put(route('hr.employees.chef-role.update', employee.employee?.id), { is_chef: enabled }, {
+      preserveScroll: true,
+      onSuccess: (page) => {
+        const flash = page.props.flash as { success?: string; error?: string } | undefined;
+        if (flash?.success) {
+          setIsChef(enabled);
+          toast.success(t(flash.success));
+        } else if (flash?.error) {
+          toast.error(t(flash.error));
+        }
+      },
+      onError: () => toast.error(t('Unable to update Chef access. Please try again.')),
+      onFinish: () => setIsUpdatingChefRole(false),
+    });
   };
 
   const handleProfileImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -767,6 +787,22 @@ export default function EmployeeEdit() {
                   </SelectContent>
                 </Select>
                 {errors.attendance_policy_id && <p className="text-red-500 text-xs">{errors.attendance_policy_id}</p>}
+              </div>
+            </div>
+            <div className="flex items-start gap-3 rounded-md border p-3">
+              <input
+                id="is_chef"
+                type="checkbox"
+                className="mt-1 h-4 w-4 rounded border-gray-300"
+                checked={isChef}
+                disabled={isUpdatingChefRole}
+                onChange={(event) => updateChefRole(event.target.checked)}
+              />
+              <div className="space-y-1">
+                <Label htmlFor="is_chef">{t('Assign Chef role')}</Label>
+                <p className="text-sm text-muted-foreground">
+                  {t('Chefs keep their employee dashboard and attendance access, and can manage menus and view daily selections.')}
+                </p>
               </div>
             </div>
           </CardContent>

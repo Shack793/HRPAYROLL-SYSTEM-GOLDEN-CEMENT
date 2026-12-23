@@ -24,6 +24,7 @@ use App\Http\Controllers\CandidateOnboardingController;
 use App\Http\Controllers\CandidateSourceController;
 use App\Http\Controllers\CareerController;
 use App\Http\Controllers\CashfreeController;
+use App\Http\Controllers\ChefMealSubmissionController;
 use App\Http\Controllers\ChecklistItemController;
 use App\Http\Controllers\CinetPayPaymentController;
 use App\Http\Controllers\CoinGatePaymentController;
@@ -55,6 +56,8 @@ use App\Http\Controllers\LandingPage\CustomPageController;
 use App\Http\Controllers\LandingPageController;
 use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\MediaController;
+use App\Http\Controllers\MealMenuController;
+use App\Http\Controllers\MealSelectionController;
 use App\Http\Controllers\MercadoPagoController;
 use App\Http\Controllers\MidtransPaymentController;
 use App\Http\Controllers\MolliePaymentController;
@@ -436,6 +439,7 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
             Route::get('employees/{employee}', [EmployeeController::class, 'show'])->middleware('permission:view-employees')->name('hr.employees.show');
             Route::get('employees/{employee}/edit', [EmployeeController::class, 'edit'])->middleware('permission:edit-employees')->name('hr.employees.edit');
             Route::put('employees/{employee}', [EmployeeController::class, 'update'])->middleware('permission:edit-employees')->name('hr.employees.update');
+            Route::put('employees/{employee}/chef-role', [EmployeeController::class, 'updateChefRole'])->middleware('permission:edit-employees')->name('hr.employees.chef-role.update');
             Route::delete('employees/{employee}', [EmployeeController::class, 'destroy'])->middleware('permission:delete-employees')->name('hr.employees.destroy');
             Route::put('employees/{employee}/toggle-status', [EmployeeController::class, 'toggleStatus'])->middleware('permission:edit-employees')->name('hr.employees.toggle-status');
             Route::put('employees/{employee}/change-password', [EmployeeController::class, 'changePassword'])->middleware('permission:edit-employees')->name('hr.employees.change-password');
@@ -464,6 +468,17 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
         Route::middleware('permission:manage-own-visitors')->group(function () {
             Route::get('my-visitors', [VisitorLogController::class, 'myVisitors'])->name('hr.my-visitors.index');
         });
+
+        Route::middleware('permission:manage-meal-menus')->group(function () {
+            Route::get('meal-menus', [MealMenuController::class, 'index'])->name('hr.meal-menus.index');
+            Route::post('meal-menus', [MealMenuController::class, 'store'])->name('hr.meal-menus.store');
+            Route::put('meal-menus/{mealMenu}', [MealMenuController::class, 'update'])->name('hr.meal-menus.update');
+            Route::put('meal-menus/{mealMenu}/toggle-status', [MealMenuController::class, 'toggleStatus'])->name('hr.meal-menus.toggle-status');
+        });
+
+        Route::get('chef/meal-submissions', [ChefMealSubmissionController::class, 'index'])
+            ->middleware('permission:view-meal-submissions')
+            ->name('hr.chef.meal-submissions.index');
 
         // Award Type Routes
         Route::middleware('permission:manage-award-types')->group(function () {
@@ -1168,6 +1183,7 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
             Route::post('attendance/face/verify', [AttendanceFaceController::class, 'verify'])->name('hr.attendance.face.verify');
             Route::delete('attendance/face', [AttendanceFaceController::class, 'destroy'])->name('hr.attendance.face.destroy');
             Route::post('attendance/clock-in', [AttendanceRecordController::class, 'clockIn'])->name('hr.attendance.clock-in');
+            Route::post('attendance/meal-selection', [MealSelectionController::class, 'store'])->name('hr.meal-selections.store');
             Route::post('attendance/clock-out', [AttendanceRecordController::class, 'clockOut'])->name('hr.attendance.clock-out');
             Route::post('attendance/break/start', [AttendanceRecordController::class, 'startBreak'])->name('hr.attendance.break.start');
             Route::post('attendance/break/resume', [AttendanceRecordController::class, 'resumeBreak'])->name('hr.attendance.break.resume');

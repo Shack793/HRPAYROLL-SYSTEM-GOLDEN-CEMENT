@@ -3,7 +3,7 @@ import { PageTemplate } from '@/components/page-template';
 import {
   RefreshCw, Bell, Users, Trophy, AlertTriangle, MessageSquareWarning,
   Clock, ChevronRight, ArrowUpRight, LogIn, LogOut,
-  Fingerprint, ScanFace,
+  Fingerprint, ScanFace, Utensils,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,21 @@ import { toast } from '@/components/custom-toast';
 import { hasPermission } from '@/utils/authorization';
 import UserInitials from '@/components/user-initials';
 import FaceVerificationDialog from '@/components/face-verification-dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+
+type MealMenuOption = {
+  id: number;
+  name: string;
+  description: string | null;
+  image_url: string | null;
+};
 
 interface EmployeeDashboardData {
   stats: {
@@ -27,6 +42,9 @@ interface EmployeeDashboardData {
   shifts: Array<any>;
   attendancePolicies: Array<any>;
   todayAttendance: any;
+  mealMenus?: MealMenuOption[];
+  mealSelection?: { selection_type: 'menu' | 'none'; menu_id: number | null; menu_name: string | null } | null;
+  mealSelectionRequired?: boolean;
   activeBreak: { started_at: string } | null;
   completedBreakSeconds?: number;
   breakAllowanceHours?: number;
@@ -49,6 +67,9 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
   const [timerNow, setTimerNow] = useState(Date.now());
   const [hasBiometricPasskey, setHasBiometricPasskey] = useState(false);
   const [isRegisteringPasskey, setIsRegisteringPasskey] = useState(false);
+  const [isMealDialogOpen, setIsMealDialogOpen] = useState(false);
+  const [selectedMealMenuId, setSelectedMealMenuId] = useState<number | null>(null);
+  const [isSubmittingMealChoice, setIsSubmittingMealChoice] = useState(false);
   const [hasFaceProfile, setHasFaceProfile] = useState(false);
   const [faceNetwork, setFaceNetwork] = useState<{ mode: 'any' | 'allowlist'; allowed: boolean; ip: string }>({
     mode: 'any',
@@ -121,6 +142,15 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
   useEffect(() => {
     setActiveBreak(dashboardData?.activeBreak ?? null);
   }, [dashboardData?.activeBreak]);
+
+  useEffect(() => {
+    if (dashboardData?.mealSelectionRequired && dashboardData.mealMenus?.length) {
+      setSelectedMealMenuId(dashboardData.mealSelection?.menu_id ?? dashboardData.mealMenus[0].id);
+      setIsMealDialogOpen(true);
+    } else if (dashboardData?.mealSelection) {
+      setIsMealDialogOpen(false);
+    }
+  }, [dashboardData?.mealSelectionRequired, dashboardData?.mealSelection?.selection_type, dashboardData?.mealSelection?.menu_id]);
 
   useEffect(() => {
     if (!activeBreak) return;
@@ -384,6 +414,40 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
     });
   };
 
+  const openMealSelection = () => {
+    setSelectedMealMenuId(dashboardData.mealSelection?.menu_id ?? dashboardData.mealMenus?.[0]?.id ?? null);
+    setIsMealDialogOpen(true);
+  };
+
+  const submitMealChoice = (selectionType: 'menu' | 'none') => {
+    if (selectionType === 'menu' && !selectedMealMenuId) {
+      toast.error(t('Choose a menu first.'));
+      return;
+    }
+
+    setIsSubmittingMealChoice(true);
+    router.post(route('hr.meal-selections.store'), {
+      selection_type: selectionType,
+      meal_menu_id: selectionType === 'menu' ? selectedMealMenuId : null,
+    }, {
+      preserveScroll: true,
+      onSuccess: (page) => {
+        const flash = page.props.flash as { success?: string; error?: string } | undefined;
+        if (flash?.success) {
+          setIsMealDialogOpen(false);
+          toast.success(t(flash.success));
+        } else if (flash?.error) {
+          toast.error(t(flash.error));
+        }
+      },
+      onError: (errors) => {
+        const message = Object.values(errors)[0];
+        toast.error(t(typeof message === 'string' ? message : 'Unable to save your meal choice. Please try again.'));
+      },
+      onFinish: () => setIsSubmittingMealChoice(false),
+    });
+  };
+
   const openFaceDialog = (
     mode: 'enroll' | 'verify',
     action: 'clock-in' | 'clock-out',
@@ -482,6 +546,8 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
 
   const stats = dashboardData?.stats || { totalAwards: 0, totalWarnings: 0, totalComplaints: 0 };
   const recentActivities = dashboardData?.recentActivities || { announcements: [], meetings: [] };
+  const mealMenus = dashboardData?.mealMenus || [];
+  const selectedMealMenu = mealMenus.find((menu) => menu.id === selectedMealMenuId) || null;
 
   const greeting = () => {
     const h = new Date().getHours();
@@ -794,6 +860,33 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
           </div>
         )}
 
+        {hasPermission(permissions, 'clock-in-out')
+          && dashboardData?.todayAttendance?.clock_in
+          && mealMenus.length > 0 && (
+            <Card className="overflow-hidden border-emerald-200 shadow-sm dark:border-emerald-900/50">
+              <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="rounded-xl bg-emerald-100 p-3 dark:bg-emerald-900/40">
+                    <Utensils className="h-5 w-5 text-emerald-700 dark:text-emerald-300" />
+                  </div>
+                  <div>
+                    <p className="font-semibold">{t("Today's lunch")}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {dashboardData.mealSelection
+                        ? dashboardData.mealSelection.selection_type === 'none'
+                          ? t("You selected none of today's menus.")
+                          : t('Your selection: {{menu}}', { menu: dashboardData.mealSelection.menu_name || t('Selected menu') })
+                        : t('Choose a menu or select none.')}
+                    </p>
+                  </div>
+                </div>
+                <Button type="button" variant="outline" onClick={openMealSelection}>
+                  {dashboardData.mealSelection ? t('Change selection') : t('Choose lunch')}
+                </Button>
+              </CardContent>
+            </Card>
+          )}
+
         {/* ── Recent Activities ── */}
         <div className={`grid gap-4 lg:grid-cols-2 ${fadeUp(300)}`}>
 
@@ -899,6 +992,80 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
         </div>
 
       </div>
+
+      <Dialog open={isMealDialogOpen} onOpenChange={setIsMealDialogOpen}>
+        <DialogContent className="max-h-[90vh] max-w-5xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{t("Choose today's lunch")}</DialogTitle>
+            <DialogDescription>
+              {t('Select a menu to see its details, then confirm your choice. You can also choose none.')}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {mealMenus.map((menu) => (
+              <button
+                type="button"
+                key={menu.id}
+                onClick={() => setSelectedMealMenuId(menu.id)}
+                aria-pressed={selectedMealMenuId === menu.id}
+                className={`group overflow-hidden rounded-xl border text-left shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl ${
+                  selectedMealMenuId === menu.id
+                    ? 'border-emerald-500 ring-2 ring-emerald-500/30'
+                    : 'border-border hover:border-emerald-300'
+                }`}
+              >
+                {menu.image_url ? (
+                  <img src={menu.image_url} alt={menu.name} className="h-40 w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                ) : (
+                  <div className="flex h-40 items-center justify-center bg-gradient-to-br from-emerald-100 via-amber-50 to-orange-100 dark:from-emerald-950 dark:via-amber-950 dark:to-orange-950">
+                    <Utensils className="h-12 w-12 text-emerald-700/70 dark:text-emerald-300/70" />
+                  </div>
+                )}
+                <div className="space-y-1 p-4">
+                  <p className="font-semibold">{menu.name}</p>
+                  <p className="line-clamp-2 text-sm text-muted-foreground">{menu.description || t('Tap to view menu details.')}</p>
+                  <p className="pt-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                    {selectedMealMenuId === menu.id ? t('Details selected') : t('View details')}
+                  </p>
+                </div>
+              </button>
+            ))}
+          </div>
+
+          {selectedMealMenu && (
+            <div className="grid gap-4 rounded-xl border bg-muted/30 p-4 sm:grid-cols-[180px_1fr]">
+              {selectedMealMenu.image_url ? (
+                <img src={selectedMealMenu.image_url} alt={selectedMealMenu.name} className="h-36 w-full rounded-lg object-cover sm:w-[180px]" />
+              ) : (
+                <div className="flex h-36 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-100 to-orange-100 dark:from-emerald-950 dark:to-orange-950 sm:w-[180px]">
+                  <Utensils className="h-10 w-10 text-emerald-700/70 dark:text-emerald-300/70" />
+                </div>
+              )}
+              <div className="flex flex-col justify-center gap-3">
+                <div>
+                  <h3 className="text-lg font-semibold">{selectedMealMenu.name}</h3>
+                  <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">
+                    {selectedMealMenu.description || t('No additional details provided.')}
+                  </p>
+                </div>
+                <Button type="button" className="w-fit" disabled={isSubmittingMealChoice} onClick={() => submitMealChoice('menu')}>
+                  {t('Choose this menu')}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="gap-2 sm:justify-between">
+            <Button type="button" variant="outline" disabled={isSubmittingMealChoice} onClick={() => submitMealChoice('none')}>
+              {t('None of these menus')}
+            </Button>
+            <Button type="button" variant="ghost" disabled={isSubmittingMealChoice} onClick={() => setIsMealDialogOpen(false)}>
+              {t('Decide later')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </PageTemplate>
   );
 }

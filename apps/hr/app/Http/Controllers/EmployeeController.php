@@ -645,6 +645,11 @@ class EmployeeController extends Controller
                 ->where('id', $employee->user_id)
                 ->first();
 
+            $chefRole = Role::where('name', 'chef')
+                ->where('guard_name', 'web')
+                ->whereIn('created_by', getCompanyAndUsersId())
+                ->first();
+            $user->setAttribute('is_chef', $chefRole ? $user->hasRole($chefRole) : false);
             $user->avatar = check_file($user->avatar) ? get_file($user->avatar) : get_file('avatars/avatar.png');
 
             if ($user->employee && $user->employee->documents) {
@@ -692,6 +697,35 @@ class EmployeeController extends Controller
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
+    }
+
+    public function updateChefRole(Request $request, Employee $employee)
+    {
+        abort_unless(Auth::user()->can('edit-employees'), 403);
+        abort_unless(in_array($employee->created_by, getCompanyAndUsersId()), 404);
+
+        $validated = $request->validate([
+            'is_chef' => 'required|boolean',
+        ]);
+        $chefRole = Role::where('name', 'chef')
+            ->where('guard_name', 'web')
+            ->whereIn('created_by', getCompanyAndUsersId())
+            ->first();
+
+        if (! $chefRole) {
+            return redirect()->back()->with('error', __('Chef access is not initialized. Please contact an administrator.'));
+        }
+
+        $user = User::whereKey($employee->user_id)->firstOrFail();
+        if ($validated['is_chef']) {
+            $user->assignRole($chefRole);
+        } else {
+            $user->removeRole($chefRole);
+        }
+
+        return redirect()->back()->with('success', $validated['is_chef']
+            ? __('Chef role assigned. Employee access remains enabled.')
+            : __('Chef role removed. Employee access remains enabled.'));
     }
 
 

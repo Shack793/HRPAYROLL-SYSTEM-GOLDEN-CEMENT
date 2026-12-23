@@ -62,7 +62,6 @@ class HrAccessControlSeeder extends Seeder
         ])->get();
 
         $reversePayrollPermission = Permission::where('name', 'reverse-payroll-runs')->get();
-
         $companyRole = Role::where('name', 'company')->where('guard_name', 'web')->first();
         if ($companyRole) {
             $companyRole->givePermissionTo($allVisitorPermissions);

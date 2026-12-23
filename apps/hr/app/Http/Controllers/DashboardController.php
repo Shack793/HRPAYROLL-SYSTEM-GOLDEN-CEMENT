@@ -16,6 +16,8 @@ use App\Models\JobPosting;
 use App\Models\LeaveApplication;
 use App\Models\LeaveType;
 use App\Models\Meeting;
+use App\Models\MealMenu;
+use App\Models\MealSelection;
 use App\Models\Coupon;
 use App\Models\PayrollRun;
 use App\Models\Plan;
@@ -785,6 +787,26 @@ class DashboardController extends Controller
         $todayAttendance = AttendanceRecord::where('employee_id', $user->id)
             ->where('date', \Carbon\Carbon::today())
             ->first();
+        $mealMenus = MealMenu::whereIn('created_by', $companyUserIds)
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get()
+            ->map(fn (MealMenu $menu) => [
+                'id' => $menu->id,
+                'name' => $menu->name,
+                'description' => $menu->description,
+                'image_url' => $menu->image_path ? \Illuminate\Support\Facades\Storage::disk('public')->url($menu->image_path) : null,
+            ])
+            ->values();
+        $mealSelectionRecord = MealSelection::with('menu')
+            ->where('employee_id', $user->id)
+            ->whereDate('service_date', \Carbon\Carbon::today())
+            ->first();
+        $mealSelection = $mealSelectionRecord ? [
+            'selection_type' => $mealSelectionRecord->selection_type,
+            'menu_id' => $mealSelectionRecord->meal_menu_id,
+            'menu_name' => $mealSelectionRecord->menu?->name,
+        ] : null;
         $todayBreaks = $todayAttendance?->breaks()->get() ?? collect();
         $activeBreak = $todayBreaks->whereNull('resumed_at')->sortByDesc('started_at')->first();
         $completedBreakSeconds = $todayBreaks->whereNotNull('resumed_at')
@@ -850,6 +872,9 @@ class DashboardController extends Controller
             'shifts' => $shifts,
             'attendancePolicies' => $attendancePolicies,
             'todayAttendance' => $todayAttendance,
+            'mealMenus' => $mealMenus,
+            'mealSelection' => $mealSelection,
+            'mealSelectionRequired' => (bool) ($todayAttendance?->clock_in && $mealMenus->isNotEmpty() && ! $mealSelectionRecord),
             'activeBreak' => $activeBreak ? ['started_at' => $activeBreak->started_at] : null,
             'completedBreakSeconds' => $completedBreakSeconds,
             'breakAllowanceHours' => \App\Services\BreakAllowance::hours(),
