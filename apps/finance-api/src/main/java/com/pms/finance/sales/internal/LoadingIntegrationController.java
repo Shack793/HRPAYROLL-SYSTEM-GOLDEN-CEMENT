@@ -51,7 +51,7 @@ public class LoadingIntegrationController {
     public List<SlipView> expected(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                                    @RequestParam(required = false) String status) {
         return jdbc.sql(LoadingService.SLIP_SELECT + """
-                 WHERE o.scheduled_date = coalesce(CAST(:d AS date), current_date) AND l.status <> 'CANCELLED'
+                 WHERE coalesce(l.collect_on, o.scheduled_date) = coalesce(CAST(:d AS date), current_date) AND l.status <> 'CANCELLED'
                    AND (CAST(:s AS text) IS NULL OR l.status = :s)
                  ORDER BY l.loading_point NULLS LAST, o.order_no, l.truck_seq""")
                 .param("d", date).param("s", status == null || status.isBlank() ? null : status.toUpperCase()).query(SlipView.class).list();

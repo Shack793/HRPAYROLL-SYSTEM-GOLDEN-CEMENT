@@ -577,6 +577,7 @@ class WeighbridgeIntegrationTest {
         assertThat(stale.slipNo()).isEqualTo(oldSlip.slipNo());
         assertThat(loading.get(oldSlip.id()).status()).isEqualTo("WEIGHED_IN");
         jdbc.sql("UPDATE sales.orders SET scheduled_date = :d WHERE id = :id").param("d", today.minusDays(3)).param("id", earlier.id()).update();
+        jdbc.sql("UPDATE sales.loading_slips SET collect_on = :d WHERE order_id = :id").param("d", today.minusDays(3)).param("id", earlier.id()).update();
 
         // Today's booking is the slip it is here for; the older one waits behind it.
         Sales.OrderView booked = confirmedOrder(c, reg);
@@ -614,6 +615,7 @@ class WeighbridgeIntegrationTest {
         // One truck, two bookings: yesterday's, which the driver brings to the gate, and today's.
         Sales.OrderView earlier = confirmedOrder(c, reg);
         jdbc.sql("UPDATE sales.orders SET scheduled_date = :d WHERE id = :id").param("d", today.minusDays(1)).param("id", earlier.id()).update();
+        jdbc.sql("UPDATE sales.loading_slips SET collect_on = :d WHERE order_id = :id").param("d", today.minusDays(1)).param("id", earlier.id()).update();
         Sales.OrderView todays = confirmedOrder(c, reg);
         Sales.SlipView came = loading.forOrder(earlier.id()).get(0);
         Sales.SlipView other = loading.forOrder(todays.id()).get(0);
@@ -638,6 +640,7 @@ class WeighbridgeIntegrationTest {
         String reg = reg("GZ");
         Sales.OrderView earlier = confirmedOrder(c, reg);
         jdbc.sql("UPDATE sales.orders SET scheduled_date = :d WHERE id = :id").param("d", today.minusDays(1)).param("id", earlier.id()).update();
+        jdbc.sql("UPDATE sales.loading_slips SET collect_on = :d WHERE order_id = :id").param("d", today.minusDays(1)).param("id", earlier.id()).update();
         Sales.OrderView todays = confirmedOrder(c, reg);
         Sales.SlipView came = loading.forOrder(earlier.id()).get(0);
         Sales.SlipView other = loading.forOrder(todays.id()).get(0);

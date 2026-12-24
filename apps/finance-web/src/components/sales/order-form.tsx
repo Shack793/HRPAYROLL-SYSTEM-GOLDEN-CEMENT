@@ -9,6 +9,7 @@ import * as React from "react";
 import { BulkTanker } from "@/components/sales/bulk-tanker";
 import { CementBag } from "@/components/sales/cement-bag";
 import { DistributorSearch, type DistributorOption } from "@/components/sales/distributor-search";
+import { DayModeSwitch, DEFAULT_TRUCK_DAY_SPREAD, dayMap, dayProblem, daysRange, spreadOut, TruckDayRows } from "@/components/sales/truck-days";
 import { type BagPlan, fewestTankers, loadsText, planBags, tankerLoads } from "@/lib/truck-loads";
 import { useMe } from "@/lib/me";
 import { type PortalPreferences } from "@/lib/portal";
@@ -65,6 +66,9 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
   const [collection, setCollection] = React.useState<"PICKUP" | "DELIVERY">(seed?.order.collection ?? "PICKUP");
   const [siteId, setSiteId] = React.useState<string | null>(seed?.order.siteId ?? null);
   const [date, setDate] = React.useState<string>(edit?.order.requestedDate ?? "");
+  /** A day for each truck instead of one day for all; the days by truck ("sku:n"). */
+  const [perTruck, setPerTruck] = React.useState<boolean>(() => spreadOut(edit?.loadDays));
+  const [slotDays, setSlotDays] = React.useState<Record<string, string>>(() => spreadOut(edit?.loadDays) ? dayMap(edit?.loadDays) : {});
   const [payment, setPayment] = React.useState<string>(seed?.order.paymentMethod ?? "");
   const [notes, setNotes] = React.useState<string>(edit?.order.notes ?? "");
 
@@ -124,6 +128,8 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
           if (['PICKUP','DELIVERY'].includes(d.collection)) setCollection(d.collection);
           if (typeof d.siteId === 'string' || d.siteId === null) setSiteId(d.siteId);
           if (typeof d.date === 'string') setDate(d.date);
+          if (typeof d.perTruck === 'boolean') setPerTruck(d.perTruck);
+          if (d.slotDays && typeof d.slotDays === 'object' && !Array.isArray(d.slotDays)) setSlotDays(Object.fromEntries(Object.entries(d.slotDays).slice(0, 200).filter(([key, value]) => key.length < 160 && typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value))) as Record<string, string>);
           if (typeof d.payment === 'string') setPayment(d.payment);
           if(d.chosenVehicles && typeof d.chosenVehicles==='object' && !Array.isArray(d.chosenVehicles)) setChosenVehicles(Object.fromEntries(Object.entries(d.chosenVehicles).slice(0,200).filter(([key,value])=>key.length<160&&typeof value==='string'&&value.length===36)) as Record<string,string>);
           if (typeof d.notes === 'string') setNotes(d.notes.slice(0,500));
@@ -142,12 +148,12 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
       try {
         const any = Object.values(amounts).some(n => n > 0) || Object.values(tankers).some(c => Object.values(c).some(n => n > 0));
         if (!any && !notes) { localStorage.removeItem(draftKey); setDraftSaved(false); return; }
-        localStorage.setItem(draftKey, JSON.stringify({ v: 2, amounts, tankers, collection, siteId, date, payment, notes, chosenVehicles }));
+        localStorage.setItem(draftKey, JSON.stringify({ v: 2, amounts, tankers, collection, siteId, date, payment, notes, chosenVehicles, perTruck, slotDays }));
         setDraftSaved(true);
       } catch { setDraftSaved(false); }
     },500);
     return () => clearTimeout(timer);
-  },[draftKey,draftReady,amounts,tankers,collection,siteId,date,payment,notes,chosenVehicles]);
+  },[draftKey,draftReady,amounts,tankers,collection,siteId,date,payment,notes,chosenVehicles,perTruck,slotDays]);
   const appliedPreference = React.useRef(false);
   React.useEffect(() => {
     if (mode !== 'portal' || !draftReady || recovered || seed || !prefs.data || !sites.data || appliedPreference.current) return;
@@ -175,13 +181,20 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
   // The distributor's own trucks carry every order they place, collected or delivered; sales staff don't choose them.
   const plannedTrucks=mode!=='portal'?[]:loadSlots.filter(s=>!!chosenVehicles[s.key]).map(s=>({sku:s.sku,loadIndex:s.index,truckId:chosenVehicles[s.key]}));
   const vehicleChoicesValid=mode!=='portal'||plannedTrucks.length===new Set(plannedTrucks.map(s=>s.truckId)).size && loadSlots.every(s=>!chosenVehicles[s.key]||fleet.data?.some(t=>t.id===chosenVehicles[s.key]&&eligible(s,t)));
+  // Trucks on different days: each truck's day, the first being the order's day. One truck, or one day: everything on {date}.
+  const eachDay = perTruck && loadSlots.length > 1;
+  const dayOfSlot = (key: string) => slotDays[key] || date;
+  const truckDays = eachDay ? loadSlots.map((s) => ({ sku: s.sku, loadIndex: s.index, day: dayOfSlot(s.key) })) : [];
+  const firstDay = eachDay ? truckDays.map((d) => d.day).filter(Boolean).sort()[0] ?? date : date;
+  const daySpread = edit?.truckDaySpread ?? DEFAULT_TRUCK_DAY_SPREAD;
+  const daysWrong = eachDay ? dayProblem(truckDays.map((d) => d.day), daySpread, days.data?.[0]?.date ?? firstDay) : null;
   const input: OrderInput = {
     customerId: mode === "staff" ? customerId : undefined, lines, collection, siteId: collection === "DELIVERY" ? siteId : null,
-    requestedDate: date, paymentMethod: retailer ? (seed?.order.paymentMethod ?? null) : payment || null, notes: notes.trim() || null, plannedTrucks: mode === "portal" ? plannedTrucks : undefined,
+    requestedDate: firstDay, loadDays: eachDay ? truckDays : undefined, paymentMethod: retailer ? (seed?.order.paymentMethod ?? null) : payment || null, notes: notes.trim() || null, plannedTrucks: mode === "portal" ? plannedTrucks : undefined,
   };
-  const ready = plansValid && vehicleChoicesValid && !!customerId && lines.length > 0 && !!date && (collection === "PICKUP" || !!siteId);
+  const ready = plansValid && vehicleChoicesValid && !!customerId && lines.length > 0 && !!firstDay && !daysWrong && (collection === "PICKUP" || !!siteId);
   const quote = useQuery<Priced, ApiError>({
-    queryKey: ["quote", base, JSON.stringify({ ...input, notes: null, plannedTrucks: undefined })],
+    queryKey: ["quote", base, JSON.stringify({ ...input, notes: null, plannedTrucks: undefined, loadDays: undefined })],
     queryFn: () => api<Priced>(`${base}/quote`, { method: "POST", body: input }),
     enabled: ready,
     placeholderData: (prev) => prev,
@@ -288,10 +301,10 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
           ):<div className="mt-5 border-t border-border pt-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-sm font-semibold"><Truck className="size-4 text-accent"/>Trucks to load</h3>{mode==='portal'?<Link className="text-xs font-medium text-accent hover:underline" href="/portal/trucks">Manage trucks</Link>:null}</div>
             {!loadSlots.length?<p className="text-sm text-muted">Choose a product load first.</p>:fleet.isLoading?<Skeleton className="h-24"/>:<div className="grid gap-3">
-              {loadSlots.map((slot)=>{
+              {loadSlots.map((slot,n)=>{
                 const selected=fleet.data?.find(t=>t.id===chosenVehicles[slot.key]);
                 return <div key={slot.key} className={cn("rounded-xl border p-3.5 transition-colors",selected?"border-accent/30 bg-accent/5":"border-border bg-surface")}>
-                  <Field label={`${slot.name} · Truck ${slot.index} · ${qty(slot.quantity, slot.uom)}`}>
+                  <Field label={`Truck ${n + 1} · ${slot.name} · ${qty(slot.quantity, slot.uom)}`}>
                     <NativeSelect aria-label={`Truck for ${slot.name} load ${slot.index}`} value={chosenVehicles[slot.key]??''} onChange={e=>setChosenVehicles(old=>({...old,[slot.key]:e.target.value}))}>
                       <option value="">Assign later</option>
                       {chosenVehicles[slot.key]&&!selected?<option value={chosenVehicles[slot.key]} disabled>Truck unavailable — choose another</option>:null}
@@ -311,7 +324,20 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
         {mode === 'portal' && siteId && collection === 'DELIVERY' ? <button type="button" className="justify-self-start text-xs font-medium text-accent-ink" disabled={prefs.save.isPending} onClick={() => prefs.save.mutate({ key:'preferredSite', value:siteId })}>{prefs.data?.preferredSite === siteId ? '✓ Preferred delivery site' : 'Use this site by default'}</button> : null}
         <section aria-labelledby="when" className="grid gap-3">
           <StepTitle id="when" n={3} title={collection === "DELIVERY" ? "When should it arrive?" : "When will you collect?"} />
-          {!days.data ? <Skeleton className="h-20" /> : (
+          {loadSlots.length > 1 ? (
+            <DayModeSwitch className="justify-self-start" perTruck={eachDay} onChange={(each) => {
+              // Start every truck on the day already chosen; the distributor then moves the ones that come later.
+              if (each) setSlotDays((old) => Object.fromEntries(loadSlots.map((s) => [s.key, old[s.key] || date])));
+              setPerTruck(each);
+            }} />
+          ) : null}
+          {!days.data ? <Skeleton className="h-20" /> : eachDay ? (
+            <TruckDayRows
+              slots={loadSlots.map((s, i) => ({ key: s.key, sku: s.sku, index: s.index, label: `Truck ${i + 1}`, detail: `${s.name} · ${qty(s.quantity, s.uom)}` }))}
+              values={Object.fromEntries(loadSlots.map((s) => [s.key, dayOfSlot(s.key)]))}
+              onChange={(key, day) => setSlotDays((old) => ({ ...old, [key]: day }))}
+              options={days.data} spread={daySpread} from={days.data[0]?.date ?? firstDay} problem={daysWrong} />
+          ) : (
             <div className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-2 scrollbar-thin" role="radiogroup" aria-label="Day">
               {days.data.slice(0, 15).map((d) => {
                 const dt = new Date(`${d.date}T12:00:00Z`);
@@ -330,11 +356,11 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
               })}
             </div>
           )}
-          <p className="flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-faint">
+          {eachDay ? null : <p className="flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-faint">
             <span className="inline-flex items-center gap-1.5"><span className="h-1 w-4 rounded-full bg-good" />Open</span>
             <span className="inline-flex items-center gap-1.5"><span className="h-1 w-4 rounded-full bg-warn" />Busy</span>
             <span className="inline-flex items-center gap-1.5"><span className="h-1 w-4 rounded-full bg-bad" />Full: may move to the next open day</span>
-          </p>
+          </p>}
         </section>
 
         <section aria-labelledby="pay" className="grid gap-3">
@@ -444,11 +470,11 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
             </div>
           </div>
         </Card>
-        {date ? <p className="mt-3 flex items-center justify-center gap-1.5 text-[12px] text-faint"><CalendarDays className="size-3.5" />{shortDay(date)}</p> : null}
+        {firstDay ? <p className="mt-3 flex items-center justify-center gap-1.5 text-[12px] text-faint"><CalendarDays className="size-3.5" />{eachDay ? daysRange(truckDays.map((d) => d.day)) : shortDay(firstDay)}</p> : null}
       </aside>
       <Dialog open={review} onOpenChange={setReview} title="Review your order" description={toDistributor ? `Sends to ${retailer!.distributor} for approval.` : "Sends to the sales manager for approval."}
         footer={<><Button variant="ghost" onClick={() => setReview(false)}>Keep editing</Button><Button variant="primary" disabled={!ready || quote.isFetching || !!quote.error || !quote.data} loading={save.isPending} onClick={() => save.mutate(!edit || ['DRAFT','RETURNED'].includes(edit.order.status))}><Send />Confirm and send</Button></>}>
-        <dl className="grid gap-4 text-sm"><div><dt className="text-muted">Load</dt><dd className="mt-1 text-ink">{quote.data ? `${number(quote.data.tonnes)} t · ${truckCount(quote.data.trucks)}` : 'Calculating…'}</dd></div><div><dt className="text-muted">Day & destination</dt><dd className="mt-1 text-ink">{shortDay(date)} · {collection === 'PICKUP' ? 'Collect at Tsopoli' : sites.data?.find(s => s.id === siteId)?.name}</dd></div><div><dt className="text-muted">Trucks</dt><dd className="mt-1 text-ink">{plannedTrucks.length?plannedTrucks.map(p=>fleet.data?.find(t=>t.id===p.truckId)?.reg_no).join(', '):'Assign later'}{plannedTrucks.length>0&&plannedTrucks.length<loadSlots.length?` · ${loadSlots.length-plannedTrucks.length} to assign later`:''}</dd></div>{retailer ? <div><dt className="text-muted">Paid by</dt><dd className="mt-1 text-ink">{retailer.distributor}</dd></div> : <div><dt className="text-muted">Payment</dt><dd className="mt-1 text-ink">{PAYMENT_LABEL[payment]}</dd></div>}{priced ? <div className="border-t border-border pt-4"><dt className="text-muted">Total including tax</dt><dd className="mt-1 text-2xl font-semibold text-ink">{quote.data ? money(quote.data.total) : '…'}</dd></div> : null}</dl>
+        <dl className="grid gap-4 text-sm"><div><dt className="text-muted">Load</dt><dd className="mt-1 text-ink">{quote.data ? `${number(quote.data.tonnes)} t · ${truckCount(quote.data.trucks)}` : 'Calculating…'}</dd></div><div><dt className="text-muted">Day & destination</dt><dd className="mt-1 text-ink">{eachDay ? loadSlots.map((s, i) => `Truck ${i + 1} ${shortDay(dayOfSlot(s.key))}`).join(' · ') : shortDay(firstDay)} · {collection === 'PICKUP' ? 'Collect at Tsopoli' : sites.data?.find(s => s.id === siteId)?.name}</dd></div><div><dt className="text-muted">Trucks</dt><dd className="mt-1 text-ink">{plannedTrucks.length?plannedTrucks.map(p=>fleet.data?.find(t=>t.id===p.truckId)?.reg_no).join(', '):'Assign later'}{plannedTrucks.length>0&&plannedTrucks.length<loadSlots.length?` · ${loadSlots.length-plannedTrucks.length} to assign later`:''}</dd></div>{retailer ? <div><dt className="text-muted">Paid by</dt><dd className="mt-1 text-ink">{retailer.distributor}</dd></div> : <div><dt className="text-muted">Payment</dt><dd className="mt-1 text-ink">{PAYMENT_LABEL[payment]}</dd></div>}{priced ? <div className="border-t border-border pt-4"><dt className="text-muted">Total including tax</dt><dd className="mt-1 text-2xl font-semibold text-ink">{quote.data ? money(quote.data.total) : '…'}</dd></div> : null}</dl>
       </Dialog>
     </div>
   );

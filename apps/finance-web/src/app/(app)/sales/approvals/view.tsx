@@ -13,7 +13,8 @@ import { matchesQuery, SearchBox, today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 import { MessageButton } from "@/components/chat/drawer";
-import { type Decision, type QueueItem, qty, shortDay, type StockLine, truckCount, waited } from "@/lib/sales";
+import { type Decision, type OrderDetail, type QueueItem, qty, shortDay, type StockLine, truckCount, waited } from "@/lib/sales";
+import { daysRange, spreadOut } from "@/components/sales/truck-days";
 
 type Show = "all" | "late" | "clear" | "review";
 
@@ -217,6 +218,9 @@ function QuickApprove({ item, onClose }: { item: QueueItem | null; onClose: () =
   const [day, setDay] = React.useState("");
   const [note, setNote] = React.useState("");
   const [repriced, setRepriced] = React.useState<string | null>(null);
+  // Trucks asked for on different days move together with the first; each truck's own day is set on the order page.
+  const detail = useApi<OrderDetail>(o ? `/api/v1/sales/orders/${o.id}` : null);
+  const spread = spreadOut(detail.data?.loadDays) ? daysRange((detail.data?.loadDays ?? []).map((d) => d.day)) : null;
   React.useEffect(() => { if (o) { setDay(o.requestedDate < today() ? today() : o.requestedDate); setNote(""); setRepriced(null); } }, [o]);
   const approve = useAction(() => api<Decision>(`/api/v1/sales/orders/${o!.id}/approve`, { body: { note: note || null, scheduledDate: day } }), {
     success: (d) => d.repriced ? "Prices changed: check the new total" : d.order.status === "CONFIRMED" ? `${d.order.orderNo} confirmed: loading slips issued` : `${d.order.orderNo} approved: waiting for payment or credit`,
@@ -232,10 +236,11 @@ function QuickApprove({ item, onClose }: { item: QueueItem | null; onClose: () =
           {item.amendment ? <ChangesSinceApproval amendment={item.amendment} compact title="What changed since you approved it"
             note="Approving issues new loading slips." /> : null}
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={o.collection === "DELIVERY" ? "Delivery day" : "Pickup day"} hint={day !== o.requestedDate ? `They asked for ${shortDay(o.requestedDate)}` : "As asked"}>
+            <Field label={spread ? "First truck's day" : o.collection === "DELIVERY" ? "Delivery day" : "Pickup day"} hint={day !== o.requestedDate ? `They asked for ${shortDay(o.requestedDate)}` : "As asked"}>
               <Input type="date" value={day} min={today()} onChange={(e) => setDay(e.target.value)} />
             </Field>
           </div>
+          {spread ? <p className="text-[12.5px] text-muted">Trucks come {spread}; the others move with the first. <Link href={`/sales/orders/${o.id}`} className="font-medium text-accent hover:underline">Set each truck's day</Link></p> : null}
           <Checks checks={item.checks} compact />
           <Field label="Note to the distributor (optional)"><Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
         </div>

@@ -11802,6 +11802,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        OrderLoadDay: {
+            sku?: string;
+            /** Format: int32 */
+            loadIndex?: number;
+            /** Format: date */
+            day?: string;
+        };
         SettingView: {
             key?: string;
             group?: string;
@@ -11839,6 +11846,7 @@ export interface components {
             notes?: string;
             submit?: boolean;
             plannedTrucks?: components["schemas"]["OrderTruckSelection"][];
+            loadDays?: components["schemas"]["OrderLoadDay"][];
         };
         OrderTruckSelection: {
             sku?: string;
@@ -12532,6 +12540,14 @@ export interface components {
             roadBreakdownAt?: string;
             roadBreakdownNote?: string;
             roadBreakdownReg?: string;
+            /** Format: int32 */
+            loadIndex?: number;
+            /** Format: date */
+            collectOn?: string;
+            /** Format: date-time */
+            collectBy?: string;
+            /** Format: date-time */
+            expiredAt?: string;
         };
         WeighOutResult: {
             slip?: components["schemas"]["SlipView"];
@@ -12583,6 +12599,8 @@ export interface components {
             driverPhone?: string;
             /** Format: date-time */
             pickupAt?: string;
+            /** Format: date */
+            collectOn?: string;
         };
         DecisionInput: {
             note?: string;
@@ -12590,6 +12608,7 @@ export interface components {
             scheduledDate?: string;
             /** Format: int32 */
             loadingPoint?: number;
+            loadDays?: components["schemas"]["OrderLoadDay"][];
         };
         Decision: {
             order?: components["schemas"]["OrderView"];
@@ -14932,6 +14951,9 @@ export interface components {
             weighbridgeDispatch?: boolean;
             paymentAmount?: number;
             amendment?: components["schemas"]["Amendment"];
+            loadDays?: components["schemas"]["OrderLoadDay"][];
+            /** Format: int32 */
+            truckDaySpread?: number;
         };
         PlannedOrderTruck: {
             sku?: string;

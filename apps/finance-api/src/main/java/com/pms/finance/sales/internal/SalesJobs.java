@@ -149,6 +149,13 @@ class SalesJobs {
     @SchedulerLock(name = "sales.pickup-expiry")
     public void expirePickups() {
         if (!properties.jobs().enabled()) return;
+        // A truck that missed its own 48 hours goes first, on its own; the order's other trucks keep their days.
+        jdbc.sql("""
+                SELECT l.id FROM sales.loading_slips l JOIN sales.orders o ON o.id = l.order_id
+                WHERE l.status = 'ISSUED' AND l.expired_at IS NULL AND l.collect_by <= now() AND o.pickup_expired_at IS NULL
+                  AND o.status IN ('CONFIRMED','LOADING') AND o.payment_method <> 'CREDIT'
+                ORDER BY l.collect_by LIMIT 200
+                """).query(UUID.class).list().forEach(id -> run(() -> orders.expireTruck(id), id));
         jdbc.sql("SELECT id FROM sales.orders WHERE pickup_deadline <= now() AND pickup_expired_at IS NULL AND status IN ('SUBMITTED','CREDIT_HOLD','CONFIRMED','LOADING') LIMIT 200")
                 .query(UUID.class).list().forEach(id -> run(() -> orders.expirePickup(id), id));
     }

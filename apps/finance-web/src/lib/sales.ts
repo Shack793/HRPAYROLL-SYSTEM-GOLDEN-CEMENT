@@ -43,6 +43,10 @@ export type SlipView = {
   brokeDownReg?: string | null; brokeDownAt?: string | null; breakdownReason?: string | null;
   /** The distributor's truck broke down on the road after it left with the cement. */
   roadBreakdownAt?: string | null; roadBreakdownNote?: string | null; roadBreakdownReg?: string | null;
+  /** Which truckload of its product this slip carries (1, 2, …), the day it comes, and the end of its 48 hours (pay-first orders). */
+  loadIndex?: number | null; collectOn?: string | null; collectBy?: string | null;
+  /** The truck missed its 48 hours and was cancelled on its own. */
+  expiredAt?: string | null;
 };
 
 export type EventView = { id: number; at: string; actorName: string | null; kind: string; fromStatus: string | null; toStatus: string | null; note: string | null };
@@ -70,6 +74,8 @@ export type OrderDetail = {
   claims: ClaimView[]; notices: NoticeView[]; can: Actions; plannedTrucks?: PlannedTruck[]; amendment?: Amendment | null;
   /** On: loading is automatic; each truck is marked loaded, dispatched and billed at its weigh-out. Off: sales marks orders loaded. */
   weighbridgeDispatch?: boolean;
+  /** Each truckload's collection day, and how many days after the first truck the last may come. */
+  loadDays?: LoadDay[]; truckDaySpread?: number;
 };
 export type QueueItem = {
   order: OrderView; lines: { sku: string; description: string; quantity: string; uom: string; kind: string; net: string }[];
@@ -106,9 +112,13 @@ export type Site = { id: string; name: string; address: string; digital_address:
 export type Truck = { id: string; reg_no: string; kind: "FLATBED" | "TANKER"; capacity_t: string; driver_name: string | null; driver_phone: string | null; last_trip?: string | null };
 export type Day = { date: string; booked: number; capacity: number; level: "open" | "busy" | "full" };
 export type PlannedTruck = {sku:string;loadIndex:number;truckId:string;vehicleReg:string;driverName:string|null;driverPhone:string|null;kind:string;capacityT:string};
+/** One truckload's collection day: {@code loadIndex} counts the product's trucks from 1. */
+export type LoadDay = { sku: string; loadIndex: number; day: string };
 export type OrderInput = {
   customerId?: string | null; lines: { sku: string; quantity: number; loads?: number[] }[]; collection: "PICKUP" | "DELIVERY"; siteId?: string | null;
   requestedDate: string; paymentMethod?: string | null; notes?: string | null; submit?: boolean; plannedTrucks?: {sku:string;loadIndex:number;truckId:string}[];
+  /** A day for each truck. Leave out to collect everything on {@code requestedDate}. */
+  loadDays?: LoadDay[];
 };
 
 export const STATUS_META: Record<OrderStatus, { label: string; tone: Tone; portal?: string }> = {

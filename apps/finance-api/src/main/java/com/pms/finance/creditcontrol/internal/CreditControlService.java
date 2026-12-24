@@ -236,6 +236,24 @@ public class CreditControlService implements CreditControlApi, ApprovalHandler {
         }
     }
 
+    @Override
+    public void reduce(UUID reservationId, BigDecimal amount, String reason) {
+        if (amount == null || amount.signum() <= 0) return;
+        var r = jdbc.sql("SELECT remaining FROM creditcontrol.reservations WHERE id = :id AND status = 'ACTIVE' FOR UPDATE")
+                .param("id", reservationId).query(BigDecimal.class).optional();
+        if (r.isEmpty()) return;
+        BigDecimal after = r.get().subtract(amount).max(BigDecimal.ZERO);
+        jdbc.sql("""
+                UPDATE creditcontrol.reservations SET remaining = :r,
+                    status = CASE WHEN :r = 0 THEN 'RELEASED' ELSE status END,
+                    released_at = CASE WHEN :r = 0 THEN now() ELSE released_at END,
+                    release_reason = CASE WHEN :r = 0 THEN :why ELSE release_reason END
+                WHERE id = :id
+                """).param("r", after).param("why", reason).param("id", reservationId).update();
+        audit.record("credit.reservation_reduced", "reservation", reservationId, Map.of("remaining", r.get()),
+                Map.of("remaining", after, "reason", String.valueOf(reason)));
+    }
+
     private UUID usableOverride(UUID customerId, String orderRef, BigDecimal amount) {
         return jdbc.sql("""
                 SELECT id FROM creditcontrol.overrides

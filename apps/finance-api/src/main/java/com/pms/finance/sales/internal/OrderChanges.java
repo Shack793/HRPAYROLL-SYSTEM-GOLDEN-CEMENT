@@ -59,6 +59,16 @@ public class OrderChanges {
         out.put("collection", delivery ? "Delivery to " + Objects.toString(o.get("site"), "the site") : "Pickup at the plant");
         out.put("day", ((java.sql.Date) o.get("requested_date")).toLocalDate().toString());
         out.put("dayLabel", delivery ? "Delivery day" : "Pickup day");
+        // Trucks on different days: each one's day, in order.
+        List<LocalDate> truckDays = jdbc.sql("""
+                SELECT d.collect_on FROM sales.order_load_days d
+                LEFT JOIN (SELECT sku, min(line_no) AS line_no FROM sales.order_lines WHERE order_id = :id GROUP BY sku) l ON l.sku = d.sku
+                WHERE d.order_id = :id ORDER BY l.line_no NULLS LAST, d.sku, d.load_index
+                """)
+                .param("id", orderId).query(LocalDate.class).list();
+        out.put("truckDays", truckDays.stream().distinct().count() > 1
+                ? String.join(" · ", java.util.stream.IntStream.range(0, truckDays.size()).mapToObj(i -> "Truck " + (i + 1) + " " + truckDays.get(i).format(DAY)).toList())
+                : "");
         out.put("payment", PAYMENT.getOrDefault(Objects.toString(o.get("payment_method"), ""), OrderService.label((String) o.get("payment_method"))));
         out.put("total", "GHS " + money((BigDecimal) o.get("total")));
         out.put("notes", Objects.toString(o.get("notes"), ""));
@@ -96,6 +106,10 @@ public class OrderChanges {
             else if (!Objects.equals(b.get("qty"), a.get("qty"))) out.add(new Change(name, b.get("qty"), a.get("qty")));
         }
         same(out, "Collection", before.get("collection"), after.get("collection"));
+        if (!Objects.equals(Objects.toString(before.get("truckDays"), ""), Objects.toString(after.get("truckDays"), ""))) {
+            out.add(new Change("Truck days", Objects.toString(before.get("truckDays"), "").isEmpty() ? "All on one day" : before.get("truckDays").toString(),
+                    Objects.toString(after.get("truckDays"), "").isEmpty() ? "All on one day" : after.get("truckDays").toString()));
+        }
         if (!Objects.equals(before.get("day"), after.get("day"))) {
             out.add(new Change(String.valueOf(after.get("dayLabel")), day(before.get("day")), day(after.get("day"))));
         }

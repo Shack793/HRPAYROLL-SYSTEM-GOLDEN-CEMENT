@@ -135,7 +135,7 @@ export function TruckBoard({ compact = false }: { compact?: boolean }) {
       <TruckLog s={s} />
       {s.holdReason ? <p className="mt-1 max-w-64 truncate text-[11.5px] text-warn" title={s.holdReason}>{s.holdReason}</p> : null}
       <BreakdownNote s={s} className="mt-1.5 max-w-72" /></div> },
-    { id: 'scheduled', header: 'Scheduled', accessorFn: s => s.scheduledDate ?? '', cell: ({ row: { original: s } }) => <div className="whitespace-nowrap"><p className="font-medium text-fg">{shortDay(s.scheduledDate)}</p><p className="text-[11.5px] text-faint">{s.loadingPoint ? `Loading point ${s.loadingPoint}` : 'No loading point yet'}</p></div> },
+    { id: 'scheduled', header: 'Scheduled', accessorFn: s => s.scheduledDate ?? '', cell: ({ row: { original: s } }) => <div className="whitespace-nowrap"><p className="font-medium text-fg">{shortDay(s.scheduledDate)}</p><p className="text-[11.5px] text-faint">{s.status === 'ISSUED' && s.collectBy ? `By ${collectByText(s.collectBy)} · ` : ''}{s.loadingPoint ? `Loading point ${s.loadingPoint}` : 'No loading point yet'}</p></div> },
     { id: 'order', header: 'Order', accessorFn: s => s.orderNo, cell: ({ row: { original: s } }) => <div className="whitespace-nowrap"><Link href={slipHref(s)} onClick={e => e.stopPropagation()} className="font-mono text-[12.5px] font-medium text-accent-ink hover:underline">{s.orderNo}</Link>{s.invoiceNo ? <p className="font-mono text-[11.5px] text-faint">{s.invoiceNo}</p> : null}</div> },
     { id: 'actions', header: () => <span className="sr-only">Actions</span>, enableSorting: false, meta: { align: 'right' }, cell: ({ row: { original: s } }) => <span className="inline-flex items-center justify-end gap-1.5" onClick={e => e.stopPropagation()}>
       <Button asChild size="sm" variant="ghost" className="h-7 px-2"><a href={`/api/bff/api/v1/portal/slips/${s.id}/pdf`} target="_blank" rel="noopener" aria-label={`Loading slip ${s.slipNo}`} title="Loading slip"><FileText /></a></Button>
@@ -176,7 +176,7 @@ function TruckCard({ s, retailer }: { s: SlipView; retailer: boolean }) {
     <div className="flex flex-wrap justify-between items-center gap-2"><strong className="text-sm text-ink">{s.vehicleReg || 'Truck not assigned'}</strong><SlipBadge status={s.status} left={s.leftAt} /></div>
     <div className={`portal-truck-scene ${['WEIGHED_IN','LOADED','DISPATCHED'].includes(s.status) ? 'is-moving' : ''}`}><TruckArt bulk={s.uom === 'TONNE'} /></div>
     <StageBar s={s} />
-    <dl className="portal-facts"><div><dt>Driver</dt><dd>{s.driverName || 'Awaiting assignment'}</dd></div><div><dt>Load</dt><dd>{truckLoad(s)}</dd></div>{gone ? <div><dt>Invoice</dt><dd className="font-mono">{s.invoiceNo ?? 'Being issued'}</dd></div> : <div><dt>Scheduled</dt><dd>{shortDay(s.scheduledDate)}</dd></div>}<div><dt>Weighing</dt><dd className="font-mono">{s.weighbridgeTicket ?? '—'}</dd></div></dl>
+    <dl className="portal-facts"><div><dt>Driver</dt><dd>{s.driverName || 'Awaiting assignment'}</dd></div><div><dt>Load</dt><dd>{truckLoad(s)}</dd></div>{gone ? <div><dt>Invoice</dt><dd className="font-mono">{s.invoiceNo ?? 'Being issued'}</dd></div> : <div><dt>Scheduled</dt><dd>{shortDay(s.scheduledDate)}{s.status === 'ISSUED' && s.collectBy ? ` · by ${collectByText(s.collectBy)}` : ''}</dd></div>}<div><dt>Weighing</dt><dd className="font-mono">{s.weighbridgeTicket ?? '—'}</dd></div></dl>
     <TruckLog s={s} />
     {s.holdReason ? <p className="rounded-lg bg-warn-soft p-3 text-xs text-warn">{s.holdReason}</p> : null}
     <BreakdownNote s={s} className="portal-truck-above" />
@@ -312,4 +312,9 @@ function SavedOrderPreview({orderId}:{orderId:string}) {
  if(!q.data)return <Skeleton className="h-28" />;
  const o=q.data.order;
  return <><div className="portal-truck-scene"><TruckArt bulk={q.data.lines.some(l=>l.kind==='PRODUCT'&&l.uom==='TONNE')} /></div><p className="font-mono text-xs text-faint">{o.orderNo}</p><ul className="grid gap-1 text-xs text-muted">{q.data.lines.filter(l=>l.kind==='PRODUCT').map(l=><li key={l.id}>{qty(l.quantity,l.uom)} · {l.description}</li>)}</ul><p className="text-xs text-muted">{o.collection==='DELIVERY'?o.siteName??'Delivery':'Pickup at Tsopoli'} · {o.trucks} trucks</p></>;
+}
+
+/** The end of a truck's 48 hours, in Ghana time: "Wed 30 Dec, 00:00". */
+function collectByText(at: string): string {
+  return new Date(at).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Africa/Accra" });
 }

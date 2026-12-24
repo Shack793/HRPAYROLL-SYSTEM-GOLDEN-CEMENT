@@ -59,6 +59,8 @@ public enum SettingKey {
             "After this the order is repriced and the sales manager approves it again."),
     SALES_APPROVAL_HOURS("sales", "Approve orders within (hours)", Type.INTEGER, "2",
             "Orders waiting longer are marked late in the approval queue."),
+    SALES_TRUCK_DAY_SPREAD("sales", "Trucks on one order come within (days)", Type.INTEGER, "7",
+            "Each truck can have its own collection day, up to this many days after the first truck's."),
     SALES_TRUCK_MIN_BAGS("sales", "Fewest bags on a truck", Type.INTEGER, "800", "Smaller orders are refused."),
     SALES_TRUCK_MAX_BAGS("sales", "Most bags on a truck", Type.INTEGER, "1000", "Bigger orders are shared evenly over two or more trucks."),
     SALES_TANKER_SMALL_TONNES("sales", "Small bulk tanker (t)", Type.DECIMAL, "30.000", ""),

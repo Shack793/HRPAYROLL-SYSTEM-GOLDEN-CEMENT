@@ -138,9 +138,23 @@ class SalesNotices {
     }
 
     void pickupDeadline(OrderView o) {
-        toDistributor(o, "Collect " + o.orderNo() + " within 48 hours",
-                "Full payment has been verified. Collect by " + o.pickupDeadline() + ". Uncollected quantities will be cancelled after this deadline."
-                + " Any unused money goes back to your wallet in the portal, ready for another order.\n" + portal(o), "pickup-deadline");
+        String last = o.pickupDeadline() == null ? "" : DAY.format(o.pickupDeadline().atZoneSameInstant(java.time.ZoneId.of("Africa/Accra")).toLocalDate());
+        toDistributor(o, "Collect " + o.orderNo() + " on time",
+                "Full payment has been verified. Each truck must come within 48 hours of its own collection day" + (last.isEmpty() ? "" : "; the last by " + last) + "."
+                + " A truck that misses its time is cancelled, and its share of the money goes back to your wallet in the portal, ready for another order."
+                + " You can move a truck that hasn't come to another day on the portal.\n" + portal(o), "pickup-deadline");
+    }
+
+    void truckExpired(OrderView o, String truck, java.math.BigDecimal value) {
+        String body = "Truck " + truck + " on order " + o.orderNo() + " wasn't collected within 48 hours of its day, so it is cancelled."
+                + " GHS " + com.pms.finance.platform.Amounts.moneyText(value) + " is back in your wallet in the portal. The order's other trucks keep their days.\n" + portal(o);
+        toDistributor(o, "Truck cancelled on " + o.orderNo(), body, "truck-expired:" + truck);
+        officer(o, "Uncollected truck cancelled: " + o.orderNo(), body, "truck-expired:" + truck);
+    }
+
+    void truckDaysChanged(OrderView o, java.util.List<String> changes) {
+        officer(o, "Collection days changed: " + o.orderNo(), o.customerName() + " moved trucks on " + o.orderNo() + ": " + String.join("; ", changes) + ".",
+                "truck-days:" + String.join(",", changes).hashCode());
     }
 
     void pickupExpired(OrderView o) {

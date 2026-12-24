@@ -26,7 +26,7 @@ class LoadingApiAdapter implements LoadingApi {
                    coalesce((SELECT ol.description FROM sales.order_lines ol WHERE ol.order_id = l.order_id AND ol.sku = l.sku
                              AND ol.kind = 'PRODUCT' LIMIT 1), l.sku) AS product,
                    l.quantity, l.uom, l.tonnes, l.status, l.vehicle_reg, l.driver_name, l.driver_phone, l.loading_point,
-                   o.scheduled_date, l.tare_kg, l.gross_kg, l.net_kg, l.bags_loaded, l.weighbridge_ticket, l.hold_reason,
+                   coalesce(l.collect_on, o.scheduled_date) AS scheduled_date, l.tare_kg, l.gross_kg, l.net_kg, l.bags_loaded, l.weighbridge_ticket, l.hold_reason,
                    l.weighed_in_at, l.loaded_at, l.dispatched_at, l.invoice_no, l.loaded_by_name AS loaded_by
             FROM sales.loading_slips l
             JOIN sales.orders o ON o.id = l.order_id
@@ -88,9 +88,9 @@ class LoadingApiAdapter implements LoadingApi {
                  WHERE regexp_replace(upper(l.vehicle_reg), '[\\s-]', '', 'g') = :k
                    AND l.status IN ('ISSUED','WEIGHED_IN','LOADED','HELD') AND o.status IN ('CONFIRMED','LOADING')
                  ORDER BY (l.status <> 'ISSUED' AND l.weighed_in_at > :since) DESC,
-                          (coalesce(o.scheduled_date, :today) > :today),
-                          CASE WHEN coalesce(o.scheduled_date, :today) <= :today THEN coalesce(o.scheduled_date, :today) END DESC NULLS LAST,
-                          o.scheduled_date, l.created_at, o.order_no, l.truck_seq
+                          (coalesce(l.collect_on, o.scheduled_date, :today) > :today),
+                          CASE WHEN coalesce(l.collect_on, o.scheduled_date, :today) <= :today THEN coalesce(l.collect_on, o.scheduled_date, :today) END DESC NULLS LAST,
+                          coalesce(l.collect_on, o.scheduled_date), l.created_at, o.order_no, l.truck_seq
                  LIMIT 20""")
                 .param("k", key).param("since", clock.now().minusHours(48)).param("today", clock.today()).query(Slip.class).list();
     }
@@ -103,7 +103,7 @@ class LoadingApiAdapter implements LoadingApi {
         if (q.isEmpty()) {
             return jdbc.sql(SELECT + """
                      WHERE l.status IN ('ISSUED','WEIGHED_IN','LOADED','HELD') AND o.status IN ('CONFIRMED','LOADING')
-                     ORDER BY (o.status = 'LOADING') DESC, (l.status <> 'ISSUED') DESC, o.scheduled_date, l.slip_no LIMIT :n""")
+                     ORDER BY (o.status = 'LOADING') DESC, (l.status <> 'ISSUED') DESC, coalesce(l.collect_on, o.scheduled_date), l.slip_no LIMIT :n""")
                     .param("n", n).query(Slip.class).list();
         }
         String reg = key(q);
@@ -112,7 +112,7 @@ class LoadingApiAdapter implements LoadingApi {
                     OR strpos(lower(c.name), lower(:q)) > 0 OR strpos(lower(coalesce(l.driver_name, '')), lower(:q)) > 0
                     OR (length(:reg) >= 2 AND strpos(regexp_replace(upper(coalesce(l.vehicle_reg, '')), '[\\s-]', '', 'g'), :reg) > 0)
                  ORDER BY CASE WHEN l.status IN ('ISSUED','WEIGHED_IN','LOADED','HELD') THEN 0 WHEN l.status = 'DISPATCHED' THEN 1 ELSE 2 END,
-                          (upper(l.slip_no) = upper(:q)) DESC, l.dispatched_at DESC NULLS LAST, o.scheduled_date DESC NULLS LAST, l.slip_no DESC
+                          (upper(l.slip_no) = upper(:q)) DESC, l.dispatched_at DESC NULLS LAST, coalesce(l.collect_on, o.scheduled_date) DESC NULLS LAST, l.slip_no DESC
                  LIMIT :n""")
                 .param("q", q).param("reg", reg).param("n", n).query(Slip.class).list();
     }
@@ -154,9 +154,9 @@ class LoadingApiAdapter implements LoadingApi {
     @Transactional(readOnly = true)
     public List<Slip> expected(LocalDate day) {
         return jdbc.sql(SELECT + """
-                 WHERE (o.scheduled_date <= :d AND o.status IN ('CONFIRMED','LOADING') AND l.status IN ('ISSUED','WEIGHED_IN','LOADED','HELD'))
+                 WHERE (coalesce(l.collect_on, o.scheduled_date) <= :d AND o.status IN ('CONFIRMED','LOADING') AND l.status IN ('ISSUED','WEIGHED_IN','LOADED','HELD'))
                     OR (l.status = 'DISPATCHED' AND l.dispatched_at >= :from AND l.dispatched_at < :to)
-                 ORDER BY l.loading_point NULLS LAST, o.scheduled_date, o.order_no, l.truck_seq""")
+                 ORDER BY l.loading_point NULLS LAST, coalesce(l.collect_on, o.scheduled_date), o.order_no, l.truck_seq""")
                 .param("d", day).param("from", day.atStartOfDay(java.time.ZoneId.of("Africa/Accra")).toOffsetDateTime())
                 .param("to", day.plusDays(1).atStartOfDay(java.time.ZoneId.of("Africa/Accra")).toOffsetDateTime())
                 .query(Slip.class).list();

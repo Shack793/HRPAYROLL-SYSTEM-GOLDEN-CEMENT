@@ -46,9 +46,9 @@ public class LoadingService {
             SELECT l.id, l.slip_no, l.token, l.order_id, o.order_no, l.truck_seq, l.sku, l.quantity, l.uom, l.tonnes, l.status,
                    l.truck_id, l.vehicle_reg, l.driver_name, l.driver_phone, l.loading_point, l.tare_kg, l.gross_kg, l.net_kg,
                    l.bags_loaded, l.weighbridge_ticket, l.hold_reason, l.weighed_in_at, l.loaded_at, l.dispatched_at,
-                   l.received_at, l.invoice_id, l.invoice_no, o.scheduled_date, c.name AS customer_name, l.pickup_at, l.left_at,
+                   l.received_at, l.invoice_id, l.invoice_no, coalesce(l.collect_on, o.scheduled_date) AS scheduled_date, c.name AS customer_name, l.pickup_at, l.left_at,
                    l.loaded_by_name AS loaded_by, l.entered_at, bd.vehicle_reg AS broke_down_reg, bd.broke_down_at, bd.breakdown_reason,
-                   l.road_breakdown_at, l.road_breakdown_note, l.road_breakdown_reg
+                   l.road_breakdown_at, l.road_breakdown_note, l.road_breakdown_reg, l.load_index, l.collect_on, l.collect_by, l.expired_at
             FROM sales.loading_slips l
             JOIN sales.orders o ON o.id = l.order_id
             JOIN customers.customers c ON c.id = o.customer_id
@@ -103,8 +103,9 @@ public class LoadingService {
         SlipView s = find(ref);
         OrderView o = orders.get(s.orderId());
         List<String> problems = new ArrayList<>();
-        if (o.pickupDeadline() != null && !o.pickupDeadline().isAfter(clock.now()) && "ISSUED".equals(s.status())) {
-            problems.add("The 48-hour collection time ran out " + when(o.pickupDeadline()) + ". Send the driver to the sales office.");
+        OffsetDateTime due = s.collectBy() != null ? s.collectBy() : o.pickupDeadline();
+        if (due != null && !due.isAfter(clock.now()) && "ISSUED".equals(s.status())) {
+            problems.add("This truck's 48-hour collection time ran out " + when(due) + ". Send the driver to the sales office.");
         }
         if ("HELD".equals(s.status())) {
             problems.add("This truck is held at the weighbridge. The sales manager must resolve the hold.");
@@ -122,14 +123,15 @@ public class LoadingService {
             // Each truck is checked against its own slip, so a slip without one can't come in. The order's other trucks can.
             problems.add("No truck is named on this slip yet. The distributor adds the truck and driver on the portal.");
         }
-        if (o.scheduledDate() != null && o.scheduledDate().isAfter(clock.today())) {
-            problems.add("Booked for " + day(o.scheduledDate()) + ", not today.");
+        java.time.LocalDate booked = s.collectOn() != null ? s.collectOn() : o.scheduledDate();
+        if (booked != null && booked.isAfter(clock.today())) {
+            problems.add("Booked for " + day(booked) + ", not today.");
         }
         com.pms.finance.sales.LoadingApi.Payment payment = orders.payment(o, s.tonnes());
         if (!payment.cleared()) {
             problems.add(payment.message());
         }
-        return new GateCheck(s, o.orderNo(), o.customerName(), o.customerCode(), o.scheduledDate(), o.loadingPoint(),
+        return new GateCheck(s, o.orderNo(), o.customerName(), o.customerCode(), booked, o.loadingPoint(),
                 problems.isEmpty(), problems, payment);
     }
 
@@ -167,8 +169,9 @@ public class LoadingService {
         if (!Set.of("CONFIRMED", "LOADING").contains(o.status())) {
             throw new BusinessRuleException("ORDER_NOT_CONFIRMED", "Order " + o.orderNo() + " is " + OrderService.label(o.status()) + ": don't load.");
         }
-        if (o.pickupDeadline() != null && !o.pickupDeadline().isAfter(clock.now()) && "ISSUED".equals(s.status()))
-            throw new BusinessRuleException("PICKUP_EXPIRED", "The 48-hour pickup deadline has expired.");
+        OffsetDateTime truckDue = s.collectBy() != null ? s.collectBy() : o.pickupDeadline();
+        if (truckDue != null && !truckDue.isAfter(clock.now()) && "ISSUED".equals(s.status()))
+            throw new BusinessRuleException("PICKUP_EXPIRED", "This truck's 48-hour pickup time has expired.");
         orders.requireFunding(o);
         String reg = norm(in.vehicleReg());
         if (s.vehicleReg() != null && reg != null && !norm(s.vehicleReg()).equals(reg)) {
@@ -231,9 +234,11 @@ public class LoadingService {
                 s.slipNo() + ": truck " + truck + " broke down at the plant before loading (" + reason + "). The distributor names a replacement truck.",
                 Map.of("slip", s.slipNo(), "truck", String.valueOf(truck)));
         OffsetDateTime due = null;
-        if (o.pickupDeadline() != null && o.pickupExpiredAt() == null) {
+        OffsetDateTime truckDue = s.collectBy() != null ? s.collectBy() : o.pickupDeadline();
+        if (truckDue != null && o.pickupExpiredAt() == null) {
             OffsetDateTime now = clock.now();
-            due = (o.pickupDeadline().isAfter(now) ? o.pickupDeadline() : now).plusHours(24);
+            due = (truckDue.isAfter(now) ? truckDue : now).plusHours(24);
+            orders.extendTruck(s.id(), due);
             orders.extendPickup(o, due, "24 more hours to collect, to " + when(due) + ": truck " + truck + " broke down at the plant.");
         }
         audit.record("loading_slip.truck_broke_down", "loading_slip", s.id(), Map.of("status", s.status(), "vehicleReg", String.valueOf(truck)),

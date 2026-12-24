@@ -74,7 +74,8 @@ public final class Sales {
                     OffsetDateTime loadedAt, OffsetDateTime dispatchedAt, OffsetDateTime receivedAt, UUID invoiceId,
                     String invoiceNo, LocalDate scheduledDate, String customerName, OffsetDateTime pickupAt,
                     OffsetDateTime leftAt, String loadedBy, OffsetDateTime enteredAt, String brokeDownReg, OffsetDateTime brokeDownAt,
-                    String breakdownReason, OffsetDateTime roadBreakdownAt, String roadBreakdownNote, String roadBreakdownReg) {
+                    String breakdownReason, OffsetDateTime roadBreakdownAt, String roadBreakdownNote, String roadBreakdownReg,
+                    Integer loadIndex, LocalDate collectOn, OffsetDateTime collectBy, OffsetDateTime expiredAt) {
     }
 
     /** One check the sales manager sees before deciding: ok, warn or stop. */
@@ -93,7 +94,7 @@ public final class Sales {
     public record OrderDetail(OrderView order, List<LineView> lines, List<SlipView> slips, List<EventView> events,
                        List<Check> checks, List<Map<String, Object>> invoices, List<ClaimView> claims, List<NoticeView> notices,
                        Actions can, List<OrderTruckPlans.PlannedTruck> plannedTrucks, boolean weighbridgeDispatch, BigDecimal paymentAmount,
-                       OrderChanges.Amendment amendment) {
+                       OrderChanges.Amendment amendment, List<OrderLoadDays.LoadDay> loadDays, int truckDaySpread) {
     }
 
     /** What the person looking at an order may do with it now. */
@@ -111,17 +112,38 @@ public final class Sales {
         }
     }
 
+    /**
+     * {@code loadDays}: a collection day for each truck (all the same day, or different days); {@code requestedDate} is the
+     * first truck's day, and trucks given no day of their own take it.
+     */
     public record OrderInput(UUID customerId, List<LineInput> lines, String collection, UUID siteId, LocalDate requestedDate,
-                      String paymentMethod, String notes, Boolean submit, List<OrderTruckPlans.Selection> plannedTrucks) {
-        public OrderInput(UUID customerId,List<LineInput> lines,String collection,UUID siteId,LocalDate requestedDate,String paymentMethod,String notes,Boolean submit){this(customerId,lines,collection,siteId,requestedDate,paymentMethod,notes,submit,null);}
+                      String paymentMethod, String notes, Boolean submit, List<OrderTruckPlans.Selection> plannedTrucks,
+                      List<OrderLoadDays.LoadDay> loadDays) {
+        public OrderInput(UUID customerId,List<LineInput> lines,String collection,UUID siteId,LocalDate requestedDate,String paymentMethod,String notes,Boolean submit){this(customerId,lines,collection,siteId,requestedDate,paymentMethod,notes,submit,null,null);}
+        public OrderInput(UUID customerId,List<LineInput> lines,String collection,UUID siteId,LocalDate requestedDate,String paymentMethod,String notes,Boolean submit,List<OrderTruckPlans.Selection> plannedTrucks){this(customerId,lines,collection,siteId,requestedDate,paymentMethod,notes,submit,plannedTrucks,null);}
+
+        /** The first truck's day as the order's day. */
+        OrderInput withFirstDay() {
+            LocalDate first = loadDays == null ? null : OrderLoadDays.first(loadDays.stream().filter(java.util.Objects::nonNull).filter(d -> d.day() != null).toList());
+            return first == null ? this : new OrderInput(customerId, lines, collection, siteId, first, paymentMethod, notes, submit, plannedTrucks, loadDays);
+        }
     }
 
-    public record DecisionInput(String note, LocalDate scheduledDate, Integer loadingPoint) {
+    /** {@code loadDays}: each truck's day as the sales manager sets it; without them, {@code scheduledDate} moves every truck together. */
+    public record DecisionInput(String note, LocalDate scheduledDate, Integer loadingPoint, List<OrderLoadDays.LoadDay> loadDays) {
+        public DecisionInput(String note, LocalDate scheduledDate, Integer loadingPoint) {
+            this(note, scheduledDate, loadingPoint, null);
+        }
     }
 
-    public record TruckAssignment(UUID slipId, UUID truckId, String vehicleReg, String driverName, String driverPhone, OffsetDateTime pickupAt) {
+    /** A truck named on a slip, and/or the day it comes ({@code collectOn}); a day alone keeps the truck already named. */
+    public record TruckAssignment(UUID slipId, UUID truckId, String vehicleReg, String driverName, String driverPhone, OffsetDateTime pickupAt,
+                                  LocalDate collectOn) {
         public TruckAssignment(UUID slipId, UUID truckId, String vehicleReg, String driverName, String driverPhone) {
-            this(slipId, truckId, vehicleReg, driverName, driverPhone, null);
+            this(slipId, truckId, vehicleReg, driverName, driverPhone, null, null);
+        }
+        public TruckAssignment(UUID slipId, UUID truckId, String vehicleReg, String driverName, String driverPhone, OffsetDateTime pickupAt) {
+            this(slipId, truckId, vehicleReg, driverName, driverPhone, pickupAt, null);
         }
     }
 

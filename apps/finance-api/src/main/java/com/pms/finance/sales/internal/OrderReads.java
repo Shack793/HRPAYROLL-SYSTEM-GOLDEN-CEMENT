@@ -50,6 +50,7 @@ public class OrderReads {
     private final CreditControlApi credit;
     private final BillingApi billing;
     private final OrderTruckPlans truckPlans;
+    private final OrderLoadDays loadDays;
     private final SettingsService settings;
     private final FinanceClock clock;
     private final com.pms.finance.receivables.ReceivablesApi receipts;
@@ -58,7 +59,7 @@ public class OrderReads {
     private final OrderChanges changes;
 
     public OrderReads(JdbcClient jdbc, OrderService orders, LoadingService loading, SalesAccess access, CreditControlApi credit,
-                      BillingApi billing, SettingsService settings, FinanceClock clock,com.pms.finance.receivables.ReceivablesApi receipts,OrderTruckPlans truckPlans,
+                      BillingApi billing, SettingsService settings, FinanceClock clock,com.pms.finance.receivables.ReceivablesApi receipts,OrderTruckPlans truckPlans,OrderLoadDays loadDays,
                       StockPosition stock, DistributorStock distributorStock, OrderChanges changes) {
         this.distributorStock = distributorStock;
         this.changes = changes;
@@ -72,6 +73,7 @@ public class OrderReads {
         this.clock = clock;
         this.receipts=receipts;
         this.truckPlans=truckPlans;
+        this.loadDays=loadDays;
         this.stock = stock;
     }
 
@@ -189,7 +191,8 @@ public class OrderReads {
             return m;
         }).toList();
         return new OrderDetail(o, lines, slips, events, checks, invoices, claims(id), notices(id), actions(o, slips), truckPlans.get(id),
-                settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH), orders.paymentAmount(id), changes.of(id).orElse(null));
+                settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH), orders.paymentAmount(id), changes.of(id).orElse(null),
+                loadDays.get(id), loadDays.spread());
     }
 
     List<ClaimView> claims(UUID orderId) {
@@ -225,7 +228,8 @@ public class OrderReads {
             // A retailer changes only what the distributor hasn't approved yet.
             boolean retailerLocked = access.isRetailer() && !Set.of("DRAFT", "RETURNED").contains(s);
             return new Actions(
-                    orders && EDITABLE.contains(s) && !started && !retailerLocked,
+                    // Approved and paid: the distributor changes only trucks and days (assignTrucks), not what was ordered.
+                    orders && EDITABLE.contains(s) && !started && !retailerLocked && !(OrderService.PAID_AND_APPROVED.contains(s) && o.fullyPaidAt() != null),
                     orders && Set.of("DRAFT", "RETURNED").contains(s) && !(pending && access.isRetailer()),
                     false,
                     orders && CANCELLABLE.contains(s) && !started,
@@ -392,9 +396,14 @@ public class OrderReads {
 
     /** Trucks already booked to load on a day (confirmed or approved orders), leaving one order out. */
     int trucksOn(LocalDate day, UUID except) {
+        // Each truck counts on its own day: slips once they exist, the planned days before.
         return jdbc.sql("""
-                SELECT coalesce(sum(trucks), 0) FROM sales.orders
-                WHERE scheduled_date = :d AND status IN ('APPROVED','CREDIT_HOLD','CONFIRMED','LOADING') AND id <> :o
+                SELECT (SELECT count(*) FROM sales.loading_slips l JOIN sales.orders o ON o.id = l.order_id
+                        WHERE coalesce(l.collect_on, o.scheduled_date) = :d AND l.status <> 'CANCELLED'
+                          AND o.status IN ('CONFIRMED','LOADING') AND o.id <> :o)
+                     + (SELECT count(*) FROM sales.order_load_days d JOIN sales.orders o ON o.id = d.order_id
+                        WHERE d.collect_on = :d AND o.status IN ('APPROVED','CREDIT_HOLD') AND o.id <> :o
+                          AND NOT EXISTS (SELECT 1 FROM sales.loading_slips l WHERE l.order_id = o.id AND l.status <> 'CANCELLED'))
                 """).param("d", day).param("o", except == null ? UUID.randomUUID() : except).query(Integer.class).single();
     }
 

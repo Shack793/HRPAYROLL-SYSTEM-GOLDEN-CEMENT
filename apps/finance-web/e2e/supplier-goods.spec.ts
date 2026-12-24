@@ -24,7 +24,8 @@ test("other goods are counted at the gate: nothing comes in uncounted or above t
   await page.route(`**${GATE}/passes?*`, (r) => r.fulfill({ json: [] }));
   await page.route(`**${GATE}/slips*`, (r) => r.fulfill({ json: [] }));
   await page.route(`**${GATE}/vehicle?*`, (r) => r.fulfill({ json: { vehicleReg: booking.vehicleReg, deliveryAppointment: booking, others: [] } }));
-  let sent: { countedQuantity?: number | null; deliveryAppointmentId?: string } | null = null;
+  type Sent = { countedQuantity?: number | null; deliveryAppointmentId?: string };
+  let sent = null as Sent | null;
   await page.route(`**${GATE}/other`, (r) => {
     sent = r.request().postDataJSON();
     return r.fulfill({ status: 201, json: { id: "9e9e9e9e-9e9e-4e9e-8e9e-9e9e9e9e9e9e", passNo: "GP-GOODS-1", purpose: "SUPPLIER_DELIVERY", vehicleReg: booking.vehicleReg, party: booking.supplierName, status: "ON_SITE", enteredAt: new Date().toISOString() } });

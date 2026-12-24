@@ -158,7 +158,7 @@ public class SalesDashboards {
                 .query(OrderView.class).list());
         out.put("loadingToday", jdbc.sql(LoadingService.SLIP_SELECT + """
                  JOIN sales.assignments a ON a.customer_id = o.customer_id
-                 WHERE a.officer_id = :me AND o.scheduled_date = :today AND l.status <> 'CANCELLED' ORDER BY c.name, l.truck_seq""")
+                 WHERE a.officer_id = :me AND coalesce(l.collect_on, o.scheduled_date) = :today AND l.status <> 'CANCELLED' ORDER BY c.name, l.truck_seq""")
                 .param("me", me).param("today", today).query(SlipView.class).list());
         out.put("followUps", jdbc.sql("""
                 SELECT t.id, t.customer_id, c.name AS customer_name, t.kind, t.note, t.due_on FROM sales.activities t
@@ -186,7 +186,7 @@ public class SalesDashboards {
         boolean mine = !access.canDecide() && access.isOfficer();
         List<SlipView> slips = jdbc.sql(LoadingService.SLIP_SELECT + """
                  LEFT JOIN sales.assignments a ON a.customer_id = o.customer_id
-                 WHERE o.scheduled_date = :d AND l.status <> 'CANCELLED' AND (NOT :mine OR a.officer_id = :me)
+                 WHERE coalesce(l.collect_on, o.scheduled_date) = :d AND l.status <> 'CANCELLED' AND (NOT :mine OR a.officer_id = :me)
                  ORDER BY l.loading_point NULLS LAST, o.order_no, l.truck_seq""")
                 .param("d", d).param("mine", mine).param("me", access.user().id()).query(SlipView.class).list();
         List<Map<String, Object>> lanes = new ArrayList<>();
