@@ -68,7 +68,7 @@ public class OrderService {
                    o.submitted_at, o.decided_by, o.decided_name, o.decided_at, o.reservation_id, o.credit_reasons,
                    o.credit_message, o.proforma_doc_id, o.delivered_at, a.officer_id, a.officer_name, o.version,
                    o.created_at, o.updated_at, o.fully_paid_at, o.pickup_deadline, o.pickup_expired_at,
-                   o.review_status, o.review_requested_at, o.reviewed_name, o.reviewed_at, o.review_note
+                   o.review_status, o.review_requested_at, o.reviewed_name, o.reviewed_at, o.review_note, o.transport_source
             FROM sales.orders o
             JOIN customers.customers c ON c.id = o.customer_id
             LEFT JOIN sales.delivery_sites s ON s.id = o.site_id
@@ -212,6 +212,7 @@ public class OrderService {
         }
         CustomerView c = customers.get(customerId);
         Priced p = price(c, in, false);
+        String transport = transportSource(in, "OWN");
         String pay = paymentMethod(c, in.paymentMethod());
         if (Boolean.TRUE.equals(in.submit()) && WalletConfirmation.drawsOnWallet(pay)) {
             confirmation.require("send this order"); // before anything is written, so the same request can simply be sent again
@@ -220,14 +221,14 @@ public class OrderService {
         String no = numbers.next("SO", clock.today().getYear());
         jdbc.sql("""
                 INSERT INTO sales.orders (id, order_no, customer_id, channel, status, collection, site_id, requested_date,
-                    payment_method, net, tax, total, tonnes, trucks, notes, created_by, created_name)
-                VALUES (:id, :no, :c, :ch, 'DRAFT', :col, :site, :req, :pay, :net, :tax, :total, :t, :trucks, :notes, :by, :name)
+                    payment_method, net, tax, total, tonnes, trucks, notes, created_by, created_name, transport_source)
+                VALUES (:id, :no, :c, :ch, 'DRAFT', :col, :site, :req, :pay, :net, :tax, :total, :t, :trucks, :notes, :by, :name, :transport)
                 """).param("id", id).param("no", no).param("c", customerId).param("ch", channel).param("col", collection(in))
                 .param("site", in.siteId()).param("req", in.requestedDate()).param("pay", pay)
                 .param("net", p.net()).param("tax", p.tax()).param("total", p.total()).param("t", p.tonnes()).param("trucks", p.trucks())
-                .param("notes", trim(in.notes())).param("by", u.id()).param("name", u.label()).update();
+                .param("transport", transport).param("notes", trim(in.notes())).param("by", u.id()).param("name", u.label()).update();
         writeLines(id, p);
-        truckPlans.save(id,customerId,plannedFor(in),p.lines());
+        truckPlans.save(id,customerId,"COMPANY".equals(transport) ? List.of() : plannedFor(in),p.lines());
         loadDays.save(id, loadDays.resolve(in.loadDays(), OrderLoadDays.countsOfPriced(p.lines()), in.requestedDate()));
         saveSites(id, in, p);
         event(id, "CREATED", null, "DRAFT", null, Map.of("total", p.total(), "channel", channel));
@@ -252,6 +253,7 @@ public class OrderService {
         }
         CustomerView c = customers.get(o.customerId());
         Priced p = price(c, in, false, lines(id));
+        String transport = transportSource(in, o.transportSource());
         // Different products or quantities: a special price asked for or approved on the old ones no longer applies.
         specialPrices.getObject().beforeChange(id, p);
         boolean afterApproval = Set.of("CONFIRMED", "CREDIT_HOLD").contains(o.status());
@@ -271,12 +273,12 @@ public class OrderService {
         }
         jdbc.sql("""
                 UPDATE sales.orders SET collection = :col, site_id = :site, requested_date = :req, payment_method = :pay,
-                    net = :net, tax = :tax, total = :total, tonnes = :t, trucks = :trucks, notes = :notes,
+                    net = :net, tax = :tax, total = :total, tonnes = :t, trucks = :trucks, notes = :notes, transport_source = :transport,
                     reservation_id = NULL, updated_at = now()
                 WHERE id = :id
                 """).param("col", collection(in)).param("site", in.siteId()).param("req", in.requestedDate())
                 .param("pay", pay).param("net", p.net()).param("tax", p.tax()).param("total", p.total())
-                .param("t", p.tonnes()).param("trucks", p.trucks()).param("notes", trim(in.notes()))
+                .param("t", p.tonnes()).param("trucks", p.trucks()).param("transport", transport).param("notes", trim(in.notes()))
                 .param("id", id).update();
         jdbc.sql("DELETE FROM sales.order_lines WHERE order_id = :id").param("id", id).update();
         writeLines(id, p);
@@ -284,7 +286,7 @@ public class OrderService {
             OrderView kept = get(id);
             p = new Priced(p.lines(), kept.net(), kept.tax(), kept.total(), p.tonnes(), p.trucks());
         }
-        truckPlans.save(id,o.customerId(),plannedFor(in),p.lines());
+        truckPlans.save(id,o.customerId(),"COMPANY".equals(transport) ? List.of() : plannedFor(in),p.lines());
         loadDays.save(id, loadDays.resolve(in.loadDays(), OrderLoadDays.countsOfPriced(p.lines()), in.requestedDate()));
         saveSites(id, in, p);
         changes.remember(id, approved, access.user().label());
@@ -947,6 +949,7 @@ public class OrderService {
         int trucks = 0;
         for (TruckAssignment a : all) {
             if (a.truckId() == null && a.vehicleReg() == null) continue; // a new day only
+            if ("COMPANY".equals(o.transportSource())) throw new BusinessRuleException("COMPANY_TRANSPORT", "Company transport is assigned by dispatch. Change the order to use your own vehicles first.");
             trucks++;
             Map<String, Object> slip = jdbc.sql("SELECT status,vehicle_reg,token,pickup_at,collect_by,company_truck FROM sales.loading_slips WHERE id = :s AND order_id = :o FOR UPDATE")
                     .param("s", a.slipId()).param("o", id).query().listOfRows().stream().findFirst()
@@ -1270,7 +1273,7 @@ public class OrderService {
         List<LineInput> lines = lines(o.id()).stream().filter(l -> "PRODUCT".equals(l.kind()))
                 .map(l -> new LineInput(l.sku(), l.quantity(), l.loads())).toList();
         return new OrderInput(o.customerId(), lines, o.collection(), o.siteId(), o.requestedDate(), o.paymentMethod(), o.notes(), false,
-                null, null, loadSites.get(o.id()));
+                null, null, loadSites.get(o.id()), o.transportSource());
     }
 
     /** A delivery order keeps each truck's site; a pickup order has none. */
@@ -1472,6 +1475,18 @@ public class OrderService {
             return null;
         }
         return in.plannedTrucks();
+    }
+
+    static String transportSource(OrderInput in, String previous) {
+        String source = in.transportSource() == null ? Objects.toString(previous, "OWN") : in.transportSource();
+        if (!Set.of("OWN", "COMPANY").contains(source)) {
+            throw new BusinessRuleException("TRANSPORT_SOURCE", "Choose your own vehicles or company vehicles.");
+        }
+        if ("COMPANY".equals(source)) {
+            if (!"DELIVERY".equals(collection(in))) throw new BusinessRuleException("COMPANY_DELIVERY", "Choose a delivery site for company transport.");
+            if (in.plannedTrucks() != null && !in.plannedTrucks().isEmpty()) throw new BusinessRuleException("COMPANY_TRUCKS", "Do not select distributor trucks when requesting company vehicles.");
+        }
+        return source;
     }
 
     private static String collection(OrderInput in) {

@@ -224,6 +224,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
               {o.loadingPoint ? <Fact k="Loading point">{o.loadingPoint}</Fact> : null}
               {retailer ? <Fact k="Paid by">{o.customerName}</Fact> : <Fact k="Payment">{PAYMENT_LABEL[o.paymentMethod] ?? o.paymentMethod}</Fact>}
               {!portal && o.officerName ? <Fact k="Sales officer">{o.officerName}</Fact> : null}
+              <Fact k="Transport">{o.transportSource === "COMPANY" ? "Company vehicles requested · dispatch to confirm" : "Distributor vehicles"}</Fact>
               {o.notes ? <Fact k="Notes">{o.notes}</Fact> : null}
               {o.decisionNote ? <Fact k={o.status === "RETURNED" ? "What to change" : "Sales manager's note"}>{o.decisionNote}</Fact> : null}
               {showMoney && products.length && delivery ? <Fact k="Delivery charge">{money(delivery.net)}</Fact> : null}

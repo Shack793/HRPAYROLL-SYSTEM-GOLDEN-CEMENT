@@ -238,7 +238,7 @@ public class OrderReads {
                     "CREDIT_HOLD".equals(s),
                     "DISPATCHED".equals(s),
                     orders && Set.of("DISPATCHED", "DELIVERED").contains(s),
-                    orders && Set.of("CONFIRMED", "LOADING").contains(s) && openSlips,
+                    orders && !"COMPANY".equals(o.transportSource()) && Set.of("CONFIRMED", "LOADING").contains(s) && openSlips,
                     false,
                     pays && OrderService.PAYABLE.contains(s) && Set.of("BANK_TRANSFER","MOMO","WALLET").contains(o.paymentMethod()) && this.orders.paymentAmount(o.id()).signum() > 0,
                     false,

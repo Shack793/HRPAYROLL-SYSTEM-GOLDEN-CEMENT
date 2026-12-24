@@ -56,7 +56,7 @@ public final class Sales {
                      UUID reservationId, String creditReasons, String creditMessage, UUID proformaDocId,
                      OffsetDateTime deliveredAt, String officerId, String officerName, int version,
                      OffsetDateTime createdAt, OffsetDateTime updatedAt, OffsetDateTime fullyPaidAt, OffsetDateTime pickupDeadline, OffsetDateTime pickupExpiredAt,
-                     String reviewStatus, OffsetDateTime reviewRequestedAt, String reviewedName, OffsetDateTime reviewedAt, String reviewNote) {
+                     String reviewStatus, OffsetDateTime reviewRequestedAt, String reviewedName, OffsetDateTime reviewedAt, String reviewNote, String transportSource) {
     }
 
     public record LineView(UUID id, int lineNo, String sku, String description, BigDecimal quantity, String uom,
@@ -130,7 +130,12 @@ public final class Sales {
                       String paymentMethod, String notes, Boolean submit, List<OrderTruckPlans.Selection> plannedTrucks,
                       List<OrderLoadDays.LoadDay> loadDays,
                       /* A delivery order: each truck's site (all the same, or different); trucks given none go to siteId. */
-                      List<OrderLoadSites.LoadSite> loadSites) {
+                      List<OrderLoadSites.LoadSite> loadSites, String transportSource) {
+        public OrderInput(UUID customerId, List<LineInput> lines, String collection, UUID siteId, LocalDate requestedDate,
+                          String paymentMethod, String notes, Boolean submit, List<OrderTruckPlans.Selection> plannedTrucks,
+                          List<OrderLoadDays.LoadDay> loadDays, List<OrderLoadSites.LoadSite> loadSites) {
+            this(customerId, lines, collection, siteId, requestedDate, paymentMethod, notes, submit, plannedTrucks, loadDays, loadSites, null);
+        }
         public OrderInput(UUID customerId, List<LineInput> lines, String collection, UUID siteId, LocalDate requestedDate, String paymentMethod,
                           String notes, Boolean submit, List<OrderTruckPlans.Selection> plannedTrucks, List<OrderLoadDays.LoadDay> loadDays) {
             this(customerId, lines, collection, siteId, requestedDate, paymentMethod, notes, submit, plannedTrucks, loadDays, null);
@@ -144,7 +149,7 @@ public final class Sales {
             UUID site = siteId != null ? siteId : OrderLoadSites.first(loadSites);
             return first == null && java.util.Objects.equals(site, siteId) ? this
                     : new OrderInput(customerId, lines, collection, site, first != null ? first : requestedDate, paymentMethod, notes, submit,
-                    plannedTrucks, loadDays, loadSites);
+                    plannedTrucks, loadDays, loadSites, transportSource);
         }
     }
 

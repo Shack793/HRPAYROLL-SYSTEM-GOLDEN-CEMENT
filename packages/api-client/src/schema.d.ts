@@ -6409,6 +6409,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portal/company-vehicles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Golden Cement delivery trucks free now, for a distributor choosing company transport */
+        get: operations["available"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portal/availability": {
         parameters: {
             query?: never;
@@ -11873,6 +11890,7 @@ export interface components {
             plannedTrucks?: components["schemas"]["OrderTruckSelection"][];
             loadDays?: components["schemas"]["OrderLoadDay"][];
             loadSites?: components["schemas"]["OrderLoadSite"][];
+            transportSource?: string;
         };
         OrderTruckSelection: {
             sku?: string;
@@ -11953,6 +11971,7 @@ export interface components {
             /** Format: date-time */
             reviewedAt?: string;
             reviewNote?: string;
+            transportSource?: string;
         };
         TruckInput: {
             regNo?: string;
@@ -14689,6 +14708,11 @@ export interface components {
             uom: string;
             unitPrice?: number;
             description?: string;
+        };
+        DeliveryVehicle: {
+            regNo?: string;
+            kind?: string;
+            capacityT?: number;
         };
         Source: {
             module: string;
@@ -29221,6 +29245,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CatalogItem"][];
+                };
+            };
+        };
+    };
+    available: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryVehicle"][];
                 };
             };
         };

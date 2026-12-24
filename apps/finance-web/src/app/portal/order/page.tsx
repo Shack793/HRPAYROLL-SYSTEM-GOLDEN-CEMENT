@@ -39,7 +39,7 @@ function GoldenCementOrder() {
   if (home.data && !["OWNER", "BUYER"].includes(home.data.access)) return <EmptyState title="Ordering is managed by your buying team" />;
   return (
     <>
-      <PageHeader eyebrow={sku ? "Restock" : "Order"} title={edit ? `Change ${editing.data?.order.orderNo ?? "order"}` : from ? "Order again" : "Place an order"} />
+      {waiting ? <PageHeader title="Place an order" /> : null}
       {waiting ? <div className="grid gap-4 lg:grid-cols-[1fr_360px]"><Skeleton className="h-[520px]" /><Skeleton className="h-80" /></div> : (
         <OrderForm key={edit ?? from ?? sku ?? "new"} mode="portal" customerId={me.customerId ?? null} edit={editing.data ?? null} from={copying.data ?? null} start={start}
           accountType={home.data?.position?.accountType ?? null} position={home.data?.position ?? null} />

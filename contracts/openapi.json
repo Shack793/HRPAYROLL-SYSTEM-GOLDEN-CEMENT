@@ -16764,6 +16764,30 @@
         }
       }
     },
+    "/api/v1/portal/company-vehicles": {
+      "get": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "summary": "Golden Cement delivery trucks free now, for a distributor choosing company transport",
+        "operationId": "available",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeliveryVehicle"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/portal/availability": {
       "get": {
         "tags": [
@@ -29885,6 +29909,9 @@
             "items": {
               "$ref": "#/components/schemas/OrderLoadSite"
             }
+          },
+          "transportSource": {
+            "type": "string"
           }
         }
       },
@@ -30074,6 +30101,9 @@
             "format": "date-time"
           },
           "reviewNote": {
+            "type": "string"
+          },
+          "transportSource": {
             "type": "string"
           }
         }
@@ -37188,6 +37218,20 @@
           "sku",
           "uom"
         ]
+      },
+      "DeliveryVehicle": {
+        "type": "object",
+        "properties": {
+          "regNo": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "capacityT": {
+            "type": "number"
+          }
+        }
       },
       "Source": {
         "type": "object",

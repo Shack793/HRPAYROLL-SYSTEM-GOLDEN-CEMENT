@@ -21,8 +21,8 @@ export function BulkTanker({ loaded = false }: { loaded?: boolean }) {
         event.currentTarget.style.setProperty("--tanker-y", String((event.clientY - bounds.top) / bounds.height * 2 - 1));
       }} onPointerLeave={reset} onPointerCancel={reset}>
       <div className={styles.halo} aria-hidden="true" />
-      <Image src="/products/bulk-cement-tanker.webp" width={1600} height={672}
-        alt="Golden Cement bulk tanker with a pearl-white cab, brushed aluminium trailer and gold detailing"
+      <Image src="/products/bulk-cement-v-tanker.webp" width={1774} height={887}
+        alt="Golden Cement bulk cement tanker with a white cab, ivory V-shaped silo trailer and gold detailing"
         sizes="(max-width: 640px) 90vw, (max-width: 1024px) 45vw, 420px"
         className={styles.truck} />
     </div>

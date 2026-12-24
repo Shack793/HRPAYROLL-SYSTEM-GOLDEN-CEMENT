@@ -51,11 +51,12 @@ public class OrderChanges {
     /** The order as the sales manager weighs it: its loads, collection, day, payment, total, named trucks and note. */
     Map<String, Object> snapshot(UUID orderId) {
         Map<String, Object> o = jdbc.sql("""
-                SELECT o.collection, s.name AS site, o.requested_date, o.payment_method, o.total, o.notes
+                SELECT o.collection, s.name AS site, o.requested_date, o.payment_method, o.total, o.notes, o.transport_source
                 FROM sales.orders o LEFT JOIN sales.delivery_sites s ON s.id = o.site_id WHERE o.id = :id
                 """).param("id", orderId).query().singleRow();
         Map<String, Object> out = new LinkedHashMap<>();
         boolean delivery = "DELIVERY".equals(o.get("collection"));
+        out.put("transport", "COMPANY".equals(o.get("transport_source")) ? "Company vehicles" : "Distributor vehicles");
         out.put("collection", delivery ? "Delivery to " + Objects.toString(o.get("site"), "the site") : "Pickup at the plant");
         out.put("day", ((java.sql.Date) o.get("requested_date")).toLocalDate().toString());
         out.put("dayLabel", delivery ? "Delivery day" : "Pickup day");
@@ -132,6 +133,7 @@ public class OrderChanges {
             out.add(new Change("Trucks", trucksWas.isEmpty() ? NONE + " named" : String.join(", ", trucksWas),
                     trucksNow.isEmpty() ? NONE + " named" : String.join(", ", trucksNow)));
         }
+        same(out, "Transport", before.getOrDefault("transport", "Distributor vehicles"), after.getOrDefault("transport", "Distributor vehicles"));
         same(out, "Payment", before.get("payment"), after.get("payment"));
         same(out, "Note", blank(before.get("notes")), blank(after.get("notes")));
         same(out, "Total", before.get("total"), after.get("total"));

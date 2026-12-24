@@ -7,7 +7,7 @@ export type OrderStatus =
 
 export type OrderView = {
   id: string; orderNo: string; customerId: string; customerName: string; customerCode: string; accountType: string;
-  channel: "PORTAL" | "OFFICER"; status: OrderStatus; collection: "PICKUP" | "DELIVERY"; siteId: string | null; siteName: string | null;
+  transportSource?: "OWN" | "COMPANY"; channel: "PORTAL" | "OFFICER"; status: OrderStatus; collection: "PICKUP" | "DELIVERY"; siteId: string | null; siteName: string | null;
   siteAddress: string | null; requestedDate: string; scheduledDate: string | null; loadingPoint: number | null; paymentMethod: string;
   priceFixedAt: string | null; priceValidUntil: string | null; net: string; tax: string; total: string; tonnes: string; trucks: number;
   notes: string | null; decisionNote: string | null; createdBy: string; createdName: string; submittedAt: string | null;
@@ -127,6 +127,7 @@ export type PlannedTruck = {sku:string;loadIndex:number;truckId:string;vehicleRe
 /** One truckload's collection day: {@code loadIndex} counts the product's trucks from 1. */
 export type LoadDay = { sku: string; loadIndex: number; day: string };
 export type OrderInput = {
+  transportSource?: "OWN" | "COMPANY";
   customerId?: string | null; lines: { sku: string; quantity: number; loads?: number[] }[]; collection: "PICKUP" | "DELIVERY"; siteId?: string | null;
   requestedDate: string; paymentMethod?: string | null; notes?: string | null; submit?: boolean; plannedTrucks?: {sku:string;loadIndex:number;truckId:string}[];
   /** A day for each truck. Leave out to collect everything on {@code requestedDate}. */

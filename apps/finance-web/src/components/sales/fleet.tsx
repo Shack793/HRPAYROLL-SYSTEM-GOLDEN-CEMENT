@@ -1,7 +1,9 @@
 "use client";
 
 import { Badge, Button, Dialog, EmptyState, Field, Input, NativeSelect, relative, Segmented, Skeleton } from "@pms/ui";
-import { MapPin, Pencil, Plus, Trash2, Truck as TruckIcon } from "lucide-react";
+import { TruckPhoto } from "@/components/sales/truck-photo";
+import { SearchBox } from "@/components/toolbar";
+import { MapPin, Phone, Pencil, Plus, Trash2, Truck as TruckIcon } from "lucide-react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import * as React from "react";
 import { api, useAction, useApi } from "@/lib/api";
@@ -18,50 +20,48 @@ export function FleetAndSites({ base, canEdit }: { base: string; canEdit: boolea
   const [truck, setTruck] = React.useState<Partial<Truck> | null>(null);
   const [site, setSite] = React.useState<(Partial<Site> & { region?: string }) | null>(null);
   const remove = useAction((p: string) => api(p, { method: "DELETE" }), { success: "Removed", invalidate: [base] });
+  const needle = search.trim().toLowerCase();
+  const visibleTrucks = (trucks.data ?? []).filter(t => [t.reg_no, t.driver_name, t.driver_phone].join(' ').toLowerCase().includes(needle));
+  const visibleSites = (sites.data ?? []).filter(s => [s.name, s.address, s.digital_address, s.contact_phone].join(' ').toLowerCase().includes(needle));
+  const [kind, setKind] = React.useState<'ALL' | 'FLATBED' | 'TANKER'>('ALL');
+  const shownTrucks = visibleTrucks.filter(t => kind === 'ALL' || t.kind === kind);
+  const [deleting, setDeleting] = React.useState<{ path: string; name: string } | null>(null);
+  const failed = tab === 'trucks' ? trucks.error : sites.error;
   return (
-    <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Segmented value={tab} onChange={setTab} options={[{ value: "trucks", label: "Trucks", count: trucks.data?.length }, { value: "sites", label: "Delivery sites", count: sites.data?.length }]} />
-        {canEdit ? (tab === "trucks"
-          ? <Button variant="primary" onClick={() => setTruck({ kind: "FLATBED" })}><Plus />Add a truck</Button>
-          : <Button variant="primary" onClick={() => setSite({ region: "Greater Accra" })}><Plus />Add a site</Button>) : null}
+    <section className="fleet-workspace" aria-label="Trucks and delivery sites">
+      <div className="board-heading"><div><h2>Trucks and sites</h2><p>Your fleet and delivery destinations, ready for your next order.</p></div>
+        {canEdit ? <Button variant="primary" onClick={() => tab === 'trucks' ? setTruck({ kind: 'FLATBED' }) : setSite({ region: 'Greater Accra' })}><Plus />{tab === 'trucks' ? 'Add a truck' : 'Add a site'}</Button> : null}
       </div>
-      <Input className="mb-4 max-w-md" aria-label="Search trucks and sites" placeholder="Find a registration, driver, site or address" value={search} onChange={e=>setSearch(e.target.value)} />
-      {tab === "trucks" ? (!trucks.data ? <Skeleton className="h-48" /> : !trucks.data.length ? (
-        <EmptyState icon={<TruckIcon />} title="No trucks yet" />
-      ) : (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {trucks.data.filter(t=>[t.reg_no,t.driver_name,t.driver_phone].join(' ').toLowerCase().includes(search.toLowerCase())).map((t) => (
-            <div key={t.id} className="grid gap-2 rounded-xl border border-border bg-surface p-4 shadow-card">
-              <div className="flex items-start justify-between gap-2">
-                <p className="font-mono text-[18px] font-semibold tracking-wide text-ink">{t.reg_no}</p>
-                <Badge tone={t.kind === "TANKER" ? "violet" : "accent"} dot={false}>{t.kind === "TANKER" ? "Bulk tanker" : "Flatbed"} · {Number(t.capacity_t)} t</Badge>
-              </div>
-              <p className="text-[13px] text-fg">{t.driver_name ?? <span className="text-muted">No regular driver</span>}{t.driver_phone ? <span className="text-muted"> · {t.driver_phone}</span> : null}</p>
-              <p className="text-[12px] text-faint">{t.last_trip ? `Last loaded ${relative(t.last_trip)}` : "Not loaded yet"}</p>
-              {canEdit ? <div className="flex gap-1.5"><Button size="sm" variant="ghost" onClick={() => setTruck(t)}><Pencil />Edit</Button>
-                <Button size="sm" variant="ghost" className="text-bad hover:text-bad" onClick={() => remove.mutate(`${base}/trucks/${t.id}`)}><Trash2 />Remove</Button></div> : null}
-            </div>
-          ))}
-        </div>
-      )) : (!sites.data ? <Skeleton className="h-48" /> : !sites.data.length ? (
-        <EmptyState icon={<MapPin />} title="No delivery sites yet" />
-      ) : (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {sites.data.filter(s=>[s.name,s.address,s.digital_address].join(' ').toLowerCase().includes(search.toLowerCase())).map((s) => (
-            <div key={s.id} className="grid gap-1.5 rounded-xl border border-border bg-surface p-4 shadow-card">
-              <div className="flex items-start justify-between gap-2"><p className="font-semibold text-ink">{s.name}</p><Badge dot={false}>Zone {s.zone}</Badge></div>
-              <p className="text-[13px] text-fg">{s.address}</p>
-              <p className="text-[12px] text-faint">{[s.digital_address, s.contact_phone].filter(Boolean).join(" · ") || "No digital address"}</p>
-              {canEdit ? <div className="flex gap-1.5"><Button size="sm" variant="ghost" onClick={() => setSite(s)}><Pencil />Edit</Button>
-                <Button size="sm" variant="ghost" className="text-bad hover:text-bad" onClick={() => remove.mutate(`${base}/sites/${s.id}`)}><Trash2 />Remove</Button></div> : null}
-            </div>
-          ))}
-        </div>
-      ))}
+      <div className="fleet-summary">
+        <button type="button" aria-pressed={tab === 'trucks'} onClick={() => setTab('trucks')}><TruckIcon /><span><strong>{trucks.data?.length ?? '—'}</strong>Saved trucks</span><small>{trucks.data?.filter(t => t.kind === 'TANKER').length ?? 0} bulk tankers</small></button>
+        <button type="button" aria-pressed={tab === 'sites'} onClick={() => setTab('sites')}><MapPin /><span><strong>{sites.data?.length ?? '—'}</strong>Delivery sites</span><small>Destinations for your orders</small></button>
+      </div>
+      <div className="fleet-toolbar">
+        <Segmented value={tab} onChange={setTab} options={[{ value: 'trucks', label: 'Trucks', count: trucks.data?.length }, { value: 'sites', label: 'Delivery sites', count: sites.data?.length }]} />
+        <SearchBox value={search} onChange={setSearch} placeholder="Find a registration, driver, site or address" className="fleet-search" />
+      </div>
+      {tab === 'trucks' ? <div className="fleet-filter-row"><Segmented value={kind} onChange={setKind} options={[{ value: 'ALL', label: 'All types' }, { value: 'FLATBED', label: 'Flatbeds' }, { value: 'TANKER', label: 'Bulk tankers' }]} /><span>{shownTrucks.length} {shownTrucks.length === 1 ? 'truck' : 'trucks'}</span></div> : null}
+      {failed ? <EmptyState title="Unable to load this view" action={<Button onClick={() => tab === 'trucks' ? trucks.refetch() : sites.refetch()}>Try again</Button>} /> : tab === 'trucks' ? (!trucks.data ? <Skeleton className="h-48" /> : !shownTrucks.length ? <EmptyState icon={<TruckIcon />} title={needle || kind !== 'ALL' ? 'No trucks match your filters' : 'No trucks yet'} action={needle || kind !== 'ALL' ? <Button onClick={() => { setSearch(''); setKind('ALL'); }}>Clear filters</Button> : undefined} /> :
+        <div className="fleet-card-grid">{shownTrucks.map(t => <article key={t.id} className="fleet-card">
+          <div className="fleet-card-head"><h3>{t.reg_no}</h3><Badge tone={t.kind === 'TANKER' ? 'violet' : 'accent'} dot={false}>{t.kind === 'TANKER' ? 'Bulk tanker' : 'Flatbed'}</Badge></div>
+          <div className="fleet-vehicle"><TruckPhoto bulk={t.kind === 'TANKER'} registration={t.reg_no} /><span className="fleet-capacity">{Number(t.capacity_t) || '—'} t capacity</span></div>
+          <dl className="fleet-details"><div><dt>Regular driver</dt><dd>{t.driver_name || 'No regular driver'}</dd></div><div><dt>Last loaded</dt><dd>{t.last_trip ? relative(t.last_trip) : 'Not loaded yet'}</dd></div></dl>
+          {t.driver_phone ? <a className="fleet-phone" href={`tel:${t.driver_phone}`}><Phone />{t.driver_phone}<span>Call driver</span></a> : <p className="fleet-no-contact">No driver phone saved</p>}
+          {canEdit ? <div className="fleet-actions"><Button size="sm" onClick={() => setTruck(t)}><Pencil />Edit truck</Button><Button size="sm" variant="ghost" className="text-bad hover:text-bad" onClick={() => setDeleting({ path: `${base}/trucks/${t.id}`, name: t.reg_no })}><Trash2 />Remove</Button></div> : null}
+        </article>)}</div>
+      ) : (!sites.data ? <Skeleton className="h-48" /> : !visibleSites.length ? <EmptyState icon={<MapPin />} title={needle ? 'No sites match your search' : 'No delivery sites yet'} action={needle ? <Button onClick={() => setSearch('')}>Clear search</Button> : undefined} /> :
+        <div className="fleet-card-grid">{visibleSites.map(s => <article key={s.id} className="fleet-card fleet-site">
+          <div className="fleet-site-banner"><MapPin /><Badge dot={false}>Zone {s.zone}</Badge></div>
+          <h3>{s.name}</h3><p className="fleet-address">{s.address}</p>
+          <dl className="fleet-details"><div><dt>GhanaPost address</dt><dd>{s.digital_address || 'Not provided'}</dd></div></dl>
+          {s.contact_phone ? <a className="fleet-phone" href={`tel:${s.contact_phone}`}><Phone />{s.contact_phone}<span>Call site</span></a> : <p className="fleet-no-contact">No site phone saved</p>}
+          {canEdit ? <div className="fleet-actions"><Button size="sm" onClick={() => setSite(s)}><Pencil />Edit site</Button><Button size="sm" variant="ghost" className="text-bad hover:text-bad" onClick={() => setDeleting({ path: `${base}/sites/${s.id}`, name: s.name })}><Trash2 />Remove</Button></div> : null}
+        </article>)}</div>
+      )}
+      <Dialog children={null} open={!!deleting} onOpenChange={open => { if (!open && !remove.isPending) setDeleting(null); }} title={`Remove ${deleting?.name ?? ''}?`} description="This removes it from your saved list. Past orders remain available." footer={<><Button onClick={() => setDeleting(null)} disabled={remove.isPending}>Keep it</Button><Button variant="primary" loading={remove.isPending} onClick={() => { if (deleting) remove.mutate(deleting.path, { onSuccess: () => setDeleting(null) }); }}>Remove</Button></>} />
       <TruckDialog value={truck} onClose={() => setTruck(null)} base={base} />
       <SiteDialog value={site} onClose={() => setSite(null)} base={base} />
-    </>
+    </section>
   );
 }
 
