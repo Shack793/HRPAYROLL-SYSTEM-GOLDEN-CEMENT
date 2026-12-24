@@ -33588,6 +33588,9 @@
           "deliveryAppointmentId": {
             "type": "string",
             "format": "uuid"
+          },
+          "countedQuantity": {
+            "type": "number"
           }
         }
       },
@@ -44958,6 +44961,16 @@
           "refusedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "gateCountedQuantity": {
+            "type": "number"
+          },
+          "gateCountedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "gateCountedName": {
+            "type": "string"
           }
         }
       },

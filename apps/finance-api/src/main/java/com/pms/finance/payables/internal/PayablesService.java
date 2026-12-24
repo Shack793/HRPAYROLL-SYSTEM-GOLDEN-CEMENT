@@ -59,12 +59,15 @@ public class PayablesService implements PayablesApi {
     private final SupplierCredits credits;
     private final PayablesAccruals accruals;
     private final LandedCostPosting landedPosting;
+    /** Lazy: the booking service lives with Procurement, which itself bills through payables. */
+    private final org.springframework.beans.factory.ObjectProvider<com.pms.finance.operations.SupplierDeliveryApi> deliveries;
 
     static final long MAX_CERTIFICATE_BYTES = 3L * 1024 * 1024;
 
     public PayablesService(JdbcClient jdbc, LedgerApi ledger, PricingApi pricing, ApprovalsApi approvals, NumberSeries numbers,
                            AuditService audit, SettingsService settings, FinanceClock clock, FinanceProperties properties,
-                           Json json, ApplicationEventPublisher events, SupplierCredits credits, PayablesAccruals accruals, LandedCostPosting landedPosting) {
+                           Json json, ApplicationEventPublisher events, SupplierCredits credits, PayablesAccruals accruals, LandedCostPosting landedPosting,
+                           org.springframework.beans.factory.ObjectProvider<com.pms.finance.operations.SupplierDeliveryApi> deliveries) {
         this.jdbc = jdbc;
         this.ledger = ledger;
         this.pricing = pricing;
@@ -79,6 +82,64 @@ public class PayablesService implements PayablesApi {
         this.credits = credits;
         this.accruals = accruals;
         this.landedPosting = landedPosting;
+        this.deliveries = deliveries;
+    }
+
+    /* ================================================================ every truck in before payment */
+
+    /**
+     * Why a bill on a purchase order must wait: a truck on the order is still at the plant, not offloaded and
+     * confirmed, or the order isn't fully delivered (or closed short). Empty when nothing stops Finance acting on it.
+     */
+    Optional<String> waitingForTrucks(String poRef) {
+        if (poRef == null || poRef.isBlank()) {
+            return Optional.empty();
+        }
+        var api = deliveries.getIfAvailable();
+        return api == null ? Optional.empty() : api.trucks(poRef).filter(t -> !t.ready()).map(com.pms.finance.operations.SupplierDeliveryApi.OrderTrucks::message);
+    }
+
+    /** Keeps the bill's "waiting for trucks" note current; true when it must still wait. */
+    private boolean noteTrucks(UUID billId, String poRef) {
+        Optional<String> waiting = waitingForTrucks(poRef);
+        jdbc.sql("UPDATE payables.bills SET waiting_for_trucks = :w WHERE id = :id AND waiting_for_trucks IS DISTINCT FROM :w")
+                .param("w", waiting.orElse(null)).param("id", billId).update();
+        return waiting.isPresent();
+    }
+
+    private void parkForTrucks(UUID billId, String why) {
+        int parked = jdbc.sql("UPDATE payables.bills SET waiting_for_trucks = :w, waiting_since = now() WHERE id = :id AND waiting_since IS NULL")
+                .param("w", why).param("id", billId).update();
+        jdbc.sql("UPDATE payables.bills SET waiting_for_trucks = :w WHERE id = :id").param("w", why).param("id", billId).update();
+        if (parked > 0) {
+            audit.record("bill.waiting_for_trucks", "bill", billId, null, Map.of("reason", why));
+        }
+    }
+
+    /** Open bills on a purchase order whose trucks may have come in since: parked drafts, and every bill still to approve or pay. */
+    @Transactional(readOnly = true)
+    public List<UUID> billsAwaitingTrucks() {
+        return jdbc.sql("""
+                SELECT id FROM payables.bills
+                WHERE po_ref IS NOT NULL AND (status IN ('PENDING_APPROVAL','POSTED','PART_PAID') OR (status = 'DRAFT' AND waiting_since IS NOT NULL))
+                ORDER BY created_at LIMIT 500
+                """).query(UUID.class).list();
+    }
+
+    /**
+     * The hand-off: a bill parked until its trucks were in goes to the finance manager as soon as they are. Any other
+     * open bill keeps its note current, so Supplier bills shows why it waits. True when the bill went for approval.
+     */
+    @Transactional
+    public boolean recheckTrucks(UUID id) {
+        Map<String, Object> b = lockBill(id);
+        boolean waiting = noteTrucks(id, (String) b.get("po_ref"));
+        if (waiting || !"DRAFT".equals(b.get("status")) || b.get("waiting_since") == null) {
+            return false;
+        }
+        submitBill(id);
+        audit.record("bill.trucks_in", "bill", id, Map.of("status", "DRAFT"), Map.of("status", "PENDING_APPROVAL"));
+        return true;
     }
 
     /* ================================================================ suppliers */
@@ -863,6 +924,12 @@ public class PayablesService implements PayablesApi {
         if (!"DRAFT".equals(b.get("status"))) {
             throw new BusinessRuleException("NOT_DRAFT", "Only a draft bill can be submitted.");
         }
+        Optional<String> trucks = waitingForTrucks((String) b.get("po_ref"));
+        if (trucks.isPresent()) {
+            throw new BusinessRuleException("WAITING_FOR_TRUCKS", trucks.get() + (b.get("waiting_since") != null
+                    ? " The bill goes to the finance manager by itself once every truck is in." : " Submit the bill once every truck is in."));
+        }
+        jdbc.sql("UPDATE payables.bills SET waiting_for_trucks = NULL, waiting_since = NULL WHERE id = :id").param("id", id).update();
         BigDecimal base = Amounts.money(((BigDecimal) b.get("total")).multiply((BigDecimal) b.get("fx_rate")));
         Map<String, Object> credit = credits.waitingFor(id);
         List<Map<String, Object>> files = billFiles(id);
@@ -960,6 +1027,11 @@ public class PayablesService implements PayablesApi {
         Map<String, Object> b = lockBill(id);
         if (!"PENDING_APPROVAL".equals(b.get("status"))) {
             throw new BusinessRuleException("NOT_PENDING", "This bill is not waiting for approval.");
+        }
+        Optional<String> trucks = waitingForTrucks((String) b.get("po_ref"));
+        if (trucks.isPresent()) {
+            noteTrucks(id, (String) b.get("po_ref"));
+            throw new BusinessRuleException("WAITING_FOR_TRUCKS", trucks.get() + " Approve the bill once every truck is in.");
         }
         postToLedger(id, b, d.decidedBy().label());
     }
@@ -1078,6 +1150,16 @@ public class PayablesService implements PayablesApi {
                 || inOpenRun((UUID) b.get("id")) || jdbc.sql("""
                 SELECT count(*) FROM payables.debit_notes WHERE bill_id = :b AND status = 'PENDING_APPROVAL'
                 """).param("b", b.get("id")).query(Long.class).single() > 0);
+        // Nor a bill whose purchase order still has a truck to come in, offload or confirm.
+        List<String> waiting = new ArrayList<>();
+        bills.removeIf(b -> {
+            Optional<String> trucks = waitingForTrucks((String) b.get("po_ref"));
+            trucks.ifPresent(t -> waiting.add(b.get("bill_no") + ": " + t));
+            return trucks.isPresent();
+        });
+        if (in.billIds() != null && !in.billIds().isEmpty() && !waiting.isEmpty()) {
+            throw new BusinessRuleException("WAITING_FOR_TRUCKS", String.join(" ", waiting));
+        }
         if (in.billIds() != null && !in.billIds().isEmpty() && bills.size() != new java.util.HashSet<>(in.billIds()).size()) {
             throw new BusinessRuleException("BILLS_UNAVAILABLE", "Some selected bills are settled, awaiting a credit note, or reserved in another run. Refresh the list and review your selection.");
         }
@@ -1146,6 +1228,16 @@ public class PayablesService implements PayablesApi {
                 .query().listOfRows().stream().findFirst().orElseThrow(() -> NotFoundException.of("Payment run", id));
         if (!"DRAFT".equals(r.get("status"))) {
             throw new BusinessRuleException("NOT_DRAFT", "Only a draft payment run can be submitted.");
+        }
+        List<String> waiting = new ArrayList<>();
+        for (Map<String, Object> b : jdbc.sql("""
+                SELECT b.bill_no, b.po_ref FROM payables.payment_run_items i JOIN payables.bills b ON b.id = i.bill_id
+                WHERE i.run_id = :r AND i.status = 'PENDING' AND b.po_ref IS NOT NULL
+                """).param("r", id).query().listOfRows()) {
+            waitingForTrucks((String) b.get("po_ref")).ifPresent(t -> waiting.add(b.get("bill_no") + ": " + t));
+        }
+        if (!waiting.isEmpty()) {
+            throw new BusinessRuleException("WAITING_FOR_TRUCKS", String.join(" ", waiting) + " Take the bill out of the run, or wait until every truck is in.");
         }
         jdbc.sql("UPDATE payables.payment_runs SET status = 'PENDING_APPROVAL' WHERE id = :id").param("id", id).update();
         ApprovalsApi.Ticket t = approvals.submit(ApprovalsApi.Submission.of(ActionTypes.PAYMENT_RUN, "payment_run", id,
@@ -1292,7 +1384,7 @@ public class PayablesService implements PayablesApi {
                                WHERE ri.bill_id = b.id AND ri.status = 'PENDING' AND pr.status NOT IN ('REJECTED','COMPLETED','CANCELLED')) AS in_open_run,
                        EXISTS (SELECT 1 FROM payables.debit_notes dn WHERE dn.bill_id = b.id AND dn.status = 'PENDING_APPROVAL') AS credit_pending,
                        round(b.total * b.fx_rate, 2) AS base_total, b.status, b.match_status, b.match_notes, b.po_ref, b.hold_reason, b.held_at,
-                       b.approval_request_id, b.created_name, b.created_at,
+                       b.waiting_for_trucks, b.waiting_since, b.approval_request_id, b.created_name, b.created_at,
                        CASE WHEN b.status IN ('POSTED','PART_PAID') AND b.due_date < :today THEN :today - b.due_date ELSE 0 END AS days_overdue,
                        CASE WHEN b.status = 'ON_HOLD' THEN :today - (b.held_at AT TIME ZONE 'Africa/Accra')::date END AS days_on_hold
                 FROM payables.bills b JOIN payables.suppliers s ON s.id = b.supplier_id
@@ -1411,6 +1503,9 @@ public class PayablesService implements PayablesApi {
             // Payables found a difference Procurement's own match let through: the bill waits for finance to resolve it.
         } else if (!"DRAFT".equals(draft.get("status"))) {
             throw new BusinessRuleException("NOT_DRAFT", "Only a draft bill can be posted.");
+        } else if (waitingForTrucks(in.poRef()).isPresent()) {
+            // Several trucks on the order: Finance doesn't act on it until every one is offloaded and confirmed.
+            parkForTrucks(id, waitingForTrucks(in.poRef()).get());
         } else {
             // Every supplier invoice waits for the finance manager, matched in Procurement or not: approval posts it.
             submitBill(id);

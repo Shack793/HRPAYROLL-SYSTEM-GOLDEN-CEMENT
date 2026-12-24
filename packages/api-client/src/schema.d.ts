@@ -13293,6 +13293,7 @@ export interface components {
             note?: string;
             /** Format: uuid */
             deliveryAppointmentId?: string;
+            countedQuantity?: number;
         };
         SlipRef: {
             ref?: string;
@@ -17595,6 +17596,10 @@ export interface components {
             refusalReason?: string;
             /** Format: date-time */
             refusedAt?: string;
+            gateCountedQuantity?: number;
+            /** Format: date-time */
+            gateCountedAt?: string;
+            gateCountedName?: string;
         };
         SupplierDeliveryBooking: {
             /** Format: uuid */

@@ -10,7 +10,7 @@ import {
   Badge, Button, type ColumnDef, DataTable, date, dateTime, Dialog, EmptyState, Field, Input, money, NativeSelect, Segmented, Sheet,
   Skeleton, StatCard, StatusBadge, Textarea, toNumber,
 } from "@pms/ui";
-import { Banknote, CheckCheck, CircleAlert, FileCheck2, Plus, ScrollText, Send, ShieldCheck, Trash2 } from "lucide-react";
+import { Banknote, CheckCheck, CircleAlert, FileCheck2, Plus, ScrollText, Send, ShieldCheck, Trash2, Truck } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
@@ -29,6 +29,8 @@ type Bill = {
   advance_applications?: { advance_no: string; amount: string }[];
   landed?: { grn_no: string; method: string; base_amount: string; to_stock?: string; to_cost_of_sales?: string }[];
   status: string; match_status: string; match_notes: string | null; po_ref: string | null; created_name: string; created_at: string; days_overdue?: number;
+  /** Set while a truck on the bill's purchase order isn't offloaded and confirmed: no approval or payment until it clears. */
+  waiting_for_trucks?: string | null; waiting_since?: string | null;
   approval_request_id?: string | null; in_open_run?: boolean; credit_pending?: boolean; approved_name?: string | null; approved_at?: string | null; wht_rate?: string; notes?: string | null; relief_licence_no?: string | null; posted_entry_id?: string | null;
   lines?: { line_no: number; description: string; account_code: string; grn_no: string | null; sku: string | null; quantity: string; unit_price: string; net_amount: string; tax_code: string; tax_amount: string; withhold?: boolean; ppv?: string; fx_difference?: string; landed_method?: string }[];
   taxes?: { component: string; rate: string; amount: string }[];
@@ -54,7 +56,7 @@ export default function BillsPage() {
     { accessorKey: "supplier_name", header: "Supplier", cell: ({ row: { original: b } }) => <span className="font-medium text-fg">{b.supplier_name}</span> },
     { accessorKey: "due_date", header: "Due", cell: ({ row: { original: b } }) => <span className={(b.days_overdue ?? 0) > 0 && toNumber(b.balance) > 0 ? "font-medium text-bad" : "text-muted"}>{date(b.due_date)}</span> },
     { accessorKey: "match_status", header: "Three-way match", cell: ({ row: { original: b } }) => { const m = MATCH[b.match_status] ?? MATCH.NOT_REQUIRED; return <span title={b.match_notes ?? ""}><Badge tone={m.tone}>{m.label}</Badge></span>; } },
-    { accessorKey: "status", header: "Status", cell: ({ row: { original: b } }) => <StatusBadge status={b.status} /> },
+    { accessorKey: "status", header: "Status", cell: ({ row: { original: b } }) => <div className="grid justify-items-start gap-1"><StatusBadge status={b.status} />{b.waiting_for_trucks ? <span title={b.waiting_for_trucks}><Badge tone="warn"><Truck className="size-3" />Waiting for trucks</Badge></span> : null}</div> },
     { accessorKey: "total", header: "Total", meta: { align: "right" }, cell: ({ row: { original: b } }) => (
       <div className="text-right"><p className="tabular">{b.currency} {money(b.total, { symbol: false })}</p>{b.currency !== "GHS" ? <p className="text-[11.5px] text-faint tabular">{money(b.base_total)}</p> : null}</div>
     ) },
@@ -100,7 +102,7 @@ function BillSheet({ id, onClose }: { id: string | null; onClose: () => void }) 
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} width="max-w-3xl" className="ap-sheet op-detail-sheet"
       title={b ? <ReferenceTitle kind="Supplier bill" reference={b.bill_no} /> : "Bill"}
       subtitle={b ? `${b.supplier_name} · their invoice ${b.supplier_invoice_no}` : null}
-      actions={<>{b ? <StatusBadge status={b.status} /> : null}{b?.status === "DRAFT" && can("PAYABLES_EDIT") ? <Button size="sm" variant="primary" loading={submit.isPending} onClick={() => submit.mutate(undefined)}><Send />Submit for approval</Button> : null}</>}>
+      actions={<>{b ? <StatusBadge status={b.status} /> : null}{b?.status === "DRAFT" && !b.waiting_for_trucks && can("PAYABLES_EDIT") ? <Button size="sm" variant="primary" loading={submit.isPending} onClick={() => submit.mutate(undefined)}><Send />Submit for approval</Button> : null}</>}>
       {!b ? <Skeleton className="h-64" /> : (
         <div className="ap-detail">
           <AmountHero label={b.status === "VOID" || b.status === "REJECTED" ? "Bill total" : "Remaining to pay"} amount={<>{b.currency} {money(b.status === "VOID" || b.status === "REJECTED" ? b.total : Math.max(0, toNumber(b.total) - toNumber(b.paid_total) - toNumber(b.credited_total)), { symbol: false })}</>} icon={Banknote}
@@ -109,6 +111,7 @@ function BillSheet({ id, onClose }: { id: string | null; onClose: () => void }) 
             stats={[{ label: "Invoice total", value: `${b.currency} ${money(b.total, { symbol: false })}` }, { label: "Paid / applied", value: money(b.paid_total, { symbol: false }) }, { label: "Credited", value: money(b.credited_total, { symbol: false }) }]} />
           {source.data ? <ContextNote title="Procurement source" icon={FileCheck2}><Link className="text-accent hover:underline" href={`/finance/payables/purchase-invoices?tab=recorded&open=${source.data.id}`}>{source.data.poNo} · invoice {source.data.invoiceNo}</Link>{source.data.deliveryAppointments?.map(a => <Link key={a.id} className="mt-2 block text-accent hover:underline" href={`/procurement/delivery-appointments?open=${a.id}`}>{a.appointmentNo} · {a.vehicleReg} · {a.ticketNo ?? a.grnNo}</Link>)}<FilesBlock subjectType="INVOICE" subjectId={source.data.id} files={undefined} manage={false} /></ContextNote> : null}
           <FinanceJourney steps={["Captured", "Matched", "Approval", "Settlement"]} current={b.status === "ON_HOLD" ? 1 : b.status === "DRAFT" ? 1 : b.status === "PENDING_APPROVAL" ? 2 : b.status === "PAID" ? 4 : ["POSTED", "PART_PAID"].includes(b.status) ? 3 : 0} held={b.status === "ON_HOLD"} />
+          {b.waiting_for_trucks ? <ContextNote title="Waiting for trucks" tone="warn" icon={Truck}><p>{b.waiting_for_trucks}</p><p className="mt-1.5">{b.status === "DRAFT" ? "It goes to the finance manager by itself once every truck is in." : "No approval or payment until every truck is in."}</p></ContextNote> : null}
           {b.status === "ON_HOLD" ? <ContextNote title="Resolve the matching difference" tone="warn" icon={CircleAlert}>
             <p>{b.hold_reason ?? b.match_notes}</p><div className="mt-3 flex flex-wrap gap-2">
               {can("PAYABLES_EDIT") ? <><Button size="sm" onClick={() => setAction("void")}>Corrected invoice</Button><Button size="sm" onClick={() => setAction("release-credit-note")}>Supplier credit note</Button></> : null}
