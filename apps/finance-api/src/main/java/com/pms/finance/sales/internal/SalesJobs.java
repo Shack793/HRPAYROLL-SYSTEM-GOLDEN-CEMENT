@@ -48,11 +48,13 @@ class SalesJobs {
     private final SalesNotices notices;
     private final FinanceProperties properties;
     private final TransactionTemplate tx;
+    private final CompanyDeliveries deliveries;
 
     SalesJobs(JdbcClient jdbc, OrderService orders, BillingApi billing, SettingsService settings, NotificationsApi notifications,
               SalesNotices notices, FinanceProperties properties, PlatformTransactionManager txManager, com.pms.finance.receivables.ReceivablesApi receipts,
-              com.pms.finance.creditcontrol.CreditControlApi credit) {
+              com.pms.finance.creditcontrol.CreditControlApi credit, CompanyDeliveries deliveries) {
         this.jdbc = jdbc;
+        this.deliveries = deliveries;
         this.orders = orders;
         this.billing = billing;
         this.receipts=receipts;
@@ -149,6 +151,13 @@ class SalesJobs {
     @SchedulerLock(name = "sales.pickup-expiry")
     public void expirePickups() {
         if (!properties.jobs().enabled()) return;
+        // A truck that missed its own 48 hours goes first, on its own; the order's other trucks keep their days.
+        jdbc.sql("""
+                SELECT l.id FROM sales.loading_slips l JOIN sales.orders o ON o.id = l.order_id
+                WHERE l.status = 'ISSUED' AND l.expired_at IS NULL AND l.collect_by <= now() AND o.pickup_expired_at IS NULL
+                  AND o.status IN ('CONFIRMED','LOADING') AND o.payment_method <> 'CREDIT'
+                ORDER BY l.collect_by LIMIT 200
+                """).query(UUID.class).list().forEach(id -> run(() -> orders.expireTruck(id), id));
         jdbc.sql("SELECT id FROM sales.orders WHERE pickup_deadline <= now() AND pickup_expired_at IS NULL AND status IN ('SUBMITTED','CREDIT_HOLD','CONFIRMED','LOADING') LIMIT 200")
                 .query(UUID.class).list().forEach(id -> run(() -> orders.expirePickup(id), id));
     }
@@ -166,8 +175,9 @@ class SalesJobs {
                 SELECT o.id FROM sales.orders o WHERE o.status = 'DISPATCHED'
                   AND NOT EXISTS (SELECT 1 FROM sales.loading_slips l WHERE l.order_id = o.id AND l.status = 'DISPATCHED'
                                   AND l.dispatched_at > now() - make_interval(days => :d))
+                  AND NOT EXISTS (SELECT 1 FROM sales.loading_slips l WHERE l.order_id = o.id AND %s)
                 LIMIT 200
-                """).param("d", days).query(UUID.class).list();
+                """.formatted(CompanyDeliveries.AWAITING)).param("d", days).query(UUID.class).list();
         for (UUID id : arrived) {
             run(() -> {
                 OrderView o = orders.lock(id);
@@ -192,6 +202,18 @@ class SalesJobs {
                 }, o.id());
             }
         }
+    }
+
+    /* ------------------------------------------------------------ Golden Cement deliveries nobody confirmed */
+
+    /** A company truck's delivery the distributor didn't confirm in time is invoiced anyway (and they are told). */
+    @Scheduled(cron = "0 */10 * * * *", zone = "Africa/Accra")
+    @SchedulerLock(name = "sales.company-deliveries")
+    public void invoiceUnconfirmedDeliveries() {
+        if (!properties.jobs().enabled()) {
+            return;
+        }
+        deliveries.overdue().forEach(id -> run(() -> deliveries.autoConfirm(id), id));
     }
 
     /* ------------------------------------------------------------ waiting too long */

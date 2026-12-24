@@ -6,7 +6,7 @@ import {
 } from "@pms/ui";
 import {
   ArrowLeft, Ban, CalendarClock, CheckCheck, CircleAlert, Copy, FileText, HandCoins, MessageSquareWarning, PackageCheck, Pencil, RefreshCw, Send,
-  ShieldQuestion, Truck, Undo2, X, Factory, Clock3, Store, Wallet,
+  ShieldQuestion, Truck, Undo2, X, Factory, Clock3, Store, Wallet, MapPin,
 } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
@@ -35,6 +35,7 @@ import { type PortalPreferences } from "@/lib/portal";
 import { PayFromWalletDialog, type WalletPayment } from "@/components/portal/wallet-pay";
 import { WeighbridgeTickets } from "@/components/portal/weighbridge-ticket";
 import { BreakdownNote, RoadBreakdownButton } from "@/components/sales/breakdown";
+import { addDays, DayModeSwitch, DEFAULT_TRUCK_DAY_SPREAD, dayMap, dayProblem, daysBetween, daysRange, type DaySlot, nextDays, slotKey, spreadOut, TruckDayRows } from "@/components/sales/truck-days";
 
 type Mode = "portal" | "staff";
 
@@ -94,7 +95,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
           </div>
           <p className="mt-1 text-[13.5px] text-muted">
             {!portal ? <><Link href={`/sales/distributors/${o.customerId}`} className="font-medium text-fg hover:text-accent">{o.customerName}</Link> <span className="font-mono text-[12px] text-faint">{o.customerCode}</span> · </> : null}
-            {o.collection === "DELIVERY" ? "Delivery" : "Pickup"} {longDay(o.scheduledDate ?? o.requestedDate)}
+            {o.collection === "DELIVERY" ? "Delivery" : "Pickup"} {spreadOut(q.data.loadDays) ? daysRange((q.data.loadDays ?? []).map((d) => d.day)) : longDay(o.scheduledDate ?? o.requestedDate)}
             {o.scheduledDate && o.scheduledDate !== o.requestedDate ? <span className="text-faint"> (asked for {shortDay(o.requestedDate)})</span> : null}
           </p>
         </div>
@@ -104,7 +105,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
             <MessageButton label="Message distributor" target={{ toType: "CUSTOMER", toKey: o.customerId, asDesk: chatDesks.includes("SALES") ? "SALES" : "ACCOUNTS", topicType: "ORDER", topicId: o.id }} />
           ) : null}
           {portal && portalMayOrder ? <SaveOrder orderId={o.id} /> : null}
-          {showMoney ? <a href={`/api/bff${base}/orders/${o.id}/pdf`} target="_blank" rel="noopener" className="inline-flex h-9 items-center gap-2 rounded-lg border border-border-strong bg-surface px-3.5 text-sm font-medium text-fg hover:bg-surface-3"><FileText className="size-4" />{["DRAFT", "CANCELLED"].includes(o.status) ? "Order PDF" : ["APPROVED", "CREDIT_HOLD", "CONFIRMED", "LOADING", "DISPATCHED", "DELIVERED", "CLOSED"].includes(o.status) ? "Payment invoice" : "Pro-forma invoice"}</a> : null}
+          {showMoney ? <a href={`/api/bff${base}/orders/${o.id}/pdf`} target="_blank" rel="noopener" className="inline-flex h-9 items-center gap-2 rounded-lg border border-border-strong bg-surface px-3.5 text-sm font-medium text-fg hover:bg-surface-3"><FileText className="size-4" />{["DRAFT", "CANCELLED"].includes(o.status) ? "Order PDF" : "Pro-forma invoice"}</a> : null}
           {["DELIVERED", "CLOSED", "DISPATCHED"].includes(o.status) && ((portal && portalMayOrder) || (!portal && canOrder("SALES_ORDERS"))) ? <Button asChild><Link href={againHref}><Copy />Order again</Link></Button> : null}
           {can.reschedule ? <Button variant="ghost" onClick={() => setDialog("reschedule")}><CalendarClock />Move day</Button> : null}
           {can.edit ? <Button asChild><Link href={editHref}><Pencil />Change</Link></Button> : null}
@@ -129,8 +130,8 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
       ) : null}
       {!portal ? <Card className="p-5"><Progress status={o.status} /></Card> : null}
 
-      {portal && !retailer && o.paymentMethod !== "CREDIT" && o.status === "SUBMITTED" ? <div className="rounded-xl border border-accent/20 bg-accent/5 p-4"><p className="font-semibold">Waiting for sales manager approval</p><p className="text-sm text-muted">Don’t pay yet. Once approved, you get an invoice to pay.</p></div> : null}
-      {portal && can.payNotice && o.status !== "CREDIT_HOLD" ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/20 bg-accent/5 p-4"><div><p className="font-semibold">Your approved order invoice</p><p className="text-sm text-muted">Paid? Send the transaction reference.</p></div><Button variant="primary" onClick={()=>setDialog("pay")}><HandCoins />I've paid</Button></div> : null}
+      {portal && !retailer && o.paymentMethod !== "CREDIT" && o.status === "SUBMITTED" ? <div className="rounded-xl border border-accent/20 bg-accent/5 p-4"><p className="font-semibold">Waiting for sales manager approval</p><p className="text-sm text-muted">Don’t pay yet. Once approved, pay against your pro-forma.</p></div> : null}
+      {portal && can.payNotice && o.status !== "CREDIT_HOLD" ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/20 bg-accent/5 p-4"><div><p className="font-semibold">Your order is approved</p><p className="text-sm text-muted">Paid against your pro-forma? Send the transaction reference.</p></div><Button variant="primary" onClick={()=>setDialog("pay")}><HandCoins />I've paid</Button></div> : null}
       {portal && can.payFromWallet && walletSummary.data ? <WalletOffer detail={q.data} available={toNumber(walletSummary.data.available)} onPay={setWalletPay} /> : null}
       <Banners detail={q.data} portal={portal} retailer={retailer} onPay={() => setDialog("pay")} onRecheck={() => act.mutate({ path: "recheck", ok: "Checked again" })}
         onReceived={() => setReceivedReview(true)} onOverride={() => setDialog("override")}
@@ -154,7 +155,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
             {!portal && canOrder("SALES_ORDERS") ? <SpecialPricePanel orderId={o.id} lines={lines} /> : null}
           </Section>
 
-          <Section title={`Trucks · ${openSlips.length || o.trucks}`} actions={can.assignTrucks ? <Button size="sm" onClick={() => setDialog("trucks")}><Truck />Add trucks and drivers</Button> : null}>
+          <Section title={`Trucks · ${openSlips.length || o.trucks}`} actions={can.assignTrucks ? <Button size="sm" onClick={() => setDialog("trucks")}><Truck />{openSlips.some((s) => s.status === "ISSUED" && !s.vehicleReg) ? "Add trucks and drivers" : "Change trucks and days"}</Button> : null}>
             {!openSlips.length ? (
               <p className="rounded-xl border border-dashed border-border-strong p-4 text-[13px] text-muted">
                 {["DRAFT", "SUBMITTED", "RETURNED", "APPROVED", "CREDIT_HOLD"].includes(o.status)
@@ -162,7 +163,8 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
               </p>
             ) : (
               <div className="grid gap-2.5 md:grid-cols-2">
-                {openSlips.map((s) => <SlipCard key={s.id} s={s} base={base} canRelease={!portal && can.reschedule} chat={portal && !retailer} portal={portal} />)}
+                {openSlips.map((s) => <SlipCard key={s.id} s={s} base={base} canRelease={!portal && can.reschedule} chat={portal && !retailer} portal={portal}
+                  orderId={o.id} canConfirm={portal} autoHours={q.data.deliveryAutoInvoiceHours ?? 48} />)}
               </div>
             )}
           </Section>
@@ -214,10 +216,15 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
             <dl className="grid gap-3.5 text-[13px]">
               {showMoney ? <Fact k="Total">{<span className="text-[18px] font-semibold tabular text-ink">{money(o.total)}</span>}</Fact> : null}
               <Fact k="Load">{toNumber(o.tonnes).toLocaleString("en-GH")} t · {truckCount(o.trucks)}</Fact>
-              <Fact k={o.collection === "DELIVERY" ? "Deliver to" : "Collect from"}>{o.collection === "DELIVERY" ? <>{o.siteName}<span className="block text-[12px] text-muted">{o.siteAddress}</span></> : "Golden Cement plant, Tsopoli"}</Fact>
+              <Fact k={o.collection === "DELIVERY" ? "Deliver to" : "Collect from"}>{o.collection === "DELIVERY" ? (
+                truckSiteNames(q.data).length > 1
+                  ? <>{new Set(truckSiteNames(q.data)).size} sites<span className="block text-[12px] text-muted">{truckSiteNames(q.data).map((n, i) => `Truck ${i + 1} ${n}`).join(" · ")}</span></>
+                  : <>{o.siteName}<span className="block text-[12px] text-muted">{o.siteAddress}</span></>
+              ) : "Golden Cement plant, Tsopoli"}</Fact>
               {o.loadingPoint ? <Fact k="Loading point">{o.loadingPoint}</Fact> : null}
               {retailer ? <Fact k="Paid by">{o.customerName}</Fact> : <Fact k="Payment">{PAYMENT_LABEL[o.paymentMethod] ?? o.paymentMethod}</Fact>}
               {!portal && o.officerName ? <Fact k="Sales officer">{o.officerName}</Fact> : null}
+              <Fact k="Transport">{o.transportSource === "COMPANY" ? "Company vehicles requested · dispatch to confirm" : "Distributor vehicles"}</Fact>
               {o.notes ? <Fact k="Notes">{o.notes}</Fact> : null}
               {o.decisionNote ? <Fact k={o.status === "RETURNED" ? "What to change" : "Sales manager's note"}>{o.decisionNote}</Fact> : null}
               {showMoney && products.length && delivery ? <Fact k="Delivery charge">{money(delivery.net)}</Fact> : null}
@@ -256,7 +263,8 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
       </div>
 
       <Dialog open={receivedReview} onOpenChange={setReceivedReview} title="Confirm your delivery" description="Only once it has arrived."
-        footer={<><Button onClick={() => setReceivedReview(false)}>Back</Button><Button variant="primary" loading={act.isPending} onClick={() => act.mutate({path:'received',ok:'Delivery confirmed'}, {onSuccess:()=>setReceivedReview(false)})}>Confirm received</Button></>}><p className="text-sm text-muted">{o.orderNo} · {o.tonnes} t · {truckCount(o.trucks)}</p></Dialog>
+        footer={<><Button onClick={() => setReceivedReview(false)}>Back</Button><Button variant="primary" loading={act.isPending} onClick={() => act.mutate({path:'received',ok:'Delivery confirmed'}, {onSuccess:()=>setReceivedReview(false)})}>Confirm received</Button></>}><p className="text-sm text-muted">{o.orderNo} · {o.tonnes} t · {truckCount(o.trucks)}</p>
+        {slips.some((s) => s.companyTruck && s.status === "DISPATCHED" && !s.deliveryConfirmedAt) ? <p className="mt-2 text-[12.5px] text-faint">This also confirms the Golden Cement {slips.filter((s) => s.companyTruck && s.status === "DISPATCHED" && !s.deliveryConfirmedAt).length === 1 ? "delivery" : "deliveries"} still waiting, and issues their invoices.</p> : null}</Dialog>
       <ApproveDialog open={dialog === "approve"} onClose={() => setDialog(null)} base={base} detail={q.data} />
       <NoteDialog open={dialog === "return"} onClose={() => setDialog(null)} title="Send back for changes" label="What should change?" action="Send back"
         placeholder="For example: tomorrow is full, split it over two days" onSubmit={(note) => act.mutateAsync({ path: "return", body: { note }, ok: "Sent back to the distributor" })} />
@@ -302,7 +310,7 @@ function Banners({ detail, portal, retailer = false, onPay, onRecheck, onReceive
     out.push(box("warn", <HandCoins />, `Approved: waiting for ${o.customerName}`, `Golden Cement loads it once ${o.customerName}'s account covers it. Nothing for you to do.`));
   } else if (o.status === "CREDIT_HOLD") {
     out.push(box("bad", <HandCoins />, portal ? "Approved: payment needed before loading" : "Approved, waiting for payment or credit",
-      <>{o.creditMessage}{portal && ["BANK_TRANSFER", "MOMO", "WALLET"].includes(o.paymentMethod) ? " Pay any outstanding balance on your approved invoice and report the reference. Once the cashier verifies sufficient payment, we confirm the order and send your loading slips." : ""}</>,
+      <>{o.creditMessage}{portal && ["BANK_TRANSFER", "MOMO", "WALLET"].includes(o.paymentMethod) ? " Pay any outstanding balance against your pro-forma and report the reference. Once the cashier verifies sufficient payment, we confirm the order and send your loading slips." : ""}</>,
       <>
         {can.payNotice ? <Button size="sm" variant="primary" onClick={onPay}><HandCoins />I've paid</Button> : null}
         {can.askOverride ? <Button size="sm" onClick={onOverride}><ShieldQuestion />Ask finance for an override</Button> : null}
@@ -380,8 +388,11 @@ function TruckTrack({ slips }: { slips: SlipView[] }) {
   );
 }
 
-function SlipCard({ s, base, canRelease, chat = false, portal = false }: { s: SlipView; base: string; canRelease: boolean; chat?: boolean; portal?: boolean }) {
+function SlipCard({ s, base, canRelease, chat = false, portal = false, orderId, canConfirm = false, autoHours = 48 }: {
+  s: SlipView; base: string; canRelease: boolean; chat?: boolean; portal?: boolean; orderId?: string; canConfirm?: boolean; autoHours?: number;
+}) {
   const [open, setOpen] = React.useState<null | "release" | "reweigh">(null);
+  const [confirming, setConfirming] = React.useState(false);
   const act = useAction((a: { path: string; note: string }) => api(`/api/v1/sales/slips/${s.id}/${a.path}`, { body: { note: a.note } }), {
     success: (_o, a) => a.path === "release" ? "Truck released" : "Truck sent back to reload", invalidate: ["/api/v1/sales"],
   });
@@ -393,12 +404,18 @@ function SlipCard({ s, base, canRelease, chat = false, portal = false }: { s: Sl
         <SlipBadge status={s.status} left={s.leftAt} />
       </div>
       <p className="text-[12.5px] text-muted">{qty(s.quantity, s.uom)}{s.loadingPoint ? ` · loading point ${s.loadingPoint}` : s.uom === "TONNE" ? " · bulk spouts" : ""}{s.driverName ? ` · ${s.driverName}` : ""}</p>
+      {s.siteName ? <p className="flex items-center gap-1.5 text-[12px] text-muted"><MapPin className="size-3.5 shrink-0" />To {s.siteName}{s.siteAddress ? <span className="truncate text-faint"> · {s.siteAddress}</span> : null}</p> : null}
+      {s.status === "ISSUED" && (s.collectOn ?? s.scheduledDate) ? (
+        <p className="flex items-center gap-1.5 text-[12px] text-muted"><CalendarClock className="size-3.5 shrink-0" />Comes {shortDay(s.collectOn ?? s.scheduledDate)}{s.collectBy ? <span> · by {dateTime(s.collectBy)}</span> : null}</p>
+      ) : null}
       {weighedFull(s) ? <p className="text-[12px] text-muted">Cement <span className="font-semibold text-fg tabular">{kg(s.netKg)}</span> on the weighbridge{s.weighbridgeTicket ? ` · weighing ${s.weighbridgeTicket}` : ""}{s.invoiceNo ? ` · ${s.invoiceNo}` : ""}</p>
         : leftUnweighed(s) ? <p className="text-[12px] text-warn">Not weighed: left at the planned {toNumber(s.tonnes).toLocaleString("en-GH")} t{s.invoiceNo ? ` · ${s.invoiceNo}` : ""}</p>
         : s.tareKg != null ? <p className="text-[12px] text-muted">Weighed empty at <span className="tabular">{kg(s.tareKg)}</span>: loading now</p> : null}
       {s.holdReason && s.status === "HELD" ? <p className="rounded-lg bg-bad-soft px-2.5 py-1.5 text-[12px] text-bad">{s.holdReason}</p> : null}
       <BreakdownNote s={s} />
+      <CompanyDelivery s={s} portal={portal} autoHours={autoHours} />
       <div className="flex flex-wrap gap-2">
+        {portal && canConfirm && orderId && awaitingConfirmation(s) ? <Button size="sm" variant="primary" onClick={() => setConfirming(true)}><PackageCheck />Confirm delivery</Button> : null}
         {s.status !== "CANCELLED" ? <a className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-accent hover:underline" href={`/api/bff${base}/slips/${s.id}/pdf`} target="_blank" rel="noopener"><FileText className="size-3.5" />View loading slip</a> : null}
         {portal ? <RoadBreakdownButton s={s} className="h-7 px-2" /> : null}
         {chat && s.vehicleReg && s.status !== "CANCELLED" ? <MessageMenu portal options={truckChats(s.id)} className="ml-auto" /> : null}
@@ -412,7 +429,52 @@ function SlipCard({ s, base, canRelease, chat = false, portal = false }: { s: Sl
       <NoteDialog open={!!open} onClose={() => setOpen(null)} title={open === "release" ? `Release ${s.vehicleReg ?? s.slipNo}` : `Send ${s.vehicleReg ?? s.slipNo} back to reload`}
         label="Note" action={open === "release" ? "Release truck" : "Send back"} description={s.holdReason ?? undefined}
         onSubmit={(note) => act.mutateAsync({ path: open ?? "release", note })} />
+      {orderId ? <ConfirmDeliveryDialog open={confirming} onClose={() => setConfirming(false)} s={s} orderId={orderId} /> : null}
     </div>
+  );
+}
+
+/** A delivery order with trucks to different sites: each truck's site name, numbered across the order; empty when all go to one site. */
+function truckSiteNames(detail: Detail): string[] {
+  const names = daySlots(detail).map((slot) => detail.slips.find((x) => x.sku === slot.sku && x.loadIndex === slot.index && x.status !== "CANCELLED")?.siteName
+    ?? detail.loadSites?.find((x) => x.sku === slot.sku && x.loadIndex === slot.index)?.siteName ?? "");
+  return new Set(detail.loadSites?.map((x) => x.siteId) ?? []).size > 1 ? names : [];
+}
+
+/** A Golden Cement truck out of the plant whose delivery isn't confirmed yet. */
+function awaitingConfirmation(s: SlipView) {
+  return !!s.companyTruck && s.status === "DISPATCHED" && !s.deliveryConfirmedAt;
+}
+
+/** Where a Golden Cement delivery stands: on the road, delivered and waiting for the distributor, or confirmed and invoiced. */
+function CompanyDelivery({ s, portal, autoHours }: { s: SlipView; portal: boolean; autoHours: number }) {
+  if (!s.companyTruck || s.status !== "DISPATCHED") return null;
+  if (s.deliveryConfirmedAt) {
+    return <p className="flex items-center gap-1.5 text-[12px] text-good"><CheckCheck className="size-3.5 shrink-0" />
+      {s.deliveryAutoConfirmed ? "Invoiced without confirmation" : `Delivery confirmed${s.deliveryConfirmedBy ? ` by ${s.deliveryConfirmedBy}` : ""}`} · {dateTime(s.deliveryConfirmedAt)}{s.invoiceNo ? ` · ${s.invoiceNo}` : ""}</p>;
+  }
+  if (s.driverDeliveredAt) {
+    const auto = new Date(new Date(s.driverDeliveredAt).getTime() + autoHours * 3_600_000).toISOString();
+    return <p className="rounded-lg bg-accent-soft px-2.5 py-1.5 text-[12px] text-fg">
+      Delivered by Golden Cement truck{s.driverReceivedBy ? `, received by ${s.driverReceivedBy}` : ""} · {dateTime(s.driverDeliveredAt)}.{" "}
+      {portal ? "Confirm it to get the invoice" : "Waiting for the distributor to confirm"}; invoiced by itself {dateTime(auto)}.</p>;
+  }
+  return <p className="flex items-center gap-1.5 text-[12px] text-muted"><Truck className="size-3.5 shrink-0" />
+    Golden Cement delivery on the way · {portal ? "invoiced once you confirm it arrived" : "invoiced once the distributor confirms it"}</p>;
+}
+
+function ConfirmDeliveryDialog({ open, onClose, s, orderId }: { open: boolean; onClose: () => void; s: SlipView; orderId: string }) {
+  const act = useAction(() => api(`/api/v1/portal/orders/${orderId}/slips/${s.id}/confirm-delivery`, { body: {} }), {
+    success: "Delivery confirmed", invalidate: ["/api/v1/portal", "/api/v1/sales"],
+  });
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()} title={`Confirm ${s.vehicleReg ?? s.slipNo}'s delivery`}
+      description="Only once the cement has arrived. Its invoice is issued now."
+      footer={<><Button variant="ghost" onClick={onClose}>Back</Button>
+        <Button variant="primary" loading={act.isPending} onClick={() => act.mutate(undefined, { onSuccess: onClose })}><PackageCheck />Confirm delivery</Button></>}>
+      <p className="text-sm text-muted">{qty(s.bagsLoaded != null && s.uom === "BAG" ? s.bagsLoaded : s.quantity, s.uom)}{s.netKg ? ` · ${kg(s.netKg)} net` : ""}</p>
+      <p className="mt-2 text-[12.5px] text-faint">Short or broken bags? Confirm, then report a problem on the order.</p>
+    </Dialog>
   );
 }
 
@@ -438,28 +500,75 @@ export function NoteDialog({ open, onClose, title, label, action, onSubmit, dang
   );
 }
 
+/** The order's trucks, each with the day it comes; a truck already at the plant, or gone, keeps its day. */
+function daySlots(detail: Detail): DaySlot[] {
+  const names = Object.fromEntries(detail.lines.map((l) => [l.sku, l.description]));
+  const slips = new Map(detail.slips.filter((s) => s.loadIndex != null && s.status !== "CANCELLED").map((s) => [slotKey(s.sku, s.loadIndex!), s]));
+  // Numbered across the whole order, in the order's product order: Truck 1, Truck 2, …
+  const line = (sku: string) => { const i = detail.lines.findIndex((l) => l.sku === sku); return i < 0 ? 999 : i; };
+  return [...(detail.loadDays ?? [])].sort((a, b) => a.sku === b.sku ? a.loadIndex - b.loadIndex : line(a.sku) - line(b.sku) || a.sku.localeCompare(b.sku)).map((d, i) => {
+    const key = slotKey(d.sku, d.loadIndex);
+    const slip = slips.get(key);
+    const fixed = slip && slip.status !== "ISSUED" ? (slip.status === "DISPATCHED" ? "left the plant" : "at the plant") : null;
+    return { key, sku: d.sku, index: d.loadIndex, label: `Truck ${i + 1}`, fixed,
+      detail: [names[d.sku], slip ? qty(slip.quantity, slip.uom) : null, slip?.vehicleReg].filter(Boolean).join(" · ") };
+  });
+}
+
+/** The days the trucks asked for, all moved forward together if the first has already passed. */
+function startingDays(detail: Detail): Record<string, string> {
+  const asked = dayMap(detail.loadDays);
+  const first = Object.values(asked).sort()[0];
+  const by = first && first < today() ? daysBetween(first, today()) : 0;
+  return by ? Object.fromEntries(Object.entries(asked).map(([k, v]) => [k, addDays(v, by)])) : asked;
+}
+
 function ApproveDialog({ open, onClose, base, detail }: { open: boolean; onClose: () => void; base: string; detail: Detail }) {
   const o = detail.order;
+  const slots = daySlots(detail);
+  const multi = slots.length > 1;
+  const spread = detail.truckDaySpread ?? DEFAULT_TRUCK_DAY_SPREAD;
+  const askedSpread = spreadOut(detail.loadDays);
   const [day, setDay] = React.useState(o.requestedDate);
+  const [each, setEach] = React.useState(false);
+  const [days, setDays] = React.useState<Record<string, string>>({});
   const [note, setNote] = React.useState("");
   const [repriced, setRepriced] = React.useState<string | null>(null);
-  React.useEffect(() => { if (open) { setDay(o.requestedDate < today() ? today() : o.requestedDate); setNote(""); setRepriced(null); } }, [open, o.requestedDate]);
-  const approve = useAction(() => api<Decision>(`${base}/orders/${o.id}/approve`, { body: { note: note || null, scheduledDate: day } }), {
+  React.useEffect(() => {
+    if (!open) return;
+    setDay(o.requestedDate < today() ? today() : o.requestedDate); setNote(""); setRepriced(null);
+    setEach(askedSpread); setDays(startingDays(detail));
+  }, [open, o.requestedDate]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chosen = slots.map((s) => ({ sku: s.sku, loadIndex: s.index, day: each && multi ? days[s.key] || day : day }));
+  const first = chosen.map((d) => d.day).sort()[0] ?? day;
+  const problem = each && multi ? dayProblem(chosen.map((d) => d.day), spread, today()) : null;
+  const approve = useAction(() => api<Decision>(`${base}/orders/${o.id}/approve`, { body: { note: note || null, scheduledDate: first, loadDays: chosen.length ? chosen : undefined } }), {
     success: (d) => d.repriced ? "Prices changed: check the new total" : d.order.status === "CONFIRMED" ? `${d.order.orderNo} confirmed: loading slips issued` : `${d.order.orderNo} approved: waiting for payment or credit`,
     invalidate: ["/api/v1/sales"],
     onSuccess: (d) => { if (d.repriced) setRepriced(d.message); else onClose(); },
   });
+  const asked = askedSpread ? `They asked for ${daysRange((detail.loadDays ?? []).map((d) => d.day))}` : day !== o.requestedDate ? `They asked for ${shortDay(o.requestedDate)}` : "As asked";
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()} title={`${detail.amendment ? "Approve the changed" : "Approve"} ${o.orderNo}`} description={`${o.customerName} · ${money(o.total)} · ${truckCount(o.trucks)}`}
-      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" loading={approve.isPending} onClick={() => approve.mutate(undefined)}><CheckCheck />{repriced ? "Approve at the new price" : detail.amendment ? "Approve with these changes" : "Approve"}</Button></>}>
+      className={each && multi ? "max-w-2xl" : undefined}
+      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!!problem} loading={approve.isPending} onClick={() => approve.mutate(undefined)}><CheckCheck />{repriced ? "Approve at the new price" : detail.amendment ? "Approve with these changes" : "Approve"}</Button></>}>
       <div className="grid gap-4">
         {repriced ? <p className="rounded-lg bg-warn-soft px-3 py-2 text-[13px] text-warn">{repriced}</p> : null}
         {detail.amendment ? <ChangesSinceApproval amendment={detail.amendment} compact title="What changed since you approved it" /> : null}
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={o.collection === "DELIVERY" ? "Delivery day" : "Pickup day"} hint={day !== o.requestedDate ? `They asked for ${shortDay(o.requestedDate)}` : "As asked"}>
-            <Input type="date" value={day} min={today()} onChange={(e) => setDay(e.target.value)} />
-          </Field>
-        </div>
+        {multi ? <DayModeSwitch className="justify-self-start" perTruck={each} onChange={(v) => { if (v) setDays((old) => Object.fromEntries(slots.map((s) => [s.key, old[s.key] || day]))); setEach(v); }} /> : null}
+        {each && multi ? (
+          <div className="grid gap-1.5">
+            <p className="text-[12px] text-muted">{asked}</p>
+            <TruckDayRows slots={slots} values={Object.fromEntries(slots.map((s) => [s.key, days[s.key] || day]))} onChange={(k, d) => setDays((old) => ({ ...old, [k]: d }))}
+              options={nextDays(today(), 21)} spread={spread} from={today()} problem={problem} />
+          </div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label={o.collection === "DELIVERY" ? "Delivery day" : "Pickup day"} hint={multi ? `${asked}. Every truck comes this day.` : asked}>
+              <Input type="date" value={day} min={today()} onChange={(e) => setDay(e.target.value)} />
+            </Field>
+          </div>
+        )}
         {detail.checks.length ? <Checks checks={detail.checks} compact /> : null}
         <Field label="Note to the distributor (optional)"><Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
       </div>
@@ -469,17 +578,43 @@ function ApproveDialog({ open, onClose, base, detail }: { open: boolean; onClose
 
 function RescheduleDialog({ open, onClose, base, detail }: { open: boolean; onClose: () => void; base: string; detail: Detail }) {
   const o = detail.order;
+  const slots = daySlots(detail);
+  const movable = slots.filter((s) => !s.fixed);
+  const spread = detail.truckDaySpread ?? DEFAULT_TRUCK_DAY_SPREAD;
+  const current = dayMap(detail.loadDays);
   const [day, setDay] = React.useState(o.scheduledDate ?? o.requestedDate);
+  const [each, setEach] = React.useState(false);
+  const [days, setDays] = React.useState<Record<string, string>>({});
   const [note, setNote] = React.useState("");
-  const go = useAction(() => api(`${base}/orders/${o.id}/reschedule`, { body: { scheduledDate: day, note: note || null } }), {
+  React.useEffect(() => {
+    if (!open) return;
+    const now = o.scheduledDate ?? o.requestedDate;
+    setDay(now < today() ? today() : now); setNote("");
+    setEach(spreadOut(detail.loadDays)); setDays(dayMap(detail.loadDays));
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chosen = movable.map((s) => ({ sku: s.sku, loadIndex: s.index, day: each && slots.length > 1 ? days[s.key] || day : day }));
+  const all = [...slots.filter((s) => s.fixed).map((s) => current[s.key]), ...chosen.map((d) => d.day)];
+  const problem = slots.length ? dayProblem(all, spread, today(), chosen.filter((d) => d.day !== current[slotKey(d.sku, d.loadIndex)]).map((d) => d.day)) : null;
+  const first = chosen.map((d) => d.day).sort()[0] ?? day;
+  const go = useAction(() => api(`${base}/orders/${o.id}/reschedule`, { body: { scheduledDate: first, loadDays: chosen.length ? chosen : undefined, note: note || null } }), {
     success: "Moved: the distributor has been told", invalidate: ["/api/v1/sales"], onSuccess: onClose,
   });
+  const someFixed = slots.some((s) => s.fixed);
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()} title={`Move ${o.orderNo}`}
-      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" loading={go.isPending} onClick={() => go.mutate(undefined)}>Move</Button></>}>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="New day"><Input type="date" value={day} min={today()} onChange={(e) => setDay(e.target.value)} /></Field>
-        <Field label="Why (optional)" className="sm:col-span-2"><Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+    <Dialog open={open} onOpenChange={(v) => !v && onClose()} title={`Move ${o.orderNo}`} className={each && slots.length > 1 ? "max-w-2xl" : undefined}
+      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!!problem || (slots.length > 0 && !movable.length)} loading={go.isPending} onClick={() => go.mutate(undefined)}>Move</Button></>}>
+      <div className="grid gap-3">
+        {slots.length > 1 ? <DayModeSwitch className="justify-self-start" perTruck={each} onChange={(v) => { if (v) setDays((old) => Object.fromEntries(slots.map((s) => [s.key, old[s.key] || day]))); setEach(v); }} /> : null}
+        {each && slots.length > 1 ? (
+          <TruckDayRows slots={slots} values={Object.fromEntries(slots.map((s) => [s.key, s.fixed ? current[s.key] : days[s.key] || day]))}
+            onChange={(k, d) => setDays((old) => ({ ...old, [k]: d }))} options={nextDays(today(), 21)} spread={spread} from={today()} problem={problem} />
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label={someFixed ? "New day for the trucks still to come" : "New day"}><Input type="date" value={day} min={today()} onChange={(e) => setDay(e.target.value)} /></Field>
+            {problem ? <p role="alert" className="text-[12.5px] text-bad sm:col-span-2">{problem}</p> : null}
+          </div>
+        )}
+        <Field label="Why (optional)"><Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
       </div>
     </Dialog>
   );
@@ -491,45 +626,81 @@ function TrucksDialog({ open, onClose, base, detail, portal }: { open: boolean; 
   const preferences = useApi<PortalPreferences>(portal ? '/api/v1/portal/preferences' : null);
   const remember = useAction((ids:string[]) => api('/api/v1/portal/preferences/preferredTrucks',{method:'PUT',body:{value:ids}}),{invalidate:['/api/v1/portal/preferences']});
   const fleet = useApi<TruckRow[]>(open ? (portal ? "/api/v1/portal/trucks" : `/api/v1/sales/distributors/${o.customerId}/trucks`) : null);
-  const [rows, setRows] = React.useState<Record<string, { truckId: string; reg: string; driver: string; phone: string; pickup: string }>>({});
+  type Row = { truckId: string; reg: string; driver: string; phone: string; day: string; time: string };
+  const dayOfSlip = (s: SlipView) => s.collectOn ?? s.scheduledDate ?? o.scheduledDate ?? o.requestedDate;
+  const original = (s: SlipView): Row => {
+    const day = dayOfSlip(s);
+    // A pickup time is kept only while it is on the truck's day (GMT, which is Ghana's time).
+    const time = s.pickupAt && s.pickupAt.slice(0, 10) === day ? s.pickupAt.slice(11, 16) : "";
+    return { truckId: s.truckId ?? "", reg: s.vehicleReg ?? "", driver: s.driverName ?? "", phone: s.driverPhone ?? "", day, time };
+  };
+  const [rows, setRows] = React.useState<Record<string, Row>>({});
   React.useEffect(() => {
     if (!open) return;
-    setRows(Object.fromEntries(slips.map((s) => [s.id, { truckId: s.truckId ?? "", reg: s.vehicleReg ?? "", driver: s.driverName ?? "", phone: s.driverPhone ?? "", pickup:s.pickupAt?.slice(0,16) ?? "" }])));
+    setRows(Object.fromEntries(slips.map((s) => [s.id, original(s)])));
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-  const save = useAction(() => api(`${base}/orders/${o.id}/trucks`, {
-    body: slips.map((s) => ({ slipId: s.id, truckId: rows[s.id]?.truckId || null, vehicleReg: rows[s.id]?.reg || null, driverName: rows[s.id]?.driver || null, driverPhone: rows[s.id]?.phone || null, pickupAt:rows[s.id]?.pickup ? new Date(`${rows[s.id].pickup}:00Z`).toISOString() : null }))
-      .filter((r) => r.truckId || r.vehicleReg),
-  }), { success: "Trucks saved: drivers get their slips by text", invalidate: [base, "/api/v1/sales", "/api/v1/portal"], onSuccess: onClose });
+  const spread = detail.truckDaySpread ?? DEFAULT_TRUCK_DAY_SPREAD;
+  const names = Object.fromEntries(daySlots(detail).map((d) => [d.key, d.label]));
+  const truckName = (s: SlipView) => (s.loadIndex != null ? names[slotKey(s.sku, s.loadIndex)] : null) ?? `Truck ${s.truckSeq}`;
+  // Trucks already at the plant or gone keep their days; the others may move within the spread of the first.
+  const fixedDays = detail.slips.filter((s) => !["ISSUED", "CANCELLED"].includes(s.status)).map(dayOfSlip).filter(Boolean) as string[];
+  const rowDays = slips.map((s) => rows[s.id]?.day || dayOfSlip(s)).filter(Boolean) as string[];
+  const moved = slips.filter((s) => rows[s.id] && rows[s.id].day !== dayOfSlip(s)).map((s) => rows[s.id].day);
+  const problem = dayProblem([...fixedDays, ...rowDays], spread, today(), moved);
+  const options = nextDays(today(), 21);
+  const body = slips.flatMap((s) => {
+    const r = rows[s.id]; if (!r) return [];
+    const was = original(s);
+    const dayChanged = r.day !== was.day;
+    const truckChanged = r.truckId !== was.truckId || r.reg !== was.reg || r.driver !== was.driver || r.phone !== was.phone || r.time !== was.time;
+    if (!dayChanged && !(truckChanged && (r.truckId || r.reg))) return [];
+    return [{
+      slipId: s.id,
+      ...(truckChanged && (r.truckId || r.reg) ? { truckId: r.truckId || null, vehicleReg: r.reg || null, driverName: r.driver || null, driverPhone: r.phone || null,
+        pickupAt: r.time ? `${r.day}T${r.time}:00Z` : null } : {}),
+      collectOn: dayChanged ? r.day : null,
+    }];
+  });
+  const save = useAction(() => api(`${base}/orders/${o.id}/trucks`, { body }),
+    { success: () => body.some((b) => "vehicleReg" in b) ? "Saved: drivers get their slips by text" : "Days saved", invalidate: [base, "/api/v1/sales", "/api/v1/portal"], onSuccess: onClose });
   const pick = (slip: string, truckId: string) => {
     const t = fleet.data?.find((x) => x.id === truckId);
-    setRows((r) => ({ ...r, [slip]: { truckId, reg: t?.reg_no ?? "", driver: t?.driver_name ?? "", phone: t?.driver_phone ?? "", pickup:r[slip]?.pickup ?? "" } }));
+    setRows((r) => ({ ...r, [slip]: { ...r[slip], truckId, reg: t?.reg_no ?? "", driver: t?.driver_name ?? "", phone: t?.driver_phone ?? "" } }));
   };
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()} title="Trucks and drivers" className="max-w-2xl"
-      description="Plates can change until gate entry; a new plate gets a new QR."
-      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" loading={save.isPending} onClick={() => save.mutate(undefined)}><Truck />Save trucks</Button></>}>
+    <Dialog open={open} onOpenChange={(v) => !v && onClose()} title="Trucks, drivers and days" className="max-w-2xl"
+      description={`Plates can change until gate entry; a new plate gets a new QR. Trucks come within ${spread} days of the first.`}
+      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!!problem || !body.length} loading={save.isPending} onClick={() => save.mutate(undefined)}><Truck />Save</Button></>}>
       <div className="grid gap-4">
         {slips.map((s) => {
-          const r = rows[s.id] ?? { truckId: "", reg: "", driver: "", phone: "", pickup:"" };
+          const r = rows[s.id] ?? original(s);
+          const set = (patch: Partial<Row>) => setRows((x) => ({ ...x, [s.id]: { ...r, ...patch } }));
           return (
             <div key={s.id} className="grid gap-2.5 rounded-xl border border-border p-3.5">
               {portal && r.truckId ? <button type="button" className="justify-self-start text-xs text-accent-ink" disabled={remember.isPending} onClick={()=>remember.mutate([...new Set([...(preferences.data?.preferredTrucks ?? []),r.truckId])].slice(-12))}>{preferences.data?.preferredTrucks?.includes(r.truckId) ? '★ Preferred truck' : '☆ Remember this truck'}</button>:null}
-              <p className="text-[12.5px] font-medium text-muted">Truck {s.truckSeq} · {qty(s.quantity, s.uom)} · <span className="font-mono">{s.slipNo}</span></p>
+              <p className="text-[12.5px] font-medium text-muted">{truckName(s)} · {qty(s.quantity, s.uom)} · <span className="font-mono">{s.slipNo}</span></p>
               <div className="grid gap-2.5 sm:grid-cols-2">
+                <Field label="Collection day" hint={s.collectBy && r.day === dayOfSlip(s) ? `Collect by ${dateTime(s.collectBy)}` : "48 hours from this day"}>
+                  <NativeSelect aria-label={`Collection day for ${truckName(s)}`} value={r.day} onChange={(e) => set({ day: e.target.value, time: "" })}>
+                    {r.day && !options.some((d) => d.date === r.day) ? <option value={r.day}>{shortDay(r.day)}</option> : null}
+                    {options.map((d) => <option key={d.date} value={d.date}>{shortDay(d.date)}</option>)}
+                  </NativeSelect>
+                </Field>
+                <Field label="Arrival time (optional)" hint="Ghana time"><Input type="time" value={r.time} onChange={(e) => set({ time: e.target.value })} /></Field>
                 <Field label="From your trucks">
                   <NativeSelect value={r.truckId} onChange={(e) => pick(s.id, e.target.value)}>
                     <option value="">Another truck…</option>
                     {[...(fleet.data ?? [])].sort((a,b)=>Number(preferences.data?.preferredTrucks?.includes(b.id) ?? false)-Number(preferences.data?.preferredTrucks?.includes(a.id) ?? false)).map((t) => <option key={t.id} value={t.id}>{t.reg_no}{t.driver_name ? ` · ${t.driver_name}` : ""}</option>)}
                   </NativeSelect>
                 </Field>
-                <Field label="Pickup date & time (GMT)" hint="For this truck only"><Input type="datetime-local" value={r.pickup} onChange={e=>setRows(x=>({...x,[s.id]:{...r,pickup:e.target.value}}))}/></Field>
-                <Field label="Registration"><Input value={r.reg} placeholder="GR 4521-22" onChange={(e) => setRows((x) => ({ ...x, [s.id]: { ...r, truckId: "", reg: e.target.value } }))} /></Field>
-                <Field label="Driver"><Input value={r.driver} onChange={(e) => setRows((x) => ({ ...x, [s.id]: { ...r, driver: e.target.value } }))} /></Field>
-                <Field label="Driver's phone"><Input value={r.phone} inputMode="tel" placeholder="+233 24 000 0000" onChange={(e) => setRows((x) => ({ ...x, [s.id]: { ...r, phone: e.target.value } }))} /></Field>
+                <Field label="Registration"><Input value={r.reg} placeholder="GR 4521-22" onChange={(e) => set({ truckId: "", reg: e.target.value })} /></Field>
+                <Field label="Driver"><Input value={r.driver} onChange={(e) => set({ driver: e.target.value })} /></Field>
+                <Field label="Driver's phone"><Input value={r.phone} inputMode="tel" placeholder="+233 24 000 0000" onChange={(e) => set({ phone: e.target.value })} /></Field>
               </div>
             </div>
           );
         })}
+        {problem ? <p role="alert" className="text-[12.5px] text-bad">{problem}</p> : null}
       </div>
     </Dialog>
   );

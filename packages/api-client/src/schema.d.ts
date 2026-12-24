@@ -2047,8 +2047,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Confirm the cement arrived */
+        /** Confirm the cement arrived: any Golden Cement delivery still waiting is confirmed and invoiced too */
         post: operations["received"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/orders/{id}/slips/{slipId}/confirm-delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm a Golden Cement truck's delivery: its load is invoiced then */
+        post: operations["confirmDelivery"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6384,6 +6401,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["catalog_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/company-vehicles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Golden Cement delivery trucks free now, for a distributor choosing company transport */
+        get: operations["available"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11802,6 +11836,21 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        OrderLoadDay: {
+            sku?: string;
+            /** Format: int32 */
+            loadIndex?: number;
+            /** Format: date */
+            day?: string;
+        };
+        OrderLoadSite: {
+            sku?: string;
+            /** Format: int32 */
+            loadIndex?: number;
+            /** Format: uuid */
+            siteId?: string;
+            siteName?: string;
+        };
         SettingView: {
             key?: string;
             group?: string;
@@ -11839,6 +11888,9 @@ export interface components {
             notes?: string;
             submit?: boolean;
             plannedTrucks?: components["schemas"]["OrderTruckSelection"][];
+            loadDays?: components["schemas"]["OrderLoadDay"][];
+            loadSites?: components["schemas"]["OrderLoadSite"][];
+            transportSource?: string;
         };
         OrderTruckSelection: {
             sku?: string;
@@ -11919,6 +11971,7 @@ export interface components {
             /** Format: date-time */
             reviewedAt?: string;
             reviewNote?: string;
+            transportSource?: string;
         };
         TruckInput: {
             regNo?: string;
@@ -12532,6 +12585,26 @@ export interface components {
             roadBreakdownAt?: string;
             roadBreakdownNote?: string;
             roadBreakdownReg?: string;
+            /** Format: int32 */
+            loadIndex?: number;
+            /** Format: date */
+            collectOn?: string;
+            /** Format: date-time */
+            collectBy?: string;
+            /** Format: date-time */
+            expiredAt?: string;
+            companyTruck?: boolean;
+            /** Format: date-time */
+            driverDeliveredAt?: string;
+            driverReceivedBy?: string;
+            /** Format: date-time */
+            deliveryConfirmedAt?: string;
+            deliveryConfirmedBy?: string;
+            deliveryAutoConfirmed?: boolean;
+            /** Format: uuid */
+            siteId?: string;
+            siteName?: string;
+            siteAddress?: string;
         };
         WeighOutResult: {
             slip?: components["schemas"]["SlipView"];
@@ -12583,6 +12656,8 @@ export interface components {
             driverPhone?: string;
             /** Format: date-time */
             pickupAt?: string;
+            /** Format: date */
+            collectOn?: string;
         };
         DecisionInput: {
             note?: string;
@@ -12590,6 +12665,7 @@ export interface components {
             scheduledDate?: string;
             /** Format: int32 */
             loadingPoint?: number;
+            loadDays?: components["schemas"]["OrderLoadDay"][];
         };
         Decision: {
             order?: components["schemas"]["OrderView"];
@@ -13128,6 +13204,7 @@ export interface components {
             dispatchedAt?: string;
             invoiceNo?: string;
             loadedBy?: string;
+            companyTruck?: boolean;
         };
         PackagingReceipt: {
             /** Format: uuid */
@@ -13293,6 +13370,7 @@ export interface components {
             note?: string;
             /** Format: uuid */
             deliveryAppointmentId?: string;
+            countedQuantity?: number;
         };
         SlipRef: {
             ref?: string;
@@ -14631,6 +14709,11 @@ export interface components {
             unitPrice?: number;
             description?: string;
         };
+        DeliveryVehicle: {
+            regNo?: string;
+            kind?: string;
+            capacityT?: number;
+        };
         Source: {
             module: string;
             type: string;
@@ -14931,6 +15014,12 @@ export interface components {
             weighbridgeDispatch?: boolean;
             paymentAmount?: number;
             amendment?: components["schemas"]["Amendment"];
+            loadDays?: components["schemas"]["OrderLoadDay"][];
+            /** Format: int32 */
+            truckDaySpread?: number;
+            loadSites?: components["schemas"]["OrderLoadSite"][];
+            /** Format: int32 */
+            deliveryAutoInvoiceHours?: number;
         };
         PlannedOrderTruck: {
             sku?: string;
@@ -17595,6 +17684,10 @@ export interface components {
             refusalReason?: string;
             /** Format: date-time */
             refusedAt?: string;
+            gateCountedQuantity?: number;
+            /** Format: date-time */
+            gateCountedAt?: string;
+            gateCountedName?: string;
         };
         SupplierDeliveryBooking: {
             /** Format: uuid */
@@ -21615,6 +21708,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderView"];
+                };
+            };
+        };
+    };
+    confirmDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                slipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlipView"];
                 };
             };
         };
@@ -29129,6 +29245,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CatalogItem"][];
+                };
+            };
+        };
+    };
+    available: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryVehicle"][];
                 };
             };
         };

@@ -904,6 +904,19 @@ public class Appointments implements FleetApi {
 
     @Override
     @Transactional(readOnly = true)
+    public List<DeliveryVehicle> availableDeliveryVehicles() {
+        return jdbc.sql("""
+                SELECT reg_no, kind, capacity_t FROM fleet.vehicles v
+                WHERE status = 'AVAILABLE' AND kind IN ('FLATBED', 'TANKER')
+                  AND (roadworthy_until IS NULL OR roadworthy_until >= CURRENT_DATE)
+                  AND (insurance_until IS NULL OR insurance_until >= CURRENT_DATE)
+                  AND NOT EXISTS (SELECT 1 FROM fleet.appointments a WHERE a.vehicle_id = v.id AND a.status IN ('SCHEDULED', 'DEPARTED', 'BETWEEN_TRIPS'))
+                ORDER BY reg_no
+                """).query(DeliveryVehicle.class).list();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Optional<Vehicle> vehicleByReg(String reg) {
         String key = OperationsAccess.regKey(reg);
         if (key == null || key.isEmpty()) {

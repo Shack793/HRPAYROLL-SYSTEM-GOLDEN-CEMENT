@@ -12,6 +12,12 @@ public interface FleetApi {
     /** A company truck, by registration (spaces, dashes and case ignored). */
     Optional<Vehicle> vehicleByReg(String reg);
 
+    /** Current available company delivery trucks; dispatch confirms bookings separately. */
+    java.util.List<DeliveryVehicle> availableDeliveryVehicles();
+
+    record DeliveryVehicle(String regNo, String kind, BigDecimal capacityT) {}
+
+
     Optional<Appointment> appointment(UUID id);
 
     /** The raw-material pickup booked for this truck that is due to leave around {@code at}, if any. */

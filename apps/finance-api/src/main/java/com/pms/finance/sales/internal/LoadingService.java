@@ -46,12 +46,15 @@ public class LoadingService {
             SELECT l.id, l.slip_no, l.token, l.order_id, o.order_no, l.truck_seq, l.sku, l.quantity, l.uom, l.tonnes, l.status,
                    l.truck_id, l.vehicle_reg, l.driver_name, l.driver_phone, l.loading_point, l.tare_kg, l.gross_kg, l.net_kg,
                    l.bags_loaded, l.weighbridge_ticket, l.hold_reason, l.weighed_in_at, l.loaded_at, l.dispatched_at,
-                   l.received_at, l.invoice_id, l.invoice_no, o.scheduled_date, c.name AS customer_name, l.pickup_at, l.left_at,
+                   l.received_at, l.invoice_id, l.invoice_no, coalesce(l.collect_on, o.scheduled_date) AS scheduled_date, c.name AS customer_name, l.pickup_at, l.left_at,
                    l.loaded_by_name AS loaded_by, l.entered_at, bd.vehicle_reg AS broke_down_reg, bd.broke_down_at, bd.breakdown_reason,
-                   l.road_breakdown_at, l.road_breakdown_note, l.road_breakdown_reg
+                   l.road_breakdown_at, l.road_breakdown_note, l.road_breakdown_reg, l.load_index, l.collect_on, l.collect_by, l.expired_at,
+                   l.company_truck, l.driver_delivered_at, l.driver_received_by, l.delivery_confirmed_at, l.delivery_confirmed_by,
+                   l.delivery_auto_confirmed, site.id AS site_id, site.name AS site_name, site.address AS site_address
             FROM sales.loading_slips l
             JOIN sales.orders o ON o.id = l.order_id
             JOIN customers.customers c ON c.id = o.customer_id
+            LEFT JOIN sales.delivery_sites site ON site.id = coalesce(l.site_id, CASE WHEN o.collection = 'DELIVERY' THEN o.site_id END)
             LEFT JOIN LATERAL (SELECT p.vehicle_reg, p.broke_down_at, p.breakdown_reason FROM weighbridge.gate_passes p
                                WHERE p.slip_id = l.id AND p.broke_down_at IS NOT NULL ORDER BY p.broke_down_at DESC LIMIT 1) bd ON true
             """;
@@ -103,8 +106,9 @@ public class LoadingService {
         SlipView s = find(ref);
         OrderView o = orders.get(s.orderId());
         List<String> problems = new ArrayList<>();
-        if (o.pickupDeadline() != null && !o.pickupDeadline().isAfter(clock.now()) && "ISSUED".equals(s.status())) {
-            problems.add("The 48-hour collection time ran out " + when(o.pickupDeadline()) + ". Send the driver to the sales office.");
+        OffsetDateTime due = s.collectBy() != null ? s.collectBy() : o.pickupDeadline();
+        if (due != null && !due.isAfter(clock.now()) && "ISSUED".equals(s.status())) {
+            problems.add("This truck's 48-hour collection time ran out " + when(due) + ". Send the driver to the sales office.");
         }
         if ("HELD".equals(s.status())) {
             problems.add("This truck is held at the weighbridge. The sales manager must resolve the hold.");
@@ -122,14 +126,15 @@ public class LoadingService {
             // Each truck is checked against its own slip, so a slip without one can't come in. The order's other trucks can.
             problems.add("No truck is named on this slip yet. The distributor adds the truck and driver on the portal.");
         }
-        if (o.scheduledDate() != null && o.scheduledDate().isAfter(clock.today())) {
-            problems.add("Booked for " + day(o.scheduledDate()) + ", not today.");
+        java.time.LocalDate booked = s.collectOn() != null ? s.collectOn() : o.scheduledDate();
+        if (booked != null && booked.isAfter(clock.today())) {
+            problems.add("Booked for " + day(booked) + ", not today.");
         }
         com.pms.finance.sales.LoadingApi.Payment payment = orders.payment(o, s.tonnes());
         if (!payment.cleared()) {
             problems.add(payment.message());
         }
-        return new GateCheck(s, o.orderNo(), o.customerName(), o.customerCode(), o.scheduledDate(), o.loadingPoint(),
+        return new GateCheck(s, o.orderNo(), o.customerName(), o.customerCode(), booked, o.loadingPoint(),
                 problems.isEmpty(), problems, payment);
     }
 
@@ -167,8 +172,9 @@ public class LoadingService {
         if (!Set.of("CONFIRMED", "LOADING").contains(o.status())) {
             throw new BusinessRuleException("ORDER_NOT_CONFIRMED", "Order " + o.orderNo() + " is " + OrderService.label(o.status()) + ": don't load.");
         }
-        if (o.pickupDeadline() != null && !o.pickupDeadline().isAfter(clock.now()) && "ISSUED".equals(s.status()))
-            throw new BusinessRuleException("PICKUP_EXPIRED", "The 48-hour pickup deadline has expired.");
+        OffsetDateTime truckDue = s.collectBy() != null ? s.collectBy() : o.pickupDeadline();
+        if (truckDue != null && !truckDue.isAfter(clock.now()) && "ISSUED".equals(s.status()))
+            throw new BusinessRuleException("PICKUP_EXPIRED", "This truck's 48-hour pickup time has expired.");
         orders.requireFunding(o);
         String reg = norm(in.vehicleReg());
         if (s.vehicleReg() != null && reg != null && !norm(s.vehicleReg()).equals(reg)) {
@@ -231,9 +237,11 @@ public class LoadingService {
                 s.slipNo() + ": truck " + truck + " broke down at the plant before loading (" + reason + "). The distributor names a replacement truck.",
                 Map.of("slip", s.slipNo(), "truck", String.valueOf(truck)));
         OffsetDateTime due = null;
-        if (o.pickupDeadline() != null && o.pickupExpiredAt() == null) {
+        OffsetDateTime truckDue = s.collectBy() != null ? s.collectBy() : o.pickupDeadline();
+        if (truckDue != null && o.pickupExpiredAt() == null) {
             OffsetDateTime now = clock.now();
-            due = (o.pickupDeadline().isAfter(now) ? o.pickupDeadline() : now).plusHours(24);
+            due = (truckDue.isAfter(now) ? truckDue : now).plusHours(24);
+            orders.extendTruck(s.id(), due);
             orders.extendPickup(o, due, "24 more hours to collect, to " + when(due) + ": truck " + truck + " broke down at the plant.");
         }
         audit.record("loading_slip.truck_broke_down", "loading_slip", s.id(), Map.of("status", s.status(), "vehicleReg", String.valueOf(truck)),
@@ -379,7 +387,7 @@ public class LoadingService {
             }
             jdbc.sql("UPDATE sales.loading_slips SET net_kg = coalesce(net_kg, :n) WHERE id = :id").param("n", kg).param("id", s.id()).update();
             WeighOutResult billed = dispatch(get(s.id()), at, null);
-            if (billed.invoiceNo() == null) {
+            if (billed.invoiceNo() == null && !s.companyTruck()) {
                 // Everything rolls back: the truck stays inside, loaded, until its invoice can be issued.
                 throw new BusinessRuleException("NOT_INVOICED", s.vehicleReg() + " can't leave yet: its invoice couldn't be issued. "
                         + String.join(" ", billed.warnings()).trim());
@@ -479,20 +487,57 @@ public class LoadingService {
     private WeighOutResult dispatch(SlipView s, OffsetDateTime at, String releaseNote) {
         OrderView o = orders.get(s.orderId());
         orders.requireFunding(o);
+        // A Golden Cement truck delivers to the distributor's site: its load is invoiced once they confirm the delivery.
+        BillingApi.IntakeResult r = s.companyTruck() ? null : bill(s, o, at, releaseNote, Map.of());
+        jdbc.sql("""
+                UPDATE sales.loading_slips SET status = 'DISPATCHED', dispatched_at = coalesce(:at, now()), hold_reason = NULL,
+                    invoice_id = coalesce(:inv, invoice_id), invoice_no = coalesce(:no, invoice_no),
+                    released_over_tolerance = CASE WHEN company_truck THEN coalesce(:rel, released_over_tolerance) END WHERE id = :id
+                """).param("at", at).param("inv", r == null ? null : r.invoiceId()).param("no", r == null ? null : r.invoiceNo())
+                .param("rel", releaseNote).param("id", s.id()).update();
+        orders.slipChanged(s.id());
+        OrderView now = orders.get(o.id());
+        long open = jdbc.sql("SELECT count(*) FROM sales.loading_slips WHERE order_id = :o AND status NOT IN ('DISPATCHED','CANCELLED')")
+                .param("o", o.id()).query(Long.class).single();
+        String how = s.grossKg() != null ? " weighed out" : " loaded";
+        if (open == 0 && Set.of("CONFIRMED", "LOADING").contains(now.status())) {
+            boolean waiting = jdbc.sql("""
+                    SELECT EXISTS (SELECT 1 FROM sales.loading_slips WHERE order_id = :o AND company_truck AND status = 'DISPATCHED' AND invoice_id IS NULL)
+                    """).param("o", o.id()).query(Boolean.class).single();
+            orders.move(now, "DISPATCHED", "DISPATCHED", "All trucks" + how
+                    + (waiting ? "; Golden Cement deliveries are invoiced once the distributor confirms them" : " and billed"), Map.of());
+        } else {
+            orders.event(o.id(), "TRUCK_DISPATCHED", now.status(), now.status(), s.slipNo() + (s.companyTruck()
+                            ? how + ": a Golden Cement delivery, invoiced once the distributor confirms it"
+                            : (s.grossKg() != null ? " weighed out and billed" : " billed")),
+                    Map.of("slip", s.slipNo()));
+        }
+        return new WeighOutResult(get(s.id()), false, null, r == null ? null : r.invoiceNo(),
+                r == null || r.warnings() == null ? List.of() : r.warnings());
+    }
+
+    /**
+     * Bills one truck's load: bulk by what the weighbridge saw, bags by the bags loaded, at the order's price. Dated {@code at}:
+     * when the truck was dispatched, or for a Golden Cement delivery when the distributor confirmed it.
+     */
+    BillingApi.IntakeResult bill(SlipView s, OrderView o, OffsetDateTime at, String releaseNote, Map<String, Object> extra) {
         List<LineView> lines = orders.lines(o.id());
         LineView product = lines.stream().filter(l -> "PRODUCT".equals(l.kind()) && l.sku().equals(s.sku())).findFirst()
                 .orElseThrow(() -> new IllegalStateException("Slip " + s.slipNo() + " has no order line"));
         boolean bulk = "TONNE".equals(s.uom());
         BigDecimal netT = s.netKg().divide(new BigDecimal("1000"), 3, RoundingMode.HALF_UP);
-        // Bulk is billed by what the weighbridge saw; bags by the bags loaded.
         BigDecimal quantity = bulk ? netT : (s.bagsLoaded() != null ? s.bagsLoaded() : s.quantity());
         List<BillableEvent.DeliveryLine> billed = new ArrayList<>();
         billed.add(new BillableEvent.DeliveryLine(s.sku(), quantity, s.uom(), product.unitPrice(), product.description()));
-        lines.stream().filter(l -> "DELIVERY".equals(l.kind())).findFirst().ifPresent(d -> billed.add(
-                new BillableEvent.DeliveryLine(d.sku(), bulk ? netT : s.tonnes(), d.uom(), d.unitPrice(), d.description())));
+        // Delivery at the price for the zone of this truck's own site (an order's trucks can go to different sites).
+        String zoneSku = s.siteId() == null ? null : jdbc.sql("SELECT 'SVC-HAUL-ZONE-' || zone FROM sales.delivery_sites WHERE id = :s")
+                .param("s", s.siteId()).query(String.class).optional().orElse(null);
+        lines.stream().filter(l -> "DELIVERY".equals(l.kind())).filter(l -> zoneSku == null || zoneSku.equals(l.sku())).findFirst()
+                .or(() -> lines.stream().filter(l -> "DELIVERY".equals(l.kind())).findFirst())
+                .ifPresent(d -> billed.add(new BillableEvent.DeliveryLine(d.sku(), bulk ? netT : s.tonnes(), d.uom(), d.unitPrice(), d.description())));
         Map<String, Object> attributes = new LinkedHashMap<>();
         attributes.put("loadingSlip", s.slipNo());
-        attributes.put("prepaidOrder",!"CREDIT".equals(o.paymentMethod()));
+        attributes.put("prepaidOrder", !"CREDIT".equals(o.paymentMethod()));
         attributes.put("truck", s.truckSeq());
         if (s.loadingPoint() != null) {
             attributes.put("loadingPoint", s.loadingPoint());
@@ -503,25 +548,11 @@ public class LoadingService {
         if (releaseNote != null) {
             attributes.put("releasedOverTolerance", releaseNote);
         }
-        BillingApi.IntakeResult r = billing.ingest(new BillableEvent(new BillableEvent.Source("sales", "LOADING_SLIP", s.slipNo()),
+        attributes.putAll(extra);
+        return billing.ingest(new BillableEvent(new BillableEvent.Source("sales", "LOADING_SLIP", s.slipNo()),
                 at != null ? at : clock.now(), o.customerCode(), o.orderNo(), billed,
                 // Only a weighed truck carries a net weight to billing: one marked loaded by hand left at the slip's plan.
                 new BillableEvent.Weighbridge(s.weighbridgeTicket(), s.grossKg() != null ? s.netKg() : null, s.vehicleReg()), attributes));
-        jdbc.sql("""
-                UPDATE sales.loading_slips SET status = 'DISPATCHED', dispatched_at = coalesce(:at, now()), hold_reason = NULL,
-                    invoice_id = coalesce(:inv, invoice_id), invoice_no = coalesce(:no, invoice_no) WHERE id = :id
-                """).param("at", at).param("inv", r.invoiceId()).param("no", r.invoiceNo()).param("id", s.id()).update();
-        orders.slipChanged(s.id());
-        OrderView now = orders.get(o.id());
-        long open = jdbc.sql("SELECT count(*) FROM sales.loading_slips WHERE order_id = :o AND status NOT IN ('DISPATCHED','CANCELLED')")
-                .param("o", o.id()).query(Long.class).single();
-        if (open == 0 && Set.of("CONFIRMED", "LOADING").contains(now.status())) {
-            orders.move(now, "DISPATCHED", "DISPATCHED", s.grossKg() != null ? "All trucks weighed out and billed" : "All trucks loaded and billed", Map.of());
-        } else {
-            orders.event(o.id(), "TRUCK_DISPATCHED", now.status(), now.status(), s.slipNo() + (s.grossKg() != null ? " weighed out and billed" : " billed"),
-                    Map.of("slip", s.slipNo()));
-        }
-        return new WeighOutResult(get(s.id()), false, null, r.invoiceNo(), r.warnings() == null ? List.of() : r.warnings());
     }
 
     /**

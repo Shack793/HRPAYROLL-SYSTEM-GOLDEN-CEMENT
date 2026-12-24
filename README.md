@@ -258,7 +258,7 @@ The cashier verification workspace, ordering in whole bags, per-truck loading, d
 
 ### Distributor approval and payment
 
-Distributor orders go to the sales manager first. Submission creates a pro-forma marked **do not pay yet**; approval reissues it as the payment invoice. The distributor then pays and reports the reference, and the cashier verifies the actual incoming money before loading slips issue. Partial verified payments stay reserved; existing cleared account credit and explicit credit terms remain supported. Final tax invoicing follows dispatch, without charging the payment invoice twice. See [the order/payment flow](docs/order-payment-flow.md). Migration V54 refreshes stored order PDFs to their current approval stage while retaining old versions.
+Distributor orders go to the sales manager first. Submission creates a pro-forma marked **do not pay yet**; approval reprints it as an approved pro-forma to pay against. The only invoice is made as each truck leaves the plant. The distributor then pays and reports the reference, and the cashier verifies the actual incoming money before loading slips issue. Partial verified payments stay reserved; existing cleared account credit and explicit credit terms remain supported. The pro-forma charges nothing, so the cement is invoiced once, at dispatch. See [the order/payment flow](docs/order-payment-flow.md). Migration V54 refreshes stored order PDFs to their current approval stage while retaining old versions.
 
 ### Distributor stock and retailer orders
 

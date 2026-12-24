@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
+import { TruckPhoto } from "@/components/sales/truck-photo";
 import {
   ArrowRight, BadgeCheck, Ban, Bookmark, CalendarClock, Check, CheckCheck, ChevronDown, CircleAlert, Copy, Factory, FileCheck2, FilePlus2, FileText,
   HandCoins, Hourglass, LayoutGrid, type LucideIcon, PackageCheck, PencilLine, RefreshCw, Rows3, Scale, Send, Tag, Timer, Trash2, Truck, Undo2, Wallet, Wrench,
@@ -126,7 +127,7 @@ export function TruckBoard({ compact = false }: { compact?: boolean }) {
   };
   const columns = React.useMemo<ColumnDef<SlipView, unknown>[]>(() => [
     { id: 'truck', header: 'Truck', accessorFn: s => s.vehicleReg ?? '', cell: ({ row: { original: s } }) => <div className="flex items-center gap-3">
-      <span className="portal-truck-thumb"><TruckArt bulk={s.uom === 'TONNE'} /></span>
+      <span className="portal-truck-thumb"><TruckPhoto bulk={s.uom === 'TONNE'} company={s.companyTruck === true} registration={s.vehicleReg} /></span>
       <div className="whitespace-nowrap"><p className={s.vehicleReg ? 'font-semibold text-ink' : 'text-muted'}>{s.vehicleReg || 'Not assigned'}</p><p className="font-mono text-[11.5px] text-faint">{s.slipNo}</p></div></div> },
     { id: 'status', header: 'Status', accessorFn: truckStage, cell: ({ row: { original: s } }) => <div className="grid w-max gap-1.5 whitespace-nowrap"><span className="justify-self-start"><SlipBadge status={s.status} left={s.leftAt} /></span><StageBar s={s} /></div> },
     { id: 'driver', header: 'Driver', accessorFn: s => s.driverName ?? '', cell: ({ row: { original: s } }) => s.driverName ? <div className="whitespace-nowrap"><p className="font-medium text-fg">{s.driverName}</p>{s.driverPhone ? <a href={`tel:${s.driverPhone}`} onClick={e => e.stopPropagation()} className="text-[11.5px] text-faint hover:text-accent-ink">{s.driverPhone}</a> : null}</div> : <span className="whitespace-nowrap text-muted">Awaiting assignment</span> },
@@ -135,7 +136,7 @@ export function TruckBoard({ compact = false }: { compact?: boolean }) {
       <TruckLog s={s} />
       {s.holdReason ? <p className="mt-1 max-w-64 truncate text-[11.5px] text-warn" title={s.holdReason}>{s.holdReason}</p> : null}
       <BreakdownNote s={s} className="mt-1.5 max-w-72" /></div> },
-    { id: 'scheduled', header: 'Scheduled', accessorFn: s => s.scheduledDate ?? '', cell: ({ row: { original: s } }) => <div className="whitespace-nowrap"><p className="font-medium text-fg">{shortDay(s.scheduledDate)}</p><p className="text-[11.5px] text-faint">{s.loadingPoint ? `Loading point ${s.loadingPoint}` : 'No loading point yet'}</p></div> },
+    { id: 'scheduled', header: 'Scheduled', accessorFn: s => s.scheduledDate ?? '', cell: ({ row: { original: s } }) => <div className="whitespace-nowrap"><p className="font-medium text-fg">{shortDay(s.scheduledDate)}</p><p className="text-[11.5px] text-faint">{s.status === 'ISSUED' && s.collectBy ? `By ${collectByText(s.collectBy)} · ` : ''}{s.loadingPoint ? `Loading point ${s.loadingPoint}` : 'No loading point yet'}</p></div> },
     { id: 'order', header: 'Order', accessorFn: s => s.orderNo, cell: ({ row: { original: s } }) => <div className="whitespace-nowrap"><Link href={slipHref(s)} onClick={e => e.stopPropagation()} className="font-mono text-[12.5px] font-medium text-accent-ink hover:underline">{s.orderNo}</Link>{s.invoiceNo ? <p className="font-mono text-[11.5px] text-faint">{s.invoiceNo}</p> : null}</div> },
     { id: 'actions', header: () => <span className="sr-only">Actions</span>, enableSorting: false, meta: { align: 'right' }, cell: ({ row: { original: s } }) => <span className="inline-flex items-center justify-end gap-1.5" onClick={e => e.stopPropagation()}>
       <Button asChild size="sm" variant="ghost" className="h-7 px-2"><a href={`/api/bff/api/v1/portal/slips/${s.id}/pdf`} target="_blank" rel="noopener" aria-label={`Loading slip ${s.slipNo}`} title="Loading slip"><FileText /></a></Button>
@@ -153,8 +154,13 @@ export function TruckBoard({ compact = false }: { compact?: boolean }) {
     </section>;
   }
 
-  return <section ref={top} aria-label="Truck operations" className="min-w-0 scroll-mt-24">
-    <div className="portal-section-head"><div><h2>Your truck board</h2></div><Button size="sm" loading={q.isFetching} onClick={() => q.refetch()}><RefreshCw />Refresh</Button></div>
+  return <section ref={top} aria-label="Truck operations" className="truck-board min-w-0 scroll-mt-24">
+    <div className="board-heading"><div><h2>Your truck board</h2><p>Every truck. Every milestone. All in one place.</p></div><div className="board-update"><span><i />Updates every 15 seconds</span><Button size="sm" loading={q.isFetching} onClick={() => q.refetch()}><RefreshCw />Refresh</Button></div></div>
+    <div className="board-overview" aria-label="Fleet overview">{([
+      { label: 'Total trucks', value: all.length, icon: Truck, filter: 'ALL', note: 'Across your orders' },
+      { label: 'At the plant', value: all.filter(s => AT_PLANT.includes(s.status)).length, icon: Factory, filter: 'PLANT', note: 'Booked, weighing or loading' },
+      { label: 'Dispatched', value: all.filter(s => s.status === 'DISPATCHED').length, icon: PackageCheck, filter: 'ROAD', note: 'Dispatch completed' },
+    ] as const).map(item => <button type="button" key={item.label} className="board-metric" aria-pressed={filter === item.filter} onClick={() => setFilter(item.filter)}><span className="board-metric-icon"><item.icon /></span><span><span className="board-metric-label">{item.label}</span><strong>{q.data ? item.value : '—'}</strong><small>{item.note}</small></span><ArrowRight className="board-metric-arrow" /></button>)}</div>
     <div className="portal-board-tools">
       <SearchBox value={search} onChange={setSearch} placeholder="Registration, driver, order or slip" className="sm:w-80" />
       <Segmented value={filter} onChange={setFilter} options={[{ value: 'ALL', label: 'All trucks', count: count('ALL') }, { value: 'PLANT', label: 'At the plant', count: count('PLANT') }, { value: 'ROAD', label: 'Dispatched', count: count('ROAD') }]} />
@@ -164,25 +170,27 @@ export function TruckBoard({ compact = false }: { compact?: boolean }) {
       : !q.data ? (view === 'table' ? <Skeleton className="h-72 rounded-xl" /> : <div className="portal-truck-grid is-board">{[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-80 rounded-[19px]" />)}</div>)
       : !filtered.length ? <EmptyState icon={<Truck />} title={needle ? 'No trucks match your search' : 'No trucks in this view'} action={needle ? <Button onClick={() => setSearch('')}>Clear search</Button> : undefined} />
       : view === 'table' ? <DataTable dense columns={columns} data={filtered} getRowId={s => s.id} onRowClick={s => router.push(slipHref(s))} rowClassName={s => s.status === 'HELD' ? 'bg-warn-soft/40' : undefined} />
-      : <><div className="portal-truck-grid is-board portal-enter" key={`${filter}-${paged.pager.page}`}>{paged.rows.map(s => <TruckCard key={s.id} s={s} retailer={retailer} />)}</div>
+      : <><div className={cn('portal-truck-grid is-board portal-enter', filtered.length <= 2 && 'board-small-fleet')} key={`${filter}-${paged.pager.page}`}>{paged.rows.map(s => <TruckCard key={s.id} s={s} retailer={retailer} />)}</div>
         <Pagination {...paged.pager} onPageChange={toPage} sizes={GRID_SIZES} className="portal-board-pages" /></>}
   </section>;
 }
 
 function TruckCard({ s, retailer }: { s: SlipView; retailer: boolean }) {
   const gone = s.status === 'DISPATCHED';
-  return <article className="portal-truck">
+  const [expanded, setExpanded] = React.useState(false);
+  const stage = truckStage(s);
+  return <article className="portal-truck board-card" data-status={s.status}>
     <Link href={slipHref(s)} className="portal-truck-link" aria-label={`${s.vehicleReg || 'Truck'} on ${s.orderNo}`} />
     <div className="flex flex-wrap justify-between items-center gap-2"><strong className="text-sm text-ink">{s.vehicleReg || 'Truck not assigned'}</strong><SlipBadge status={s.status} left={s.leftAt} /></div>
-    <div className={`portal-truck-scene ${['WEIGHED_IN','LOADED','DISPATCHED'].includes(s.status) ? 'is-moving' : ''}`}><TruckArt bulk={s.uom === 'TONNE'} /></div>
-    <StageBar s={s} />
-    <dl className="portal-facts"><div><dt>Driver</dt><dd>{s.driverName || 'Awaiting assignment'}</dd></div><div><dt>Load</dt><dd>{truckLoad(s)}</dd></div>{gone ? <div><dt>Invoice</dt><dd className="font-mono">{s.invoiceNo ?? 'Being issued'}</dd></div> : <div><dt>Scheduled</dt><dd>{shortDay(s.scheduledDate)}</dd></div>}<div><dt>Weighing</dt><dd className="font-mono">{s.weighbridgeTicket ?? '—'}</dd></div></dl>
-    <TruckLog s={s} />
+    <div className={`portal-truck-scene ${['WEIGHED_IN','LOADED','DISPATCHED'].includes(s.status) ? 'is-moving' : ''}`}><TruckPhoto bulk={s.uom === 'TONNE'} company={s.companyTruck === true} registration={s.vehicleReg} /><span className="board-load-tag">{s.uom === 'TONNE' ? 'BULK CEMENT' : 'BAGGED CEMENT'}</span></div>
+    <div className="board-progress"><StageBar s={s} /><div>{['Booked', 'Weighing', 'Loaded', 'Dispatched'].map((label, i) => <span key={label} data-reached={i <= stage}>{label}</span>)}</div></div>
+    <dl className="portal-facts"><div><dt>Driver</dt><dd>{s.driverName || 'Awaiting assignment'}</dd></div><div><dt>Load</dt><dd>{truckLoad(s)}</dd></div>{gone ? <div><dt>Invoice</dt><dd className={s.invoiceNo ? 'font-mono' : undefined}>{s.invoiceNo ?? (s.companyTruck && !s.deliveryConfirmedAt ? 'Once you confirm delivery' : 'Being issued')}</dd></div> : <div><dt>Scheduled</dt><dd>{shortDay(s.scheduledDate)}{s.status === 'ISSUED' && s.collectBy ? ` · by ${collectByText(s.collectBy)}` : ''}</dd></div>}<div><dt>Weighing</dt><dd className="font-mono">{s.weighbridgeTicket ?? '—'}</dd></div>{s.siteName ? <div><dt>Deliver to</dt><dd>{s.siteName}</dd></div> : null}</dl>
+    <div className="board-milestones portal-truck-above"><button type="button" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}><span><Scale className="size-4" />Weights & milestones</span><ChevronDown className={cn('size-4 transition-transform', expanded && 'rotate-180')} /></button>{expanded ? <TruckLog s={s} /> : <p>{truckNote(s)}</p>}</div>
+    {s.driverPhone ? <a className="board-call portal-truck-above" href={`tel:${s.driverPhone}`}>Call driver · {s.driverPhone}</a> : null}
     {s.holdReason ? <p className="rounded-lg bg-warn-soft p-3 text-xs text-warn">{s.holdReason}</p> : null}
     <BreakdownNote s={s} className="portal-truck-above" />
     <RoadBreakdownButton s={s} className="portal-truck-above justify-self-start" />
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"><Link className="portal-truck-above text-xs font-medium text-accent-ink" href={slipHref(s)}>{s.orderNo} →</Link><span className="flex items-center gap-3"><a className="portal-truck-above text-xs text-muted hover:text-ink" href={`/api/bff/api/v1/portal/slips/${s.id}/pdf`} target="_blank" rel="noopener"><FileText className="inline size-3 mr-1" />Loading slip</a>{hasWeighing(s) ? <TicketButton s={s} className="portal-truck-above" /> : null}{!retailer && s.vehicleReg && s.status !== 'CANCELLED' ? <MessageMenu portal options={truckChats(s.id)} className="portal-truck-above h-7 px-2 text-xs" /> : null}</span></div>
-    <p className="text-[10px] text-faint">{truckNote(s)}</p>
   </article>;
 }
 
@@ -312,4 +320,9 @@ function SavedOrderPreview({orderId}:{orderId:string}) {
  if(!q.data)return <Skeleton className="h-28" />;
  const o=q.data.order;
  return <><div className="portal-truck-scene"><TruckArt bulk={q.data.lines.some(l=>l.kind==='PRODUCT'&&l.uom==='TONNE')} /></div><p className="font-mono text-xs text-faint">{o.orderNo}</p><ul className="grid gap-1 text-xs text-muted">{q.data.lines.filter(l=>l.kind==='PRODUCT').map(l=><li key={l.id}>{qty(l.quantity,l.uom)} · {l.description}</li>)}</ul><p className="text-xs text-muted">{o.collection==='DELIVERY'?o.siteName??'Delivery':'Pickup at Tsopoli'} · {o.trucks} trucks</p></>;
+}
+
+/** The end of a truck's 48 hours, in Ghana time: "Wed 30 Dec, 00:00". */
+function collectByText(at: string): string {
+  return new Date(at).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Africa/Accra" });
 }

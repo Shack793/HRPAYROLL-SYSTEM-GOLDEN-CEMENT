@@ -5,7 +5,7 @@ import { Check, CircleCheck, Clock, DoorOpen, FileText, LogOut, Package, Plus, S
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import Link from "next/link";
-import { DELIVERY_API, DELIVERY_STATUS, arrivalAllowed, type SupplierDelivery } from "@/lib/supplier-deliveries";
+import { DELIVERY_API, DELIVERY_STATUS, arrivalAllowed, gateCount, type SupplierDelivery } from "@/lib/supplier-deliveries";
 import { Figures, OpsBadge } from "@/components/operations/bits";
 import { exitState, GateSheet, LONG_STAY, onSiteFor, Plate } from "@/components/operations/gate-sheet";
 import { SlipSearch } from "@/components/operations/slip-search";
@@ -195,9 +195,12 @@ function ArrivalClearance({ onLetOut, prefill }: { onLetOut: (p: GatePass) => vo
     success: (p) => `${p.vehicleReg} is in (${p.passNo})`, invalidate,
     onSuccess: () => { setReg(""); setChecked(""); setHanded(null); requestAnimationFrame(() => input.current?.focus()); },
   });
+  const [counted, setCounted] = React.useState("");
+  React.useEffect(() => setCounted(""), [checked]);
   const supplierAdmit = useAction((a: SupplierDelivery) => api<GatePass>(`${OPS}/gate/other`, { body: {
     purpose: "SUPPLIER_DELIVERY", vehicleReg: a.vehicleReg, party: a.supplierName, driverName: a.driverName, deliveryAppointmentId: a.id,
-  } }), { success: p => `${p.vehicleReg} admitted on its supplier appointment`, invalidate, onSuccess: () => { setReg(""); setChecked(""); } });
+    countedQuantity: gateCount(a, counted).value,
+  } }), { success: p => `${p.vehicleReg} admitted on its supplier appointment`, invalidate, onSuccess: () => { setReg(""); setChecked(""); setCounted(""); } });
   const v = check.data;
   const slip = v?.slip;
   const inside = v?.inside ?? null;
@@ -234,7 +237,8 @@ function ArrivalClearance({ onLetOut, prefill }: { onLetOut: (p: GatePass) => vo
               <p className="text-sm text-muted">Driver: {v.deliveryAppointment.driverName} · {v.deliveryAppointment.driverPhone}</p>
               <p className="text-xs text-muted">{dateTime(v.deliveryAppointment.arrivalFrom)} – {dateTime(v.deliveryAppointment.arrivalTo)}</p>
               <p className="text-xs text-muted">Verify the plate and driver identity against this booking before admission.</p>
-              {arrivalAllowed(v.deliveryAppointment) ? <Button variant="primary" loading={supplierAdmit.isPending} onClick={() => supplierAdmit.mutate(v.deliveryAppointment!)}><DoorOpen />Confirm truck and let in</Button>
+              {arrivalAllowed(v.deliveryAppointment) && v.deliveryAppointment.receiveMethod === "STORE" ? <CountField booking={v.deliveryAppointment} value={counted} onChange={setCounted} /> : null}
+              {arrivalAllowed(v.deliveryAppointment) ? <Button variant="primary" disabled={!gateCount(v.deliveryAppointment, counted).ok} loading={supplierAdmit.isPending} onClick={() => supplierAdmit.mutate(v.deliveryAppointment!)}><DoorOpen />Confirm truck and let in</Button>
                 : <p className="text-sm text-warn">This appointment is not cleared for arrival now. Ask Procurement to resolve its status or obtain an approved arrival exception.</p>}
             </div>
           ) : v && !slip && !inside ? listOpen && !v.lastTrip ? choosing : (
@@ -311,14 +315,15 @@ function Verdict({ tone, title, lines, action }: { tone: "good" | "bad" | "info"
 function OtherEntry({ open, late, onSite, suppliers, onClose }: {
   open: boolean; late?: UnrecordedTruck | null; onSite: GatePass[]; suppliers: string[]; onClose: () => void;
 }) {
-  const [f, setF] = React.useState({ purpose: "SUPPLIER_DELIVERY", vehicleReg: "", party: "", driverName: "", note: "", deliveryAppointmentId: "" });
+  const [f, setF] = React.useState({ purpose: "SUPPLIER_DELIVERY", vehicleReg: "", party: "", driverName: "", note: "", deliveryAppointmentId: "", counted: "" });
   React.useEffect(() => {
-    if (open) setF({ purpose: "SUPPLIER_DELIVERY", vehicleReg: late?.vehicle_reg ?? "", party: late?.party ?? "", driverName: "", deliveryAppointmentId: "",
+    if (open) setF({ purpose: "SUPPLIER_DELIVERY", vehicleReg: late?.vehicle_reg ?? "", party: late?.party ?? "", driverName: "", deliveryAppointmentId: "", counted: "",
       note: late ? `Recorded late: weighed in at ${time(late.weighed_at)} on ${late.ticket_no}.` : "" });
   }, [open, late]);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
   const save = useAction(() => api<GatePass>(`${OPS}/gate/other`, { body: {
     deliveryAppointmentId: f.deliveryAppointmentId || null, purpose: f.purpose, vehicleReg: f.vehicleReg.trim(), party: f.party.trim() || null, driverName: f.driverName.trim() || null, note: f.note.trim() || null,
+    countedQuantity: supplier && selectedAppointment ? gateCount(selectedAppointment, f.counted).value : null,
   } }), { success: (p) => `${p.vehicleReg} is in (${p.passNo})`, invalidate, onSuccess: onClose });
   const supplier = f.purpose === "SUPPLIER_DELIVERY";
   const appointments = useApi<SupplierDelivery[]>(open && supplier ? DELIVERY_API : null, { q: f.vehicleReg });
@@ -327,7 +332,7 @@ function OtherEntry({ open, late, onSite, suppliers, onClose }: {
   const reg = f.vehicleReg.trim();
   const inside = reg.length >= 3 ? onSite.find((p) => regKey(p.vehicleReg) === regKey(reg)) : undefined;
   const plateOk = /^[A-Za-z0-9][A-Za-z0-9 -]{1,18}[A-Za-z0-9]$/.test(reg);
-  const ok = plateOk && !inside && (supplier ? !!selectedAppointment && arrivalAllowed(selectedAppointment) : f.note.trim().length >= 3);
+  const ok = plateOk && !inside && (supplier ? !!selectedAppointment && arrivalAllowed(selectedAppointment) && gateCount(selectedAppointment, f.counted).ok : f.note.trim().length >= 3);
   const regId = React.useId();
   const listId = React.useId();
   return (
@@ -356,7 +361,8 @@ function OtherEntry({ open, late, onSite, suppliers, onClose }: {
           {inside ? <p role="alert" className="flex items-center gap-1.5 text-[12.5px] text-bad"><ShieldAlert className="size-3.5" />Already inside on {inside.passNo}. Record it out first.</p>
             : reg && !plateOk && reg.length >= 3 ? <p className="text-[12.5px] text-warn">As on the plate, for example GR 4410-24.</p> : null}
         </div>
-        {supplier ? <Field label="Delivery appointment"><NativeSelect value={f.deliveryAppointmentId} onChange={e => { const a = choices.find(x => x.id === e.target.value); setF(x => ({ ...x, deliveryAppointmentId: e.target.value, party: a?.supplierName ?? "", driverName: a?.driverName ?? "" })); }}><option value="">Choose the truck's booked arrival…</option>{choices.map(a => <option key={a.id} value={a.id}>{a.appointmentNo} · {a.poNo} · {DELIVERY_STATUS[a.status]}</option>)}</NativeSelect><span className="text-xs text-muted">No booking? Procurement must schedule this delivery and obtain approval for an unscheduled arrival.</span></Field> : null}
+        {supplier ? <Field label="Delivery appointment"><NativeSelect value={f.deliveryAppointmentId} onChange={e => { const a = choices.find(x => x.id === e.target.value); setF(x => ({ ...x, deliveryAppointmentId: e.target.value, party: a?.supplierName ?? "", driverName: a?.driverName ?? "", counted: "" })); }}><option value="">Choose the truck's booked arrival…</option>{choices.map(a => <option key={a.id} value={a.id}>{a.appointmentNo} · {a.poNo} · {DELIVERY_STATUS[a.status]}</option>)}</NativeSelect><span className="text-xs text-muted">No booking? Procurement must schedule this delivery and obtain approval for an unscheduled arrival.</span></Field> : null}
+        {supplier && selectedAppointment?.receiveMethod === "STORE" ? <CountField booking={selectedAppointment} value={f.counted} onChange={(v) => setF((x) => ({ ...x, counted: v }))} /> : null}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={supplier ? "Supplier" : "From (optional)"}><Input readOnly={supplier} value={f.party} onChange={set("party")} maxLength={120} list={supplier ? listId : undefined} autoComplete="off" /></Field>
           <Field label="Driver (optional)"><Input readOnly={supplier} value={f.driverName} onChange={set("driverName")} maxLength={120} /></Field>
@@ -369,6 +375,26 @@ function OtherEntry({ open, late, onSite, suppliers, onClose }: {
 }
 
 const regKey = (reg: string) => reg.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+
+/** Goods that aren't raw material: the gate counts what the truck brought before letting it in. */
+function CountField({ booking, value, onChange }: { booking: SupplierDelivery; value: string; onChange: (v: string) => void }) {
+  const id = React.useId();
+  const c = gateCount(booking, value);
+  const unit = booking.unit;
+  return (
+    <div className="grid gap-1.5 rounded-xl border border-accent/25 bg-accent-soft/40 p-3">
+      <label htmlFor={id} className="flex items-center gap-2 text-[13px] font-semibold text-fg"><Package className="size-4 text-accent" />Count what it brought</label>
+      <div className="flex items-center gap-2">
+        <Input id={id} value={value} onChange={(e) => onChange(e.target.value)} inputMode="decimal" autoComplete="off" placeholder={booking.expectedQuantity} className="max-w-[160px] font-mono" aria-invalid={c.over} />
+        <span className="text-[13px] text-muted">{unit} · {booking.expectedQuantity} booked</span>
+      </div>
+      {c.over ? <p role="alert" className="text-[12.5px] text-bad">More than booked. Let in only what was booked and send the rest back.</p>
+        : c.value !== null && c.short > 0 ? <p className="text-[12.5px] text-warn">{c.short} {unit} short. It comes in and the shortfall is recorded.</p>
+        : c.value !== null ? <p className="text-[12.5px] text-good">Matches the booking.</p>
+        : <p className="text-[12.5px] text-muted">Count before letting it in.</p>}
+    </div>
+  );
+}
 
 type DocRead = { state: "empty" | "typing" | "invoice" | "waybill" | "qr" | "wrong"; doc?: string };
 

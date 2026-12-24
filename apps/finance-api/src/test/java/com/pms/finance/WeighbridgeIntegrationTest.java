@@ -577,6 +577,7 @@ class WeighbridgeIntegrationTest {
         assertThat(stale.slipNo()).isEqualTo(oldSlip.slipNo());
         assertThat(loading.get(oldSlip.id()).status()).isEqualTo("WEIGHED_IN");
         jdbc.sql("UPDATE sales.orders SET scheduled_date = :d WHERE id = :id").param("d", today.minusDays(3)).param("id", earlier.id()).update();
+        jdbc.sql("UPDATE sales.loading_slips SET collect_on = :d WHERE order_id = :id").param("d", today.minusDays(3)).param("id", earlier.id()).update();
 
         // Today's booking is the slip it is here for; the older one waits behind it.
         Sales.OrderView booked = confirmedOrder(c, reg);
@@ -614,6 +615,7 @@ class WeighbridgeIntegrationTest {
         // One truck, two bookings: yesterday's, which the driver brings to the gate, and today's.
         Sales.OrderView earlier = confirmedOrder(c, reg);
         jdbc.sql("UPDATE sales.orders SET scheduled_date = :d WHERE id = :id").param("d", today.minusDays(1)).param("id", earlier.id()).update();
+        jdbc.sql("UPDATE sales.loading_slips SET collect_on = :d WHERE order_id = :id").param("d", today.minusDays(1)).param("id", earlier.id()).update();
         Sales.OrderView todays = confirmedOrder(c, reg);
         Sales.SlipView came = loading.forOrder(earlier.id()).get(0);
         Sales.SlipView other = loading.forOrder(todays.id()).get(0);
@@ -638,6 +640,7 @@ class WeighbridgeIntegrationTest {
         String reg = reg("GZ");
         Sales.OrderView earlier = confirmedOrder(c, reg);
         jdbc.sql("UPDATE sales.orders SET scheduled_date = :d WHERE id = :id").param("d", today.minusDays(1)).param("id", earlier.id()).update();
+        jdbc.sql("UPDATE sales.loading_slips SET collect_on = :d WHERE order_id = :id").param("d", today.minusDays(1)).param("id", earlier.id()).update();
         Sales.OrderView todays = confirmedOrder(c, reg);
         Sales.SlipView came = loading.forOrder(earlier.id()).get(0);
         Sales.SlipView other = loading.forOrder(todays.id()).get(0);
@@ -1306,8 +1309,11 @@ class WeighbridgeIntegrationTest {
         assertThat(scale(no, reg, "DISPATCH", null, "14000", null).vehicleId()).isEqualTo(truck);
         as(PACKING, () -> bay.confirm(slip.id(), null));
         assertThat(scale(no, reg, "DISPATCH", "44000", null, null).outcome()).isEqualTo("DISPATCHED");
+        // A Golden Cement truck leaves unbilled: its invoice is made when the distributor confirms the delivery.
         assertThat(jdbc.sql("SELECT count(*) FROM billing.billable_items WHERE source_module = 'sales' AND source_ref = :s")
-                .param("s", slip.slipNo()).query(Long.class).single()).isEqualTo(2);
+                .param("s", slip.slipNo()).query(Long.class).single()).isZero();
+        assertThat(loading.get(slip.id()).companyTruck()).isTrue();
+        assertThat(loading.get(slip.id()).invoiceId()).isNull();
         as(OPERATOR, () -> waybills.pdf(tickets.byNumber(no).orElseThrow().id()));
         as(GATE, () -> gate.exit(pass.id(), "WB-" + no));
         assertThat(appointments.get(appt.id()).status()).isEqualTo("DEPARTED");

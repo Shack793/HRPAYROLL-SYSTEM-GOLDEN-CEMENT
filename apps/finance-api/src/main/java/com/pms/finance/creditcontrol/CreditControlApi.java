@@ -34,6 +34,9 @@ public interface CreditControlApi {
     /** Gives back what is left of a reservation (an order was cancelled or changed). Does nothing if it is not active. */
     void release(UUID reservationId, String reason);
 
+    /** Gives back part of a reservation (one truck of an order was cancelled). Releases it if nothing is left; does nothing if it is not active. */
+    void reduce(UUID reservationId, java.math.BigDecimal amount, String reason);
+
     /**
      * Asks finance to let one order load over the account's credit position. Finance decides it in
      * Approvals; once approved, the next check for that order passes. Returns the approval request number.

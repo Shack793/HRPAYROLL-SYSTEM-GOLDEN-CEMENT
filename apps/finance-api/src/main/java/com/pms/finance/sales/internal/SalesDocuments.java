@@ -67,17 +67,18 @@ class SalesDocuments implements DocumentsApi.StatusSource, DocumentsApi.Reprinte
     }
 
     /**
-     * The order PDF, printed again when {@code fresh}. Until the sales manager approves the order it is a pro-forma, not
-     * to be paid; approval turns it into the invoice the distributor pays (never a tax invoice: that follows dispatch).
+     * The order PDF, printed again when {@code fresh}. It is always a pro-forma: until the sales manager approves the order
+     * it says don't pay yet; once approved the distributor pays against it. The only invoice is the one made as each
+     * truck leaves the plant.
      */
     @Transactional
     public StoredDocument order(UUID orderId, boolean fresh) {
         jdbc.sql("SELECT id FROM sales.orders WHERE id = :id FOR UPDATE").param("id", orderId).query(UUID.class).single();
         OrderView o = orders.get(orderId);
         Optional<StoredDocument> latest = documents.latest(ORDER, orderId);
-        boolean invoice = OrderService.INVOICED.contains(o.status()) || "CANCELLED".equals(o.status()) && jdbc.sql(
+        boolean approved = OrderService.INVOICED.contains(o.status()) || "CANCELLED".equals(o.status()) && jdbc.sql(
                 "SELECT count(*) FROM sales.order_events WHERE order_id = :o AND kind = 'APPROVED'").param("o", orderId).query(Long.class).single() > 0;
-        String stage = "CANCELLED".equals(o.status()) ? "CANCELLED" : invoice ? "APPROVED" : "PROFORMA";
+        String stage = "CANCELLED".equals(o.status()) ? "CANCELLED" : approved ? "APPROVED" : "PROFORMA";
         String storedStage = jdbc.sql("SELECT order_pdf_stage FROM sales.orders WHERE id=:id").param("id", orderId).query(String.class).optional().orElse(null);
         // A truck weighed since the last print changes the weighbridge table, so the order prints again.
         java.time.OffsetDateTime lastWeighing = jdbc.sql("""
@@ -92,12 +93,20 @@ class SalesDocuments implements DocumentsApi.StatusSource, DocumentsApi.Reprinte
         }
         CustomerView c = customers.get(o.customerId());
         Map<String, Object> model = new HashMap<>();
-        model.put("title", invoice ? "Invoice" : "Pro-forma invoice");
-        model.put("invoice", invoice);
+        model.put("title", "Pro-forma invoice");
+        model.put("approved", approved);
         model.put("order", o);
         model.put("customer", c);
         model.put("lines", orders.lines(orderId));
         model.put("plannedTrucks",truckPlans.get(orderId));
+        // Trucks going to different sites: each one's site, in the order's product order.
+        List<String> sites = "DELIVERY".equals(o.collection()) ? jdbc.sql("""
+                SELECT s.name FROM sales.order_load_sites d JOIN sales.delivery_sites s ON s.id = d.site_id
+                LEFT JOIN (SELECT sku, min(line_no) AS line_no FROM sales.order_lines WHERE order_id = :o GROUP BY sku) l ON l.sku = d.sku
+                WHERE d.order_id = :o ORDER BY l.line_no NULLS LAST, d.sku, d.load_index
+                """).param("o", orderId).query(String.class).list() : List.of();
+        model.put("truckSites", sites.stream().distinct().count() > 1
+                ? java.util.stream.IntStream.range(0, sites.size()).mapToObj(i -> "Truck " + (i + 1) + ": " + sites.get(i)).toList() : List.of());
         // Every truck the weighbridge has weighed, or that left: empty, full and the cement between them.
         model.put("weighbridge", loading.forOrder(orderId).stream()
                 .filter(s -> !"CANCELLED".equals(s.status()) && (s.tareKg() != null || "DISPATCHED".equals(s.status()))).toList());

@@ -51,14 +51,34 @@ public class OrderChanges {
     /** The order as the sales manager weighs it: its loads, collection, day, payment, total, named trucks and note. */
     Map<String, Object> snapshot(UUID orderId) {
         Map<String, Object> o = jdbc.sql("""
-                SELECT o.collection, s.name AS site, o.requested_date, o.payment_method, o.total, o.notes
+                SELECT o.collection, s.name AS site, o.requested_date, o.payment_method, o.total, o.notes, o.transport_source
                 FROM sales.orders o LEFT JOIN sales.delivery_sites s ON s.id = o.site_id WHERE o.id = :id
                 """).param("id", orderId).query().singleRow();
         Map<String, Object> out = new LinkedHashMap<>();
         boolean delivery = "DELIVERY".equals(o.get("collection"));
+        out.put("transport", "COMPANY".equals(o.get("transport_source")) ? "Company vehicles" : "Distributor vehicles");
         out.put("collection", delivery ? "Delivery to " + Objects.toString(o.get("site"), "the site") : "Pickup at the plant");
         out.put("day", ((java.sql.Date) o.get("requested_date")).toLocalDate().toString());
         out.put("dayLabel", delivery ? "Delivery day" : "Pickup day");
+        // Trucks on different days: each one's day, in order.
+        List<LocalDate> truckDays = jdbc.sql("""
+                SELECT d.collect_on FROM sales.order_load_days d
+                LEFT JOIN (SELECT sku, min(line_no) AS line_no FROM sales.order_lines WHERE order_id = :id GROUP BY sku) l ON l.sku = d.sku
+                WHERE d.order_id = :id ORDER BY l.line_no NULLS LAST, d.sku, d.load_index
+                """)
+                .param("id", orderId).query(LocalDate.class).list();
+        out.put("truckDays", truckDays.stream().distinct().count() > 1
+                ? String.join(" · ", java.util.stream.IntStream.range(0, truckDays.size()).mapToObj(i -> "Truck " + (i + 1) + " " + truckDays.get(i).format(DAY)).toList())
+                : "");
+        // Trucks to different sites: each one's site, in order.
+        List<String> truckSites = delivery ? jdbc.sql("""
+                SELECT s.name FROM sales.order_load_sites d JOIN sales.delivery_sites s ON s.id = d.site_id
+                LEFT JOIN (SELECT sku, min(line_no) AS line_no FROM sales.order_lines WHERE order_id = :id GROUP BY sku) l ON l.sku = d.sku
+                WHERE d.order_id = :id ORDER BY l.line_no NULLS LAST, d.sku, d.load_index
+                """).param("id", orderId).query(String.class).list() : List.of();
+        out.put("truckSites", truckSites.stream().distinct().count() > 1
+                ? String.join(" · ", java.util.stream.IntStream.range(0, truckSites.size()).mapToObj(i -> "Truck " + (i + 1) + " " + truckSites.get(i)).toList())
+                : "");
         out.put("payment", PAYMENT.getOrDefault(Objects.toString(o.get("payment_method"), ""), OrderService.label((String) o.get("payment_method"))));
         out.put("total", "GHS " + money((BigDecimal) o.get("total")));
         out.put("notes", Objects.toString(o.get("notes"), ""));
@@ -96,6 +116,14 @@ public class OrderChanges {
             else if (!Objects.equals(b.get("qty"), a.get("qty"))) out.add(new Change(name, b.get("qty"), a.get("qty")));
         }
         same(out, "Collection", before.get("collection"), after.get("collection"));
+        if (!Objects.equals(Objects.toString(before.get("truckDays"), ""), Objects.toString(after.get("truckDays"), ""))) {
+            out.add(new Change("Truck days", Objects.toString(before.get("truckDays"), "").isEmpty() ? "All on one day" : before.get("truckDays").toString(),
+                    Objects.toString(after.get("truckDays"), "").isEmpty() ? "All on one day" : after.get("truckDays").toString()));
+        }
+        if (!Objects.equals(Objects.toString(before.get("truckSites"), ""), Objects.toString(after.get("truckSites"), ""))) {
+            out.add(new Change("Truck sites", Objects.toString(before.get("truckSites"), "").isEmpty() ? "All to one site" : before.get("truckSites").toString(),
+                    Objects.toString(after.get("truckSites"), "").isEmpty() ? "All to one site" : after.get("truckSites").toString()));
+        }
         if (!Objects.equals(before.get("day"), after.get("day"))) {
             out.add(new Change(String.valueOf(after.get("dayLabel")), day(before.get("day")), day(after.get("day"))));
         }
@@ -105,6 +133,7 @@ public class OrderChanges {
             out.add(new Change("Trucks", trucksWas.isEmpty() ? NONE + " named" : String.join(", ", trucksWas),
                     trucksNow.isEmpty() ? NONE + " named" : String.join(", ", trucksNow)));
         }
+        same(out, "Transport", before.getOrDefault("transport", "Distributor vehicles"), after.getOrDefault("transport", "Distributor vehicles"));
         same(out, "Payment", before.get("payment"), after.get("payment"));
         same(out, "Note", blank(before.get("notes")), blank(after.get("notes")));
         same(out, "Total", before.get("total"), after.get("total"));

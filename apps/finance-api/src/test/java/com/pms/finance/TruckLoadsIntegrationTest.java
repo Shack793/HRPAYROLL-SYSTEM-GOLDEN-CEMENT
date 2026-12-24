@@ -47,6 +47,7 @@ class TruckLoadsIntegrationTest {
     static final CurrentUser SALES_OFFICER = person("t-tl-so", "Truck Sales Officer", Roles.SALES_OFFICER);
 
     @Autowired JdbcClient jdbc;
+    @Autowired com.pms.finance.fleet.FleetApi companyFleet;
     @Autowired CustomerService customers;
     @Autowired PricingService pricing;
     @Autowired OrderService orders;
@@ -179,6 +180,40 @@ class TruckLoadsIntegrationTest {
                 tomorrow, null, null, false, List.of(new OrderTruckPlans.Selection("CEM-TL-50", 1, truckId)));
         assertThatThrownBy(() -> as(portal, () -> orders.create(in))).isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("cannot carry this load of 45 tonnes");
+    }
+
+    @Test
+    void companyTransportIsSavedAndAnEditKeepsItUntilExplicitlyChanged() {
+        CustomerView c = distributor();
+        CurrentUser portal = portalUser(c);
+        UUID site = (UUID) as(portal, () -> distributors.saveSite(null, null,
+                new DistributorService.SiteInput("Transport test store", "Accra", null, "Greater Accra", null, null))).get("id");
+        var lines = List.of(new Sales.LineInput("CEM-TL-50", BigDecimal.valueOf(900)));
+        var input = new Sales.OrderInput(null, lines, "DELIVERY", site, tomorrow, null, null, false, List.of(), null, null, "COMPANY");
+        Sales.OrderView o = as(portal, () -> orders.create(input));
+        assertThat(orders.get(o.id()).transportSource()).isEqualTo("COMPANY");
+        assertThat(jdbc.sql("SELECT count(*) FROM sales.order_trucks WHERE order_id=:o").param("o", o.id()).query(Integer.class).single()).isZero();
+        as(portal, () -> orders.update(o.id(), new Sales.OrderInput(null, lines, "DELIVERY", site, tomorrow.plusDays(1), null, "Keep transport", false)));
+        assertThat(orders.get(o.id()).transportSource()).isEqualTo("COMPANY");
+        as(portal, () -> orders.update(o.id(), new Sales.OrderInput(null, lines, "PICKUP", null, tomorrow, null, null, false, List.of(), null, null, "OWN")));
+        assertThat(orders.get(o.id()).transportSource()).isEqualTo("OWN");
+        assertThatThrownBy(() -> as(portal, () -> orders.create(new Sales.OrderInput(null, lines, "PICKUP", null, tomorrow, null, null, false, List.of(), null, null, "COMPANY"))))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("delivery site");
+    }
+
+    @Test
+    void companyAvailabilityExcludesMaintenanceAndExpiredVehicles() {
+        UUID id = Ids.newId();
+        String reg = "CT " + Ids.newToken().substring(0, 8).toUpperCase();
+        jdbc.sql("INSERT INTO fleet.vehicles(id,fleet_no,reg_no,kind,capacity_t,roadworthy_until,insurance_until) VALUES(:id,:no,:reg,'FLATBED',50,CURRENT_DATE+30,CURRENT_DATE+30)")
+                .param("id", id).param("no", reg).param("reg", reg).update();
+        try {
+            assertThat(companyFleet.availableDeliveryVehicles()).extracting(com.pms.finance.fleet.FleetApi.DeliveryVehicle::regNo).contains(reg);
+            jdbc.sql("UPDATE fleet.vehicles SET status='MAINTENANCE' WHERE id=:id").param("id", id).update();
+            assertThat(companyFleet.availableDeliveryVehicles()).extracting(com.pms.finance.fleet.FleetApi.DeliveryVehicle::regNo).doesNotContain(reg);
+            jdbc.sql("UPDATE fleet.vehicles SET status='AVAILABLE',insurance_until=CURRENT_DATE-1 WHERE id=:id").param("id", id).update();
+            assertThat(companyFleet.availableDeliveryVehicles()).extracting(com.pms.finance.fleet.FleetApi.DeliveryVehicle::regNo).doesNotContain(reg);
+        } finally { jdbc.sql("UPDATE fleet.vehicles SET status='RETIRED' WHERE id=:id").param("id", id).update(); }
     }
 
     /* ================================================================ helpers */

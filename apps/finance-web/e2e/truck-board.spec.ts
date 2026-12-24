@@ -24,7 +24,7 @@ const trucks = Array.from({ length: 30 }, (_, i) => {
     id: `77777777-7777-4777-8777-7777777777${n}`, slipNo: `LS-BOARD-${n}`, token: `t${n}`, orderId: '88888888-8888-4888-8888-888888888888', orderNo: `SO-BOARD-${n}`,
     truckSeq: i + 1, sku: 'CEM-BOARD', quantity: '600', uom: 'BAG', tonnes: '30', status, truckId: null,
     vehicleReg: assigned ? `GR ${1000 + i}-26` : null, driverName: assigned ? `Driver ${n}` : null, driverPhone: assigned ? '0244000000' : null,
-    loadingPoint: 1, tareKg: status === 'ISSUED' ? null : '15000', grossKg: ['LOADED', 'HELD', 'DISPATCHED'].includes(status) ? '45000' : null,
+    companyTruck: i === 1, loadingPoint: 1, tareKg: status === 'ISSUED' ? null : '15000', grossKg: ['LOADED', 'HELD', 'DISPATCHED'].includes(status) ? '45000' : null,
     netKg: gone ? '30000' : null, bagsLoaded: gone ? '600' : null, weighbridgeTicket: status === 'ISSUED' ? null : `WB-${n}`,
     holdReason: status === 'HELD' ? 'Seal number does not match' : null, weighedInAt: status === 'ISSUED' ? null : at,
     loadedAt: gone ? at : null, dispatchedAt: gone ? at : null, leftAt: gone ? at : null, receivedAt: null, invoiceId: null,
@@ -50,6 +50,19 @@ test('the truck board pages its cards, switches to a table and keeps the choice'
   // Cards, 12 to a page; the last page keeps the cards their usual width.
   const cards = page.locator('article.portal-truck');
   await expect(cards).toHaveCount(12);
+  await expect(cards.first().locator('.truck-front-plate')).toHaveCount(0);
+  await expect(cards.nth(1).locator('.truck-front-plate')).toHaveText('GR 1001-26');
+  await expect(cards.first().getByRole('img')).toHaveAttribute('src', /distributor-bagged-truck/);
+  await expect(cards.nth(1).getByRole('img')).toHaveAttribute('src', /products%2Fbagged-cement-truck/);
+  const milestones = cards.first().getByRole('button', { name: 'Weights & milestones' });
+  await expect(milestones).toHaveAttribute('aria-expanded', 'false');
+  await milestones.click();
+  await expect(cards.first().getByRole('list', { name: 'Weights and times' })).toBeVisible();
+  await milestones.click();
+  await expect(milestones).toHaveAttribute('aria-expanded', 'false');
+  await page.getByRole('button', { name: /At the plant.*Booked, weighing or loading/ }).click();
+  await expect(page.getByRole('tab', { name: 'At the plant 20' })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab', { name: 'All trucks 30' }).click();
   const pages = page.getByRole('navigation', { name: 'Pages' });
   await expect(pages).toContainText('1–12 of 30');
   const width = (await cards.first().boundingBox())!.width;

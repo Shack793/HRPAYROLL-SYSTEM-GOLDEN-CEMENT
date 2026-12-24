@@ -131,7 +131,9 @@ public interface LoadingApi {
                 BigDecimal tonnes, String status, String vehicleReg, String driverName, String driverPhone, Integer loadingPoint,
                 LocalDate scheduledDate, BigDecimal tareKg, BigDecimal grossKg, BigDecimal netKg, BigDecimal bagsLoaded,
                 String weighbridgeTicket, String holdReason, OffsetDateTime weighedInAt, OffsetDateTime loadedAt,
-                OffsetDateTime dispatchedAt, String invoiceNo, String loadedBy) {
+                OffsetDateTime dispatchedAt, String invoiceNo, String loadedBy,
+                /* A Golden Cement truck: it leaves with its waybill; the invoice follows the distributor's confirmation. */
+                boolean companyTruck) {
 
         /** What the truck should weigh loaded, net: bags × their weight, or the bulk tonnes. */
         public BigDecimal expectedKg() {

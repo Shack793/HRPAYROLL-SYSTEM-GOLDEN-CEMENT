@@ -491,7 +491,13 @@ class FleetTripsIntegrationTest {
         assertThat(appointments.deliveryPhoto(trip.id())).isPresent();
         assertThat(jdbc.sql("SELECT count(*) FROM sales.order_events WHERE order_id = :o AND kind = 'DELIVERED_TO_SITE'").param("o", o.id())
                 .query(Long.class).single()).isEqualTo(1);
-        assertThat(orders.get(o.id()).status()).isEqualTo("DELIVERED");
+        // A Golden Cement delivery waits for the distributor to confirm it: it is invoiced (and the order delivered) then.
+        assertThat(orders.get(o.id()).status()).isEqualTo("DISPATCHED");
+        assertThat(loading.get(slip.id())).satisfies(s -> {
+            assertThat(s.companyTruck()).isTrue();
+            assertThat(s.driverReceivedBy()).isEqualTo("Ama Mensah");
+            assertThat(s.invoiceId()).isNull();
+        });
         assertRule(() -> as(driverUser, () -> driverApp.delivered(trip.id(), new Appointments.DeliveredInput("Ama Mensah", null, null, null, null, null))),
                 "ALREADY_DELIVERED");
 

@@ -7,13 +7,13 @@ import { MiniTable } from "@/components/toolbar";
 import { useApi } from "@/lib/api";
 import type { OrderView } from "@/lib/sales";
 
-/** Approval changes the order's pro-forma into its payment invoice. */
+/** Each order's pro-forma: don't pay before approval, pay against it after. Invoices come as trucks leave. */
 export function ProformaInvoices() {
   const proformas = useApi<OrderView[]>("/api/v1/portal/proformas", undefined, { refetchInterval: 30_000 });
   return (
     <Card className="p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold">Order invoices and pro-formas</h2>
+        <h2 className="text-base font-semibold">Order pro-formas</h2>
         <Badge tone="accent" dot={false}>{proformas.data?.length ?? 0} orders</Badge>
       </div>
       {proformas.isLoading ? <Skeleton className="h-24" /> : proformas.data?.length ? (
@@ -24,7 +24,7 @@ export function ProformaInvoices() {
             { h: "Status", c: (o) => <StatusBadge status={o.status} /> },
             { h: "Documents", c: (o) => (
               <div className="flex flex-wrap items-center gap-3">
-                <a className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-accent hover:underline" href={`/api/bff/api/v1/portal/orders/${o.id}/pdf`} target="_blank" rel="noopener"><FileText className="size-3.5" />{o.status === "CANCELLED" ? "Order PDF" : ["APPROVED", "CREDIT_HOLD", "CONFIRMED", "LOADING", "DISPATCHED", "DELIVERED", "CLOSED"].includes(o.status) ? "Invoice PDF" : "Pro-forma PDF"}</a>
+                <a className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-accent hover:underline" href={`/api/bff/api/v1/portal/orders/${o.id}/pdf`} target="_blank" rel="noopener"><FileText className="size-3.5" />{o.status === "CANCELLED" ? "Order PDF" : "Pro-forma PDF"}</a>
                 <Link className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-muted hover:text-accent" href={`/portal/orders/${o.id}`}>View order<ArrowUpRight className="size-3.5" /></Link>
               </div>
             ) },
