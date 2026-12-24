@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, Card, cn, EmptyState, Dialog, Field, money, NativeSelect, number, Segmented, Skeleton, Input, Textarea, toNumber } from "@pms/ui";
+import { Badge, Button, Card, cn, EmptyState, Field, money, NativeSelect, number, Segmented, Skeleton, Input, Textarea, toNumber } from "@pms/ui";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Check, CalendarDays, CircleAlert, Factory, MapPin, PackageOpen, Send, ShieldCheck, Truck, Wallet, X } from "lucide-react";
 import Link from "next/link";
@@ -8,6 +8,8 @@ import { useRouter } from "next/navigation";
 import * as React from "react";
 import { BulkTanker } from "@/components/sales/bulk-tanker";
 import { CementBag } from "@/components/sales/cement-bag";
+import { CompanyTransportPanel, matchLoads } from "@/components/sales/company-transport";
+import { OrderReadyDialog, OrderReviewDialog, type OrderSection, type ReadyStep, type ReviewTruck } from "@/components/sales/order-review";
 import { DistributorSearch, type DistributorOption } from "@/components/sales/distributor-search";
 import { DayModeSwitch, DEFAULT_TRUCK_DAY_SPREAD, dayMap, dayProblem, daysRange, spreadOut, TruckDayRows } from "@/components/sales/truck-days";
 import { SiteModeSwitch, siteMap, sitesSpread, TruckSiteRows } from "@/components/sales/truck-sites";
@@ -194,14 +196,8 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
   // Company transport is requested for dispatch; distributor-owned selections stay separate.
   const plannedTrucks=mode!=='portal'||transportSource==='COMPANY'?[]:loadSlots.filter(s=>!!chosenVehicles[s.key]).map(s=>({sku:s.sku,loadIndex:s.index,truckId:chosenVehicles[s.key]}));
   const vehicleChoicesValid=mode!=='portal'||transportSource==='COMPANY'||plannedTrucks.length===new Set(plannedTrucks.map(s=>s.truckId)).size && loadSlots.every(s=>!chosenVehicles[s.key]||fleet.data?.some(t=>t.id===chosenVehicles[s.key]&&eligible(s,t)));
-  const companyCapacity = (() => {
-    const available = [...(companyVehicles.data ?? [])].sort((a,b) => toNumber(a.capacityT)-toNumber(b.capacityT));
-    return [...loadSlots].sort((a,b) => b.tonnes-a.tonnes).every(slot => {
-      const index = available.findIndex(v => v.kind === slot.kind && toNumber(v.capacityT) >= slot.tonnes);
-      if (index < 0) return false;
-      available.splice(index,1); return true;
-    });
-  })();
+  const companyCapacity = [...matchLoads(loadSlots.map((slot, i) => ({ key: slot.key, n: i + 1, name: slot.name, load: "", kind: slot.kind, tonnes: slot.tonnes })),
+    companyVehicles.data ?? []).values()].every((v) => !!v);
   const chooseTransport = (source: 'OWN' | 'COMPANY') => { setTransportSource(source); if (source === 'COMPANY') setCollection('DELIVERY'); };
   React.useEffect(() => { if (transportSource === 'COMPANY') setCollection('DELIVERY'); }, [transportSource]);
   // Trucks on different days: each truck's day, the first being the order's day. One truck, or one day: everything on {date}.
@@ -268,6 +264,33 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
   React.useEffect(() => { if (!reviewReady) setCompletionOpen(false); }, [reviewReady]);
   const keepEditing = () => { setCompletionOpen(false); setReview(false); setCompletionDismissed(true); };
   const viewOrder = () => { setCompletionOpen(false); setCompletionDismissed(true); setReview(true); };
+  // Back to one part of the form from either window: close it, bring the part into view and mark it briefly.
+  const focusSection = (section: OrderSection) => {
+    const el = document.getElementById(section)?.closest("section");
+    if (!el) return;
+    el.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
+    el.classList.remove("order-section-flash"); void el.offsetWidth; el.classList.add("order-section-flash");
+    window.setTimeout(() => el.classList.remove("order-section-flash"), 1800);
+  };
+  const jumpTo = (section: OrderSection) => { keepEditing(); window.setTimeout(() => focusSection(section), 220); };
+  const siteName = (id: string | null | undefined) => sites.data?.find((s) => s.id === id)?.name ?? "Delivery site";
+  const reviewTrucks: ReviewTruck[] = loadSlots.map((slot, i) => {
+    const company = transportSource === "COMPANY";
+    const registration = company ? null : fleet.data?.find((t) => t.id === chosenVehicles[slot.key])?.reg_no ?? null;
+    return {
+      key: slot.key, n: i + 1, sku: slot.sku, product: slot.name, load: qty(slot.quantity, slot.uom), tonnes: slot.tonnes, bulk: slot.kind === "TANKER",
+      day: shortDay(eachDay ? dayOfSlot(slot.key) : firstDay), atPlant: collection === "PICKUP",
+      place: collection === "PICKUP" ? "Collect at Tsopoli" : siteName(eachSite ? siteOfSlot(slot.key) : siteId),
+      vehicle: company ? "Golden Cement truck" : registration ?? "Truck to assign later", registration, company,
+    };
+  });
+  const readySteps: ReadyStep[] = [
+    { id: "what", label: "Products", icon: PackageOpen, detail: `${lines.length} ${lines.length === 1 ? "product" : "products"}${quote.data ? ` · ${number(quote.data.tonnes)} t` : ""}` },
+    { id: "where", label: "Transport", icon: Truck, detail: transportSource === "COMPANY" ? `Company vehicles · ${eachSite ? `${truckSites.length} sites` : siteName(mainSite)}`
+      : collection === "PICKUP" ? "Collect at Tsopoli" : `Delivery · ${eachSite ? `${truckSites.length} sites` : siteName(mainSite)}` },
+    { id: "when", label: "Schedule", icon: CalendarDays, detail: eachDay ? daysRange(truckDays.map((d) => d.day)) : shortDay(firstDay) },
+    { id: "pay", label: retailer ? "Paid by" : "Payment", icon: Wallet, detail: retailer ? retailer.distributor : PAYMENT_LABEL[payment] ?? "Choose how to pay" },
+  ];
 
   if (mode === "staff" && !customerId) {
     return (
@@ -369,7 +392,9 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
               ['COMPANY', 'Use company vehicles', 'Request Golden Cement transport to your delivery site.'],
             ] as const).map(([value,title,description]) => <button type="button" key={value} aria-pressed={transportSource === value} onClick={() => chooseTransport(value)} className={cn('rounded-xl border p-4 text-left transition-colors', transportSource === value ? 'border-accent bg-accent/5' : 'border-border bg-surface hover:bg-surface-2')}><span className="block text-sm font-semibold text-ink">{title}</span><span className="mt-1 block text-xs text-muted">{description}</span></button>)}</div>
             {transportSource === 'OWN' && fleet.data?.length === 0 ? <div className="mb-4 rounded-xl border border-border bg-surface-2 p-4"><p className="text-sm font-medium text-ink">No vehicles saved on your account</p><p className="mt-1 text-xs text-muted">Use available company vehicles for delivery, or add your own vehicle.</p><Button className="mt-3" size="sm" onClick={() => chooseTransport('COMPANY')}>Use company vehicles</Button></div> : null}
-            {transportSource === 'COMPANY' ? <div className="rounded-xl border border-border bg-surface-2 p-4" aria-live="polite"><p className="text-sm font-semibold text-ink">Company transport</p><p className="mt-1 text-xs text-muted">Select a delivery site above. Availability is current; dispatch confirms the vehicle and schedule after approval.</p>{companyVehicles.error ? <div className="mt-3 text-sm text-warn">Unable to check company vehicles. <Button size="sm" onClick={() => companyVehicles.refetch()}>Try again</Button></div> : !companyVehicles.data ? <Skeleton className="mt-3 h-12" /> : <><p className="mt-3 text-sm text-ink">{companyVehicles.data.length} company vehicles currently available</p><ul className="mt-2 grid gap-1 text-xs text-muted">{companyVehicles.data.map(v => <li key={v.regNo}>{v.regNo} · {v.kind === 'TANKER' ? 'Bulk tanker' : 'Flatbed'} · {number(toNumber(v.capacityT))} t</li>)}</ul>{loadSlots.length && !companyCapacity ? <p role="alert" className="mt-3 text-xs text-warn">Not enough suitable company vehicles are currently available for these loads. Adjust your loads, use your own vehicles, or try again later.</p> : null}</>}</div> : <>
+            {transportSource === 'COMPANY' ? <CompanyTransportPanel vehicles={companyVehicles} siteName={collection === "DELIVERY" ? (eachSite ? `${truckSites.length} sites` : sites.data?.find((x) => x.id === mainSite)?.name ?? null) : null}
+              loads={loadSlots.map((slot, i) => ({ key: slot.key, n: i + 1, name: slot.name, load: qty(slot.quantity, slot.uom), kind: slot.kind, tonnes: slot.tonnes }))}
+              onUseOwn={() => chooseTransport("OWN")} onAdjustLoads={() => focusSection("what")} onChooseSite={() => focusSection("where")} /> : <>
             {!loadSlots.length?<p className="text-sm text-muted">Choose a product load first.</p>:fleet.isLoading?<Skeleton className="h-24"/>:<div className="grid gap-3">
               {loadSlots.map((slot,n)=>{
                 const selected=fleet.data?.find(t=>t.id===chosenVehicles[slot.key]);
@@ -545,17 +570,18 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
         {lines.length ? <div className="order-summary-plan"><div><Truck /><span>{transportSource === 'COMPANY' ? 'Company transport' : collection === 'PICKUP' ? 'Collect at Tsopoli' : 'Your delivery vehicles'}</span></div>{collection === 'DELIVERY' && mainSite ? <div><MapPin /><span>{eachSite ? `${truckSites.length} delivery destinations` : sites.data?.find(s => s.id === mainSite)?.name}</span></div> : null}</div> : null}
         {firstDay ? <p className="mt-3 flex items-center justify-center gap-1.5 text-[12px] text-faint"><CalendarDays className="size-3.5" />{eachDay ? daysRange(truckDays.map((d) => d.day)) : shortDay(firstDay)}</p> : null}
       </aside> : null}
-      <Dialog open={completionOpen} onOpenChange={open => { if (!open) keepEditing(); }} className="order-ready-modal" title="Your order is ready" description="Take a moment to check everything before sending it for approval."
-        footer={<><Button variant="ghost" onClick={keepEditing}>Keep editing</Button><Button variant="primary" onClick={viewOrder}>View order<ArrowRight /></Button></>}>
-        <div className="order-ready-symbol"><Check /></div><p className="text-center text-sm text-muted">Your products, transport, schedule and payment are ready to review.</p>
-      </Dialog>
-      <Dialog open={review} onOpenChange={open => { if (open) setReview(true); else keepEditing(); }} className="order-review-modal" title="Review your order" description={toDistributor ? `Sends to ${retailer!.distributor} for approval.` : "Sends to the sales manager for approval."}
-        footer={<><Button variant="ghost" onClick={keepEditing}>Keep editing</Button><Button variant="primary" disabled={!reviewReady} loading={save.isPending} onClick={() => save.mutate(!edit || ['DRAFT','RETURNED'].includes(edit.order.status))}><Send />Confirm and send</Button></>}>
-        <ul className="order-review-products">{(quote.data?.lines ?? []).map(line => <li key={line.sku}><span><strong>{line.description}</strong><small>{qty(line.quantity, line.uom)}</small></span>{priced ? <span>{money(line.net)}</span> : null}</li>)}</ul>
-        {priced && quote.data ? <div className="order-review-pricing"><div><span>Before tax</span><strong>{money(quote.data.net)}</strong></div><div><span>VAT and levies</span><strong>{money(quote.data.tax)}</strong></div></div> : null}
-        {position && short > 0 ? <p className="mb-5 rounded-lg bg-warn-soft p-3 text-xs text-warn">This order is {money(short)} over your available balance. After approval, payment or a credit decision from finance is required.</p> : null}
-        <dl className="grid gap-4 text-sm"><div><dt className="text-muted">Load</dt><dd className="mt-1 text-ink">{quote.data ? `${number(quote.data.tonnes)} t · ${truckCount(quote.data.trucks)}` : 'Calculating…'}</dd></div><div><dt className="text-muted">Day & destination</dt><dd className="mt-1 text-ink">{eachDay ? loadSlots.map((s, i) => `Truck ${i + 1} ${shortDay(dayOfSlot(s.key))}`).join(' · ') : shortDay(firstDay)} · {collection === 'PICKUP' ? 'Collect at Tsopoli' : eachSite ? loadSlots.map((s, i) => `Truck ${i + 1} ${sites.data?.find(x => x.id === siteOfSlot(s.key))?.name ?? ''}`).join(' · ') : sites.data?.find(s => s.id === siteId)?.name}</dd></div><div><dt className="text-muted">Trucks</dt><dd className="mt-1 text-ink">{transportSource === 'COMPANY' ? 'Company vehicles requested · dispatch to confirm' : plannedTrucks.length?plannedTrucks.map(p=>fleet.data?.find(t=>t.id===p.truckId)?.reg_no).join(', '):'Assign later'}{plannedTrucks.length>0&&plannedTrucks.length<loadSlots.length?` · ${loadSlots.length-plannedTrucks.length} to assign later`:''}</dd></div>{retailer ? <div><dt className="text-muted">Paid by</dt><dd className="mt-1 text-ink">{retailer.distributor}</dd></div> : <div><dt className="text-muted">Payment</dt><dd className="mt-1 text-ink">{PAYMENT_LABEL[payment]}</dd></div>}{notes.trim() ? <div><dt className="text-muted">Notes</dt><dd className="mt-1 whitespace-pre-wrap text-ink">{notes.trim()}</dd></div> : null}{priced ? <div className="border-t border-border pt-4"><dt className="text-muted">Total including tax</dt><dd className="mt-1 text-2xl font-semibold text-ink">{quote.data ? money(quote.data.total) : '…'}</dd></div> : null}</dl>
-      </Dialog>
+      {mode === "portal" ? <>
+        <OrderReadyDialog open={completionOpen} steps={readySteps} onView={viewOrder} onKeepEditing={keepEditing} onJump={jumpTo}
+          total={priced && quote.data ? money(quote.data.total) : null}
+          summary={quote.data ? `${number(quote.data.tonnes)} t · ${truckCount(quote.data.trucks)}${priced ? " · incl. tax" : ""}` : ""} />
+        <OrderReviewDialog open={review} onOpenChange={(open) => { if (open) setReview(true); else keepEditing(); }} onKeepEditing={keepEditing} onJump={jumpTo}
+          sendsTo={toDistributor ? `Sends to ${retailer!.distributor} for approval.` : "Sends to the sales manager for approval."}
+          quote={quote.data} priced={priced} trucks={reviewTrucks}
+          transport={transportSource === "COMPANY" ? "Company vehicles" : collection === "PICKUP" ? "Collect at Tsopoli" : "Your delivery vehicles"}
+          payment={retailer ? { code: null, label: retailer.distributor } : { code: payment || null, label: PAYMENT_LABEL[payment] ?? "Choose how to pay" }}
+          paymentLabel={retailer ? "Paid by" : "Payment"} notes={notes.trim()} shortBy={position && short > 0 ? short : 0}
+          canSend={reviewReady} sending={save.isPending} onSend={() => save.mutate(!edit || ["DRAFT", "RETURNED"].includes(edit.order.status))} />
+      </> : null}
     </div>
   );
 }

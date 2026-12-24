@@ -248,6 +248,11 @@ export function qty(quantity: string | number, uom: string): string {
   return `${s} ${uom.toLowerCase()}`;
 }
 
+/** "Cement CEM II/B-L 32.5R, 50 kg bag" → "CEM II/B-L 32.5R": the grade is what tells loads apart. */
+export function shortProduct(name: string): string {
+  return name.replace(/^Cement\s+/i, "").replace(/,\s*\d+\s*kg bag$/i, "").trim() || name;
+}
+
 export function truckCount(n: number): string {
   return `${n} ${n === 1 ? "truck" : "trucks"}`;
 }

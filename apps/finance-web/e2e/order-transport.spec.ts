@@ -17,7 +17,11 @@ test('distributor without vehicles is prompted for company transport and the req
   await page.getByRole('textbox', { name: /^Bags/ }).first().fill('1000');
   await page.getByRole('button', { name: 'Use company vehicles', exact: true }).click();
   await expect(page.getByRole('button', { name: /Use company vehicles Request/ })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByText('GC 1000-26 · Flatbed · 50 t')).toBeVisible();
+  const freeTrucks = page.getByRole('list', { name: 'Free company trucks' });
+  await expect(freeTrucks).toContainText('GC 1000-26');
+  await expect(freeTrucks).toContainText('Flatbed · 50 t');
+  await expect(page.getByText('1 of 1 load covered by free trucks')).toBeVisible();
+  await expect(page.getByText('Every load has a free truck.', { exact: false })).toBeVisible();
   await expect(page.getByRole('tab', { name: /Deliver to a site/ })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText('No vehicles saved on your account')).toHaveCount(0);
   await expect(page.locator('select[aria-label^="Truck for"]')).toHaveCount(0);
@@ -26,7 +30,9 @@ test('distributor without vehicles is prompted for company transport and the req
   await expect(page.getByRole('button', { name: /Use company vehicles Request/ })).toHaveAttribute('aria-pressed', 'true');
   available = [];
   await page.reload();
-  await expect(page.getByText('0 company vehicles currently available')).toBeVisible();
+  await expect(page.getByText('0 trucks free now')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'Truck 1 has no free company truck right now.' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Use my vehicles' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'View order', exact: true })).toBeDisabled();
   available = [{ regNo: 'GC 1000-26', kind: 'FLATBED', capacityT: '50' }];
   await page.reload();
@@ -41,11 +47,8 @@ test('distributor without vehicles is prompted for company transport and the req
   const prompt = page.getByRole('dialog', { name: 'Your order is ready' });
   await expect(prompt).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await expect.poll(async () => {
-    const modal = await prompt.boundingBox();
-    const workspace = await page.locator('.workspace-main').boundingBox();
-    return Math.abs(modal!.x + modal!.width / 2 - workspace!.x - workspace!.width / 2);
-  }).toBeLessThan(2);
+  // Centred in the window, sidebar or not.
+  await expect.poll(async () => { const box = await prompt.boundingBox(); return Math.abs(box!.x + box!.width / 2 - 720) + Math.abs(box!.y + box!.height / 2 - 500); }).toBeLessThan(3);
   await page.setViewportSize({ width: 390, height: 900 });
   await expect.poll(async () => { const box = await prompt.boundingBox(); return Math.abs(box!.x + box!.width / 2 - 195); }).toBeLessThan(2);
   await prompt.getByRole('button', { name: 'Keep editing' }).click();
@@ -56,6 +59,12 @@ test('distributor without vehicles is prompted for company transport and the req
   await expect(review).toBeVisible();
   await expect(review).toContainText('Call before delivery');
   await expect(review).toContainText('VAT and levies');
+  await expect(review.getByRole('region', { name: 'Trucks and schedule' })).toContainText('Golden Cement truck');
+  await review.getByRole('button', { name: 'Change payment' }).click();
+  await expect(review).toBeHidden();
+  await expect(page.locator('.order-section-pay, section:has(#pay)').first()).toBeInViewport();
+  await page.getByRole('button', { name: 'View order', exact: true }).click();
+  await expect(review).toBeVisible();
   await expect(review.getByRole('button', { name: 'Confirm and send' })).toBeEnabled();
   await review.getByRole('button', { name: 'Keep editing' }).click();
   await expect(review).toBeHidden();
