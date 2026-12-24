@@ -10,9 +10,10 @@ import { RouteChooser } from "@/components/fleet/route-chooser";
 import { useDriverSharing } from "@/components/fleet/sharing";
 import { LoadList, TripTimeline } from "@/components/fleet/trip-timeline";
 import { OpsBadge } from "@/components/operations/bits";
+import { EvidencePhotos, IncidentKindField } from "@/components/operations/breakdowns";
 import { api, useAction, useApi } from "@/lib/api";
 import { ago, arrival, clock, DRIVER, type DriverTrip, type GoogleWay, googleMapsUrl, km, type LatLng, minutes, ROUTE_STATUS, shrinkPhoto } from "@/lib/fleet";
-import { decimalInput, PURPOSE, tonnesOf } from "@/lib/operations";
+import { decimalInput, type IncidentKind, PURPOSE, tonnesOf } from "@/lib/operations";
 
 const invalidate = ["/api/v1/driver"];
 
@@ -132,7 +133,11 @@ export default function DriverTripPage() {
           {out && t.purpose === "FINISHED_PRODUCT_DELIVERY" && t.deliveredAt ? <p className="text-[13px] text-good">Delivered {time(t.deliveredAt)}, received by {t.receivedBy}. Drive back to the plant.</p> : null}
           {out && t.purpose === "OTHER" ? <Button variant="primary" onClick={() => setForm("errand")}><CheckCircle2 />Errand done</Button> : null}
           <Link href={`/driver/fuel?truck=${t.vehicleId}&trip=${t.id}`} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-border text-[14px] font-medium hover:bg-surface-2"><FuelIcon className="size-4" />Ask for fuel</Link>
-          <Button variant="ghost" className="text-bad hover:text-bad" onClick={() => setForm("breakdown")}><Wrench />The truck broke down</Button>
+          <Button variant="ghost" className="text-bad hover:text-bad" onClick={() => setForm("breakdown")}><Wrench />Report an incident with the truck</Button>
+        </Card>
+      ) : t.status === "SCHEDULED" ? (
+        <Card className="grid gap-2 p-4">
+          <Button variant="ghost" className="text-bad hover:text-bad" onClick={() => setForm("breakdown")}><Wrench />Report an incident with the truck</Button>
         </Card>
       ) : null}
 
@@ -152,15 +157,17 @@ function DriverForm({ tripId, form, here, onClose, onDone }: {
   const [f, setF] = React.useState({ a: "", b: "", c: "", d: "" });
   const [photo, setPhoto] = React.useState<string | null>(null);
   const [photoError, setPhotoError] = React.useState<string | null>(null);
-  React.useEffect(() => { if (form) { setF({ a: "", b: "", c: "", d: "" }); setPhoto(null); setPhotoError(null); } }, [form]);
+  const [kind, setKind] = React.useState<IncidentKind>("BREAKDOWN");
+  const [photos, setPhotos] = React.useState<string[]>([]);
+  React.useEffect(() => { if (form) { setF({ a: "", b: "", c: "", d: "" }); setPhoto(null); setPhotoError(null); setKind("BREAKDOWN"); setPhotos([]); } }, [form]);
   const where = here ? { lat: here[0], lng: here[1] } : { lat: null, lng: null };
   const act = useAction(() => form === "loaded" ? api(`${DRIVER}/trips/${tripId}/loaded`, { body: { waybillNo: f.a || null, waybillTonnes: f.b || null, note: f.c || null, ...where } })
     : form === "delivered" ? api(`${DRIVER}/trips/${tripId}/delivered`, { body: { receivedBy: f.a, receiverPhone: f.b || null, note: f.c || null, photo, ...where } })
     : form === "errand" ? api(`${DRIVER}/trips/${tripId}/errand-done`, { body: { note: f.c || null, ...where } })
-    : api(`${DRIVER}/trips/${tripId}/breakdown`, { body: { location: f.a, description: f.c, odometerKm: f.d ? Number(f.d) : null, ...where } }),
-  { success: form === "loaded" ? "Load noted" : form === "delivered" ? "Delivery confirmed" : form === "errand" ? "Errand done" : "Breakdown reported: the office is told", invalidate, onSuccess: onDone });
+    : api(`${DRIVER}/trips/${tripId}/breakdown`, { body: { kind, location: f.a, description: f.c, odometerKm: f.d ? Number(f.d) : null, photos, ...where } }),
+  { success: form === "loaded" ? "Load noted" : form === "delivered" ? "Delivery confirmed" : form === "errand" ? "Errand done" : "Incident reported: the office is told", invalidate, onSuccess: onDone });
   const ok = form === "delivered" ? f.a.trim().length >= 2 : form === "breakdown" ? f.a.trim().length >= 2 && f.c.trim().length >= 3 : true;
-  const titles = { loaded: "Loaded at the supplier", delivered: "Cement delivered", errand: "Errand done", breakdown: "The truck broke down" };
+  const titles = { loaded: "Loaded at the supplier", delivered: "Cement delivered", errand: "Errand done", breakdown: "Report an incident with the truck" };
   return (
     <Dialog open={!!form} onOpenChange={(o) => !o && onClose()} title={form ? titles[form] : ""}
       description={here ? "Your location goes with it." : "Start sharing the location to send where you are with it."}
@@ -188,10 +195,12 @@ function DriverForm({ tripId, form, here, onClose, onDone }: {
           {photo ? <img src={photo} alt="The signed waybill" className="max-h-48 rounded-lg border border-border object-contain" /> : null}
         </> : null}
         {form === "breakdown" ? <>
+          <IncidentKindField value={kind} onChange={setKind} />
           <Field label="Where"><Input value={f.a} onChange={(e) => setF({ ...f, a: e.target.value })} maxLength={200} placeholder="Tema motorway, near the toll" /></Field>
           <Field label="Odometer (km, optional)"><Input inputMode="numeric" value={f.d} onChange={(e) => setF({ ...f, d: e.target.value.replace(/\D/g, "") })} className="text-right tabular" /></Field>
         </> : null}
         <Field label={form === "breakdown" ? "What went wrong" : "Note (optional)"}><Textarea rows={3} value={f.c} onChange={(e) => setF({ ...f, c: e.target.value })} maxLength={form === "breakdown" ? 1000 : 500} /></Field>
+        {form === "breakdown" ? <EvidencePhotos value={photos} onChange={setPhotos} /> : null}
       </div>
     </Dialog>
   );

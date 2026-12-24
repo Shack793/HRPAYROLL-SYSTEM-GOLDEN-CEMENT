@@ -73,6 +73,16 @@ class Specs {
     }
 
     @Transactional(readOnly = true)
+    List<String> materialNames() {
+        return jdbc.sql("""
+                SELECT DISTINCT ON (lower(name)) name FROM (
+                  SELECT subject AS name FROM quality.specs WHERE active AND subject_kind = 'MATERIAL'
+                  UNION SELECT name FROM inventory.items WHERE kind = 'RAW_MATERIAL' AND active
+                ) x ORDER BY lower(name), name
+                """).query(String.class).list();
+    }
+
+    @Transactional(readOnly = true)
     List<String> subjects(String kind) {
         return jdbc.sql("SELECT DISTINCT subject FROM quality.specs WHERE active AND subject_kind = :kind ORDER BY subject").param("kind", kind)
                 .query(String.class).list();

@@ -27,7 +27,12 @@ public interface CustomersApi {
     CustomerView create(NewDistributor distributor);
 
     record NewDistributor(String name, String tin, String segment, String accountType, String email, String phone,
-                          String address, String region, String gpsAddress) {
+                          String address, String region, String gpsAddress, String category, String tradeName, String taxClass) {
+
+        public NewDistributor(String name, String tin, String segment, String accountType, String email, String phone,
+                              String address, String region, String gpsAddress) {
+            this(name, tin, segment, accountType, email, phone, address, region, gpsAddress, null, null, null);
+        }
 
         public NewDistributor(String name, String tin, String segment, String accountType, String email, String phone,
                               String address, String region) {

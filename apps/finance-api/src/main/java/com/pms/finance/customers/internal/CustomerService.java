@@ -151,9 +151,10 @@ public class CustomerService implements CustomersApi, ApprovalHandler {
     @Transactional
     public CustomerView create(NewDistributor d) {
         String gps = d.gpsAddress() == null ? null : d.gpsAddress().trim().toUpperCase(java.util.Locale.ROOT).replace(' ', '-');
+        Boolean wht = d.category() != null && WHT_CATEGORIES.contains(d.category()) ? Boolean.TRUE : null;
         CustomerView c = create(new CustomerInput(null, d.name(), d.tin(), d.segment(), d.accountType(), null, BigDecimal.ZERO, null, null,
-                null, null, null, d.email(), d.phone(), d.address(), d.region(), null, null, "PENDING", null, null,
-                gps != null && GPS.matcher(gps).matches() ? gps : null, null));
+                null, wht, null, d.email(), d.phone(), d.address(), d.region(), null, null, "PENDING", d.category(), d.tradeName(),
+                gps != null && GPS.matcher(gps).matches() ? gps : null, d.taxClass()));
         return submit(c.id(), ActionTypes.DISTRIBUTOR_ACTIVATION);
     }
 

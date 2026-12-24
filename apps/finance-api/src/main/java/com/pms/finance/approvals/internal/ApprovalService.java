@@ -146,6 +146,13 @@ public class ApprovalService implements ApprovalsApi {
         return get(id);
     }
 
+    @Override
+    @Transactional
+    public Ticket sign(UUID requestId, boolean approve, String note) {
+        RequestView r = decide(requestId, approve, note);
+        return new Ticket(r.id(), r.requestNo(), r.status(), r.requiredRole());
+    }
+
     /** A second signatory: the policy names a role besides the approver's that may sign. */
     private static boolean coSigner(CurrentUser user, RequestView r) {
         return r.approvalsRequired() > 1 && r.coSignerRole() != null && user.roles().contains(r.coSignerRole());

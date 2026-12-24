@@ -3,6 +3,7 @@ package com.pms.finance.inventory.internal;
 import com.pms.finance.inventory.InventoryApi;
 import com.pms.finance.inventory.InventoryEvents;
 import com.pms.finance.operations.OperationsAccess;
+import com.pms.finance.platform.Excel;
 import com.pms.finance.platform.FinanceClock;
 import com.pms.finance.platform.Ids;
 import com.pms.finance.platform.PageResult;
@@ -15,6 +16,7 @@ import com.pms.finance.platform.security.CurrentUserProvider;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.Comparator;
@@ -225,7 +227,7 @@ public class StockLedger implements InventoryApi {
     /* ================================================================ packaging, counted in */
 
     /**
-     * Sacks and other packaging arrive counted, not weighed. Raw materials never come in this way: only
+     * Paper bags and other packaging arrive counted, not weighed. Raw materials never come in this way: only
      * through a weighbridge ticket. {@code id} comes from the screen, so pressing twice posts once.
      */
     public Map<String, Object> receivePackaging(PackagingReceipt in) {
@@ -341,6 +343,28 @@ public class StockLedger implements InventoryApi {
 
     @Transactional(readOnly = true)
     public PageResult<MovementView> movements(UUID itemId, String location, String kind, LocalDate from, LocalDate to, Integer page, Integer size) {
+        return movements(itemId, location, kind, from, to, PageResult.limit(size), PageResult.offset(page, size), page);
+    }
+
+    @Transactional(readOnly = true)
+    public Excel.Download movementsExcel(UUID itemId, String location, String kind, LocalDate from, LocalDate to) {
+        LocalDate end = to == null ? clock.today() : to;
+        LocalDate start = from == null ? end.minusDays(30) : from;
+        if (start.isAfter(end) || ChronoUnit.DAYS.between(start, end) > 366) {
+            throw new BusinessRuleException("BAD_RANGE", "Choose a date range of up to a year, the start before the end.");
+        }
+        List<MovementView> rows = movements(itemId, location, kind, start, end, 100_000, 0, 0).items().reversed();
+        List<List<Object>> out = new java.util.ArrayList<>();
+        for (MovementView m : rows) {
+            out.add(java.util.Arrays.asList(m.occurredAt(), m.itemName(), m.location(), m.kind(), m.quantity(), m.uom(), m.balanceAfter(), m.sourceRef(),
+                    m.note(), m.actorName()));
+        }
+        return Excel.download("stock-movements-" + start + "-to-" + end, "Stock movements, " + start + " to " + end,
+                List.of("When", "Material", "Where", "Movement", "Quantity", "Unit", "Balance after", "Reference", "Note", "By"), out);
+    }
+
+    private PageResult<MovementView> movements(UUID itemId, String location, String kind, LocalDate from, LocalDate to, int limit, int offset,
+                                               Integer page) {
         Map<String, Object> args = new LinkedHashMap<>();
         StringBuilder where = new StringBuilder(" WHERE 1=1");
         if (itemId != null) {
@@ -364,14 +388,14 @@ public class StockLedger implements InventoryApi {
             args.put("to", to.plusDays(1).atStartOfDay(clock.zone()).toOffsetDateTime());
         }
         long total = jdbc.sql("SELECT count(*) FROM inventory.movements m" + where).params(args).query(Long.class).single();
-        args.put("limit", PageResult.limit(size));
-        args.put("offset", PageResult.offset(page, size));
+        args.put("limit", limit);
+        args.put("offset", offset);
         List<MovementView> items = jdbc.sql("""
                 SELECT m.id, m.occurred_at, m.recorded_at, m.item_id, i.code AS item_code, i.name AS item_name, i.uom, m.location, m.kind,
                        m.quantity, m.balance_after, m.source_type, m.source_ref, m.note, m.actor_name
                 FROM inventory.movements m JOIN inventory.items i ON i.id = m.item_id""" + where
                 + " ORDER BY m.id DESC LIMIT :limit OFFSET :offset").params(args).query(MovementView.class).list();
-        return new PageResult<>(items, page == null ? 0 : page, PageResult.limit(size), total);
+        return new PageResult<>(items, page == null ? 0 : page, limit, total);
     }
 
     /* ================================================================ summary */
@@ -385,6 +409,7 @@ public class StockLedger implements InventoryApi {
         out.put("unrecordedOutput", items.stream().filter(i -> i.inStore().signum() < 0).map(StockItemView::code).toList());
         out.put("pendingAdjustments", jdbc.sql("SELECT count(*) FROM inventory.adjustments WHERE status = 'PENDING'").query(Long.class).single());
         out.put("pendingCounts", jdbc.sql("SELECT count(*) FROM inventory.counts WHERE status = 'SUBMITTED'").query(Long.class).single());
+        out.put("pendingDisposals", jdbc.sql("SELECT count(*) FROM inventory.disposals WHERE status = 'PENDING'").query(Long.class).single());
         LocalDate today = clock.today();
         out.put("receivedToday", jdbc.sql("""
                 SELECT i.code, i.name, i.uom, sum(m.quantity) AS quantity FROM inventory.movements m JOIN inventory.items i ON i.id = m.item_id

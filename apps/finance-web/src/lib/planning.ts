@@ -80,7 +80,7 @@ export const ARRIVAL_SOURCE: Record<ArrivalSource, string> = { DISCHARGE: "Bulk 
 export const STATE_ORDER: ProductState[] = ["RUNS_OUT", "LOW", "OK"];
 export const STATUS_ORDER: MaterialStatus[] = ["SHORT", "ORDER_NOW", "ORDER_SOON", "OK", "NO_NEED"];
 
-const UNIT_ONE: Record<Uom, string> = { TONNE: "tonne", BAG: "bag", PIECE: "sack" };
+const UNIT_ONE: Record<Uom, string> = { TONNE: "tonne", BAG: "bag", PIECE: "paper bag" };
 const WEEKDAYS = ["Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"];
 const whole = new Intl.NumberFormat("en-GH", { maximumFractionDigits: 0 });
 const tenths = new Intl.NumberFormat("en-GH", { minimumFractionDigits: 1, maximumFractionDigits: 1 });

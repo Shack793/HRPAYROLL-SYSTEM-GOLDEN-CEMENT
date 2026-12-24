@@ -124,6 +124,16 @@ class FleetController {
         return appointments.list(from, to, status, purpose, all);
     }
 
+    @Operation(summary = "Truck bookings leaving between two days as an Excel sheet")
+    @GetMapping("/appointments/export")
+    @PreAuthorize(SEE_BOOKINGS)
+    ResponseEntity<byte[]> appointmentsExcel(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                             @RequestParam(required = false) String status,
+                                             @RequestParam(required = false) String purpose) {
+        return appointments.excel(from, to, status, purpose).response();
+    }
+
     @GetMapping("/appointments/{id}")
     @PreAuthorize(SEE_BOOKINGS)
     AppointmentView appointment(@PathVariable UUID id) {
@@ -232,10 +242,51 @@ class FleetController {
         return appointments.replaceTruck(id, in);
     }
 
-    @Operation(summary = "Breakdowns, open first (status OPEN, RESOLVED or ALL)")
+    @Operation(summary = "Truck incidents, open first (status OPEN, RESOLVED or ALL), between two days when given")
     @GetMapping("/fleet/breakdowns")
-    List<BreakdownView> breakdowns(@RequestParam(required = false) String status) {
-        return breakdowns.list(status);
+    List<BreakdownView> breakdowns(@RequestParam(required = false) String status,
+                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return from == null && to == null ? breakdowns.list(status) : breakdowns.list(status, from, to, 1000);
+    }
+
+    @Operation(summary = "Truck incidents between two days as an Excel sheet")
+    @GetMapping("/fleet/breakdowns/export")
+    ResponseEntity<byte[]> breakdownsExcel(@RequestParam(required = false) String status,
+                                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return breakdowns.excel(status, from, to).response();
+    }
+
+    @Operation(summary = "One of the photos sent with an incident")
+    @GetMapping("/fleet/breakdowns/{id}/photos/{seq}")
+    ResponseEntity<byte[]> incidentPhoto(@PathVariable UUID id, @PathVariable int seq) {
+        Appointments.Photo p = breakdowns.photo(id, seq).orElseThrow(() -> NotFoundException.of("Photo", id + "/" + seq));
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(p.contentType())).header(HttpHeaders.CACHE_CONTROL, "private, max-age=3600")
+                .header("X-Content-Type-Options", "nosniff").body(p.bytes());
+    }
+
+    @Operation(summary = "Put a truck on hold, saying why: it takes no bookings and can't leave until it is back in service")
+    @PostMapping("/fleet/vehicles/{id}/hold")
+    @PreAuthorize("hasAnyAuthority('PERM_FLEET_MANAGE', 'PERM_APPOINTMENTS_MANAGE')")
+    VehicleView hold(@PathVariable UUID id, @RequestBody HoldInput in) {
+        return register.hold(id, in == null ? null : in.reason());
+    }
+
+    @Operation(summary = "A truck on hold goes back in service")
+    @PostMapping("/fleet/vehicles/{id}/release")
+    @PreAuthorize("hasAnyAuthority('PERM_FLEET_MANAGE', 'PERM_APPOINTMENTS_MANAGE')")
+    VehicleView release(@PathVariable UUID id) {
+        return register.release(id);
+    }
+
+    record HoldInput(String reason) {
+    }
+
+    @Operation(summary = "Every truck change on a booking: from which truck and driver to which, why and who changed it")
+    @GetMapping("/appointments/{id}/truck-changes")
+    List<Appointments.TruckChange> truckChanges(@PathVariable UUID id) {
+        return appointments.truckChanges(id);
     }
 
     @GetMapping("/fleet/breakdowns/{id}")

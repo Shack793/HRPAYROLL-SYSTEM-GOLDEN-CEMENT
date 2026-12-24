@@ -10,7 +10,7 @@ import { MiniTable, Section } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 import { type Budget, label, type Order, type Overview as PurchasingOverview, PROC, type Requisition, URGENCY } from "@/lib/procurement";
-import { type FleetSummary, OPS, type ProductionSummary, tonnesOf, type WeighbridgeSummary } from "@/lib/operations";
+import { type FleetSummary, type InventorySummary, OPS, type ProductionSummary, tonnesOf, type WeighbridgeSummary } from "@/lib/operations";
 import type { PlanSummary } from "@/lib/planning";
 import type { Overview as HseOverview } from "@/lib/hse";
 import type { Overview as LabOverview, Summary as LabSummary } from "@/lib/lab";
@@ -53,13 +53,23 @@ function Approvals() {
   const over = !!pick?.budget?.overBudget;
   const approving = pick?.mode === "approve";
   const failed = reqs.isError && orders.isError;
-  const none = !reqs.data?.length && !orders.data?.length;
+  const stock = useApi<InventorySummary>(`${OPS}/inventory/summary`);
+  const toSign = (stock.data?.pendingAdjustments ?? 0) + (stock.data?.pendingCounts ?? 0) + (stock.data?.pendingDisposals ?? 0);
+  const none = !reqs.data?.length && !orders.data?.length && !toSign;
   return (
     <Section title="Approvals waiting" actions={<span className="flex gap-4 text-[12.5px]"><Link href="/procurement/requisitions?tab=approve" className="text-accent hover:underline">All requisitions</Link><Link href="/procurement/orders?tab=approve" className="text-accent hover:underline">All orders</Link></span>}>
       {failed ? <Failed what="Approvals" /> : reqs.isLoading || orders.isLoading ? <Skeleton className="h-24" /> : (
         <div className="grid gap-4">
           {reqs.isError || orders.isError ? <Failed what="Part of the approvals list" /> : null}
           {none ? <p className="rounded-xl border border-border bg-surface p-4 text-[13px] text-muted">Nothing is waiting for you.</p> : null}
+          {toSign ? (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-warn/30 bg-warn-soft px-4 py-3 text-[13px] text-warn">
+              <span className="font-medium">Stock to sign with finance:</span>
+              {stock.data?.pendingAdjustments ? <Link className="hover:underline" href="/operations/warehouse?tab=adjustments">{stock.data.pendingAdjustments} adjustment{stock.data.pendingAdjustments > 1 ? "s" : ""}</Link> : null}
+              {stock.data?.pendingCounts ? <Link className="hover:underline" href="/operations/warehouse?tab=counts">{stock.data.pendingCounts} count{stock.data.pendingCounts > 1 ? "s" : ""}</Link> : null}
+              {stock.data?.pendingDisposals ? <Link className="hover:underline" href="/operations/warehouse?tab=dumping">{stock.data.pendingDisposals} dumping request{stock.data.pendingDisposals > 1 ? "s" : ""}</Link> : null}
+            </div>
+          ) : null}
           {reqs.data?.length ? (
             <MiniTable rows={reqs.data} cols={[
               { h: "Requisition", c: (r) => <span><Link className="font-mono text-accent hover:underline" href={`/procurement/requisitions?open=${r.id}`}>{r.reqNo}</Link><span className="block text-[11.5px] text-faint">{r.title}</span></span> },

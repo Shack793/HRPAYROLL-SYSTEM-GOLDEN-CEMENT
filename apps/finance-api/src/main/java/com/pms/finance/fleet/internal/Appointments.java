@@ -2,6 +2,7 @@ package com.pms.finance.fleet.internal;
 
 import com.pms.finance.fleet.BulkDischarges;
 import com.pms.finance.fleet.FleetApi;
+import com.pms.finance.inventory.DumpingApi;
 import com.pms.finance.inventory.InventoryApi;
 import com.pms.finance.operations.OperationsAccess;
 import com.pms.finance.platform.FinanceClock;
@@ -50,7 +51,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class Appointments implements FleetApi {
 
-    static final Set<String> PURPOSES = Set.of("RAW_MATERIAL_PICKUP", "FINISHED_PRODUCT_DELIVERY", "OTHER");
+    static final Set<String> PURPOSES = Set.of("RAW_MATERIAL_PICKUP", "FINISHED_PRODUCT_DELIVERY", "RAW_MATERIAL_DUMPING", "OTHER");
     private static final Duration LONGEST_TRIP = Duration.ofDays(7);
     private static final int MOST_LOADS = 60;
     private static final Pattern PHONE = Pattern.compile("^\\+?[0-9 ]{9,16}$");
@@ -71,6 +72,8 @@ public class Appointments implements FleetApi {
                    a.delivered_lat, a.delivered_lng,
                    EXISTS (SELECT 1 FROM fleet.delivery_photos ph WHERE ph.appointment_id = a.id) AS delivery_photo,
                    tr.id AS route_id, tr.status AS route_status, tr.name AS route_name, tt.last_seen_at AS tracked_at, a.bulk_id, a.bulk_no,
+                   a.disposal_id, a.disposal_no, v.status AS vehicle_status, v.hold_reason,
+                   (SELECT count(*) FROM fleet.truck_changes c WHERE c.appointment_id = a.id) AS truck_changes,
                    -- The load: the delivery's slip (weighed if it has been), or one truck's share of the order for a booking
                    -- not yet on a slip; a pickup's tonnes for every load booked. Bags only for bagged cement.
                    CASE WHEN ls.id IS NOT NULL THEN CASE WHEN ls.uom = 'BAG' THEN coalesce(ls.bags_loaded, ls.quantity)::int END
@@ -79,7 +82,8 @@ public class Appointments implements FleetApi {
                              WHERE l.order_id = a.order_id AND l.kind = 'PRODUCT' AND l.uom = 'BAG') END AS load_bags,
                    CASE a.purpose WHEN 'FINISHED_PRODUCT_DELIVERY' THEN coalesce(round(ls.net_kg / 1000, 3), ls.tonnes,
                              (SELECT round(o.tonnes / greatest(o.trucks, 1), 3) FROM sales.orders o WHERE o.id = a.order_id))
-                                  WHEN 'RAW_MATERIAL_PICKUP' THEN a.expected_tonnes * greatest(a.trips_planned, 1) END AS load_tonnes
+                                  WHEN 'RAW_MATERIAL_PICKUP' THEN a.expected_tonnes * greatest(a.trips_planned, 1)
+                                  WHEN 'RAW_MATERIAL_DUMPING' THEN a.expected_tonnes END AS load_tonnes
             FROM fleet.appointments a
             JOIN fleet.vehicles v ON v.id = a.vehicle_id
             JOIN fleet.drivers d ON d.id = a.driver_id
@@ -99,10 +103,11 @@ public class Appointments implements FleetApi {
     private final SettingsService settings;
     private final TripLog log;
     private final ObjectProvider<BulkDischarges> discharges;
+    private final DumpingApi dumping;
 
     public Appointments(JdbcClient jdbc, InventoryApi inventory, NumberSeries numbers, AuditService audit, FinanceClock clock,
                         OperationsAccess access, com.pms.finance.sales.LoadingApi loading, SettingsService settings, TripLog log,
-                        ObjectProvider<BulkDischarges> discharges) {
+                        ObjectProvider<BulkDischarges> discharges, DumpingApi dumping) {
         this.loading = loading;
         this.jdbc = jdbc;
         this.inventory = inventory;
@@ -113,6 +118,7 @@ public class Appointments implements FleetApi {
         this.settings = settings;
         this.log = log;
         this.discharges = discharges;
+        this.dumping = dumping;
     }
 
     /* ================================================================ reading */
@@ -120,6 +126,30 @@ public class Appointments implements FleetApi {
     @Transactional(readOnly = true)
     public List<AppointmentView> list(LocalDate from, LocalDate to, String status, String purpose) {
         return list(from, to, status, purpose, false);
+    }
+
+    @Transactional(readOnly = true)
+    public com.pms.finance.platform.Excel.Download excel(LocalDate from, LocalDate to, String status, String purpose) {
+        LocalDate f = from != null ? from : clock.today().minusDays(7);
+        LocalDate t = to != null ? to : clock.today().plusDays(30);
+        List<List<Object>> rows = new java.util.ArrayList<>();
+        for (AppointmentView a : list(f, t, status, purpose)) {
+            rows.add(java.util.Arrays.asList(a.apptNo(), purposeLabel(a.purpose()), capital(label(a.status())), a.departAt(), a.returnBy(), a.vehicleReg(),
+                    a.driverName(), a.goingTo(), a.itemCode(), a.loadTonnes(), a.orderNo(), a.tripRef(), a.truckChanges(), a.departedAt(),
+                    a.returnedAt(), a.note()));
+        }
+        return com.pms.finance.platform.Excel.download("truck-appointments-" + f + "-to-" + t, "Truck appointments, " + f + " to " + t,
+                List.of("Booking", "Purpose", "Status", "Leaves", "Back by", "Truck", "Driver", "Going to", "Material", "Tonnes", "Order", "Trip ticket",
+                        "Truck changes", "Left", "Back", "Note"), rows);
+    }
+
+    static String purposeLabel(String purpose) {
+        return switch (purpose) {
+            case "RAW_MATERIAL_PICKUP" -> "Raw material pickup";
+            case "FINISHED_PRODUCT_DELIVERY" -> "Cement delivery";
+            case "RAW_MATERIAL_DUMPING" -> "Raw material dumping";
+            default -> "Errand";
+        };
     }
 
     /**
@@ -218,20 +248,25 @@ public class Appointments implements FleetApi {
     public AppointmentView book(BookingInput in) {
         Booking b = validate(null, in);
         UUID id = Ids.newId();
+        String apptNo = numbers.next("APT", clock.today().getYear());
         CurrentUser u = access.user();
         jdbc.sql("""
                 INSERT INTO fleet.appointments (id, appt_no, purpose, vehicle_id, driver_id, depart_at, return_by, supplier_id,
                     supplier_name, item_code, expected_tonnes, pickup_location, order_id, order_no, customer_name, destination, note,
-                    trips_planned, place_id, discharge_id, discharge_no, created_by, created_name)
+                    trips_planned, place_id, discharge_id, discharge_no, disposal_id, disposal_no, created_by, created_name)
                 VALUES (:id, :no, :purpose, :vehicle, :driver, :depart, :ret, :supplier, :supplierName, :item, :tonnes, :pickup,
-                    :order, :orderNo, :customer, :destination, :note, :trips, :place, :discharge, :dischargeNo, :by, :byName)
-                """).param("id", id).param("no", numbers.next("APT", clock.today().getYear())).param("purpose", b.purpose())
+                    :order, :orderNo, :customer, :destination, :note, :trips, :place, :discharge, :dischargeNo, :disposal, :disposalNo, :by, :byName)
+                """).param("id", id).param("no", apptNo).param("purpose", b.purpose())
                 .param("vehicle", b.vehicleId()).param("driver", b.driverId()).param("depart", b.departAt()).param("ret", b.returnBy())
                 .param("supplier", b.supplierId()).param("supplierName", b.supplierName()).param("item", b.itemCode())
                 .param("tonnes", b.expectedTonnes()).param("pickup", b.pickupLocation()).param("order", b.orderId())
                 .param("orderNo", b.orderNo()).param("customer", b.customerName()).param("destination", b.destination())
                 .param("note", b.note()).param("trips", b.tripsPlanned()).param("place", b.placeId()).param("discharge", b.dischargeId())
-                .param("dischargeNo", b.dischargeNo()).param("by", u.id()).param("byName", u.label()).update();
+                .param("dischargeNo", b.dischargeNo()).param("disposal", b.disposalId()).param("disposalNo", b.disposalNo())
+                .param("by", u.id()).param("byName", u.label()).update();
+        if (b.disposalId() != null) {
+            dumping.booked(b.disposalId(), id, apptNo);
+        }
         nameOnSlip(id);
         AppointmentView created = get(id);
         audit.record("fleet.appointment_booked", "appointment", id, null, created);
@@ -249,6 +284,11 @@ public class Appointments implements FleetApi {
                     + ": use Replace truck to change its truck or driver.");
         }
         Booking b = validate(id, in);
+        if (!java.util.Objects.equals(before.disposalId(), b.disposalId())) {
+            throw new BusinessRuleException("DUMPING_FIXED", before.disposalId() != null
+                    ? before.apptNo() + " takes " + before.disposalNo() + " out: cancel it to free the dumping, then book again."
+                    : "Book a new trip for a dumping; an existing booking can't become one.");
+        }
         int n = jdbc.sql("""
                 UPDATE fleet.appointments SET purpose = :purpose, vehicle_id = :vehicle, driver_id = :driver, depart_at = :depart,
                     return_by = :ret, supplier_id = :supplier, supplier_name = :supplierName, item_code = :item, expected_tonnes = :tonnes,
@@ -329,12 +369,22 @@ public class Appointments implements FleetApi {
         } else {
             after = change(id, new BookingInput(a.purpose(), in.vehicleId(), driver, depart, ret, a.supplierId(), a.itemCode(),
                     a.expectedTonnes(), a.pickupLocation(), a.orderId(), a.destination(), a.note(), a.version(), a.tripsPlanned(),
-                    a.placeId(), a.dischargeId()));
+                    a.placeId(), a.dischargeId(), a.disposalId()));
         }
+        CurrentUser u = access.user();
+        jdbc.sql("""
+                INSERT INTO fleet.truck_changes (id, appointment_id, from_vehicle_id, to_vehicle_id, from_reg, to_reg, from_driver, to_driver, reason,
+                    changed_by, changed_name)
+                VALUES (:id, :a, :fromV, :toV, :fromReg, :toReg, :fromDriver, :toDriver, :why, :by, :name)
+                """).param("id", Ids.newId()).param("a", id).param("fromV", a.vehicleId()).param("toV", after.vehicleId())
+                .param("fromReg", a.vehicleReg()).param("toReg", after.vehicleReg()).param("fromDriver", a.driverName())
+                .param("toDriver", after.driverName()).param("why", why).param("by", u.id()).param("name", u.label()).update();
+        log.add(id, "TRUCK_CHANGED", clock.now(), null, null, "Truck changed from " + a.vehicleReg() + " (" + a.driverName() + ") to "
+                + after.vehicleReg() + " (" + after.driverName() + "): " + why);
         audit.record("fleet.truck_replaced", "appointment", id,
                 Map.of("truck", a.vehicleReg(), "driver", a.driverName()),
                 Map.of("truck", after.vehicleReg(), "driver", after.driverName(), "reason", why));
-        return after;
+        return get(id);
     }
 
     /**
@@ -513,7 +563,7 @@ public class Appointments implements FleetApi {
     /** TANKER for bulk cement, NOT_TANKER for bagged cement and raw materials, ANY for errands. */
     private String kindNeeded(AppointmentView a) {
         return switch (a.purpose()) {
-            case "RAW_MATERIAL_PICKUP" -> "NOT_TANKER";
+            case "RAW_MATERIAL_PICKUP", "RAW_MATERIAL_DUMPING" -> "NOT_TANKER";
             case "FINISHED_PRODUCT_DELIVERY" -> {
                 Optional<com.pms.finance.sales.LoadingApi.Slip> slip = a.tripRef() == null ? Optional.empty() : loading.find(a.tripRef());
                 if (slip.isPresent()) {
@@ -527,7 +577,7 @@ public class Appointments implements FleetApi {
 
     /** What the truck carries or is to collect, in tonnes; null for an errand. */
     private BigDecimal loadTonnes(AppointmentView a) {
-        if ("RAW_MATERIAL_PICKUP".equals(a.purpose())) {
+        if ("RAW_MATERIAL_PICKUP".equals(a.purpose()) || "RAW_MATERIAL_DUMPING".equals(a.purpose())) {
             return a.expectedTonnes();
         }
         if ("FINISHED_PRODUCT_DELIVERY".equals(a.purpose()) && a.tripRef() != null) {
@@ -620,6 +670,9 @@ public class Appointments implements FleetApi {
             return get(id);
         }
         takeOffSlip(a);
+        if (a.disposalId() != null) {
+            dumping.unbooked(id);
+        }
         audit.record("fleet.appointment_cancelled", "appointment", id, Map.of("status", a.status()), Map.of("status", "CANCELLED", "reason", why));
         return get(id);
     }
@@ -668,6 +721,10 @@ public class Appointments implements FleetApi {
                     updated_at = now() WHERE id = :id
                 """).param("at", now).param("id", id).update();
         String what = "Left the plant";
+        if ("RAW_MATERIAL_DUMPING".equals(a.purpose())) {
+            dumping.takenOut(id, now);
+            what = "Left the plant with " + a.disposalNo() + " to dump at " + a.destination();
+        }
         if ("RAW_MATERIAL_PICKUP".equals(a.purpose())) {
             int load = a.tripsDone() + 1;
             jdbc.sql("""
@@ -1126,7 +1183,7 @@ public class Appointments implements FleetApi {
                                 + ((BigDecimal) v.get("capacity_t")).stripTrailingZeros().toPlainString() + " t.");
                 yield new Booking(purpose, in.vehicleId(), in.driverId(), depart, ret, supplierKey, supplier, item.code(), tonnes,
                         OperationsAccess.text(in.pickupLocation(), 200, "The pickup place"), null, null, null, null, note, trips, placeId,
-                        discharge == null ? null : discharge.id(), discharge == null ? null : discharge.dischargeNo());
+                        discharge == null ? null : discharge.id(), discharge == null ? null : discharge.dischargeNo(), null, null);
             }
             case "FINISHED_PRODUCT_DELIVERY" -> {
                 if (in.orderId() == null) {
@@ -1158,14 +1215,28 @@ public class Appointments implements FleetApi {
                 String destination = OperationsAccess.text(in.destination(), 300, "The destination");
                 yield new Booking(purpose, in.vehicleId(), in.driverId(), depart, ret, null, null, null, null, null, in.orderId(),
                         (String) o.get("order_no"), (String) o.get("customer_name"),
-                        destination != null ? destination : (String) o.get("site_address"), note, 1, placeId, null, null);
+                        destination != null ? destination : (String) o.get("site_address"), note, 1, placeId, null, null, null, null);
+            }
+            case "RAW_MATERIAL_DUMPING" -> {
+                if ("TANKER".equals(kind)) {
+                    throw new BusinessRuleException("WRONG_TRUCK", reg + " is a cement tanker; book a tipper or flatbed to take dumped material out.");
+                }
+                DumpingApi.DumpingJob job = (in.disposalId() == null ? Optional.<DumpingApi.DumpingJob>empty() : dumping.job(in.disposalId()))
+                        .filter(j -> "APPROVED".equals(j.status()) || (id != null && id.equals(j.appointmentId())))
+                        .orElseThrow(() -> new BusinessRuleException("DUMPING_REQUIRED", "Choose a signed dumping that is waiting for a truck."));
+                if (job.quantity().compareTo((BigDecimal) v.get("capacity_t")) > 0) {
+                    throw new BusinessRuleException("TOO_HEAVY", job.disposalNo() + " is " + job.quantity().stripTrailingZeros().toPlainString() + " t, more than "
+                            + reg + " carries (" + ((BigDecimal) v.get("capacity_t")).stripTrailingZeros().toPlainString() + " t). Book a bigger truck.");
+                }
+                yield new Booking(purpose, in.vehicleId(), in.driverId(), depart, ret, null, null, job.itemCode(), job.quantity(), null, null, null, null,
+                        job.dumpSite(), note, 1, placeId, null, null, job.id(), job.disposalNo());
             }
             default -> {
                 if (note == null || note.length() < 3) {
                     throw new BusinessRuleException("NOTE_REQUIRED", "Say what the trip is for (fuel, repairs, ...). It never touches stock.");
                 }
                 yield new Booking(purpose, in.vehicleId(), in.driverId(), depart, ret, null, null, null, null, null, null, null, null,
-                        OperationsAccess.text(in.destination(), 300, "The destination"), note, 1, placeId, null, null);
+                        OperationsAccess.text(in.destination(), 300, "The destination"), note, 1, placeId, null, null, null, null);
             }
         };
     }
@@ -1285,6 +1356,10 @@ public class Appointments implements FleetApi {
 
     /** A photo sent as a data address (data:image/jpeg;base64,...), up to 1.5 MB. */
     static Photo photo(String dataUrl) {
+        return photo(dataUrl, MOST_PHOTO_BYTES);
+    }
+
+    static Photo photo(String dataUrl, int most) {
         if (dataUrl == null || dataUrl.isBlank()) {
             return null;
         }
@@ -1298,8 +1373,9 @@ public class Appointments implements FleetApi {
         } catch (IllegalArgumentException e) {
             throw new BusinessRuleException("BAD_PHOTO", "The photo could not be read.");
         }
-        if (bytes.length == 0 || bytes.length > MOST_PHOTO_BYTES) {
-            throw new BusinessRuleException("PHOTO_TOO_BIG", "The photo must be under 1.5 MB.");
+        if (bytes.length == 0 || bytes.length > most) {
+            throw new BusinessRuleException("PHOTO_TOO_BIG", "The photo must be under " + (most >= 1_000_000 ? new BigDecimal(most).divide(new BigDecimal("1000000"))
+                    .stripTrailingZeros().toPlainString() + " MB" : most / 1000 + " KB") + ".");
         }
         String type = m.group(1);
         boolean looksRight = switch (type) {
@@ -1311,7 +1387,7 @@ public class Appointments implements FleetApi {
         if (!looksRight) {
             throw new BusinessRuleException("BAD_PHOTO", "The photo is not the picture it says it is.");
         }
-        com.pms.finance.platform.files.FileGuard.check(null, bytes, java.util.Set.of("image/jpeg", "image/png", "image/webp"), MOST_PHOTO_BYTES);
+        com.pms.finance.platform.files.FileGuard.check(null, bytes, java.util.Set.of("image/jpeg", "image/png", "image/webp"), most);
         return new Photo(null, type, bytes);
     }
 
@@ -1348,6 +1424,7 @@ public class Appointments implements FleetApi {
         out.put("orders", deliverableOrders());
         out.put("places", places);
         out.put("discharges", openDischarges());
+        out.put("dumpings", dumping.toBook());
         return out;
     }
 
@@ -1356,7 +1433,7 @@ public class Appointments implements FleetApi {
     private record Booking(String purpose, UUID vehicleId, UUID driverId, OffsetDateTime departAt, OffsetDateTime returnBy, UUID supplierId,
                            String supplierName, String itemCode, BigDecimal expectedTonnes, String pickupLocation, UUID orderId,
                            String orderNo, String customerName, String destination, String note, int tripsPlanned, UUID placeId,
-                           UUID dischargeId, String dischargeNo) {
+                           UUID dischargeId, String dischargeNo, UUID disposalId, String disposalNo) {
     }
 
     /**
@@ -1365,13 +1442,21 @@ public class Appointments implements FleetApi {
      */
     public record BookingInput(String purpose, UUID vehicleId, UUID driverId, OffsetDateTime departAt, OffsetDateTime returnBy,
                                UUID supplierId, String itemCode, BigDecimal expectedTonnes, String pickupLocation, UUID orderId,
-                               String destination, String note, Integer version, Integer tripsPlanned, UUID placeId, UUID dischargeId) {
+                               String destination, String note, Integer version, Integer tripsPlanned, UUID placeId, UUID dischargeId,
+                               UUID disposalId) {
+
+        public BookingInput(String purpose, UUID vehicleId, UUID driverId, OffsetDateTime departAt, OffsetDateTime returnBy, UUID supplierId,
+                            String itemCode, BigDecimal expectedTonnes, String pickupLocation, UUID orderId, String destination, String note,
+                            Integer version, Integer tripsPlanned, UUID placeId, UUID dischargeId) {
+            this(purpose, vehicleId, driverId, departAt, returnBy, supplierId, itemCode, expectedTonnes, pickupLocation, orderId, destination,
+                    note, version, tripsPlanned, placeId, dischargeId, null);
+        }
 
         public BookingInput(String purpose, UUID vehicleId, UUID driverId, OffsetDateTime departAt, OffsetDateTime returnBy, UUID supplierId,
                             String itemCode, BigDecimal expectedTonnes, String pickupLocation, UUID orderId, String destination, String note,
                             Integer version) {
             this(purpose, vehicleId, driverId, departAt, returnBy, supplierId, itemCode, expectedTonnes, pickupLocation, orderId, destination,
-                    note, version, null, null, null);
+                    note, version, null, null, null, null);
         }
     }
 
@@ -1386,7 +1471,8 @@ public class Appointments implements FleetApi {
                                   Double placeLng, UUID dischargeId, String dischargeNo, String finishedNote, OffsetDateTime deliveredAt,
                                   String receivedBy, String receiverPhone, String deliveryNote, Double deliveredLat, Double deliveredLng,
                                   boolean deliveryPhoto, UUID routeId, String routeStatus, String routeName, OffsetDateTime trackedAt,
-                                  UUID bulkId, String bulkNo, Integer loadBags, BigDecimal loadTonnes) {
+                                  UUID bulkId, String bulkNo, Integer loadBags, BigDecimal loadTonnes, UUID disposalId, String disposalNo,
+                                  String vehicleStatus, String holdReason, long truckChanges) {
 
         /** A relief trip: it took over a trip whose truck broke down. */
         public boolean relief() {
@@ -1398,9 +1484,23 @@ public class Appointments implements FleetApi {
             return switch (purpose) {
                 case "RAW_MATERIAL_PICKUP" -> supplierName + (pickupLocation != null ? ", " + pickupLocation : "");
                 case "FINISHED_PRODUCT_DELIVERY" -> customerName + (destination != null ? ", " + destination : "");
+                case "RAW_MATERIAL_DUMPING" -> "Dumping " + disposalNo + (destination != null ? " at " + destination : "");
                 default -> destination != null ? destination : note;
             };
         }
+    }
+
+    @Transactional(readOnly = true)
+    public List<TruckChange> truckChanges(UUID id) {
+        get(id);
+        return jdbc.sql("""
+                SELECT id, from_reg, to_reg, from_driver, to_driver, reason, changed_name, changed_at FROM fleet.truck_changes
+                WHERE appointment_id = :a ORDER BY changed_at
+                """).param("a", id).query(TruckChange.class).list();
+    }
+
+    public record TruckChange(UUID id, String fromReg, String toReg, String fromDriver, String toDriver, String reason, String changedName,
+                              OffsetDateTime changedAt) {
     }
 
     /** One load of a pickup. */

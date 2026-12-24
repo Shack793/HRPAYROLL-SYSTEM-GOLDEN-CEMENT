@@ -82,6 +82,7 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
   "/operations/warehouse": ["RAW_MATERIALS_MANAGE", "FINISHED_GOODS_MANAGE", "OPERATIONS_OVERSIGHT"],
   "/operations/production": ["FINISHED_GOODS_MANAGE", "RAW_MATERIALS_MANAGE", "OPERATIONS_OVERSIGHT"],
   "/operations/planning": ["RAW_MATERIALS_MANAGE", "FINISHED_GOODS_MANAGE", "OPERATIONS_OVERSIGHT"],
+  "/operations/mill-log": ["MILL_LOG_VIEW"],
   "/operations/fleet": ["FLEET_MANAGE", "OPERATIONS_OVERSIGHT"],
   // The fleet on the road: where trucks are, the routes they follow, their approvals and fuel.
   "/operations/tracking": ["FLEET_TRACK", "OPERATIONS_OVERSIGHT"],
@@ -106,6 +107,7 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
   "/management/profitability": ["MARGINS_VIEW"],
   "/corporate": ["COMPLIANCE_VIEW"],
   "/finance/suppliers": ["SUPPLIERS_MANAGE"],
+  "/finance/materials": ["MATERIALS_MANAGE"],
   // A company driver's own trips, from their phone.
   "/driver": ["DRIVER_APP"],
   // Everyone's own account page; distributors have theirs at /portal/profile.
@@ -118,7 +120,7 @@ const PLANT_HOME: [string, string][] = [
   ["driver", "/driver"],
   ["operations_supervisor", "/operations/approvals"], ["weighbridge_operator", "/operations/dashboard"],
   ["raw_material_officer", "/operations/warehouse"], ["finished_goods_officer", "/operations/production"],
-  ["appointment_officer", "/operations/appointments"],
+  ["appointment_officer", "/operations/appointments"], ["control_room", "/operations/mill-log"],
   ["hse_manager", "/operations/hse"], ["hse_officer", "/operations/hse"], ["quality_manager", "/operations/lab"], ["lab_analyst", "/operations/lab"],
   ["procurement_officer", "/procurement"], ["general_manager", "/management"],
   ["corporate_affairs_head", "/corporate"], ["corporate_affairs_officer", "/corporate"], ["operations_viewer", "/operations"],

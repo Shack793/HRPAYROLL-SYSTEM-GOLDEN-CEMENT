@@ -22,12 +22,12 @@ describe("quantities", () => {
     expect(tonnesText("1234.567")).toBe("1,235 t");
     expect(figure("0.04")).toBe("0.0");
   });
-  it("counts bags and sacks, singular for one", () => {
+  it("counts bags and paper bags, singular for one", () => {
     expect(amount("24000", "BAG")).toBe("24,000 bags");
-    expect(amount("1.000", "PIECE")).toBe("1 sack");
-    expect(amount("2.5", "PIECE")).toBe("2.5 sacks");
+    expect(amount("1.000", "PIECE")).toBe("1 paper bag");
+    expect(amount("2.5", "PIECE")).toBe("2.5 paper bags");
     expect(amount("12", "TONNE")).toBe("12.0 t");
-    expect(unitName("PIECE")).toBe("sacks");
+    expect(unitName("PIECE")).toBe("paper bags");
     expect(unitName("TONNE")).toBe("tonnes");
   });
   it("writes days of cover, a range and a service level", () => {

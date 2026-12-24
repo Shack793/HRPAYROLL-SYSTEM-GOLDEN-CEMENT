@@ -91,20 +91,19 @@ test('the plant scene starts with the page on wide screens, fades in whole, and 
     await wide.close();
 });
 
-test('registration shows the plant scene beside the form, which scrolls on its own', async ({ page }) => {
+test('registration shows the still brand panel beside the form, which scrolls on its own', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/register');
-    await expect(page.getByRole('heading', { name: 'Register as a distributor' })).toBeVisible();
-    const scene = page.frameLocator('iframe[title="Golden Cement factory operations illustration"]');
-    await expect(scene.getByRole('heading', { name: 'Factory operations' })).toBeVisible();
-    await expect(scene.getByRole('navigation', { name: 'Operations stages' })).toBeVisible();
-    await expect(scene.locator('html.ready')).toHaveCount(1);
+    await expect(page.getByRole('heading', { name: 'Open a customer account' })).toBeVisible();
+    const panel = page.getByRole('complementary', { name: 'Golden Cement SmartProSys' });
+    await expect(panel).toBeVisible();
+    await expect(page.locator('iframe')).toHaveCount(0);
     // The page is exactly the window: only the form panel scrolls, so nothing shows below the scene.
     expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(900);
     await page.getByRole('button', { name: 'Send registration' }).scrollIntoViewIfNeeded();
     expect(await page.evaluate(() => scrollY)).toBe(0);
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(page.locator('iframe')).toBeHidden();
+    await expect(panel).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

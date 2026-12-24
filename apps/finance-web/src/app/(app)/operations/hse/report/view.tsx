@@ -10,6 +10,7 @@ import { EVIDENCE_RULES } from "@/lib/files";
 import { DEPARTMENT, INCIDENT_STATUS, type IncidentView, label, type Lesson, needsPerson, nowLocal, PERSON_TYPE, STAFF_KIND, STAFF_KINDS, toIso } from "@/lib/hse";
 import { localIn, localWithin, tooShort } from "@/lib/operations";
 import { LessonList } from "../parts";
+import { EmergencyContacts } from "@/components/operations/emergency-contacts";
 
 const PATH = "/api/v1/hse/reports";
 const PEOPLE = ["EMPLOYEE", "CONTRACTOR", "VISITOR", "THIRD_PARTY"];
@@ -48,6 +49,7 @@ export default function Report() {
   return (
     <>
       <PageHeader eyebrow="Health, safety and environment" title="Report a safety concern" description="Tell the safety team about anything unsafe, a near miss, or someone hurt. It takes a minute." />
+      <EmergencyContacts path={`${PATH}/contacts`} className="mb-6" />
       <Card className="mb-8 max-w-2xl p-5">
         {sent ? (
           <div className="grid gap-4">
@@ -104,7 +106,7 @@ export default function Report() {
             <Field label="What was done straight away (optional)"><Textarea rows={2} value={f.immediateAction} maxLength={1000} onChange={(e) => setF({ ...f, immediateAction: e.target.value })} /></Field>
             {hurt ? (
               <>
-                <Field label={f.kind === "CHEMICAL_EXPOSURE" ? "Who was exposed" : "Who was hurt"}><Input value={f.personName} maxLength={120} onChange={(e) => setF({ ...f, personName: e.target.value })} /></Field>
+                <Field label={f.kind === "CHEMICAL_EXPOSURE" ? "Who was exposed" : f.kind === "FATALITY" ? "Who died" : "Who was hurt"}><Input value={f.personName} maxLength={120} onChange={(e) => setF({ ...f, personName: e.target.value })} /></Field>
                 <fieldset className="flex flex-wrap gap-x-5 gap-y-2">
                   <legend className="mb-1 text-[13px] font-medium text-ink">They are</legend>
                   {PEOPLE.map((p) => (

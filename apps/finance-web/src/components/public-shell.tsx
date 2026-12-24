@@ -1,20 +1,24 @@
+// The frame of the public registration pages (light and still, with the sign-in page's gold panel) and the registration steps.
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import type * as React from "react";
 import { BrandLockup } from "@/components/brand";
-import { Slogan } from "@/components/auth-landing";
-import { PlantScene } from "@/components/plant-scene";
+import { SLOGAN } from "@/components/auth-landing";
 
-/** The frame of the public registration pages: the animated plant scene beside the form. */
 export function PublicShell({ product, children }: { product: string; children: React.ReactNode }) {
   return (
-    <main className="auth-layout">
-      <PlantScene />
+    <main className="auth-layout theme-light">
+      <aside className="auth-brand auth-still" aria-label="Golden Cement SmartProSys">
+        <img className="auth-still-eagle" src="/brand/golden-cement-eagle.webp" alt="" width={64} height={64} />
+        <p className="auth-still-title">Golden Cement SmartProSys</p>
+        <span className="auth-still-bar" aria-hidden="true" />
+        <p className="auth-still-slogan">{SLOGAN}</p>
+      </aside>
       <section className="auth-panel">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <BrandLockup product={product} markClassName="w-[96px]" />
-            <p className="auth-slogan"><Slogan /></p>
+            <p className="auth-slogan">{SLOGAN}</p>
           </div>
           <Link href="/api/auth/login" className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-[13px] font-medium text-fg shadow-sm transition-colors hover:border-border-strong">
             <ArrowLeft className="size-4" />Back to sign in
@@ -29,7 +33,6 @@ export function PublicShell({ product, children }: { product: string; children: 
 
 const STEPS = ["Your details", "Confirm your email", "Sales approves"];
 
-/** Where the person is in registering: details, then the e-mailed link, then the sales manager. */
 export function Steps({ at }: { at: 1 | 2 | 3 }) {
   return (
     <ol className="mb-6 grid grid-cols-3 gap-2" aria-label="Registration steps">

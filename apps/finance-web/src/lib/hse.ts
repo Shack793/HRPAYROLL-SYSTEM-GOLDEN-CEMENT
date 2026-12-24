@@ -14,7 +14,7 @@ export type Rating = "LOW" | "MEDIUM" | "HIGH" | "EXTREME";
 export type ActionStatus = "OPEN" | "DONE" | "VERIFIED" | "CANCELLED";
 export type ActionSource = "INCIDENT" | "INSPECTION" | "RISK" | "OTHER";
 export type StandardStatus = "COMPLIANT" | "PARTLY" | "NOT_COMPLIANT" | "NOT_ASSESSED" | "WATCH";
-export type FileSubject = "INCIDENT" | "PERMIT" | "INSPECTION" | "STANDARD" | "ACTION";
+export type FileSubject = "INCIDENT" | "PERMIT" | "INSPECTION" | "STANDARD" | "ACTION" | "DOCUMENT";
 export type Potential = "LOW" | "MEDIUM" | "HIGH" | "MAJOR";
 export type Priority = "HIGH" | "MEDIUM" | "LOW";
 
@@ -63,7 +63,7 @@ export type InspectionView = {
   createdName: string | null; createdAt: string; openActions: number; files: number;
 };
 
-export type InspectionItem = { item: string; ok: boolean; note: string | null };
+export type InspectionItem = { item: string; ok: boolean | null; note: string | null; na?: boolean };
 
 export type LimitView = { parameter: string; label: string; unit: string; limitValue: string | null; basis: string | null; updatedName: string | null; updatedAt: string | null };
 
@@ -118,9 +118,10 @@ export const INCIDENT_KIND: Record<string, string> = {
 
 export const STAFF_KIND: Record<string, string> = {
   ...INCIDENT_KIND, OBSERVATION: "Something unsafe (act or condition)", NEAR_MISS: "A near miss (no one hurt)", FIRST_AID: "Someone was hurt",
+  FATALITY: "Fatality (someone died)",
 };
 
-export const STAFF_KINDS = ["OBSERVATION", "NEAR_MISS", "FIRST_AID", "PROPERTY_DAMAGE", "FIRE", "ENVIRONMENTAL", "VEHICLE", "CHEMICAL_EXPOSURE", "UNSAFE_EQUIPMENT", "NON_COMPLIANCE"];
+export const STAFF_KINDS = ["OBSERVATION", "NEAR_MISS", "FIRST_AID", "FATALITY", "PROPERTY_DAMAGE", "FIRE", "ENVIRONMENTAL", "VEHICLE", "CHEMICAL_EXPOSURE", "UNSAFE_EQUIPMENT", "NON_COMPLIANCE"];
 export const PERSON_KINDS = ["FIRST_AID", "MEDICAL_TREATMENT", "RESTRICTED_WORK", "LOST_TIME", "FATALITY", "CHEMICAL_EXPOSURE"];
 export const DAYS_KINDS = ["LOST_TIME", "FATALITY"];
 export const SERIOUS_KINDS = ["MEDICAL_TREATMENT", "RESTRICTED_WORK", "LOST_TIME", "FATALITY", "PROPERTY_DAMAGE", "FIRE", "ENVIRONMENTAL", "VEHICLE", "CHEMICAL_EXPOSURE"];
@@ -169,7 +170,7 @@ export const CONTROL_LEVEL: Record<string, string> = {
 export const RATING: Record<Rating, Label> = { LOW: ["Low", "good"], MEDIUM: ["Medium", "warn"], HIGH: ["High", "bad"], EXTREME: ["Extreme", "bad"] };
 
 export const INSPECTION_KIND: Record<string, string> = {
-  HOUSEKEEPING: "Housekeeping", PPE: "PPE", FIRE_EQUIPMENT: "Fire equipment", ELECTRICAL: "Electrical", MOBILE_EQUIPMENT: "Mobile equipment",
+  DAILY_SITE: "Daily site HSE inspection", HOUSEKEEPING: "Housekeeping", PPE: "PPE", FIRE_EQUIPMENT: "Fire equipment", ELECTRICAL: "Electrical", MOBILE_EQUIPMENT: "Mobile equipment",
   DUST_CONTROL: "Dust control", FIRST_AID: "First aid", WORK_AT_HEIGHT: "Work at height", GENERAL: "General", LABORATORY: "Laboratory",
   CONTRACTOR_WORK: "Contractor work",
 };
@@ -305,3 +306,28 @@ export function barPercent(value: number, max: number): number {
   if (max <= 0 || value <= 0) return 0;
   return Math.max(2, Math.min(100, Math.round((value / max) * 100)));
 }
+
+export type DocumentCategory = "POLICY" | "PROCEDURE" | "PLAN" | "OTHER";
+export type DocumentStatus = "NOT_REVIEWED" | "OVERDUE" | "DUE_SOON" | "CURRENT";
+export type DocumentView = {
+  id: string; category: DocumentCategory; name: string; reviewMonths: number; alsoWhenNeeded: boolean; responsible: string; version: number;
+  lastReviewedOn: string | null; nextReviewOn: string | null; lastChange: string | null; active: boolean; updatedAt: string; status: DocumentStatus; files: number;
+};
+export type DocumentReview = { id: string; reviewedOn: string; version: number; change: string; approvedBy: string | null; recordedName: string; recordedAt: string };
+export type DocumentDetail = { document: DocumentView; reviews: DocumentReview[]; files: FileView[] };
+
+export const DOCUMENT_CATEGORY: Record<DocumentCategory, string> = { POLICY: "Policy", PROCEDURE: "Procedure", PLAN: "Plan", OTHER: "Other" };
+export const DOCUMENT_STATUS: Record<DocumentStatus, [string, Tone]> = {
+  NOT_REVIEWED: ["Not reviewed yet", "warn"], OVERDUE: ["Overdue", "bad"], DUE_SOON: ["Due within a month", "warn"], CURRENT: ["Done", "good"],
+};
+
+export function frequencyText(months: number, whenNeeded: boolean): string {
+  const every = months === 12 ? "Annual" : months === 24 ? "Every two years" : months === 6 ? "Every six months" : `Every ${months} months`;
+  return whenNeeded ? `${every} or whenever necessary` : every;
+}
+
+export type KpiRow = { kpi: string; months: (string | null)[]; total: string | null; percent: boolean };
+export type KpiYear = { year: number; rows: KpiRow[] };
+
+export type Contact = { id: string; service: boolean; role: string; person: string | null; phone: string; email: string | null; position: number; updatedName: string; updatedAt: string };
+

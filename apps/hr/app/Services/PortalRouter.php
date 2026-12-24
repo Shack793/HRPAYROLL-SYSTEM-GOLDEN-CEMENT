@@ -41,6 +41,7 @@ class PortalRouter
         'quality_manager',
         'procurement_officer',
         'general_manager',
+        'control_room',
     ];
 
     public const CORPORATE_ROLES = ['corporate_affairs_officer', 'corporate_affairs_head'];

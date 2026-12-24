@@ -1,17 +1,18 @@
+// The fleet register: trucks (on hold, back in service), drivers and their records, and truck incidents with photos and an Excel download.
 "use client";
 
 import { Badge, Button, Card, CardHeader, type ColumnDef, DataTable, date, dateTime, Dialog, Field, Input, NativeSelect, PageHeader, Segmented, Sheet, Textarea, toNumber } from "@pms/ui";
-import { AlertTriangle, Fuel as FuelIcon, History, Pencil, Plus, Truck } from "lucide-react";
+import { AlertTriangle, Download, Fuel as FuelIcon, History, Pause, Pencil, Play, Plus, Truck } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { FuelBadge, FuelLogDialog } from "@/components/fleet/fuel";
-import { OpsBadge, Tile } from "@/components/operations/bits";
+import { ConfirmDialog, OpsBadge, Tile } from "@/components/operations/bits";
 import { BreakdownSheet, ReportBreakdownDialog, TruckHistoryDialog } from "@/components/operations/breakdowns";
-import { Facts, MiniTable, today } from "@/components/toolbar";
-import { api, useAction, useApi } from "@/lib/api";
+import { DateRange, Facts, MiniTable, Toolbar, today } from "@/components/toolbar";
+import { api, download, useAction, useApi } from "@/lib/api";
 import { DRIVER_EVENT, DRIVER_STATUS, type DriverEventKind, type DriverProfile, type DriverSignIn, km } from "@/lib/fleet";
 import { useCan } from "@/lib/me";
-import { type Breakdown, decimalInput, type Driver, type FleetSummary, kg, OPS, PURPOSE, TRUCK_KIND, type Vehicle } from "@/lib/operations";
+import { type Breakdown, decimalInput, type Driver, type FleetSummary, INCIDENT_KIND, kg, OPS, PURPOSE, TRUCK_KIND, type Vehicle } from "@/lib/operations";
 
 const invalidate = ["/api/v1/operations"];
 
@@ -29,7 +30,13 @@ export default function Fleet() {
   const summary = useApi<FleetSummary>(`${OPS}/fleet/summary`);
   const vehicles = useApi<Vehicle[]>(`${OPS}/fleet/vehicles`);
   const drivers = useApi<Driver[]>(`${OPS}/fleet/drivers`);
-  const breakdowns = useApi<Breakdown[]>(`${OPS}/fleet/breakdowns`);
+  const [from, setFrom] = useQueryState("from", parseAsString.withDefault(""));
+  const [to, setTo] = useQueryState("to", parseAsString.withDefault(""));
+  const breakdowns = useApi<Breakdown[]>(`${OPS}/fleet/breakdowns`, { from: from || undefined, to: to || undefined }, { keepPrevious: true });
+  const [hold, setHold] = React.useState<Vehicle | null>(null);
+  const [release, setRelease] = React.useState<Vehicle | null>(null);
+  const holdIt = useAction((x: { id: string; reason: string }) => api(`${OPS}/fleet/vehicles/${x.id}/hold`, { body: { reason: x.reason } }), { success: "Truck on hold", invalidate });
+  const releaseIt = useAction((id: string) => api(`${OPS}/fleet/vehicles/${id}/release`, { body: {} }), { success: "Truck back in service", invalidate });
   const manage = can("FLEET_MANAGE");
   const report = manage || can("APPOINTMENTS_MANAGE");
   const seeProfiles = manage || can("APPOINTMENTS_MANAGE") || can("OPERATIONS_OVERSIGHT");
@@ -44,20 +51,24 @@ export default function Fleet() {
       {v.odometerKm != null ? <p className="text-[11.5px] text-faint">{v.odometerKm.toLocaleString("en-GH")} km{v.odometerAt ? ` · ${date(v.odometerAt)}` : ""}</p> : null}</div> },
     { accessorKey: "storedTareKg", header: "Empty weight", meta: { align: "right" }, cell: ({ row: { original: v } }) => <div className="text-right"><p className="tabular">{kg(v.storedTareKg)}</p>{v.storedTareAt ? <p className="text-[11.5px] text-faint">{date(v.storedTareAt)}</p> : null}</div> },
     { id: "papers", header: "Roadworthy · insurance", cell: ({ row: { original: v } }) => <span className="text-muted">{date(v.roadworthyUntil)} · {date(v.insuranceUntil)}</span> },
-    { id: "now", header: "Now", cell: ({ row: { original: v } }) => <div><OpsBadge status={v.status === "BROKEN_DOWN" ? v.status : v.onTrip ? "DEPARTED" : v.betweenLoads ? "BETWEEN_TRIPS" : v.status} />
+    { id: "now", header: "Now", cell: ({ row: { original: v } }) => <div><OpsBadge status={v.status === "BROKEN_DOWN" || v.status === "ON_HOLD" ? v.status : v.onTrip ? "DEPARTED" : v.betweenLoads ? "BETWEEN_TRIPS" : v.status} />
+      {v.status === "ON_HOLD" && v.holdReason ? <p className="mt-1 max-w-[260px] text-[11.5px] text-warn">{v.holdReason}{v.bookings ? ` · ${v.bookings} booking${v.bookings > 1 ? "s" : ""} need another truck` : ""}</p> : null}
       {v.openBreakdownId ? <button type="button" className="mt-1 block font-mono text-[11.5px] text-accent hover:underline" onClick={() => setBreakdown(v.openBreakdownId)}>{v.openBreakdown}</button>
         : v.onTrip || v.betweenLoads ? <p className="mt-1 font-mono text-[11.5px] text-faint">{v.onTrip ?? v.betweenLoads}</p>
         : v.nextBooking ? <p className="mt-1 text-[11.5px] text-faint">Next: {dateTime(v.nextBooking)}</p> : null}</div> },
     { id: "edit", header: "", cell: ({ row: { original: v } }) => <div className="flex justify-end gap-1">
-      {report && v.status !== "RETIRED" && v.status !== "BROKEN_DOWN" ? <Button size="sm" variant="ghost" className="text-bad hover:text-bad" onClick={() => setBroke(v)}><AlertTriangle />Broke down</Button> : null}
+      {report && v.status !== "RETIRED" && !v.openBreakdownId ? <Button size="sm" variant="ghost" className="text-bad hover:text-bad" onClick={() => setBroke(v)}><AlertTriangle />Incident</Button> : null}
+      {report && (v.status === "AVAILABLE" || v.status === "MAINTENANCE") ? <Button size="sm" variant="ghost" onClick={() => setHold(v)}><Pause />Put on hold</Button> : null}
+      {report && v.status === "ON_HOLD" && !v.openBreakdownId ? <Button size="sm" variant="ghost" onClick={() => setRelease(v)}><Play />Back in service</Button> : null}
       {seeFuel ? <Button size="icon-sm" variant="ghost" aria-label={`${v.regNo} fuel log`} title="Fuel log" onClick={() => setFuelLog(v)}><FuelIcon /></Button> : null}
       <Button size="icon-sm" variant="ghost" aria-label={`${v.regNo} history`} title="Breakdowns and services" onClick={() => setHistory(v)}><History /></Button>
       {manage ? <Button size="icon-sm" variant="ghost" aria-label={`Edit ${v.regNo}`} onClick={() => setTruck(v)}><Pencil /></Button> : null}
     </div> },
-  ], [manage, report, seeFuel, setBreakdown]);
+  ], [manage, report, seeFuel, setBreakdown, setHold, setRelease]);
   const breakdownCols = React.useMemo<ColumnDef<Breakdown, unknown>[]>(() => [
-    { accessorKey: "breakdownNo", header: "Breakdown", cell: ({ row: { original: b } }) => <div><p className="font-mono text-[12.5px] font-medium text-ink">{b.breakdownNo}</p><p className="text-[11.5px] text-faint">{dateTime(b.occurredAt)}</p></div> },
-    { accessorKey: "vehicleReg", header: "Truck", cell: ({ row: { original: b } }) => <span className="font-mono text-[13px] font-semibold text-ink">{b.vehicleReg}</span> },
+    { accessorKey: "breakdownNo", header: "Incident", cell: ({ row: { original: b } }) => <div><p className="font-mono text-[12.5px] font-medium text-ink">{b.breakdownNo}</p>
+      <p className="text-[11.5px] text-faint">{INCIDENT_KIND[b.kind] ?? b.kind} · {dateTime(b.occurredAt)}{b.photos ? ` · ${b.photos} photo${b.photos > 1 ? "s" : ""}` : ""}</p></div> },
+    { accessorKey: "vehicleReg", header: "Truck", cell: ({ row: { original: b } }) => <span className="whitespace-nowrap font-mono text-[13px] font-semibold text-ink">{b.vehicleReg}</span> },
     { id: "what", header: "Where · what", cell: ({ row: { original: b } }) => <div><p className="text-fg">{b.location}</p><p className="text-[11.5px] text-faint">{b.description}</p></div> },
     { id: "trip", header: "Trip", cell: ({ row: { original: b } }) => b.tripNo ? <div><p className="font-mono text-[12.5px] text-muted">{b.tripNo}</p>{b.reliefNo ? <p className="text-[11.5px] text-good">Relief {b.reliefNo} · {b.reliefReg}</p> : (b.tripStatus === "DEPARTED" || b.tripStatus === "BETWEEN_TRIPS") && b.status === "OPEN" ? <p className="text-[11.5px] text-warn">Needs a relief truck</p> : null}</div>
       : b.status === "OPEN" && b.bookings ? <span className="text-[12px] text-warn">{b.bookings} booking{b.bookings > 1 ? "s" : ""} to move</span> : <span className="text-faint">—</span> },
@@ -101,7 +112,13 @@ export default function Fleet() {
           </ul>
         </Card>
       ) : null}
-      <Segmented className="mb-4" value={tab} onChange={(v) => setTab(v === "trucks" ? null : v)} options={[{ value: "trucks", label: "Trucks", count: vehicles.data?.length }, { value: "drivers", label: "Drivers", count: drivers.data?.length }, { value: "breakdowns", label: "Breakdowns", count: openBreakdowns || undefined }]} />
+      <Segmented className="mb-4" value={tab} onChange={(v) => setTab(v === "trucks" ? null : v)} options={[{ value: "trucks", label: "Trucks", count: vehicles.data?.length }, { value: "drivers", label: "Drivers", count: drivers.data?.length }, { value: "breakdowns", label: "Incidents", count: openBreakdowns || undefined }]} />
+      {tab === "breakdowns" ? (
+        <Toolbar>
+          <DateRange from={from} to={to} onChange={(f, t) => { setFrom(f || null); setTo(t || null); }} />
+          <Button className="ml-auto" onClick={() => download(`${OPS}/fleet/breakdowns/export`, { from: from || undefined, to: to || undefined })}><Download />Excel</Button>
+        </Toolbar>
+      ) : null}
       <Card>
         {tab === "breakdowns"
           ? <DataTable columns={breakdownCols} data={breakdowns.data} loading={breakdowns.isLoading} getRowId={(b) => b.id} onRowClick={(b) => setBreakdown(b.id)} empty={<p className="py-10 text-center text-muted">No breakdowns reported</p>} />
@@ -116,6 +133,11 @@ export default function Fleet() {
       <TruckHistoryDialog truck={history} onClose={() => setHistory(null)} onOpenBreakdown={(id) => setBreakdown(id)} />
       <FuelLogDialog truck={fuelLog} onClose={() => setFuelLog(null)} />
       <BreakdownSheet id={breakdown} onClose={() => setBreakdown(null)} />
+      <ConfirmDialog open={!!hold} onClose={() => setHold(null)} title={`Put ${hold?.regNo ?? ""} on hold`} action="Put on hold" note="required" noteLabel="Why"
+        description="It takes no bookings and can't leave until it is back in service. Bookings it already has show that another truck must take them."
+        onConfirm={(reason) => holdIt.mutateAsync({ id: hold!.id, reason })} />
+      <ConfirmDialog open={!!release} onClose={() => setRelease(null)} title={`${release?.regNo ?? ""} back in service`} action="Back in service"
+        description={release?.holdReason ? `On hold: ${release.holdReason}` : undefined} onConfirm={() => releaseIt.mutateAsync(release!.id)} />
     </>
   );
 }
@@ -153,8 +175,9 @@ function TruckDialog({ value, onClose }: { value: Vehicle | "new" | null; onClos
         <Field label="Empty weight (kg)" hint="Updated each time the truck is weighed empty"><Input inputMode="decimal" value={f.storedTareKg} onChange={(e) => setF({ ...f, storedTareKg: decimalInput(e.target.value) })} className="text-right tabular" /></Field>
         <Field label="Roadworthy until"><Input type="date" value={f.roadworthyUntil} onChange={set("roadworthyUntil")} /></Field>
         <Field label="Insured until"><Input type="date" value={f.insuranceUntil} onChange={set("insuranceUntil")} /></Field>
-        <Field label="Status" hint={f.status === "BROKEN_DOWN" ? "Changes when the breakdown is resolved" : undefined}>{f.status === "BROKEN_DOWN"
+        <Field label="Status" hint={f.status === "BROKEN_DOWN" ? "Changes when the breakdown is resolved" : f.status === "ON_HOLD" ? "Use Back in service in the list" : undefined}>{f.status === "BROKEN_DOWN"
           ? <NativeSelect value="BROKEN_DOWN" disabled><option value="BROKEN_DOWN">Broken down</option></NativeSelect>
+          : f.status === "ON_HOLD" ? <NativeSelect value="ON_HOLD" disabled><option value="ON_HOLD">On hold</option></NativeSelect>
           : <NativeSelect value={f.status} onChange={set("status")}><option value="AVAILABLE">Available</option><option value="MAINTENANCE">In maintenance</option><option value="RETIRED">Retired</option></NativeSelect>}</Field>
       </div>
       <Field label="Notes (optional)" className="mt-4"><Textarea rows={2} value={f.notes} onChange={set("notes")} maxLength={500} /></Field>

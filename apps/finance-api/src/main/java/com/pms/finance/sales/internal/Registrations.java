@@ -1,4 +1,4 @@
-// Distributor self-registration: checked sign-up details and documents, an emailed link to confirm, then an application for the sales manager.
+// Customer self-registration (resellers, contractors, institutions, factories): checked details and documents, an emailed link to confirm, then an application for the sales manager.
 package com.pms.finance.sales.internal;
 
 import com.pms.finance.platform.FinanceClock;
@@ -47,10 +47,14 @@ public class Registrations {
     static final int PER_HOUR_ALL = 30;
     static final List<String> REGIONS = List.of("Ahafo", "Ashanti", "Bono", "Bono East", "Central", "Eastern", "Greater Accra", "North East",
             "Northern", "Oti", "Savannah", "Upper East", "Upper West", "Volta", "Western", "Western North");
-    private static final Set<String> KINDS = Set.of("REGISTRATION", "GHANA_CARD", "TIN");
+    private static final Set<String> KINDS = Set.of("REGISTRATION", "GHANA_CARD", "TIN", "AUTHORITY_LETTER");
+    static final List<String> CATEGORIES = List.of("DISTRIBUTOR", "WHOLESALER", "RETAILER", "CONSTRUCTION", "REAL_ESTATE", "FACTORY",
+            "NGO", "GOVERNMENT");
+    static final Set<String> INSTITUTIONS = Set.of("NGO", "GOVERNMENT");
+    static final Set<String> TAX_CLASSES = Set.of("STANDARD", "EXEMPT", "ZERO_RATED");
 
     static final int FILES_PER_DOCUMENT = 3;
-    private static final CurrentUser SIGN_UP = CurrentUser.system("Distributor registration");
+    private static final CurrentUser SIGN_UP = CurrentUser.system("Customer registration");
 
     private final JdbcClient jdbc;
     private final NumberSeries numbers;
@@ -80,7 +84,8 @@ public class Registrations {
             return;
         }
         Map<String, Object> details = details(in);
-        List<Upload> documents = documents(files);
+        List<Upload> documents = documents(files, (String) details.get("category"));
+        requireNewTin(jdbc, (String) details.get("tin"), null);
         String email = (String) details.get("email");
         long fromAddress = jdbc.sql("SELECT count(*) FROM sales.registrations WHERE ip = :ip AND created_at > now() - interval '1 hour'")
                 .param("ip", ip).query(Long.class).single();
@@ -136,16 +141,20 @@ public class Registrations {
             String email = (String) r.get("email");
             if (known(email)) {
                 throw new BusinessRuleException("ALREADY_REGISTERED",
-                        "This email already has a distributor account or an application with our sales team. Sign in, or contact your sales officer.");
+                        "This email already has an account or an application with our sales team. Sign in, or contact your sales officer.");
             }
+            requireNewTin(jdbc, (String) d.get("tin"), null);
+            String category = Objects.toString(d.get("category"), "DISTRIBUTOR");
             UUID registrationId = (UUID) r.get("id");
             UUID id = Ids.newId();
             String appNo = numbers.next("DA", clock.today().getYear());
             jdbc.sql("""
-                    INSERT INTO sales.applications (id, app_no, business_name, tin, segment, account_type, contact_first, contact_last,
-                        email, phone, region, address, digital_address, source, status)
-                    VALUES (:id, :no, :b, :tin, 'DISTRIBUTOR', 'PREPAID', :f, :l, :e, :p, :r, :a, :g, 'SELF', 'SUBMITTED')
-                    """).param("id", id).param("no", appNo).param("b", d.get("businessName")).param("tin", d.get("tin"))
+                    INSERT INTO sales.applications (id, app_no, business_name, trade_name, tin, segment, category, tax_class, account_type,
+                        contact_first, contact_last, email, phone, region, address, digital_address, source, status)
+                    VALUES (:id, :no, :b, :tn, :tin, :seg, :cat, :tax, 'PREPAID', :f, :l, :e, :p, :r, :a, :g, 'SELF', 'SUBMITTED')
+                    """).param("id", id).param("no", appNo).param("b", d.get("businessName")).param("tn", d.get("tradeName"))
+                    .param("tin", d.get("tin")).param("seg", segmentOf(category)).param("cat", category)
+                    .param("tax", Objects.toString(d.get("taxClass"), "STANDARD"))
                     .param("f", d.get("contactFirst")).param("l", d.get("contactLast")).param("e", email).param("p", d.get("phone"))
                     .param("r", d.get("region")).param("a", d.get("address")).param("g", d.get("digitalAddress")).update();
             jdbc.sql("""
@@ -199,6 +208,24 @@ public class Registrations {
         }
         d.put("phone", phone);
         d.put("tin", Tin.required(in.tin()));
+        String category = Objects.toString(in.category(), "").strip().toUpperCase(Locale.ROOT);
+        if (category.isEmpty()) {
+            category = "DISTRIBUTOR";
+        }
+        if (!CATEGORIES.contains(category)) {
+            throw new BusinessRuleException("BAD_CATEGORY", "Choose what kind of customer this is.");
+        }
+        d.put("category", category);
+        String trade = optional(in.tradeName(), 160);
+        d.put("tradeName", trade == null ? null : matching(trade, BUSINESS, "Use letters, numbers, spaces and . , & ' ( ) / - in the trade name."));
+        String tax = Objects.toString(in.taxClass(), "").strip().toUpperCase(Locale.ROOT);
+        if (tax.isEmpty()) {
+            tax = "STANDARD";
+        }
+        if (!TAX_CLASSES.contains(tax)) {
+            throw new BusinessRuleException("BAD_TAX_CLASS", "Choose how VAT applies: standard, exempt or zero-rated export.");
+        }
+        d.put("taxClass", tax);
         String region = REGIONS.stream().filter(r -> r.equalsIgnoreCase(Objects.toString(in.region(), "").strip())).findFirst()
                 .orElseThrow(() -> new BusinessRuleException("BAD_REGION", "Choose your region."));
         d.put("region", region);
@@ -221,12 +248,53 @@ public class Registrations {
     }
 
     static List<Upload> documents(List<Upload> files) {
+        return documents(files, "DISTRIBUTOR");
+    }
+
+    static List<Upload> documents(List<Upload> files, String category) {
         List<Upload> present = uploads(files);
-        Set<String> seen = present.stream().map(Upload::kind).collect(java.util.stream.Collectors.toSet());
-        if (!seen.contains("REGISTRATION") || !seen.contains("GHANA_CARD")) {
-            throw new BusinessRuleException("DOCUMENTS_REQUIRED", "Attach the business registration certificate and the owner's Ghana Card.");
-        }
+        requireDocuments(present.stream().map(Upload::kind).collect(java.util.stream.Collectors.toSet()), category);
         return present;
+    }
+
+    static void requireDocuments(Set<String> kinds, String category) {
+        boolean institution = INSTITUTIONS.contains(category);
+        String main = institution ? "AUTHORITY_LETTER" : "REGISTRATION";
+        if (!kinds.contains(main) || !kinds.contains("GHANA_CARD")) {
+            throw new BusinessRuleException("DOCUMENTS_REQUIRED", institution
+                    ? "Attach the authority letter on the institution's letterhead and the contact person's Ghana Card."
+                    : "Attach the business registration certificate and the owner's Ghana Card.");
+        }
+    }
+
+    static void requireNewTin(JdbcClient jdbc, String tin, UUID exceptApplication) {
+        boolean taken = jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM customers.customers WHERE upper(tin) = upper(:t))
+                    OR EXISTS (SELECT 1 FROM sales.applications WHERE upper(tin) = upper(:t) AND status IN ('DRAFT','SUBMITTED')
+                               AND id IS DISTINCT FROM :a)
+                """).param("t", tin).param("a", exceptApplication).query(Boolean.class).single();
+        if (taken) {
+            throw new BusinessRuleException("TIN_TAKEN", "TIN " + tin + " already has an account or an application with Golden Cement. "
+                    + "Sign in, or contact our sales team.");
+        }
+    }
+
+    static String categoryOf(String segment) {
+        return switch (segment) {
+            case "CONTRACTOR" -> "CONSTRUCTION";
+            case "INSTITUTION" -> "GOVERNMENT";
+            case "RETAILER" -> "RETAILER";
+            default -> "DISTRIBUTOR";
+        };
+    }
+
+    static String segmentOf(String category) {
+        return switch (category) {
+            case "CONSTRUCTION", "REAL_ESTATE", "FACTORY" -> "CONTRACTOR";
+            case "NGO", "GOVERNMENT" -> "INSTITUTION";
+            case "RETAILER" -> "RETAILER";
+            default -> "DISTRIBUTOR";
+        };
     }
 
     /** The files sent, each checked: a document the form asks for, at most three files each, an allowed type and size. */
@@ -270,7 +338,12 @@ public class Registrations {
     }
 
     public record SignUp(String businessName, String tin, String contactFirst, String contactLast, String email, String phone, String region,
-                         String address, String digitalAddress, String website) {
+                         String address, String digitalAddress, String website, String category, String tradeName, String taxClass) {
+
+        public SignUp(String businessName, String tin, String contactFirst, String contactLast, String email, String phone, String region,
+                      String address, String digitalAddress, String website) {
+            this(businessName, tin, contactFirst, contactLast, email, phone, region, address, digitalAddress, website, null, null, null);
+        }
     }
 
     public record Upload(String kind, String filename, String contentType, byte[] bytes) {

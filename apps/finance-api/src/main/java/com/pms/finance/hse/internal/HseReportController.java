@@ -27,7 +27,10 @@ class HseReportController {
     private final Incidents incidents;
     private final HseFiles files;
 
-    HseReportController(Incidents incidents, HseFiles files) {
+    private final EmergencyContacts contacts;
+
+    HseReportController(Incidents incidents, HseFiles files, EmergencyContacts contacts) {
+        this.contacts = contacts;
         this.incidents = incidents;
         this.files = files;
     }
@@ -42,6 +45,12 @@ class HseReportController {
     @ResponseStatus(HttpStatus.CREATED)
     Incidents.IncidentView hseSendReport(@RequestBody Incidents.IncidentInput in) {
         return incidents.report(in);
+    }
+
+    @Operation(summary = "Who to call in an emergency: the services and the plant's people")
+    @GetMapping("/contacts")
+    List<EmergencyContacts.ContactView> emergencyContacts() {
+        return contacts.list();
     }
 
     @Operation(summary = "Lessons from incidents closed in the last year, shared with every plant worker")

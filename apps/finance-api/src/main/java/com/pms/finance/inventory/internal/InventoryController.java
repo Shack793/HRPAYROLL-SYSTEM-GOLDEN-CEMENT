@@ -1,6 +1,8 @@
 package com.pms.finance.inventory.internal;
 
 import com.pms.finance.operations.PlantDecision;
+import com.pms.finance.inventory.internal.Disposals.DisposalInput;
+import com.pms.finance.inventory.internal.Disposals.DisposalView;
 import com.pms.finance.inventory.internal.StockControl.AdjustmentInput;
 import com.pms.finance.inventory.internal.StockControl.AdjustmentView;
 import com.pms.finance.inventory.internal.StockControl.CountInput;
@@ -21,6 +23,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -40,10 +43,12 @@ class InventoryController {
 
     private final StockLedger ledger;
     private final StockControl control;
+    private final Disposals disposals;
 
-    InventoryController(StockLedger ledger, StockControl control) {
+    InventoryController(StockLedger ledger, StockControl control, Disposals disposals) {
         this.ledger = ledger;
         this.control = control;
+        this.disposals = disposals;
     }
 
     @Operation(summary = "Stock by material and place, today's receipts and dispatches, and what needs attention")
@@ -53,20 +58,20 @@ class InventoryController {
     }
 
     @GetMapping("/items")
-    @PreAuthorize("hasAnyAuthority('PERM_RAW_MATERIALS_MANAGE', 'PERM_FINISHED_GOODS_MANAGE', 'PERM_WEIGHBRIDGE_RECORD', 'PERM_OPERATIONS_OVERSIGHT')")
+    @PreAuthorize("hasAnyAuthority('PERM_RAW_MATERIALS_MANAGE', 'PERM_FINISHED_GOODS_MANAGE', 'PERM_WEIGHBRIDGE_RECORD', 'PERM_OPERATIONS_OVERSIGHT', 'PERM_MATERIALS_MANAGE')")
     List<StockItemView> items() {
         return ledger.items();
     }
 
     @PostMapping("/items")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAuthority('PERM_OPERATIONS_APPROVE')")
+    @PreAuthorize("hasAnyAuthority('PERM_OPERATIONS_APPROVE', 'PERM_MATERIALS_MANAGE')")
     StockItemView addItem(@RequestBody ItemInput in) {
         return ledger.saveItem(null, in);
     }
 
     @PatchMapping("/items/{id}")
-    @PreAuthorize("hasAuthority('PERM_OPERATIONS_APPROVE')")
+    @PreAuthorize("hasAnyAuthority('PERM_OPERATIONS_APPROVE', 'PERM_MATERIALS_MANAGE')")
     StockItemView updateItem(@PathVariable UUID id, @RequestBody ItemInput in) {
         return ledger.saveItem(id, in);
     }
@@ -81,7 +86,16 @@ class InventoryController {
         return ledger.movements(itemId, location, kind, from, to, page, size);
     }
 
-    @Operation(summary = "Sacks or other packaging counted in (raw materials come in through the weighbridge only)")
+    @Operation(summary = "The stock ledger between two days as an Excel sheet")
+    @GetMapping("/movements/export")
+    ResponseEntity<byte[]> movementsExcel(@RequestParam(required = false) UUID itemId, @RequestParam(required = false) String location,
+                                          @RequestParam(required = false) String kind,
+                                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return ledger.movementsExcel(itemId, location, kind, from, to).response();
+    }
+
+    @Operation(summary = "Paper bags or other packaging counted in (raw materials come in through the weighbridge only)")
     @PostMapping("/packaging-receipts")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('PERM_RAW_MATERIALS_MANAGE')")
@@ -116,8 +130,9 @@ class InventoryController {
         return control.requestAdjustment(in);
     }
 
+    @Operation(summary = "The general manager signs or rejects an adjustment (finance signs in the approvals inbox)")
     @PostMapping("/adjustments/{id}/decide")
-    @PreAuthorize("hasAuthority('PERM_OPERATIONS_APPROVE')")
+    @PreAuthorize("hasAuthority('PERM_STOCK_APPROVE')")
     AdjustmentView decideAdjustment(@PathVariable UUID id, @RequestBody PlantDecision in) {
         return control.decideAdjustment(id, in.approve(), in.note());
     }
@@ -139,10 +154,51 @@ class InventoryController {
         return control.submitCount(in);
     }
 
+    @Operation(summary = "The general manager signs or rejects a count that differs from the ledger (finance signs in the approvals inbox)")
     @PostMapping("/counts/{id}/decide")
-    @PreAuthorize("hasAuthority('PERM_OPERATIONS_APPROVE')")
+    @PreAuthorize("hasAuthority('PERM_STOCK_APPROVE')")
     CountView decideCount(@PathVariable UUID id, @RequestBody PlantDecision in) {
         return control.decideCount(id, in.approve(), in.note());
+    }
+
+    @Operation(summary = "Raw material dumping requests asked between two days (the last 90 days when no days are given)")
+    @GetMapping("/disposals")
+    List<DisposalView> disposals(@RequestParam(required = false) String status,
+                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return disposals.list(status, from, to);
+    }
+
+    @Operation(summary = "Raw material dumping requests between two days as an Excel sheet")
+    @GetMapping("/disposals/export")
+    ResponseEntity<byte[]> disposalsExcel(@RequestParam(required = false) String status,
+                                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return disposals.excel(status, from, to).response();
+    }
+
+    @Operation(summary = "Ask to dump raw material: what, how many tonnes, why and where; finance and the general manager sign it")
+    @PostMapping("/disposals")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('PERM_RAW_MATERIALS_MANAGE')")
+    DisposalView requestDisposal(@RequestBody DisposalInput in) {
+        return disposals.request(in);
+    }
+
+    @Operation(summary = "The general manager signs or rejects a dumping request (finance signs in the approvals inbox)")
+    @PostMapping("/disposals/{id}/decide")
+    @PreAuthorize("hasAuthority('PERM_STOCK_APPROVE')")
+    DisposalView decideDisposal(@PathVariable UUID id, @RequestBody PlantDecision in) {
+        return disposals.decide(id, in.approve(), in.note());
+    }
+
+    @Operation(summary = "Cancel a dumping request that has no truck booked")
+    @PostMapping("/disposals/{id}/cancel")
+    DisposalView cancelDisposal(@PathVariable UUID id, @RequestBody CancelInput in) {
+        return disposals.cancel(id, in == null ? null : in.reason());
+    }
+
+    record CancelInput(String reason) {
     }
 
 }

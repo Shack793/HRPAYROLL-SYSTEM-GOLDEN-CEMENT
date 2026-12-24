@@ -1,4 +1,4 @@
-// HSE endpoints: the dashboard, incidents, actions, hazards, permits to work, inspections, environment, training, legal register and files.
+// HSE endpoints: the dashboard and KPI tracker, incidents, actions, hazards, permits to work, inspections, environment, training, legal and document registers, and files.
 package com.pms.finance.hse.internal;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -37,7 +38,15 @@ class HseController {
     private final HseFiles files;
     private final HseDashboard dashboard;
 
-    HseController(Incidents incidents, Permits permits, Registers registers, Monitoring monitoring, HseFiles files, HseDashboard dashboard) {
+    private final DocumentRegister documents;
+    private final HseKpis kpis;
+    private final EmergencyContacts contacts;
+
+    HseController(Incidents incidents, Permits permits, Registers registers, Monitoring monitoring, HseFiles files, HseDashboard dashboard,
+                  DocumentRegister documents, HseKpis kpis, EmergencyContacts contacts) {
+        this.documents = documents;
+        this.kpis = kpis;
+        this.contacts = contacts;
         this.incidents = incidents;
         this.permits = permits;
         this.registers = registers;
@@ -349,6 +358,86 @@ class HseController {
     @PreAuthorize("hasAuthority('PERM_HSE_MANAGE')")
     Monitoring.HoursView hseSetHours(@RequestBody Monitoring.HoursInput in) {
         return monitoring.setHours(in);
+    }
+
+    @Operation(summary = "The document register: policies, procedures and plans with their review cycle and next review (status DUE: overdue, soon or never)")
+    @GetMapping("/documents")
+    List<DocumentRegister.DocumentView> hseDocuments(@RequestParam(required = false) String category, @RequestParam(required = false) String status,
+                                                     @RequestParam(defaultValue = "false") boolean all) {
+        return documents.list(category, status, all);
+    }
+
+    @Operation(summary = "The document register as an Excel sheet laid out like the paper register")
+    @GetMapping("/documents/export")
+    ResponseEntity<byte[]> hseDocumentsExcel() {
+        return documents.excel().response();
+    }
+
+    @GetMapping("/documents/{id}")
+    Map<String, Object> hseDocument(@PathVariable UUID id) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        DocumentRegister.DocumentDetail d = documents.detail(id);
+        out.put("document", d.document());
+        out.put("reviews", d.reviews());
+        out.put("files", files.files(id));
+        return out;
+    }
+
+    @PostMapping("/documents")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('PERM_HSE_MANAGE')")
+    DocumentRegister.DocumentView hseAddDocument(@RequestBody DocumentRegister.DocumentInput in) {
+        return documents.save(null, in);
+    }
+
+    @PutMapping("/documents/{id}")
+    @PreAuthorize("hasAuthority('PERM_HSE_MANAGE')")
+    DocumentRegister.DocumentView hseSaveDocument(@PathVariable UUID id, @RequestBody DocumentRegister.DocumentInput in) {
+        return documents.save(id, in);
+    }
+
+    @Operation(summary = "Record a review of a document: the date, the version it is now and what changed")
+    @PostMapping("/documents/{id}/reviews")
+    @PreAuthorize("hasAuthority('PERM_HSE_MANAGE')")
+    DocumentRegister.DocumentDetail hseReviewDocument(@PathVariable UUID id, @RequestBody DocumentRegister.ReviewInput in) {
+        return documents.review(id, in);
+    }
+
+    @Operation(summary = "The objectives and KPI tracker for a year: each month counted from incidents, inspections, actions, training and hours")
+    @GetMapping("/kpis")
+    HseKpis.KpiYear hseKpis(@RequestParam(required = false) Integer year) {
+        return kpis.year(year);
+    }
+
+    @GetMapping("/kpis/export")
+    ResponseEntity<byte[]> hseKpisExcel(@RequestParam(required = false) Integer year) {
+        return kpis.excel(year).response();
+    }
+
+    @Operation(summary = "Emergency contacts: the services and the plant's people to call")
+    @GetMapping("/contacts")
+    List<EmergencyContacts.ContactView> hseContacts() {
+        return contacts.list();
+    }
+
+    @PostMapping("/contacts")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('PERM_HSE_MANAGE')")
+    EmergencyContacts.ContactView hseAddContact(@RequestBody EmergencyContacts.ContactInput in) {
+        return contacts.save(null, in);
+    }
+
+    @PutMapping("/contacts/{id}")
+    @PreAuthorize("hasAuthority('PERM_HSE_MANAGE')")
+    EmergencyContacts.ContactView hseSaveContact(@PathVariable UUID id, @RequestBody EmergencyContacts.ContactInput in) {
+        return contacts.save(id, in);
+    }
+
+    @DeleteMapping("/contacts/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('PERM_HSE_MANAGE')")
+    void hseRemoveContact(@PathVariable UUID id) {
+        contacts.remove(id);
     }
 
     @GetMapping("/files")

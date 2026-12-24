@@ -19,7 +19,7 @@ export function Slogan() {
 /** The public landing: shown to link-preview bots (see proxy.ts), and when the system or sign-in is unavailable. */
 export function AuthLanding({ title, body, cta, ctaHref }: { title: string; body: string; cta?: string; ctaHref?: string }) {
   return (
-    <main className="auth-layout">
+    <main className="auth-layout theme-light">
       <PlantScene />
       <section className="auth-panel">
         <BrandLockup product="Golden Cement Ghana Ltd." markClassName="w-[72px]" />

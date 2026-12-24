@@ -27,11 +27,13 @@ describe("label maps", () => {
     expect(Object.keys(PERMIT_STATE)).toHaveLength(7);
     expect(Object.keys(CONTROL_LEVEL)).toHaveLength(5);
     expect(Object.keys(RATING)).toEqual(["LOW", "MEDIUM", "HIGH", "EXTREME"]);
-    expect(Object.keys(INSPECTION_KIND)).toHaveLength(11);
+    expect(Object.keys(INSPECTION_KIND)).toHaveLength(12);
+    expect(INSPECTION_KIND.DAILY_SITE).toBe("Daily site HSE inspection");
     expect(Object.keys(TRAINING_KIND)).toHaveLength(9);
     expect(Object.keys(STANDARD_STATUS)).toHaveLength(5);
     expect(Object.keys(ACTION_SOURCE)).toHaveLength(4);
-    expect(STAFF_KINDS).toHaveLength(10);
+    expect(STAFF_KINDS).toHaveLength(11);
+    expect(STAFF_KINDS).toContain("FATALITY");
     expect(Object.keys(DEPARTMENT)).toEqual(["PRODUCTION", "LABORATORY", "MAINTENANCE", "WAREHOUSE", "WEIGHBRIDGE_GATE", "FLEET", "OFFICES"]);
     expect(Object.keys(POTENTIAL)).toEqual(["LOW", "MEDIUM", "HIGH", "MAJOR"]);
     expect(Object.keys(PRIORITY)).toEqual(["HIGH", "MEDIUM", "LOW"]);

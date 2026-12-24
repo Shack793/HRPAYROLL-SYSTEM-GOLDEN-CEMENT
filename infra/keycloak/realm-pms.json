@@ -418,6 +418,10 @@
       {
         "name": "general_manager",
         "description": "General manager: sees the whole plant and approves requisitions and purchase orders"
+      },
+      {
+        "name": "control_room",
+        "description": "Control room operator: enters the cement mill's DCS readings every hour"
       }
     ],
     "client": {
@@ -1786,6 +1790,27 @@
       ]
     },
     {
+      "id": "3eeb9d98-4395-41a1-871b-9a00569b021f",
+      "username": "controlroom",
+      "email": "controlroom@pms.local",
+      "emailVerified": true,
+      "firstName": "Yaw",
+      "lastName": "Agyeman",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "control_room",
+        "employee",
+        "default-roles-pms"
+      ]
+    },
+    {
       "id": "b0b29009-6828-4001-8337-cead0376c31d",
       "username": "warehouse",
       "email": "warehouse@pms.local",
@@ -1858,7 +1883,8 @@
         "corporate_affairs_officer",
         "corporate_affairs_head",
         "procurement_officer",
-        "general_manager"
+        "general_manager",
+        "control_room"
       ]
     },
     {
@@ -1898,7 +1924,8 @@
         "corporate_affairs_officer",
         "corporate_affairs_head",
         "procurement_officer",
-        "general_manager"
+        "general_manager",
+        "control_room"
       ]
     },
     {
@@ -1938,7 +1965,8 @@
         "corporate_affairs_officer",
         "corporate_affairs_head",
         "procurement_officer",
-        "general_manager"
+        "general_manager",
+        "control_room"
       ]
     }
   ],

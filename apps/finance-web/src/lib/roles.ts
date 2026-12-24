@@ -25,6 +25,7 @@ const TITLES: [role: string, label: string][] = [
   ["raw_material_officer", "Raw-material officer"],
   ["finished_goods_officer", "Finished-goods officer"],
   ["warehouse_officer", "Warehouse officer"],
+  ["control_room", "Control room operator"],
   ["lab_analyst", "Lab analyst"],
   ["hse_officer", "HSE officer"],
   ["procurement_officer", "Procurement officer"],

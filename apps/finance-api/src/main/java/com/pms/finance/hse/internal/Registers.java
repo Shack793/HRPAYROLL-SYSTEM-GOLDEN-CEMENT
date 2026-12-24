@@ -80,7 +80,11 @@ class Registers {
                     String updatedName, OffsetDateTime updatedAt, int openActions) {
     }
 
-    record InspectionItem(String item, Boolean ok, String note) {
+    record InspectionItem(String item, Boolean ok, String note, Boolean na) {
+
+        InspectionItem(String item, Boolean ok, String note) {
+            this(item, ok, note, null);
+        }
     }
 
     record InspectionInput(String kind, String area, LocalDate inspectedOn, List<InspectionItem> items, String note) {
@@ -173,11 +177,22 @@ class Registers {
         }
         List<Map<String, Object>> items = new ArrayList<>();
         int failed = 0;
+        int checked = 0;
         for (InspectionItem i : d.items()) {
             if (i == null) {
                 throw new BusinessRuleException("REQUIRED", "Each checklist item needs its text.");
             }
             String text = OperationsAccess.requiredText(i.item(), 200, "Each checklist item needs its text.");
+            if (Boolean.TRUE.equals(i.na())) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("item", text);
+                row.put("ok", null);
+                row.put("na", true);
+                row.put("note", OperationsAccess.text(i.note(), 300, "The note on \"" + text + "\""));
+                items.add(row);
+                continue;
+            }
+            checked++;
             if (i.ok() == null) {
                 throw new BusinessRuleException("REQUIRED", "Mark \"" + text + "\" as fine or not.");
             }
@@ -194,6 +209,9 @@ class Registers {
             row.put("note", note);
             items.add(row);
         }
+        if (checked == 0) {
+            throw new BusinessRuleException("REQUIRED", "Mark at least one item as fine or not; the rest can be N/A.");
+        }
         String note = OperationsAccess.text(d.note(), 1000, "The note");
         CurrentUser me = access.user();
         UUID id = Ids.newId();
@@ -201,11 +219,11 @@ class Registers {
                 INSERT INTO hse.inspections (id, inspection_no, kind, area, inspected_on, items, checked, failed, note, created_by, created_name)
                 VALUES (:id, :no, :kind, :area, :on, CAST(:items AS jsonb), :checked, :failed, :note, :by, :name)
                 """).param("id", id).param("no", numbers.next("INS", today.getYear())).param("kind", kind).param("area", area).param("on", on)
-                .param("items", json.write(items)).param("checked", items.size()).param("failed", failed).param("note", note)
+                .param("items", json.write(items)).param("checked", checked).param("failed", failed).param("note", note)
                 .param("by", me.id()).param("name", me.label()).update();
         InspectionView created = getInspection(id);
         audit.record("hse.inspection_recorded", "hse_inspection", id, null, Map.of("no", created.inspectionNo(), "kind", kind, "area", area,
-                "checked", items.size(), "failed", failed));
+                "checked", checked, "failed", failed));
         return created;
     }
 
@@ -266,6 +284,13 @@ class Registers {
 
     private static Map<String, List<String>> checklists() {
         Map<String, List<String>> m = new LinkedHashMap<>();
+        m.put("DAILY_SITE", List.of("Site induction, authorisation cards and attendance checked", "Toolbox talk held; HIRAC available at the work area",
+                "Permits valid and displayed; conditions followed", "PPE worn correctly and in good condition",
+                "Isolation, lock-out and earthing verified (electrical work)", "Excavations barricaded, supported and inspected",
+                "Scaffolds, ladders and access tagged and inspected", "Fall protection in use at height",
+                "Lifting gear and plant inspected; spotters in place", "Electrical tools, leads and lighting in good order",
+                "Fire extinguishers, first aid and emergency routes accessible", "Housekeeping and waste storage satisfactory",
+                "Chemicals, fuel and spill kits stored and labelled", "Welfare facilities clean and stocked", "Signs, barricades and access control in place"));
         m.put("HOUSEKEEPING", List.of("Walkways and stairs are clear", "No dust build-up on floors, beams and equipment", "Spills are cleaned up",
                 "Waste is in the right bins", "Materials are stacked safely", "Emergency exits and routes are clear"));
         m.put("PPE", List.of("Hard hats worn", "Safety boots worn", "Safety glasses worn where required", "Dust masks or respirators worn in dusty areas",

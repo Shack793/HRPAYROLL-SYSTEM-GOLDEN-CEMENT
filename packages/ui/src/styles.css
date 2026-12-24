@@ -6,9 +6,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant dark (&:where(.dark, .dark *):not(:where(.theme-light, .theme-light *)));
 
-:root {
+:root, .theme-light {
   /* Golden Cement gold, lightest to deepest (the same in both themes) */
   --gold-50: #fdf9ef;
   --gold-100: #f8eed6;

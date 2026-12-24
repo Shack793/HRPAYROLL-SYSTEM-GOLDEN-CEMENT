@@ -48,12 +48,89 @@ class HseIntegrationTest {
     @Autowired HseDashboard dashboard;
     @Autowired HseEscalation escalation;
     @Autowired JdbcClient jdbc;
+    @Autowired DocumentRegister documents;
+    @Autowired HseKpis kpis;
+    @Autowired EmergencyContacts contacts;
+
+    @Test
+    void everyoneSeesWhoToCallAndOnlyTheHseTeamKeepsTheList() {
+        assertThat(as(GATE, () -> contacts.list())).filteredOn(EmergencyContacts.ContactView::service).extracting(EmergencyContacts.ContactView::role)
+                .contains("Ghana National Fire Service, Devtraco", "National Ambulance Service, Sege", "Ghana Police Service, Tsopoli");
+        var input = new EmergencyContacts.ContactInput(false, "HSE Head", "Kweku Annan", "024 412 3456", "hse@example.com", 1);
+        assertRule(() -> as(GATE, () -> contacts.save(null, input)), "FORBIDDEN");
+        assertRule(() -> as(MANAGER, () -> contacts.save(null, new EmergencyContacts.ContactInput(false, "HSE Head", null, "call me", null, 1))), "BAD_PHONE");
+        var head = as(MANAGER, () -> contacts.save(null, input));
+        assertThat(as(GATE, () -> contacts.list())).extracting(EmergencyContacts.ContactView::id).contains(head.id());
+        as(MANAGER, () -> {
+            contacts.remove(head.id());
+            return null;
+        });
+        assertThat(as(GATE, () -> contacts.list())).extracting(EmergencyContacts.ContactView::id).doesNotContain(head.id());
+    }
+
+    @Test
+    void theDailySiteInspectionUsesThePlanChecklistAndSkipsWhatDoesNotApply() {
+        List<String> items = Registers.CHECKLISTS.get("DAILY_SITE");
+        assertThat(items).hasSize(15).first().isEqualTo("Site induction, authorisation cards and attendance checked");
+        List<Registers.InspectionItem> marks = new java.util.ArrayList<>();
+        for (int n = 0; n < items.size(); n++) {
+            marks.add(n == 5 ? new Registers.InspectionItem(items.get(n), null, null, true)
+                    : n == 3 ? new Registers.InspectionItem(items.get(n), false, "Two fitters without safety glasses", null)
+                    : new Registers.InspectionItem(items.get(n), true, null, null));
+        }
+        var done = as(OFFICER, () -> registers.inspect(new Registers.InspectionInput("DAILY_SITE", "Cement mill area", null, marks, "Sunny")));
+        assertThat(done.checked()).isEqualTo(14);
+        assertThat(done.failed()).isEqualTo(1);
+        List<Registers.InspectionItem> none = items.stream().map(i -> new Registers.InspectionItem(i, null, null, true)).toList();
+        assertRule(() -> as(OFFICER, () -> registers.inspect(new Registers.InspectionInput("DAILY_SITE", "Packing plant", null, none, null))), "REQUIRED");
+    }
+    @Autowired com.pms.finance.platform.FinanceClock clock;
+
+    @Test
+    void theDocumentRegisterKeepsEachReviewAndShowsWhatIsDue() {
+        String name = "Test housekeeping policy " + System.nanoTime();
+        var input = new DocumentRegister.DocumentInput("POLICY", name, 12, false, "HSE & Sr Management", true);
+        assertRule(() -> as(GATE, () -> documents.save(null, input)), "FORBIDDEN");
+        var policy = as(MANAGER, () -> documents.save(null, input));
+        assertThat(policy.status()).isEqualTo("NOT_REVIEWED");
+        assertRule(() -> as(MANAGER, () -> documents.save(null, input)), "DUPLICATE");
+        LocalDate today = clock.today();
+        LocalDate first = today.minusMonths(11).minusDays(20);
+        var reviewed = as(MANAGER, () -> documents.review(policy.id(), new DocumentRegister.ReviewInput(first, 1, "Nil", "Group HSE Practitioner")));
+        assertThat(reviewed.document().version()).isEqualTo(1);
+        assertThat(reviewed.document().nextReviewOn()).isEqualTo(first.plusMonths(12));
+        assertThat(reviewed.document().status()).isEqualTo("DUE_SOON");
+        assertThat(as(OFFICER, () -> documents.list(null, "DUE", false))).extracting(DocumentRegister.DocumentView::id).contains(policy.id());
+        assertRule(() -> as(MANAGER, () -> documents.review(policy.id(), new DocumentRegister.ReviewInput(today, 0, "Nil", null))), "BAD_NUMBER");
+        assertRule(() -> as(MANAGER, () -> documents.review(policy.id(), new DocumentRegister.ReviewInput(first.minusDays(1), 1, "Nil", null))), "BAD_DATE");
+        var current = as(MANAGER, () -> documents.review(policy.id(), new DocumentRegister.ReviewInput(today, 2, "Added the dust mask section", null)));
+        assertThat(current.document().status()).isEqualTo("CURRENT");
+        assertThat(current.document().lastChange()).isEqualTo("Added the dust mask section");
+        assertThat(current.reviews()).hasSize(2);
+        assertThat(as(OFFICER, () -> documents.list("POLICY", "DUE", false))).extracting(DocumentRegister.DocumentView::id).doesNotContain(policy.id());
+        assertThat(as(OFFICER, () -> documents.excel()).body()).isNotEmpty();
+        assertThatThrownBy(() -> jdbc.sql("DELETE FROM hse.document_reviews WHERE document_id = :id").param("id", policy.id()).update())
+                .hasMessageContaining("kept as recorded");
+    }
+
+    @Test
+    void theKpiTrackerCountsEachMonthFromTheRecordsKept() {
+        var year = as(OFFICER, () -> kpis.year(null));
+        assertThat(year.rows()).extracting(HseKpis.KpiRow::kpi).containsExactly("Fatalities", "Lost time injuries", "Recordable injuries",
+                "Near misses reported", "Inspections done", "Corrective actions closed on time", "Toolbox talks", "Workers inducted", "Emergency drills",
+                "Hours worked");
+        assertThat(year.rows()).allSatisfy(r -> assertThat(r.months()).hasSize(12));
+        assertRule(() -> as(OFFICER, () -> kpis.year(clock.today().getYear() + 1)), "BAD_YEAR");
+        assertThat(as(OFFICER, () -> kpis.excel(null)).body()).isNotEmpty();
+    }
     @MockitoBean StaffApi staff;
 
     @Test
     void aStaffReportReachesTheInboxAndASeriousIncidentClosesOnlyWithItsRootCauseAndNoOpenActions() {
         OffsetDateTime now = OffsetDateTime.now();
         assertRule(() -> as(GATE, () -> incidents.report(incident("LOST_TIME", now, "Kojo Mensah", "EMPLOYEE", 2))), "BAD_CHOICE");
+        assertRule(() -> as(GATE, () -> incidents.report(incident("FATALITY", now, null, null, null))), "REQUIRED");
+        assertThat(as(GATE, () -> incidents.report(incident("FATALITY", now.minusMinutes(20), "Yaw Boadu", "CONTRACTOR", null))).kind()).isEqualTo("FATALITY");
         var report = as(GATE, () -> incidents.report(incident("NEAR_MISS", now.minusHours(1), null, null, null)));
         assertThat(report.fromStaff()).isTrue();
         assertThat(report.incidentNo()).startsWith("INC-");

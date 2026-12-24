@@ -33,10 +33,13 @@ public final class ActionTypes {
     public static final String SPECIAL_PRICE = "SPECIAL_PRICE";
     /** A special price the sales manager asked for themselves: the finance manager approves. */
     public static final String SPECIAL_PRICE_BY_MANAGER = "SPECIAL_PRICE_BY_MANAGER";
+    public static final String STOCK_ADJUSTMENT = "STOCK_ADJUSTMENT";
+    public static final String STOCK_COUNT = "STOCK_COUNT";
+    public static final String RAW_MATERIAL_DUMPING = "RAW_MATERIAL_DUMPING";
 
     public static final List<String> ALL = List.of(CREDIT_NOTE, WRITE_OFF, REFUND, RECEIPT_REVERSAL, MANUAL_JOURNAL,
             PERIOD_REOPEN, CREDIT_OVERRIDE, CREDIT_LIMIT_CHANGE, CREDIT_UNAPPLY, PRICE_LIST, SUPPLIER_BILL, PAYMENT_RUN, SUPPLIER_ADVANCE, SUPPLIER_DEBIT_NOTE, BUDGET, STAFF_ROLE_GRANT,
-            CUSTOMER_ACTIVATION, DISTRIBUTOR_ACTIVATION, SPECIAL_PRICE, SPECIAL_PRICE_BY_MANAGER);
+            CUSTOMER_ACTIVATION, DISTRIBUTOR_ACTIVATION, SPECIAL_PRICE, SPECIAL_PRICE_BY_MANAGER, STOCK_ADJUSTMENT, STOCK_COUNT, RAW_MATERIAL_DUMPING);
 
     private ActionTypes() {
     }

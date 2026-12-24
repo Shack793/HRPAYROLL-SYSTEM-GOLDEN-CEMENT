@@ -220,7 +220,7 @@ function InspectionSheet({ id, onClose, manage }: { id: string | null; onClose: 
               {(q.data?.items ?? []).map((it, n) => (
                 <li key={n} className="flex items-start justify-between gap-3 rounded-lg border border-border bg-surface px-3 py-2 text-[13px]">
                   <div><p className="text-ink">{it.item}</p>{it.note ? <p className="text-[12px] text-muted">{it.note}</p> : null}</div>
-                  <Badge tone={it.ok ? "good" : "bad"}>{it.ok ? "Fine" : "Not fine"}</Badge>
+                  <Badge tone={it.na ? "neutral" : it.ok ? "good" : "bad"}>{it.na ? "N/A" : it.ok ? "Fine" : "Not fine"}</Badge>
                 </li>
               ))}
             </ul>
@@ -234,7 +234,7 @@ function InspectionSheet({ id, onClose, manage }: { id: string | null; onClose: 
   );
 }
 
-type Row = { item: string; ok: boolean | null; note: string };
+type Row = { item: string; ok: boolean | null; note: string; na: boolean };
 
 const MOST_ITEMS = 50;
 
@@ -247,21 +247,22 @@ function InspectionDialog({ open, onClose, onSaved }: { open: boolean; onClose: 
   React.useEffect(() => { if (open) { setF({ kind: "", area: "", inspectedOn: today(), note: "" }); setRows([]); setExtra(""); } }, [open]);
   const pick = (kind: string) => {
     setF({ ...f, kind });
-    setRows((options.data?.checklists[kind] ?? []).map((item) => ({ item, ok: null, note: "" })));
+    setRows((options.data?.checklists[kind] ?? []).map((item) => ({ item, ok: null, note: "", na: false })));
   };
   const patch = (n: number, p: Partial<Row>) => setRows(rows.map((r, i) => (i === n ? { ...r, ...p } : r)));
-  const items = (): InspectionItem[] => rows.map((r) => ({ item: r.item, ok: r.ok === true, note: r.note.trim() || null }));
+  const items = (): InspectionItem[] => rows.map((r) => (r.na ? { item: r.item, ok: null, note: r.note.trim() || null, na: true }
+    : { item: r.item, ok: r.ok === true, note: r.note.trim() || null }));
   const save = useAction(() => api<InspectionView>(`${HSE}/inspections`, {
     body: { kind: f.kind, area: f.area.trim(), inspectedOn: f.inspectedOn || undefined, items: items(), note: f.note.trim() || undefined },
-  }), { success: "Inspection recorded", invalidate, onSuccess: (r) => { onSaved(r, items().filter((i) => !i.ok)); onClose(); } });
+  }), { success: "Inspection recorded", invalidate, onSuccess: (r) => { onSaved(r, items().filter((i) => i.ok === false)); onClose(); } });
   const first = today(-30);
   const last = today();
   const dayOk = !f.inspectedOn || (f.inspectedOn >= first && f.inspectedOn <= last);
   const full = rows.length >= MOST_ITEMS;
-  const ok = !!f.kind && !!f.area.trim() && dayOk && rows.length > 0 && rows.every((r) => r.ok !== null && (r.ok || !!r.note.trim()));
+  const ok = !!f.kind && !!f.area.trim() && dayOk && rows.some((r) => !r.na) && rows.every((r) => r.na || (r.ok !== null && (r.ok || !!r.note.trim())));
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Record an inspection" className="max-w-2xl"
-      description="Mark every item. A failed item needs a note saying what is wrong."
+      description="Mark every item fine, not fine or N/A. An item that is not fine needs a note saying what is wrong."
       footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!ok} loading={save.isPending} onClick={() => save.mutate(undefined)}>Record</Button></>}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Kind of inspection"><NativeSelect value={f.kind} onChange={(e) => pick(e.target.value)}><option value="">Choose…</option>
@@ -275,10 +276,11 @@ function InspectionDialog({ open, onClose, onSaved }: { open: boolean; onClose: 
             <fieldset key={n} className="rounded-lg border border-border p-3">
               <legend className="px-1 text-[13px] text-ink">{r.item}</legend>
               <div className="flex gap-4 text-[13px]">
-                <label className="flex items-center gap-1.5"><input type="radio" name={`item-${n}`} checked={r.ok === true} onChange={() => patch(n, { ok: true })} />Fine</label>
-                <label className="flex items-center gap-1.5"><input type="radio" name={`item-${n}`} checked={r.ok === false} onChange={() => patch(n, { ok: false })} />Not fine</label>
+                <label className="flex items-center gap-1.5"><input type="radio" name={`item-${n}`} checked={!r.na && r.ok === true} onChange={() => patch(n, { ok: true, na: false })} />Fine</label>
+                <label className="flex items-center gap-1.5"><input type="radio" name={`item-${n}`} checked={!r.na && r.ok === false} onChange={() => patch(n, { ok: false, na: false })} />Not fine</label>
+                <label className="flex items-center gap-1.5"><input type="radio" name={`item-${n}`} checked={r.na} onChange={() => patch(n, { ok: null, na: true })} />N/A</label>
               </div>
-              {r.ok === false ? (
+              {!r.na && r.ok === false ? (
                 <Field label="What is wrong" className="mt-2"><Input value={r.note} maxLength={300} onChange={(e) => patch(n, { note: e.target.value })} /></Field>
               ) : null}
             </fieldset>
@@ -287,7 +289,7 @@ function InspectionDialog({ open, onClose, onSaved }: { open: boolean; onClose: 
             <Field label="Another item to check (optional)" htmlFor={extraId} hint={full ? `Up to ${MOST_ITEMS} items.` : undefined}>
               <div className="flex gap-2">
                 <Input id={extraId} value={extra} maxLength={200} disabled={full} onChange={(e) => setExtra(e.target.value)} />
-                <Button variant="ghost" disabled={full || !extra.trim()} onClick={() => { setRows([...rows, { item: extra.trim(), ok: null, note: "" }]); setExtra(""); }}><Plus />Add</Button>
+                <Button variant="ghost" disabled={full || !extra.trim()} onClick={() => { setRows([...rows, { item: extra.trim(), ok: null, note: "", na: false }]); setExtra(""); }}><Plus />Add</Button>
               </div>
             </Field>
           ) : null}

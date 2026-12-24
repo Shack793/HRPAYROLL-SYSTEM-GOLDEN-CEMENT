@@ -1455,7 +1455,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Register a new distributor with the business registration and the owner's Ghana Card (up to three files each, such as both sides of the card); a confirmation link is emailed */
+        /** Register a new customer (reseller, contractor, institution or factory) with its documents: the business registration, or an institution's authority letter, and the contact's Ghana Card (up to three files each); a confirmation link is emailed */
         post: operations["register"];
         delete?: never;
         options?: never;
@@ -2573,7 +2573,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sacks or other packaging counted in (raw materials come in through the weighbridge only) */
+        /** Paper bags or other packaging counted in (raw materials come in through the weighbridge only) */
         post: operations["receivePackaging"];
         delete?: never;
         options?: never;
@@ -2622,6 +2622,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** The general manager signs or rejects a count that differs from the ledger (finance signs in the approvals inbox) */
         post: operations["decideCount"];
         delete?: never;
         options?: never;
@@ -2654,6 +2655,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** The general manager signs or rejects an adjustment (finance signs in the approvals inbox) */
         post: operations["decideAdjustment"];
         delete?: never;
         options?: never;
@@ -3688,7 +3690,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** The truck broke down on this trip */
+        /** Report an incident with this trip's truck (breakdown, accident, tyre or other) with up to 3 photos */
         post: operations["breakdown_1"];
         delete?: never;
         options?: never;
@@ -3833,7 +3835,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["release_1"];
+        post: operations["release_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3930,7 +3932,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["record_2"];
+        post: operations["record_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7189,7 +7191,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Breakdowns, open first (status OPEN, RESOLVED or ALL) */
+        /** Truck incidents, open first (status OPEN, RESOLVED or ALL), between two days when given */
         get: operations["breakdowns"];
         put?: never;
         post?: never;
@@ -7503,7 +7505,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["entries"];
+        get: operations["entries_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11790,8 +11792,415 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** A sales officer registers a distributor on the full form, with the business registration and the owner's Ghana Card (up to three files each); it goes straight to the sales manager. With id: a returned application, corrected */
+        /** A sales officer registers a new customer on the full form, with the business registration (or an institution's authority letter) and the contact's Ghana Card (up to three files each); it goes straight to the sales manager. With id: a returned application, corrected */
         post: operations["registerDistributor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/mill-log/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Correct an hour within 24 hours of logging it, saying what was wrong */
+        put: operations["correct"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/mill-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The mill log between two days (today when no days are given), with the hours still to log today */
+        get: operations["entries"];
+        put?: never;
+        /** Log one hour of mill readings */
+        post: operations["record_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/inventory/disposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Raw material dumping requests asked between two days (the last 90 days when no days are given) */
+        get: operations["disposals"];
+        put?: never;
+        /** Ask to dump raw material: what, how many tonnes, why and where; finance and the general manager sign it */
+        post: operations["requestDisposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/inventory/disposals/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The general manager signs or rejects a dumping request (finance signs in the approvals inbox) */
+        post: operations["decideDisposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/inventory/disposals/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a dumping request that has no truck booked */
+        post: operations["cancelDisposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/vehicles/{id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A truck on hold goes back in service */
+        post: operations["release_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/vehicles/{id}/hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put a truck on hold, saying why: it takes no bookings and can't leave until it is back in service */
+        post: operations["hold_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/mill-log/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The cements the mill can be grinding */
+        get: operations["products_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/mill-log/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The mill log between two days as an Excel sheet laid out like the paper log */
+        get: operations["export_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/inventory/movements/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The stock ledger between two days as an Excel sheet */
+        get: operations["movementsExcel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/inventory/disposals/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Raw material dumping requests between two days as an Excel sheet */
+        get: operations["disposalsExcel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/breakdowns/{id}/photos/{seq}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of the photos sent with an incident */
+        get: operations["incidentPhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/breakdowns/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Truck incidents between two days as an Excel sheet */
+        get: operations["breakdownsExcel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/appointments/{id}/truck-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every truck change on a booking: from which truck and driver to which, why and who changed it */
+        get: operations["truckChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/appointments/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Truck bookings leaving between two days as an Excel sheet */
+        get: operations["appointmentsExcel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hse/documents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["hseDocument"];
+        put: operations["hseSaveDocument"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hse/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The document register: policies, procedures and plans with their review cycle and next review (status DUE: overdue, soon or never) */
+        get: operations["hseDocuments"];
+        put?: never;
+        post: operations["hseAddDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hse/documents/{id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a review of a document: the date, the version it is now and what changed */
+        post: operations["hseReviewDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hse/kpis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The objectives and KPI tracker for a year: each month counted from incidents, inspections, actions, training and hours */
+        get: operations["hseKpis"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hse/kpis/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["hseKpisExcel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hse/documents/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The document register as an Excel sheet laid out like the paper register */
+        get: operations["hseDocumentsExcel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hse/contacts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["hseSaveContact"];
+        post?: never;
+        delete: operations["hseRemoveContact"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hse/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Emergency contacts: the services and the plant's people to call */
+        get: operations["hseContacts"];
+        put?: never;
+        post: operations["hseAddContact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hse/reports/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who to call in an emergency: the services and the plant's people */
+        get: operations["emergencyContacts"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -12759,6 +13168,9 @@ export interface components {
             address?: string;
             digitalAddress?: string;
             website?: string;
+            category?: string;
+            tradeName?: string;
+            taxClass?: string;
         };
         Confirmation: {
             token?: string;
@@ -13195,6 +13607,10 @@ export interface components {
             decidedAt?: string;
             decisionNote?: string;
             lines?: components["schemas"]["CountLineView"][];
+            /** Format: uuid */
+            approvalId?: string;
+            signedBy?: string;
+            signedByMe?: boolean;
         };
         AdjustmentInput: {
             /** Format: uuid */
@@ -13226,6 +13642,10 @@ export interface components {
             /** Format: date-time */
             decidedAt?: string;
             decisionNote?: string;
+            /** Format: uuid */
+            approvalId?: string;
+            signedBy?: string;
+            signedByMe?: boolean;
         };
         Exit: {
             reference?: string;
@@ -13352,6 +13772,12 @@ export interface components {
             /** Format: date-time */
             odometerAt?: string;
             betweenLoads?: string;
+            holdReason?: string;
+            /** Format: date-time */
+            heldAt?: string;
+            heldName?: string;
+            /** Format: int64 */
+            bookings?: number;
         };
         ServiceInput: {
             kind?: string;
@@ -13398,6 +13824,8 @@ export interface components {
             lat?: number;
             /** Format: double */
             lng?: number;
+            kind?: string;
+            photos?: string[];
         };
         AppointmentView: {
             /** Format: uuid */
@@ -13489,6 +13917,13 @@ export interface components {
             /** Format: int32 */
             loadBags?: number;
             loadTonnes?: number;
+            /** Format: uuid */
+            disposalId?: string;
+            disposalNo?: string;
+            vehicleStatus?: string;
+            holdReason?: string;
+            /** Format: int64 */
+            truckChanges?: number;
         };
         BreakdownDetail: {
             breakdown?: components["schemas"]["BreakdownView"];
@@ -13535,6 +13970,9 @@ export interface components {
             createdAt?: string;
             /** Format: int32 */
             version?: number;
+            kind?: string;
+            /** Format: int64 */
+            photos?: number;
             /** Format: int64 */
             bookings?: number;
         };
@@ -13901,6 +14339,8 @@ export interface components {
             placeId?: string;
             /** Format: uuid */
             dischargeId?: string;
+            /** Format: uuid */
+            disposalId?: string;
         };
         ProposeInput: {
             /** Format: uuid */
@@ -14303,9 +14743,7 @@ export interface components {
             validHours?: number;
         };
         HoldInput: {
-            /** Format: uuid */
-            customerId?: string;
-            note?: string;
+            reason?: string;
         };
         CheckRequest: {
             customerRef: string;
@@ -16178,6 +16616,7 @@ export interface components {
             item?: string;
             ok?: boolean;
             note?: string;
+            na?: boolean;
         };
         InspectionView: {
             /** Format: uuid */
@@ -17670,6 +18109,257 @@ export interface components {
             reason?: string;
             /** Format: date-time */
             approvedAt?: string;
+        };
+        MillLogInput: {
+            /** Format: date */
+            logDate?: string;
+            /** Format: int32 */
+            hour?: number;
+            /** Format: uuid */
+            itemId?: string;
+            clinkerPct?: number;
+            gypsumPct?: number;
+            limestonePct?: number;
+            additivePct?: number;
+            clinkerFeed?: number;
+            gypsumFeed?: number;
+            limestoneFeed?: number;
+            additiveFeed?: number;
+            inletTemp?: number;
+            outletTemp?: number;
+            outletBearingTemp?: number;
+            deBearingTemp?: number;
+            ndeBearingTemp?: number;
+            separatorRpm?: number;
+            vibration?: number;
+            motorCurrent?: number;
+            powerKw?: number;
+            diffPressure?: number;
+            airflow?: number;
+            blaine?: number;
+            residue45?: number;
+            cementTemp?: number;
+            millOutput?: number;
+            rejectRate?: number;
+            bagFilterDp?: number;
+            observations?: string;
+            operatorInitials?: string;
+            supervisorInitials?: string;
+            correctionReason?: string;
+        };
+        MillLogView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: date */
+            logDate?: string;
+            /** Format: int32 */
+            hour?: number;
+            /** Format: uuid */
+            itemId?: string;
+            product?: string;
+            clinkerPct?: number;
+            gypsumPct?: number;
+            limestonePct?: number;
+            additivePct?: number;
+            clinkerFeed?: number;
+            gypsumFeed?: number;
+            limestoneFeed?: number;
+            additiveFeed?: number;
+            totalFeed?: number;
+            inletTemp?: number;
+            outletTemp?: number;
+            outletBearingTemp?: number;
+            deBearingTemp?: number;
+            ndeBearingTemp?: number;
+            separatorRpm?: number;
+            vibration?: number;
+            motorCurrent?: number;
+            powerKw?: number;
+            diffPressure?: number;
+            airflow?: number;
+            blaine?: number;
+            residue45?: number;
+            cementTemp?: number;
+            millOutput?: number;
+            rejectRate?: number;
+            bagFilterDp?: number;
+            observations?: string;
+            operatorInitials?: string;
+            supervisorInitials?: string;
+            enteredName?: string;
+            /** Format: date-time */
+            enteredAt?: string;
+            correctedName?: string;
+            /** Format: date-time */
+            correctedAt?: string;
+            correctionReason?: string;
+        };
+        DisposalInput: {
+            /** Format: uuid */
+            itemId?: string;
+            quantity?: number;
+            reason?: string;
+            note?: string;
+            dumpSite?: string;
+            /** Format: date */
+            wantedOn?: string;
+        };
+        DisposalView: {
+            /** Format: uuid */
+            id?: string;
+            disposalNo?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemCode?: string;
+            itemName?: string;
+            quantity?: number;
+            reason?: string;
+            note?: string;
+            dumpSite?: string;
+            /** Format: date */
+            wantedOn?: string;
+            status?: string;
+            /** Format: uuid */
+            approvalId?: string;
+            /** Format: uuid */
+            appointmentId?: string;
+            appointmentNo?: string;
+            requestedBy?: string;
+            requestedName?: string;
+            /** Format: date-time */
+            requestedAt?: string;
+            decidedName?: string;
+            /** Format: date-time */
+            decidedAt?: string;
+            decisionNote?: string;
+            /** Format: date-time */
+            dumpedAt?: string;
+            cancelledName?: string;
+            /** Format: date-time */
+            cancelledAt?: string;
+            cancelReason?: string;
+            signedBy?: string;
+            signedByMe?: boolean;
+        };
+        CancelInput: {
+            reason?: string;
+        };
+        MillLogPage: {
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            entries?: components["schemas"]["MillLogView"][];
+            missingHours?: number[];
+        };
+        MillLogProduct: {
+            /** Format: uuid */
+            id?: string;
+            code?: string;
+            name?: string;
+        };
+        TruckChange: {
+            /** Format: uuid */
+            id?: string;
+            fromReg?: string;
+            toReg?: string;
+            fromDriver?: string;
+            toDriver?: string;
+            reason?: string;
+            changedName?: string;
+            /** Format: date-time */
+            changedAt?: string;
+        };
+        DocumentInput: {
+            category?: string;
+            name?: string;
+            /** Format: int32 */
+            reviewMonths?: number;
+            alsoWhenNeeded?: boolean;
+            responsible?: string;
+            active?: boolean;
+        };
+        DocumentView: {
+            /** Format: uuid */
+            id?: string;
+            category?: string;
+            name?: string;
+            /** Format: int32 */
+            reviewMonths?: number;
+            alsoWhenNeeded?: boolean;
+            responsible?: string;
+            /** Format: int32 */
+            version?: number;
+            /** Format: date */
+            lastReviewedOn?: string;
+            /** Format: date */
+            nextReviewOn?: string;
+            lastChange?: string;
+            active?: boolean;
+            /** Format: date-time */
+            updatedAt?: string;
+            status?: string;
+            /** Format: int64 */
+            files?: number;
+        };
+        ReviewInput: {
+            /** Format: date */
+            reviewedOn?: string;
+            /** Format: int32 */
+            version?: number;
+            change?: string;
+            approvedBy?: string;
+        };
+        DocumentDetail: {
+            document?: components["schemas"]["DocumentView"];
+            reviews?: components["schemas"]["ReviewView"][];
+        };
+        ReviewView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: date */
+            reviewedOn?: string;
+            /** Format: int32 */
+            version?: number;
+            change?: string;
+            approvedBy?: string;
+            recordedName?: string;
+            /** Format: date-time */
+            recordedAt?: string;
+        };
+        KpiRow: {
+            kpi?: string;
+            months?: number[];
+            total?: number;
+            percent?: boolean;
+        };
+        KpiYear: {
+            /** Format: int32 */
+            year?: number;
+            rows?: components["schemas"]["KpiRow"][];
+        };
+        ContactInput: {
+            service?: boolean;
+            role?: string;
+            person?: string;
+            phone?: string;
+            email?: string;
+            /** Format: int32 */
+            position?: number;
+        };
+        ContactView: {
+            /** Format: uuid */
+            id?: string;
+            service?: boolean;
+            role?: string;
+            person?: string;
+            phone?: string;
+            email?: string;
+            /** Format: int32 */
+            position?: number;
+            updatedName?: string;
+            /** Format: date-time */
+            updatedAt?: string;
         };
     };
     responses: never;
@@ -24959,7 +25649,7 @@ export interface operations {
             };
         };
     };
-    release_1: {
+    release_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -25174,7 +25864,7 @@ export interface operations {
             };
         };
     };
-    record_2: {
+    record_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -30208,6 +30898,8 @@ export interface operations {
         parameters: {
             query?: {
                 status?: string;
+                from?: string;
+                to?: string;
             };
             header?: never;
             path?: never;
@@ -30622,7 +31314,7 @@ export interface operations {
             };
         };
     };
-    entries: {
+    entries_1: {
         parameters: {
             query?: {
                 from?: string;
@@ -37783,6 +38475,712 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    correct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MillLogInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MillLogView"];
+                };
+            };
+        };
+    };
+    entries: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MillLogPage"];
+                };
+            };
+        };
+    };
+    record_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MillLogInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MillLogView"];
+                };
+            };
+        };
+    };
+    disposals: {
+        parameters: {
+            query?: {
+                status?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisposalView"][];
+                };
+            };
+        };
+    };
+    requestDisposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisposalInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisposalView"];
+                };
+            };
+        };
+    };
+    decideDisposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlantDecision"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisposalView"];
+                };
+            };
+        };
+    };
+    cancelDisposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisposalView"];
+                };
+            };
+        };
+    };
+    release_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleView"];
+                };
+            };
+        };
+    };
+    hold_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HoldInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleView"];
+                };
+            };
+        };
+    };
+    products_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MillLogProduct"][];
+                };
+            };
+        };
+    };
+    export_1: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    movementsExcel: {
+        parameters: {
+            query?: {
+                itemId?: string;
+                location?: string;
+                kind?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    disposalsExcel: {
+        parameters: {
+            query?: {
+                status?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    incidentPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                seq: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    breakdownsExcel: {
+        parameters: {
+            query?: {
+                status?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    truckChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TruckChange"][];
+                };
+            };
+        };
+    };
+    appointmentsExcel: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                status?: string;
+                purpose?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    hseDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    hseSaveDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentView"];
+                };
+            };
+        };
+    };
+    hseDocuments: {
+        parameters: {
+            query?: {
+                category?: string;
+                status?: string;
+                all?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentView"][];
+                };
+            };
+        };
+    };
+    hseAddDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentView"];
+                };
+            };
+        };
+    };
+    hseReviewDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentDetail"];
+                };
+            };
+        };
+    };
+    hseKpis: {
+        parameters: {
+            query?: {
+                year?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KpiYear"];
+                };
+            };
+        };
+    };
+    hseKpisExcel: {
+        parameters: {
+            query?: {
+                year?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    hseDocumentsExcel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    hseSaveContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactView"];
+                };
+            };
+        };
+    };
+    hseRemoveContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    hseContacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactView"][];
+                };
+            };
+        };
+    };
+    hseAddContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactView"];
+                };
+            };
+        };
+    };
+    emergencyContacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactView"][];
                 };
             };
         };

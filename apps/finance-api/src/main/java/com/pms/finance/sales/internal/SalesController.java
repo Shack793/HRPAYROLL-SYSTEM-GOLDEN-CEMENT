@@ -523,7 +523,7 @@ public class SalesController {
         return distributors.saveApplication(id, in);
     }
 
-    @Operation(summary = "A sales officer registers a distributor on the full form, with the business registration and the owner's Ghana Card (up to three files each); it goes straight to the sales manager. With id: a returned application, corrected")
+    @Operation(summary = "A sales officer registers a new customer on the full form, with the business registration (or an institution's authority letter) and the contact's Ghana Card (up to three files each); it goes straight to the sales manager. With id: a returned application, corrected")
     @PostMapping(path = "/applications/register", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('PERM_SALES_ORDERS')")
     public Map<String, Object> registerDistributor(@ModelAttribute Registrations.SignUp in,
@@ -531,11 +531,13 @@ public class SalesController {
                                                    @RequestParam(required = false) String accountType,
                                                    @RequestPart(name = "registration", required = false) List<MultipartFile> registration,
                                                    @RequestPart(name = "ghanaCard", required = false) List<MultipartFile> ghanaCard,
-                                                   @RequestPart(name = "tinCertificate", required = false) List<MultipartFile> tinCertificate) throws IOException {
+                                                   @RequestPart(name = "tinCertificate", required = false) List<MultipartFile> tinCertificate,
+                                                   @RequestPart(name = "authorityLetter", required = false) List<MultipartFile> authorityLetter) throws IOException {
         List<Registrations.Upload> files = new ArrayList<>();
         for (var part : List.of(Map.entry("REGISTRATION", registration == null ? List.<MultipartFile>of() : registration),
                 Map.entry("GHANA_CARD", ghanaCard == null ? List.<MultipartFile>of() : ghanaCard),
-                Map.entry("TIN", tinCertificate == null ? List.<MultipartFile>of() : tinCertificate))) {
+                Map.entry("TIN", tinCertificate == null ? List.<MultipartFile>of() : tinCertificate),
+                Map.entry("AUTHORITY_LETTER", authorityLetter == null ? List.<MultipartFile>of() : authorityLetter))) {
             for (MultipartFile file : part.getValue()) {
                 if (file != null && !file.isEmpty()) {
                     files.add(new Registrations.Upload(part.getKey(), file.getOriginalFilename(), file.getContentType(), file.getBytes()));

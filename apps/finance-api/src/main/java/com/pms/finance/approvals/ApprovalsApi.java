@@ -20,6 +20,8 @@ public interface ApprovalsApi {
     /** Who signed a request that needs more than one signature, in the order they signed. */
     List<String> signers(UUID requestId);
 
+    Ticket sign(UUID requestId, boolean approve, String note);
+
     /** Requests of one action type still waiting for a decision, oldest first. */
     List<Pending> pending(String actionType);
 

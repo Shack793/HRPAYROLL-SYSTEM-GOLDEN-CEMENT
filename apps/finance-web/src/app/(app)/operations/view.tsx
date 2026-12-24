@@ -41,7 +41,7 @@ export default function OperationsOverview() {
   }
   if (p && can("RAW_MATERIALS_MANAGE")) tasks.push({ count: p.planned, label: "planned production orders waiting for material", href: "/operations/production?status=PLANNED" });
   if (can("OPERATIONS_APPROVE") && b && s && p) {
-    tasks.push({ count: b.waiting.review + s.pendingAdjustments + s.pendingCounts + p.closing + p.pendingBoqs, label: "requests waiting for your approval", href: "/operations/approvals" });
+    tasks.push({ count: b.waiting.review + p.closing + p.pendingBoqs, label: "requests waiting for your approval", href: "/operations/approvals" });
   }
   if (f && (can("APPOINTMENTS_MANAGE") || can("FLEET_MANAGE"))) {
     tasks.push({ count: f.expiring.length, label: "truck or driver papers running out", href: "/operations/fleet" });

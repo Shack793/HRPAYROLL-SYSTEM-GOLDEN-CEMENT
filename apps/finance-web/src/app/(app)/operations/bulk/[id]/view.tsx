@@ -60,7 +60,7 @@ export default function BulkBookingPage() {
         </div>} />
       {d ? <StatusSteps status={d.status} /> : null}
       {d?.status === "ON_HOLD" ? <p className="mb-4 rounded-lg border border-warn/30 bg-warn/5 px-3 py-2 text-[13px] text-warn">
-        {d.dischargeNo} is on hold{d.holdReason ? `: ${d.holdReason}` : ""}. No truck goes out for it until it resumes.</p> : null}
+        {d.dischargeNo} is on hold{d.holdReason ? `: ${d.holdReason.replace(/[.\s]+$/, "")}` : ""}. No truck goes out for it until it resumes.</p> : null}
       <div className="mb-5 grid gap-5 xl:grid-cols-[1fr_380px]">
         <Card className="grid gap-4 p-5">
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">

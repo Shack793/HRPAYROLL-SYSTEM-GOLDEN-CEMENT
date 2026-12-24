@@ -37,18 +37,20 @@ class RegistrationController {
         this.registrations = registrations;
     }
 
-    @Operation(summary = "Register a new distributor with the business registration and the owner's Ghana Card (up to three files each, such as both sides of the card); a confirmation link is emailed")
+    @Operation(summary = "Register a new customer (reseller, contractor, institution or factory) with its documents: the business registration, or an institution's authority letter, and the contact's Ghana Card (up to three files each); a confirmation link is emailed")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.ACCEPTED)
     Map<String, Object> register(@ModelAttribute SignUp in,
                                  @RequestPart(name = "registration", required = false) List<MultipartFile> registration,
                                  @RequestPart(name = "ghanaCard", required = false) List<MultipartFile> ghanaCard,
                                  @RequestPart(name = "tinCertificate", required = false) List<MultipartFile> tinCertificate,
+                                 @RequestPart(name = "authorityLetter", required = false) List<MultipartFile> authorityLetter,
                                  HttpServletRequest request) throws IOException {
         List<Upload> files = new ArrayList<>();
         files.addAll(uploads("REGISTRATION", registration));
         files.addAll(uploads("GHANA_CARD", ghanaCard));
         files.addAll(uploads("TIN", tinCertificate));
+        files.addAll(uploads("AUTHORITY_LETTER", authorityLetter));
         registrations.register(in, files, request.getRemoteAddr());
         return Map.of("status", "CHECK_EMAIL", "message", RECEIVED);
     }

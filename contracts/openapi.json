@@ -116,6 +116,10 @@
     {
       "name": "Staff",
       "description": "Sign-ins for staff and customer portal users (Keycloak)"
+    },
+    {
+      "name": "Mill log",
+      "description": "The control room's hourly cement mill readings from the DCS"
     }
   ],
   "paths": {
@@ -4448,7 +4452,7 @@
         "tags": [
           "Distributor registration"
         ],
-        "summary": "Register a new distributor with the business registration and the owner's Ghana Card (up to three files each, such as both sides of the card); a confirmation link is emailed",
+        "summary": "Register a new customer (reseller, contractor, institution or factory) with its documents: the business registration, or an institution's authority letter, and the contact's Ghana Card (up to three files each); a confirmation link is emailed",
         "operationId": "register",
         "requestBody": {
           "content": {
@@ -7354,7 +7358,7 @@
         "tags": [
           "Warehouse and stock"
         ],
-        "summary": "Sacks or other packaging counted in (raw materials come in through the weighbridge only)",
+        "summary": "Paper bags or other packaging counted in (raw materials come in through the weighbridge only)",
         "operationId": "receivePackaging",
         "requestBody": {
           "content": {
@@ -7498,6 +7502,7 @@
         "tags": [
           "Warehouse and stock"
         ],
+        "summary": "The general manager signs or rejects a count that differs from the ledger (finance signs in the approvals inbox)",
         "operationId": "decideCount",
         "parameters": [
           {
@@ -7600,6 +7605,7 @@
         "tags": [
           "Warehouse and stock"
         ],
+        "summary": "The general manager signs or rejects an adjustment (finance signs in the approvals inbox)",
         "operationId": "decideAdjustment",
         "parameters": [
           {
@@ -10404,7 +10410,7 @@
         "tags": [
           "Driver"
         ],
-        "summary": "The truck broke down on this trip",
+        "summary": "Report an incident with this trip's truck (breakdown, accident, tyre or other) with up to 3 photos",
         "operationId": "breakdown_1",
         "parameters": [
           {
@@ -10883,7 +10889,7 @@
         "tags": [
           "Credit control"
         ],
-        "operationId": "release_1",
+        "operationId": "release_2",
         "parameters": [
           {
             "name": "id",
@@ -11161,7 +11167,7 @@
         "tags": [
           "Costing"
         ],
-        "operationId": "record_2",
+        "operationId": "record_3",
         "requestBody": {
           "content": {
             "application/json": {
@@ -18273,7 +18279,7 @@
         "tags": [
           "Fleet and appointments"
         ],
-        "summary": "Breakdowns, open first (status OPEN, RESOLVED or ALL)",
+        "summary": "Truck incidents, open first (status OPEN, RESOLVED or ALL), between two days when given",
         "operationId": "breakdowns",
         "parameters": [
           {
@@ -18282,6 +18288,24 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
             }
           }
         ],
@@ -18848,7 +18872,7 @@
         "tags": [
           "Ledger"
         ],
-        "operationId": "entries",
+        "operationId": "entries_1",
         "parameters": [
           {
             "name": "from",
@@ -29640,7 +29664,7 @@
         "tags": [
           "Sales"
         ],
-        "summary": "A sales officer registers a distributor on the full form, with the business registration and the owner's Ghana Card (up to three files each); it goes straight to the sales manager. With id: a returned application, corrected",
+        "summary": "A sales officer registers a new customer on the full form, with the business registration (or an institution's authority letter) and the contact's Ghana Card (up to three files each); it goes straight to the sales manager. With id: a returned application, corrected",
         "operationId": "registerDistributor",
         "parameters": [
           {
@@ -29678,6 +29702,1142 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/mill-log/{id}": {
+      "put": {
+        "tags": [
+          "Mill log"
+        ],
+        "summary": "Correct an hour within 24 hours of logging it, saying what was wrong",
+        "operationId": "correct",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MillLogInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MillLogView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/mill-log": {
+      "get": {
+        "tags": [
+          "Mill log"
+        ],
+        "summary": "The mill log between two days (today when no days are given), with the hours still to log today",
+        "operationId": "entries",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MillLogPage"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Mill log"
+        ],
+        "summary": "Log one hour of mill readings",
+        "operationId": "record_2",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MillLogInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MillLogView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/inventory/disposals": {
+      "get": {
+        "tags": [
+          "Warehouse and stock"
+        ],
+        "summary": "Raw material dumping requests asked between two days (the last 90 days when no days are given)",
+        "operationId": "disposals",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DisposalView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Warehouse and stock"
+        ],
+        "summary": "Ask to dump raw material: what, how many tonnes, why and where; finance and the general manager sign it",
+        "operationId": "requestDisposal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisposalInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisposalView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/inventory/disposals/{id}/decide": {
+      "post": {
+        "tags": [
+          "Warehouse and stock"
+        ],
+        "summary": "The general manager signs or rejects a dumping request (finance signs in the approvals inbox)",
+        "operationId": "decideDisposal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlantDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisposalView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/inventory/disposals/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Warehouse and stock"
+        ],
+        "summary": "Cancel a dumping request that has no truck booked",
+        "operationId": "cancelDisposal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisposalView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/fleet/vehicles/{id}/release": {
+      "post": {
+        "tags": [
+          "Fleet and appointments"
+        ],
+        "summary": "A truck on hold goes back in service",
+        "operationId": "release_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/fleet/vehicles/{id}/hold": {
+      "post": {
+        "tags": [
+          "Fleet and appointments"
+        ],
+        "summary": "Put a truck on hold, saying why: it takes no bookings and can't leave until it is back in service",
+        "operationId": "hold_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HoldInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/mill-log/products": {
+      "get": {
+        "tags": [
+          "Mill log"
+        ],
+        "summary": "The cements the mill can be grinding",
+        "operationId": "products_1",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MillLogProduct"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/mill-log/export": {
+      "get": {
+        "tags": [
+          "Mill log"
+        ],
+        "summary": "The mill log between two days as an Excel sheet laid out like the paper log",
+        "operationId": "export_1",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/inventory/movements/export": {
+      "get": {
+        "tags": [
+          "Warehouse and stock"
+        ],
+        "summary": "The stock ledger between two days as an Excel sheet",
+        "operationId": "movementsExcel",
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "location",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/inventory/disposals/export": {
+      "get": {
+        "tags": [
+          "Warehouse and stock"
+        ],
+        "summary": "Raw material dumping requests between two days as an Excel sheet",
+        "operationId": "disposalsExcel",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/fleet/breakdowns/{id}/photos/{seq}": {
+      "get": {
+        "tags": [
+          "Fleet and appointments"
+        ],
+        "summary": "One of the photos sent with an incident",
+        "operationId": "incidentPhoto",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "seq",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/fleet/breakdowns/export": {
+      "get": {
+        "tags": [
+          "Fleet and appointments"
+        ],
+        "summary": "Truck incidents between two days as an Excel sheet",
+        "operationId": "breakdownsExcel",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/appointments/{id}/truck-changes": {
+      "get": {
+        "tags": [
+          "Fleet and appointments"
+        ],
+        "summary": "Every truck change on a booking: from which truck and driver to which, why and who changed it",
+        "operationId": "truckChanges",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TruckChange"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/appointments/export": {
+      "get": {
+        "tags": [
+          "Fleet and appointments"
+        ],
+        "summary": "Truck bookings leaving between two days as an Excel sheet",
+        "operationId": "appointmentsExcel",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "purpose",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/documents/{id}": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseSaveDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/documents": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "The document register: policies, procedures and plans with their review cycle and next review (status DUE: overdue, soon or never)",
+        "operationId": "hseDocuments",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "all",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DocumentView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseAddDocument",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/documents/{id}/reviews": {
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "Record a review of a document: the date, the version it is now and what changed",
+        "operationId": "hseReviewDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/kpis": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "The objectives and KPI tracker for a year: each month counted from incidents, inspections, actions, training and hours",
+        "operationId": "hseKpis",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KpiYear"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/kpis/export": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseKpisExcel",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/documents/export": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "The document register as an Excel sheet laid out like the paper register",
+        "operationId": "hseDocumentsExcel",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/contacts/{id}": {
+      "put": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseSaveContact",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseRemoveContact",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/hse/contacts": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "Emergency contacts: the services and the plant's people to call",
+        "operationId": "hseContacts",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ContactView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseAddContact",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/reports/contacts": {
+      "get": {
+        "tags": [
+          "HSE reports"
+        ],
+        "summary": "Who to call in an emergency: the services and the plant's people",
+        "operationId": "emergencyContacts",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ContactView"
+                  }
                 }
               }
             }
@@ -32154,6 +33314,15 @@
           },
           "website": {
             "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "tradeName": {
+            "type": "string"
+          },
+          "taxClass": {
+            "type": "string"
           }
         }
       },
@@ -33335,6 +34504,16 @@
             "items": {
               "$ref": "#/components/schemas/CountLineView"
             }
+          },
+          "approvalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "signedBy": {
+            "type": "string"
+          },
+          "signedByMe": {
+            "type": "boolean"
           }
         }
       },
@@ -33416,6 +34595,16 @@
           },
           "decisionNote": {
             "type": "string"
+          },
+          "approvalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "signedBy": {
+            "type": "string"
+          },
+          "signedByMe": {
+            "type": "boolean"
           }
         }
       },
@@ -33732,6 +34921,20 @@
           },
           "betweenLoads": {
             "type": "string"
+          },
+          "holdReason": {
+            "type": "string"
+          },
+          "heldAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "heldName": {
+            "type": "string"
+          },
+          "bookings": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -33839,6 +35042,15 @@
           "lng": {
             "type": "number",
             "format": "double"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -34055,6 +35267,23 @@
           },
           "loadTonnes": {
             "type": "number"
+          },
+          "disposalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "disposalNo": {
+            "type": "string"
+          },
+          "vehicleStatus": {
+            "type": "string"
+          },
+          "holdReason": {
+            "type": "string"
+          },
+          "truckChanges": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -34176,6 +35405,13 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "photos": {
+            "type": "integer",
+            "format": "int64"
           },
           "bookings": {
             "type": "integer",
@@ -35109,6 +36345,10 @@
             "format": "uuid"
           },
           "dischargeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "disposalId": {
             "type": "string",
             "format": "uuid"
           }
@@ -36178,11 +37418,7 @@
       "HoldInput": {
         "type": "object",
         "properties": {
-          "customerId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "note": {
+          "reason": {
             "type": "string"
           }
         }
@@ -41205,6 +42441,9 @@
           },
           "note": {
             "type": "string"
+          },
+          "na": {
+            "type": "boolean"
           }
         }
       },
@@ -45152,6 +46391,670 @@
             "type": "string"
           },
           "approvedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "MillLogInput": {
+        "type": "object",
+        "properties": {
+          "logDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "hour": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "clinkerPct": {
+            "type": "number"
+          },
+          "gypsumPct": {
+            "type": "number"
+          },
+          "limestonePct": {
+            "type": "number"
+          },
+          "additivePct": {
+            "type": "number"
+          },
+          "clinkerFeed": {
+            "type": "number"
+          },
+          "gypsumFeed": {
+            "type": "number"
+          },
+          "limestoneFeed": {
+            "type": "number"
+          },
+          "additiveFeed": {
+            "type": "number"
+          },
+          "inletTemp": {
+            "type": "number"
+          },
+          "outletTemp": {
+            "type": "number"
+          },
+          "outletBearingTemp": {
+            "type": "number"
+          },
+          "deBearingTemp": {
+            "type": "number"
+          },
+          "ndeBearingTemp": {
+            "type": "number"
+          },
+          "separatorRpm": {
+            "type": "number"
+          },
+          "vibration": {
+            "type": "number"
+          },
+          "motorCurrent": {
+            "type": "number"
+          },
+          "powerKw": {
+            "type": "number"
+          },
+          "diffPressure": {
+            "type": "number"
+          },
+          "airflow": {
+            "type": "number"
+          },
+          "blaine": {
+            "type": "number"
+          },
+          "residue45": {
+            "type": "number"
+          },
+          "cementTemp": {
+            "type": "number"
+          },
+          "millOutput": {
+            "type": "number"
+          },
+          "rejectRate": {
+            "type": "number"
+          },
+          "bagFilterDp": {
+            "type": "number"
+          },
+          "observations": {
+            "type": "string"
+          },
+          "operatorInitials": {
+            "type": "string"
+          },
+          "supervisorInitials": {
+            "type": "string"
+          },
+          "correctionReason": {
+            "type": "string"
+          }
+        }
+      },
+      "MillLogView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "logDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "hour": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "product": {
+            "type": "string"
+          },
+          "clinkerPct": {
+            "type": "number"
+          },
+          "gypsumPct": {
+            "type": "number"
+          },
+          "limestonePct": {
+            "type": "number"
+          },
+          "additivePct": {
+            "type": "number"
+          },
+          "clinkerFeed": {
+            "type": "number"
+          },
+          "gypsumFeed": {
+            "type": "number"
+          },
+          "limestoneFeed": {
+            "type": "number"
+          },
+          "additiveFeed": {
+            "type": "number"
+          },
+          "totalFeed": {
+            "type": "number"
+          },
+          "inletTemp": {
+            "type": "number"
+          },
+          "outletTemp": {
+            "type": "number"
+          },
+          "outletBearingTemp": {
+            "type": "number"
+          },
+          "deBearingTemp": {
+            "type": "number"
+          },
+          "ndeBearingTemp": {
+            "type": "number"
+          },
+          "separatorRpm": {
+            "type": "number"
+          },
+          "vibration": {
+            "type": "number"
+          },
+          "motorCurrent": {
+            "type": "number"
+          },
+          "powerKw": {
+            "type": "number"
+          },
+          "diffPressure": {
+            "type": "number"
+          },
+          "airflow": {
+            "type": "number"
+          },
+          "blaine": {
+            "type": "number"
+          },
+          "residue45": {
+            "type": "number"
+          },
+          "cementTemp": {
+            "type": "number"
+          },
+          "millOutput": {
+            "type": "number"
+          },
+          "rejectRate": {
+            "type": "number"
+          },
+          "bagFilterDp": {
+            "type": "number"
+          },
+          "observations": {
+            "type": "string"
+          },
+          "operatorInitials": {
+            "type": "string"
+          },
+          "supervisorInitials": {
+            "type": "string"
+          },
+          "enteredName": {
+            "type": "string"
+          },
+          "enteredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "correctedName": {
+            "type": "string"
+          },
+          "correctedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "correctionReason": {
+            "type": "string"
+          }
+        }
+      },
+      "DisposalInput": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "dumpSite": {
+            "type": "string"
+          },
+          "wantedOn": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "DisposalView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "disposalNo": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemCode": {
+            "type": "string"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "dumpSite": {
+            "type": "string"
+          },
+          "wantedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string"
+          },
+          "approvalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "appointmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "appointmentNo": {
+            "type": "string"
+          },
+          "requestedBy": {
+            "type": "string"
+          },
+          "requestedName": {
+            "type": "string"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decidedName": {
+            "type": "string"
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decisionNote": {
+            "type": "string"
+          },
+          "dumpedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cancelledName": {
+            "type": "string"
+          },
+          "cancelledAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cancelReason": {
+            "type": "string"
+          },
+          "signedBy": {
+            "type": "string"
+          },
+          "signedByMe": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CancelInput": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "MillLogPage": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MillLogView"
+            }
+          },
+          "missingHours": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        }
+      },
+      "MillLogProduct": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "TruckChange": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fromReg": {
+            "type": "string"
+          },
+          "toReg": {
+            "type": "string"
+          },
+          "fromDriver": {
+            "type": "string"
+          },
+          "toDriver": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "changedName": {
+            "type": "string"
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "DocumentInput": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reviewMonths": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "alsoWhenNeeded": {
+            "type": "boolean"
+          },
+          "responsible": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DocumentView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "category": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reviewMonths": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "alsoWhenNeeded": {
+            "type": "boolean"
+          },
+          "responsible": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastReviewedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "nextReviewOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "lastChange": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string"
+          },
+          "files": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ReviewInput": {
+        "type": "object",
+        "properties": {
+          "reviewedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "change": {
+            "type": "string"
+          },
+          "approvedBy": {
+            "type": "string"
+          }
+        }
+      },
+      "DocumentDetail": {
+        "type": "object",
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/DocumentView"
+          },
+          "reviews": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewView"
+            }
+          }
+        }
+      },
+      "ReviewView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reviewedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "change": {
+            "type": "string"
+          },
+          "approvedBy": {
+            "type": "string"
+          },
+          "recordedName": {
+            "type": "string"
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "KpiRow": {
+        "type": "object",
+        "properties": {
+          "kpi": {
+            "type": "string"
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "percent": {
+            "type": "boolean"
+          }
+        }
+      },
+      "KpiYear": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KpiRow"
+            }
+          }
+        }
+      },
+      "ContactInput": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "boolean"
+          },
+          "role": {
+            "type": "string"
+          },
+          "person": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ContactView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "service": {
+            "type": "boolean"
+          },
+          "role": {
+            "type": "string"
+          },
+          "person": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updatedName": {
+            "type": "string"
+          },
+          "updatedAt": {
             "type": "string",
             "format": "date-time"
           }

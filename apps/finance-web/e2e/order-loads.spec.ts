@@ -62,16 +62,16 @@ test("a sales officer finds the distributor by name or ID", async ({ page }) => 
   await expect(page.getByText("No distributor matches “zzzz-nobody”.")).toBeVisible();
 });
 
-test("a sales officer registers a distributor on the full form, straight to the sales manager", async ({ page }) => {
+test("a sales officer registers a customer on the full form, straight to the sales manager", async ({ page }) => {
   await login(page, "salesofficer", "/sales/applications");
-  await page.getByRole("link", { name: "Register a distributor" }).click();
+  await page.getByRole("link", { name: "Register a customer" }).click();
   await expect(page).toHaveURL(/\/sales\/applications\/new$/);
-  await expect(page.getByRole("heading", { name: "Register a distributor" })).toBeVisible();
-  await expect(page.getByText("Distributor application requirements")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Register a customer" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What happens next" })).toBeVisible();
 
   // Nothing filled in: every required field says so, and nothing is sent.
   await page.getByRole("button", { name: "Send to the sales manager" }).click();
-  await expect(page.getByText("Enter the business name.")).toBeVisible();
+  await expect(page.getByText("Enter the name as registered.")).toBeVisible();
   await expect(page.getByText("Attach the business registration certificate.")).toBeVisible();
 
   let sent: string | null = null;
@@ -79,7 +79,7 @@ test("a sales officer registers a distributor on the full form, straight to the 
     sent = route.request().postData() ?? "";
     await route.fulfill({ json: { id: "00000000-0000-0000-0000-000000000001", app_no: "DA-2026-TEST" } });
   });
-  await page.getByLabel("Business name", { exact: true }).fill("Browser Test Building Supplies");
+  await page.getByLabel("Legal name", { exact: true }).fill("Browser Test Building Supplies");
   await page.getByLabel("TIN", { exact: true }).fill("C0099887766");
   await page.getByLabel("Pays", { exact: true }).selectOption("CASH");
   await page.getByLabel("First name", { exact: true }).fill("Ama");
@@ -87,7 +87,7 @@ test("a sales officer registers a distributor on the full form, straight to the 
   await page.getByLabel("Email", { exact: true }).fill("ama.browser.test@example.com");
   await page.getByLabel("Phone", { exact: true }).fill("0244123456");
   await page.getByLabel("Region", { exact: true }).selectOption("Volta");
-  await page.getByLabel("Business address", { exact: true }).fill("Ho, Volta");
+  await page.getByLabel("Address", { exact: true }).fill("Ho, Volta");
   const pdf = { mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%test\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n") };
   const pickers = page.locator('input[type="file"]');
   await pickers.nth(0).setInputFiles({ name: "registration.pdf", ...pdf });
@@ -96,6 +96,7 @@ test("a sales officer registers a distributor on the full form, straight to the 
   await expect(page).toHaveURL(/\/sales\/applications\?status=SUBMITTED&open=/);
   expect(sent).toContain("Browser Test Building Supplies");
   expect(sent).toContain('name="accountType"');
+  expect(sent).toContain('name="category"');
   expect(sent).toContain('filename="registration.pdf"');
   expect(sent).toContain('filename="ghana-card.pdf"');
 });

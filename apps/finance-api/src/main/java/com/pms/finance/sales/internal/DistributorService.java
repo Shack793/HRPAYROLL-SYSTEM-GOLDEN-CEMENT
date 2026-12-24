@@ -804,7 +804,8 @@ public class DistributorService {
     /* ================================================================ new distributors */
 
     static final String APP_SELECT = """
-            SELECT a.id, a.app_no, a.business_name, a.tin, a.segment, a.account_type, a.contact_first, a.contact_last, a.email, a.phone,
+            SELECT a.id, a.app_no, a.business_name, a.trade_name, a.tin, a.segment, a.category, a.tax_class, a.account_type, a.contact_first,
+                   a.contact_last, a.email, a.phone,
                    a.region, a.address, a.digital_address, a.officer_id, a.officer_name, a.status, a.note, a.decided_name, a.decided_at,
                    a.customer_id, a.source, a.created_at, a.updated_at,
                    (SELECT count(*) FROM sales.application_files f WHERE f.application_id = a.id)::int AS files
@@ -856,14 +857,15 @@ public class DistributorService {
             throw new BusinessRuleException("BAD_TYPE", "Choose prepaid, cash or credit account.");
         }
         CurrentUser u = access.user();
+        String segment = Objects.toString(blank(in.segment()), "DISTRIBUTOR").toUpperCase(Locale.ROOT);
         if (id == null) {
             id = Ids.newId();
             jdbc.sql("""
-                    INSERT INTO sales.applications (id, app_no, business_name, tin, segment, account_type, contact_first, contact_last,
+                    INSERT INTO sales.applications (id, app_no, business_name, tin, segment, category, account_type, contact_first, contact_last,
                         email, phone, region, address, digital_address, officer_id, officer_name)
-                    VALUES (:id, :no, :b, :tin, :seg, :t, :f, :l, :e, :p, :r, :a, :g, :o, :on)
+                    VALUES (:id, :no, :b, :tin, :seg, :cat, :t, :f, :l, :e, :p, :r, :a, :g, :o, :on)
                     """).param("id", id).param("no", numbers.next("DA", clock.today().getYear())).param("b", in.businessName().trim())
-                    .param("tin", Tin.required(in.tin())).param("seg", Objects.toString(blank(in.segment()), "DISTRIBUTOR").toUpperCase(Locale.ROOT))
+                    .param("tin", Tin.required(in.tin())).param("seg", segment).param("cat", Registrations.categoryOf(segment))
                     .param("t", type).param("f", in.contactFirst().trim()).param("l", in.contactLast().trim()).param("e", email)
                     .param("p", in.phone().trim()).param("r", blank(in.region())).param("a", blank(in.address()))
                     .param("g", blank(in.digitalAddress())).param("o", u.id()).param("on", u.label()).update();
@@ -873,11 +875,11 @@ public class DistributorService {
                 throw new BusinessRuleException("NOT_EDITABLE", "This application is with the sales manager.");
             }
             jdbc.sql("""
-                    UPDATE sales.applications SET business_name = :b, tin = :tin, segment = :seg, account_type = :t, contact_first = :f,
+                    UPDATE sales.applications SET business_name = :b, tin = :tin, segment = :seg, category = :cat, account_type = :t, contact_first = :f,
                         contact_last = :l, email = :e, phone = :p, region = :r, address = :a, digital_address = :g, status = 'DRAFT', updated_at = now()
                     WHERE id = :id
                     """).param("b", in.businessName().trim()).param("tin", Tin.required(in.tin()))
-                    .param("seg", Objects.toString(blank(in.segment()), "DISTRIBUTOR").toUpperCase(Locale.ROOT)).param("t", type)
+                    .param("seg", segment).param("cat", Registrations.categoryOf(segment)).param("t", type)
                     .param("f", in.contactFirst().trim()).param("l", in.contactLast().trim()).param("e", email).param("p", in.phone().trim())
                     .param("r", blank(in.region())).param("a", blank(in.address())).param("g", blank(in.digitalAddress())).param("id", id).update();
         }
@@ -891,7 +893,7 @@ public class DistributorService {
      */
     public Map<String, Object> registerApplication(UUID id, Registrations.SignUp in, String accountType, List<Registrations.Upload> files) {
         if (!access.isOfficer()) {
-            throw new BusinessRuleException("FORBIDDEN", "Sales staff register distributors.");
+            throw new BusinessRuleException("FORBIDDEN", "Sales staff register new customers.");
         }
         Map<String, Object> d = Registrations.details(in);
         String type = Objects.toString(blank(accountType), "PREPAID").toUpperCase(Locale.ROOT);
@@ -903,17 +905,17 @@ public class DistributorService {
             throw new BusinessRuleException("NOT_EDITABLE", "This application is with the sales manager.");
         }
         if (before != null && "SELF".equals(before.get("source"))) {
-            throw new BusinessRuleException("NOT_EDITABLE", "The distributor registered this one online; it can't be changed here.");
+            throw new BusinessRuleException("NOT_EDITABLE", "The customer registered this one online; it can't be changed here.");
         }
-        List<Registrations.Upload> uploads = before == null ? Registrations.documents(files) : Registrations.uploads(files);
+        String category = (String) d.get("category");
+        List<Registrations.Upload> uploads = before == null ? Registrations.documents(files, category) : Registrations.uploads(files);
         if (before != null) {
             Set<String> kinds = new HashSet<>(jdbc.sql("SELECT DISTINCT kind FROM sales.application_files WHERE application_id = :a")
                     .param("a", id).query(String.class).list());
             uploads.forEach(u -> kinds.add(u.kind()));
-            if (!kinds.contains("REGISTRATION") || !kinds.contains("GHANA_CARD")) {
-                throw new BusinessRuleException("DOCUMENTS_REQUIRED", "Attach the business registration certificate and the owner's Ghana Card.");
-            }
+            Registrations.requireDocuments(kinds, category);
         }
+        Registrations.requireNewTin(jdbc, (String) d.get("tin"), id);
         String email = (String) d.get("email");
         boolean taken = jdbc.sql("""
                 SELECT EXISTS (SELECT 1 FROM sales.distributor_users WHERE lower(email) = :e)
@@ -927,19 +929,24 @@ public class DistributorService {
         if (before == null) {
             id = Ids.newId();
             jdbc.sql("""
-                    INSERT INTO sales.applications (id, app_no, business_name, tin, segment, account_type, contact_first, contact_last,
-                        email, phone, region, address, digital_address, officer_id, officer_name, source, status)
-                    VALUES (:id, :no, :b, :tin, 'DISTRIBUTOR', :t, :f, :l, :e, :p, :r, :a, :g, :o, :on, 'OFFICER', 'SUBMITTED')
+                    INSERT INTO sales.applications (id, app_no, business_name, trade_name, tin, segment, category, tax_class, account_type,
+                        contact_first, contact_last, email, phone, region, address, digital_address, officer_id, officer_name, source, status)
+                    VALUES (:id, :no, :b, :tn, :tin, :seg, :cat, :tax, :t, :f, :l, :e, :p, :r, :a, :g, :o, :on, 'OFFICER', 'SUBMITTED')
                     """).param("id", id).param("no", numbers.next("DA", clock.today().getYear()))
-                    .param("b", d.get("businessName")).param("tin", d.get("tin")).param("t", type).param("f", d.get("contactFirst"))
+                    .param("b", d.get("businessName")).param("tn", d.get("tradeName")).param("tin", d.get("tin"))
+                    .param("seg", Registrations.segmentOf(category)).param("cat", category).param("tax", d.get("taxClass"))
+                    .param("t", type).param("f", d.get("contactFirst"))
                     .param("l", d.get("contactLast")).param("e", email).param("p", d.get("phone")).param("r", d.get("region"))
                     .param("a", d.get("address")).param("g", d.get("digitalAddress")).param("o", u.id()).param("on", u.label()).update();
         } else {
             jdbc.sql("""
-                    UPDATE sales.applications SET business_name = :b, tin = :tin, account_type = :t, contact_first = :f, contact_last = :l,
-                        email = :e, phone = :p, region = :r, address = :a, digital_address = :g, status = 'SUBMITTED', note = NULL, updated_at = now()
+                    UPDATE sales.applications SET business_name = :b, trade_name = :tn, tin = :tin, segment = :seg, category = :cat,
+                        tax_class = :tax, account_type = :t, contact_first = :f, contact_last = :l, email = :e, phone = :p, region = :r,
+                        address = :a, digital_address = :g, status = 'SUBMITTED', note = NULL, updated_at = now()
                     WHERE id = :id
-                    """).param("b", d.get("businessName")).param("tin", d.get("tin")).param("t", type).param("f", d.get("contactFirst"))
+                    """).param("b", d.get("businessName")).param("tn", d.get("tradeName")).param("tin", d.get("tin"))
+                    .param("seg", Registrations.segmentOf(category)).param("cat", category).param("tax", d.get("taxClass"))
+                    .param("t", type).param("f", d.get("contactFirst"))
                     .param("l", d.get("contactLast")).param("e", email).param("p", d.get("phone")).param("r", d.get("region"))
                     .param("a", d.get("address")).param("g", d.get("digitalAddress")).param("id", id).update();
             for (String kind : uploads.stream().map(Registrations.Upload::kind).distinct().toList()) {
@@ -1002,7 +1009,7 @@ public class DistributorService {
      */
     public Map<String, Object> decideApplication(UUID id, boolean approve, String note, String officerId) {
         if (!access.isManager()) {
-            throw new BusinessRuleException("NOT_MANAGER", "Only the sales manager approves new distributors.");
+            throw new BusinessRuleException("NOT_MANAGER", "Only the sales manager approves new customers.");
         }
         Map<String, Object> a = appRow(id);
         if (!"SUBMITTED".equals(a.get("status"))) {
@@ -1019,7 +1026,7 @@ public class DistributorService {
             audit.record("sales.application_rejected", "application", id, null, Map.of("note", note.trim()));
             if (self) {
                 notices.applicantDecided((String) a.get("email"), (String) a.get("contact_first"), (String) a.get("business_name"), false,
-                        "We could not open a distributor account for " + a.get("business_name") + " (" + a.get("app_no") + ").\n\n" + note.trim()
+                        "We could not open an account for " + a.get("business_name") + " (" + a.get("app_no") + ").\n\n" + note.trim()
                                 + "\n\nYou can register again with the missing details.", id);
             } else {
                 notices.applicationDecided(officerEmail((String) a.get("officer_id")), (String) a.get("app_no"), (String) a.get("business_name"),
@@ -1041,7 +1048,8 @@ public class DistributorService {
         }
         CustomerView c = customers.create(new CustomersApi.NewDistributor((String) a.get("business_name"), Tin.required((String) a.get("tin")),
                 (String) a.get("segment"), (String) a.get("account_type"), (String) a.get("email"), (String) a.get("phone"),
-                (String) a.get("address"), (String) a.get("region"), (String) a.get("digital_address")));
+                (String) a.get("address"), (String) a.get("region"), (String) a.get("digital_address"), (String) a.get("category"),
+                (String) a.get("trade_name"), (String) a.get("tax_class")));
         jdbc.sql("""
                 INSERT INTO sales.assignments (customer_id, officer_id, officer_name, assigned_by) VALUES (:c, :o, :n, :by)
                 ON CONFLICT (customer_id) DO NOTHING
