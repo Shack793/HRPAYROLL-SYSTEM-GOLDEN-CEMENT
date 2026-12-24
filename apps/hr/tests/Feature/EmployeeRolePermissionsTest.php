@@ -26,7 +26,19 @@ test('employee roles exclude HR administration menus but retain self-service per
             'manage-employee-contracts',
             'manage-own-employee-contracts',
             'manage-career-page',
+            'manage-resignations',
+            'edit-resignations',
+            'delete-resignations',
         ]))->toBe([])
+            ->and(array_intersect([
+                'view-resignations',
+                'manage-own-resignations',
+                'create-resignations',
+            ], $permissions))->toBe([
+                'view-resignations',
+                'manage-own-resignations',
+                'create-resignations',
+            ])
             ->and(array_intersect([
                 'manage-own-attendance-records',
                 'manage-own-leave-applications',

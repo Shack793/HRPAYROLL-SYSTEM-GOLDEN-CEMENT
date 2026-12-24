@@ -525,12 +525,12 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
         });
 
         // Resignation Routes
+        Route::get('resignations', [ResignationController::class, 'index'])->name('hr.resignations.index');
+        Route::post('resignations', [ResignationController::class, 'store'])->name('hr.resignations.store');
+        Route::get('resignations/{resignation}/download-document', [ResignationController::class, 'downloadDocument'])->name('hr.resignations.download-document');
         Route::middleware('permission:manage-resignations')->group(function () {
-            Route::get('resignations', [ResignationController::class, 'index'])->name('hr.resignations.index');
-            Route::post('resignations', [ResignationController::class, 'store'])->middleware('permission:create-resignations')->name('hr.resignations.store');
             Route::put('resignations/{resignation}', [ResignationController::class, 'update'])->middleware('permission:edit-resignations')->name('hr.resignations.update');
             Route::delete('resignations/{resignation}', [ResignationController::class, 'destroy'])->middleware('permission:delete-resignations')->name('hr.resignations.destroy');
-            Route::get('resignations/{resignation}/download-document', [ResignationController::class, 'downloadDocument'])->middleware('permission:view-resignations')->name('hr.resignations.download-document');
             Route::put('resignations/{resignation}/change-status', [ResignationController::class, 'changeStatus'])->middleware('permission:edit-resignations')->name('hr.resignations.change-status');
         });
 

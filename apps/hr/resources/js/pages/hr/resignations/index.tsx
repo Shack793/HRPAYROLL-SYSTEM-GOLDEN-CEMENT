@@ -21,7 +21,7 @@ import AvatarImg from '@/components/avatar-img';
 
 export default function Resignations() {
   const { t } = useTranslation();
-  const { auth, resignations, employees, filters: pageFilters = {}, globalSettings, statusCounts = {} } = usePage().props as any;
+  const { auth, resignations, employees, filters: pageFilters = {}, globalSettings, statusCounts = {}, selfServiceOnly = false } = usePage().props as any;
   const permissions = auth?.permissions || [];
   const getInitials = useInitials();
 
@@ -252,7 +252,7 @@ export default function Resignations() {
   const pageActions = [];
 
   // Add the "Add New Resignation" button if user has permission
-  if (hasPermission(permissions, 'create-resignations')) {
+  if (selfServiceOnly || hasPermission(permissions, 'create-resignations')) {
     pageActions.push({
       label: t('Add Resignation'),
       icon: <Plus className="h-4 w-4 mr-2" />,
@@ -341,7 +341,14 @@ export default function Resignations() {
   ];
 
   // Define table actions
-  const actions = [
+  const actions = selfServiceOnly ? [
+    {
+      label: t('View'),
+      icon: 'Eye',
+      action: 'view',
+      className: 'text-blue-500',
+    }
+  ] : [
     {
       label: t('View'),
       icon: 'Eye',
@@ -453,7 +460,7 @@ export default function Resignations() {
           sortDirection={pageFilters.sort_direction}
           onSort={handleSort}
           permissions={permissions}
-          entityPermissions={{
+          entityPermissions={selfServiceOnly ? {} : {
             view: 'view-resignations',
             create: 'create-resignations',
             edit: 'edit-resignations',
@@ -493,7 +500,7 @@ export default function Resignations() {
         onSubmit={handleFormSubmit}
         formConfig={{
           fields: [
-            {
+            ...(selfServiceOnly ? [] : [{
               name: 'employee_id',
               label: t('Employee'),
               type: 'select',
@@ -501,7 +508,7 @@ export default function Resignations() {
               placeholder: t('Select Employee'),
               options: employeeOptions.filter(opt => opt.value !== '_empty_'),
               searchable: true,
-            },
+            }]),
             {
               name: 'resignation_date',
               label: t('Resignation Date'),

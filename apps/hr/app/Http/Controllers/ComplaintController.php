@@ -184,7 +184,7 @@ class ComplaintController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
-        $query = Complaint::with(['assignedUser'])
+        $query = Complaint::with(['employee:id,name,email,avatar', 'againstEmployee:id,name,email,avatar', 'assignedUser'])
             ->whereIn('created_by', getCompanyAndUsersId())
             ->where(function ($q) {
                 $q->where('employee_id', Auth::id())
@@ -229,8 +229,25 @@ class ComplaintController extends Controller
             ->orderBy('name')
             ->get(['id', 'name']);
 
+        $againstEmployees = User::emp()
+            ->with('employee')
+            ->whereIn('created_by', getCompanyAndUsersId())
+            ->where('status', 'active')
+            ->where('id', '!=', Auth::id())
+            ->orderBy('id')
+            ->get()
+            ->map(function ($user) {
+                return [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'employee_id' => $user->employee->employee_id ?? $user->id,
+                    'type' => $user->type,
+                ];
+            });
+
         return Inertia::render('hr/my-tickets', [
             'tickets' => $tickets,
+            'againstEmployees' => $againstEmployees,
             'complaintTypeConfigs' => $complaintTypeConfigs,
             'statusCounts' => $statusCounts,
             'filters' => $request->all(['search', 'status', 'sort_field', 'sort_direction', 'per_page']),
@@ -244,6 +261,7 @@ class ComplaintController extends Controller
         }
 
         $validator = Validator::make($request->all(), [
+            'against_employee_id' => 'nullable|integer|exists:users,id|not_in:' . Auth::id(),
             'complaint_type_id' => 'nullable|exists:hr_types,id',
             'complaint_type' => 'nullable|string|max:255',
             'subject' => 'required|string|max:255',
@@ -255,6 +273,21 @@ class ComplaintController extends Controller
 
         if ($validator->fails()) {
             return redirect()->back()->withErrors($validator)->withInput();
+        }
+
+        $againstEmployeeId = null;
+        if ($request->filled('against_employee_id')) {
+            $againstEmployee = User::emp()
+                ->whereIn('created_by', getCompanyAndUsersId())
+                ->where('status', 'active')
+                ->where('id', '!=', Auth::id())
+                ->find($request->against_employee_id);
+
+            if (! $againstEmployee) {
+                return redirect()->back()->withErrors(['against_employee_id' => __('Invalid employee selected for complaint against')])->withInput();
+            }
+
+            $againstEmployeeId = $againstEmployee->id;
         }
 
         $complaintType = null;
@@ -289,7 +322,7 @@ class ComplaintController extends Controller
 
         Complaint::create([
             'employee_id' => Auth::id(),
-            'against_employee_id' => null,
+            'against_employee_id' => $againstEmployeeId,
             'complaint_type_id' => $complaintType?->id,
             'complaint_type' => $complaintTypeName,
             'subject' => $request->subject,

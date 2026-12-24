@@ -17,7 +17,7 @@ import MediaPicker from '@/components/MediaPicker';
 
 export default function MyTickets() {
   const { t } = useTranslation();
-  const { auth, tickets, complaintTypeConfigs, filters: pageFilters = {}, globalSettings, statusCounts = {} } = usePage().props as any;
+  const { auth, tickets, againstEmployees = [], complaintTypeConfigs, filters: pageFilters = {}, globalSettings, statusCounts = {} } = usePage().props as any;
   const permissions = auth?.permissions || [];
 
   const [searchTerm, setSearchTerm] = useState(pageFilters.search || '');
@@ -128,6 +128,11 @@ export default function MyTickets() {
       ),
     },
     {
+      key: 'against_employee.name',
+      label: t('Against'),
+      render: (value: any, row: any) => <span className="text-sm">{row.against_employee?.name || '-'}</span>,
+    },
+    {
       key: 'complaint_date',
       label: t('Date'),
       sortable: true,
@@ -202,6 +207,13 @@ export default function MyTickets() {
     value: type.id.toString(),
     label: type.name,
   }));
+
+  const againstEmployeeOptions = (againstEmployees || [])
+    .filter((emp: any) => String(emp.id) !== String(auth?.user?.id))
+    .map((emp: any) => ({
+      value: emp.id.toString(),
+      label: `${emp.name} (${emp.employee_id ?? emp.id})`,
+    }));
 
   return (
     <PageTemplate
@@ -292,6 +304,32 @@ export default function MyTickets() {
               type: 'text',
               required: true,
               placeholder: t('Short summary of the issue'),
+            },
+            {
+              name: 'against_employee_id',
+              label: t('Against'),
+              type: 'custom',
+              render: (field: any, formData: any, handleChange: any) => (
+                <div className="space-y-1">
+                  <select
+                    id={field.name}
+                    name={field.name}
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background cursor-pointer"
+                    value={formData[field.name] || ''}
+                    onChange={(e) => handleChange(field.name, e.target.value)}
+                  >
+                    <option value="">{t('Not against a specific person')}</option>
+                    {againstEmployeeOptions.map((option: any) => (
+                      <option key={option.value} value={option.value} className="cursor-pointer">
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-xs text-muted-foreground">
+                    {t('Optional. Select the person this ticket is about.')}
+                  </p>
+                </div>
+              ),
             },
             {
               name: 'complaint_date',

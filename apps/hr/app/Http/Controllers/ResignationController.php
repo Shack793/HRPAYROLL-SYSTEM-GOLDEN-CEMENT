@@ -13,21 +13,43 @@ use Inertia\Inertia;
 
 class ResignationController extends Controller
 {
+    private function isEmployeeSelfService(User $user): bool
+    {
+        return $user->type === 'employee'
+            && ! $user->hasAnyRole(['company', 'hr', 'manager', 'receptionist']);
+    }
+
+    private function canManageAll(User $user): bool
+    {
+        return ! $this->isEmployeeSelfService($user)
+            && ($user->can('manage-any-resignations') || $user->can('manage-resignations'));
+    }
+
+    private function canSelfService(User $user): bool
+    {
+        return $this->isEmployeeSelfService($user) || $user->can('manage-own-resignations');
+    }
+
     /**
      * Display a listing of the resource.
      */
     public function index(Request $request)
     {
-        if (Auth::user()->can('manage-resignations')) {
-            $query = Resignation::with(['employee:id,name,email,avatar', 'approver'])->where(function ($q) {
-                if (Auth::user()->can('manage-any-resignations')) {
-                    $q->whereIn('created_by', getCompanyAndUsersId());
-                } elseif (Auth::user()->can('manage-own-resignations')) {
-                    $q->where('created_by', Auth::id())->orWhere('employee_id', Auth::id());
-                } else {
-                    $q->whereRaw('1 = 0');
-                }
-            });
+        $user = Auth::user();
+        $canManageAll = $this->canManageAll($user);
+        $canSelfService = $this->canSelfService($user);
+
+        abort_unless($canManageAll || $canSelfService, 403);
+
+        $query = Resignation::with(['employee:id,name,email,avatar', 'approver'])->where(function ($q) use ($canManageAll, $canSelfService, $user) {
+            if ($canManageAll) {
+                $q->whereIn('created_by', getCompanyAndUsersId());
+            } elseif ($canSelfService) {
+                $q->where('employee_id', $user->id)->orWhere('created_by', $user->id);
+            } else {
+                $q->whereRaw('1 = 0');
+            }
+        });
 
             // Handle search
             if ($request->has('search') && !empty($request->search)) {
@@ -96,10 +118,8 @@ class ResignationController extends Controller
                 'employees' => $this->getFilteredEmployees(),
                 'filters' => $request->all(['search', 'employee_id', 'status', 'date_from', 'date_to', 'sort_field', 'sort_direction', 'per_page']),
                 'statusCounts' => $statusCounts,
+                'selfServiceOnly' => ! $canManageAll,
             ]);
-        } else {
-            return redirect()->back()->with('error', __('Permission Denied.'));
-        }
     }
 
     private function getFilteredEmployees()
@@ -107,7 +127,7 @@ class ResignationController extends Controller
         // Get employees for filter dropdown (compatible with getFilteredEmployees logic)
         $employeeQuery = Employee::whereIn('created_by', getCompanyAndUsersId());
 
-        if (Auth::user()->can('manage-own-resignations') && !Auth::user()->can('manage-any-resignations')) {
+        if (! $this->canManageAll(Auth::user())) {
             $employeeQuery->where(function ($q) {
                 $q->where('created_by', Auth::id())->orWhere('user_id', Auth::id());
             });
@@ -135,48 +155,56 @@ class ResignationController extends Controller
      */
     public function store(Request $request)
     {
-        if (Auth::user()->can('create-resignations')) {
-            $validator = Validator::make($request->all(), [
-                'employee_id' => 'required|exists:users,id',
-                'resignation_date' => 'required|date',
-                'reason' => 'nullable|string|max:255',
-                'description' => 'nullable|string',
-                'documents' => 'nullable|string',
-            ]);
+        $authUser = Auth::user();
+        $canManageAll = $this->canManageAll($authUser);
+        $canCreate = $canManageAll
+            ? $authUser->can('create-resignations')
+            : ($this->isEmployeeSelfService($authUser) || ($authUser->can('manage-own-resignations') && $authUser->can('create-resignations')));
 
-            if ($validator->fails()) {
-                return redirect()->back()->withErrors($validator)->withInput();
-            }
+        abort_unless($canCreate, 403);
 
-            // Check if employee belongs to current company
-            $user = User::where('id', $request->employee_id)
-                ->where('type', 'employee')
-                ->whereIn('created_by', getCompanyAndUsersId())
-                ->first();
-            if (!$user) {
-                return redirect()->back()->with('error', __('Invalid employee selected'));
-            }
-
-            $resignationData = [
-                'employee_id' => $request->employee_id,
-                'resignation_date' => $request->resignation_date,
-                'reason' => $request->reason,
-                'description' => $request->description,
-                'status' => 'pending',
-                'created_by' => creatorId(),
-            ];
-
-            // Handle document from media library
-            if ($request->has('documents')) {
-                $resignationData['documents'] = $request->documents;
-            }
-
-            Resignation::create($resignationData);
-
-            return redirect()->back()->with('success', __('Resignation created successfully'));
-        } else {
-            return redirect()->back()->with('error', __('Permission Denied.'));
+        if (! $canManageAll) {
+            $request->merge(['employee_id' => $authUser->id]);
         }
+
+        $validator = Validator::make($request->all(), [
+            'employee_id' => 'required|exists:users,id',
+            'resignation_date' => 'required|date',
+            'reason' => 'nullable|string|max:255',
+            'description' => 'nullable|string',
+            'documents' => 'nullable|string',
+        ]);
+
+        if ($validator->fails()) {
+            return redirect()->back()->withErrors($validator)->withInput();
+        }
+
+        // Check if employee belongs to current company
+        $user = User::where('id', $request->employee_id)
+            ->where('type', 'employee')
+            ->whereIn('created_by', getCompanyAndUsersId())
+            ->first();
+        if (!$user) {
+            return redirect()->back()->with('error', __('Invalid employee selected'));
+        }
+
+        $resignationData = [
+            'employee_id' => $request->employee_id,
+            'resignation_date' => $request->resignation_date,
+            'reason' => $request->reason,
+            'description' => $request->description,
+            'status' => 'pending',
+            'created_by' => creatorId(),
+        ];
+
+        // Handle document from media library
+        if ($request->has('documents')) {
+            $resignationData['documents'] = $request->documents;
+        }
+
+        Resignation::create($resignationData);
+
+        return redirect()->back()->with('success', __('Resignation created successfully'));
     }
 
     /**
@@ -184,6 +212,8 @@ class ResignationController extends Controller
      */
     public function update(Request $request, Resignation $resignation)
     {
+        abort_if($this->isEmployeeSelfService(Auth::user()), 403);
+
         if (Auth::user()->can('edit-resignations')) {
             // Check if resignation belongs to current company
             if (!in_array($resignation->created_by, getCompanyAndUsersId())) {
@@ -268,6 +298,8 @@ class ResignationController extends Controller
      */
     public function destroy(Resignation $resignation)
     {
+        abort_if($this->isEmployeeSelfService(Auth::user()), 403);
+
         if (Auth::user()->can('delete-resignations')) {
             // Check if resignation belongs to current company
             if (!in_array($resignation->created_by, getCompanyAndUsersId())) {
@@ -292,6 +324,8 @@ class ResignationController extends Controller
      */
     public function changeStatus(Request $request, Resignation $resignation)
     {
+        abort_if($this->isEmployeeSelfService(Auth::user()), 403);
+
         if (Auth::user()->can('approve-resignations') || Auth::user()->can('reject-resignations') || Auth::user()->can('edit-resignations')) {
             // Check if resignation belongs to current company
             if (!in_array($resignation->created_by, getCompanyAndUsersId())) {
@@ -349,29 +383,31 @@ class ResignationController extends Controller
      */
     public function downloadDocument(Resignation $resignation)
     {
-        if (Auth::user()->can('view-resignations')) {
-            // Check if resignation belongs to current company
-            if (!in_array($resignation->created_by, getCompanyAndUsersId())) {
-                return redirect()->back()->with('error', __('You do not have permission to access this document'));
-            }
+        $user = Auth::user();
+        $canManageAll = $this->canManageAll($user);
+        $canSelfService = $this->canSelfService($user);
 
-            if (!Auth::user()->can('manage-any-resignations') && $resignation->created_by != Auth::id() && $resignation->employee_id != Auth::id()) {
-                return redirect()->back()->with('error', __('You do not have permission to access this document'));
-            }
+        abort_unless($canManageAll || $canSelfService, 403);
 
-            if (!$resignation->documents) {
-                return redirect()->back()->with('error', __('Document file not found'));
-            }
-
-            $filePath = getStorageFilePath($resignation->documents);
-
-            if (!file_exists($filePath)) {
-                return redirect()->back()->with('error', __('Certificate file not found'));
-            }
-
-            return response()->download($filePath);
-        } else {
-            return redirect()->back()->with('error', __('Permission Denied.'));
+        // Check if resignation belongs to current company
+        if (!in_array($resignation->created_by, getCompanyAndUsersId())) {
+            return redirect()->back()->with('error', __('You do not have permission to access this document'));
         }
+
+        if (! $canManageAll && $resignation->created_by != $user->id && $resignation->employee_id != $user->id) {
+            return redirect()->back()->with('error', __('You do not have permission to access this document'));
+        }
+
+        if (!$resignation->documents) {
+            return redirect()->back()->with('error', __('Document file not found'));
+        }
+
+        $filePath = getStorageFilePath($resignation->documents);
+
+        if (!file_exists($filePath)) {
+            return redirect()->back()->with('error', __('Certificate file not found'));
+        }
+
+        return response()->download($filePath);
     }
 }
