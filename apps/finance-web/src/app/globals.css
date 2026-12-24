@@ -1788,8 +1788,14 @@ a.shop-chip:hover { border-color:var(--accent); color:var(--accent-ink); }
 
 .truck-photo { --truck-photo-height:140px; position:relative; container-type:inline-size; display:block; width:min(100%,calc(var(--truck-photo-height) * var(--truck-ratio))); aspect-ratio:var(--truck-ratio); flex-shrink:0; }
 .truck-photo > img { display:block; width:100%; height:100%; object-fit:contain; padding:0; }
-.truck-front-plate { position:absolute; left:5%; bottom:12%; display:flex; align-items:center; justify-content:center; width:8%; padding:.3% .2%; border:.5px solid #45433a; border-radius:1px; background:#f2ebce; color:#202019; box-shadow:0 .5px 1px #0004; font-family:var(--font-geist-mono,monospace); font-size:1cqw; line-height:1.15; font-weight:700; letter-spacing:0; white-space:nowrap; transform:skewY(-4deg); }
-.truck-photo[data-bulk=true] .truck-front-plate { left:3.5%; bottom:17.5%; }
+/* The front plate sits upright in the middle of the bumper, under the grille, at about a real plate's size (520 x 110 mm).
+   Positions are measured on the artwork: bagged trucks' bumper face is y 515-543 of 591 px, centred at x 183 of 1774;
+   tankers' is y 715-737 of 887 px, centred at x 128. */
+.truck-photo { --plate-x:10.32%; --plate-y:89.5%; --plate-w:6.4cqw; }
+.truck-photo[data-bulk=true] { --plate-x:7.24%; --plate-y:81.85%; --plate-w:6cqw; }
+.truck-front-plate { position:absolute; left:var(--plate-x); top:var(--plate-y); translate:-50% -50%; width:var(--plate-w); aspect-ratio:4.6; display:flex; align-items:stretch; overflow:hidden; border-radius:.09cqw; background:linear-gradient(180deg,#ffffff,#f1f0ea); box-shadow:0 0 0 .07cqw #1d1d1b,inset 0 0 0 .12cqw #fff,inset 0 0 0 .17cqw #2a2a27,0 .12cqw .25cqw rgba(0,0,0,.35); color:#151513; font-family:var(--font-geist-mono,ui-monospace,monospace); font-weight:700; line-height:1; white-space:nowrap; text-rendering:geometricPrecision; -webkit-font-smoothing:antialiased; pointer-events:none; }
+.truck-front-plate::before { content:""; flex:0 0 9%; margin:.17cqw 0 .17cqw .17cqw; background:linear-gradient(180deg,#ce1126 0 33.3%,#fcd116 33.3% 66.6%,#006b3f 66.6%); }
+.truck-front-plate > span { flex:1; display:grid; place-items:center; font-size:calc(var(--plate-w) * .135); letter-spacing:-.01em; font-variant-numeric:tabular-nums; padding-top:.02cqw; }
 
 .fleet-vehicle .truck-photo { margin-bottom:12px; }
 .fleet-vehicle .truck-photo img { padding:0; transform:none; }

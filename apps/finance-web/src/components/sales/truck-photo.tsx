@@ -10,6 +10,6 @@ export function TruckPhoto({ bulk, company = false, registration }: { bulk: bool
     <Image src={src} width={1774} height={bulk ? 887 : 591}
       alt={`${company ? 'Golden Cement company' : 'Distributor'} ${bulk ? 'bulk cement tanker' : 'bagged cement truck'}${registration ? `, ${registration}` : ''}`}
       sizes="(max-width: 640px) 90vw, 480px" />
-    {registration ? <span className="truck-front-plate" aria-label={`Front registration plate ${registration}`}>{registration}</span> : null}
+    {registration ? <span className="truck-front-plate" aria-label={`Front registration plate ${registration}`}><span>{registration}</span></span> : null}
   </span>;
 }
