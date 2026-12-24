@@ -171,6 +171,9 @@ export function AppSidebar() {
         if (hasPermission(permissions, 'manage-leave-balances')) leaveChildren.push({ title: t('Leave Balances'), href: route('hr.leave-balances.index') });
         if (hasPermission(permissions, 'manage-leave-types')) leaveChildren.push({ title: t('Leave Types'), href: route('hr.leave-types.index') });
         if (hasPermission(permissions, 'manage-leave-policies')) leaveChildren.push({ title: t('Leave Policies'), href: route('hr.leave-policies.index') });
+        if (hasPermission(permissions, 'manage-leave-policies') && auth?.roles?.some((role: string) => ['company', 'hr'].includes(role))) {
+            leaveChildren.push({ title: t('Workflow Settings'), href: route('hr.leave-workflow-settings.index') });
+        }
         if (leaveChildren.length > 0) items.push({ title: t('Leave Management'), icon: CalendarDays, children: leaveChildren, group: t('Workforce Management') });
 
         // ── 3. TALENT & GROWTH ───────────────────────────────────────────────

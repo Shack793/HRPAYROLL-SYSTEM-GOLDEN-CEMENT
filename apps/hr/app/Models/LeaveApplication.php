@@ -23,6 +23,8 @@ class LeaveApplication extends BaseModel
         'manager_comments',
         'approved_by',
         'approved_at',
+        'service_eligibility_overridden_by',
+        'service_eligibility_override_reason',
         'created_by'
     ];
 
@@ -67,6 +69,16 @@ class LeaveApplication extends BaseModel
     public function approver()
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function approvals()
+    {
+        return $this->hasMany(LeaveApplicationApproval::class);
+    }
+
+    public function eligibilityOverrideBy()
+    {
+        return $this->belongsTo(User::class, 'service_eligibility_overridden_by');
     }
 
     /**
@@ -132,6 +144,16 @@ class LeaveApplication extends BaseModel
     public function updateLeaveBalance()
     {
         $currentYear = now()->year;
+        $this->loadMissing(['employee.employee', 'leaveType', 'leavePolicy']);
+        $employeeRecord = $this->employee?->employee;
+        $allocatedDays = $employeeRecord && $this->leaveType && $this->leavePolicy
+            ? app(\App\Services\LeaveEntitlementService::class)->annualEntitlement(
+                $employeeRecord,
+                $this->leaveType,
+                $this->leavePolicy,
+                $currentYear
+            )
+            : (float) ($this->leaveType?->max_days_per_year ?? 0);
 
         // Find existing balance — auto-created by ensureYearBalances() on page load
         // Fallback: create if somehow missing (e.g. first-ever application before page visit)
@@ -143,11 +165,11 @@ class LeaveApplication extends BaseModel
             ],
             [
                 'leave_policy_id'   => $this->leave_policy_id,
-                'allocated_days'    => $this->leavePolicy->max_days_per_year ?? 0,
+                'allocated_days'    => $allocatedDays,
                 'used_days'         => 0,
                 'carried_forward'   => 0,
                 'manual_adjustment' => 0,
-                'remaining_days'    => $this->leavePolicy->max_days_per_year ?? 0,
+                'remaining_days'    => $allocatedDays,
                 'created_by'        => $this->created_by,
             ]
         );

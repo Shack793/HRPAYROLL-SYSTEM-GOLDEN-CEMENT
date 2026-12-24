@@ -125,6 +125,38 @@ export default function View({ leaveApplication }: ViewLeaveApplicationProps) {
                         <p className="mt-1 text-sm font-medium text-foreground">{leaveApplication.manager_comments}</p>
                     </div>
                 )}
+                {leaveApplication.service_eligibility_overridden_by && (
+                    <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+                        <p className="font-semibold">{t('Minimum service eligibility override')}</p>
+                        <p>{t('Overridden by')}: {leaveApplication.eligibility_override_by?.name || '-'}</p>
+                        <p>{t('Reason')}: {leaveApplication.service_eligibility_override_reason || '-'}</p>
+                    </div>
+                )}
+                {leaveApplication.approvals?.length > 0 && (
+                    <div>
+                        <h3 className="text-sm font-semibold">{t('Approval History')}</h3>
+                        <div className="mt-2 space-y-2">
+                            {leaveApplication.approvals.map((approval: any) => (
+                                <div key={approval.id} className="rounded-md border p-3 text-sm">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <span className="font-medium">
+                                            {t(approval.stage === 'department' ? 'Department Head' : 'HR')}
+                                            {' - '}
+                                            {approval.approver?.name || t('Approver unavailable')}
+                                        </span>
+                                        <span className="capitalize">{t(approval.status)}</span>
+                                    </div>
+                                    {approval.decided_at && (
+                                        <p className="mt-1 text-xs text-muted-foreground">
+                                            {window.appSettings?.formatDateTimeSimple(approval.decided_at, true) || approval.decided_at}
+                                        </p>
+                                    )}
+                                    {approval.comments && <p className="mt-1">{approval.comments}</p>}
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                )}
             </div>
         </DialogContent>
     );

@@ -16,7 +16,7 @@ import View from './view';
 
 export default function Departments() {
   const { t } = useTranslation();
-  const { auth, departments, branches, filters: pageFilters = {}, globalSettings, statusCounts = {} } = usePage().props as any;
+  const { auth, departments, branches, leaveApprovers = [], canManageLeaveApprovers = false, filters: pageFilters = {}, globalSettings, statusCounts = {} } = usePage().props as any;
   const permissions = auth?.permissions || [];
 
   // State
@@ -274,6 +274,11 @@ export default function Departments() {
       }
     },
     {
+      key: 'leave_approver',
+      label: t('Department Leave Approver'),
+      render: (_: any, row: any) => row.leave_approver?.name || t('Not assigned')
+    },
+    {
       key: 'status',
       label: t('Status'),
       render: (value: string) => {
@@ -449,6 +454,16 @@ export default function Departments() {
               })) : []
             },
             { name: 'description', label: t('Description'), type: 'textarea', placeholder: t('Enter department description...') },
+            {
+              name: 'leave_approver_id',
+              label: t('Department Leave Approver'),
+              type: 'select',
+              conditional: () => canManageLeaveApprovers,
+              options: [
+                { value: '', label: t('Not assigned') },
+                ...leaveApprovers.map((user: any) => ({ value: user.id.toString(), label: user.name }))
+              ]
+            },
             {
               name: 'status',
               label: t('Status'),

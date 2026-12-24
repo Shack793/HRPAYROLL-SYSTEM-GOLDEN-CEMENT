@@ -18,6 +18,8 @@ export default function LeavePolicies() {
   const { t } = useTranslation();
   const { auth, leavePolicies, leaveTypes, filters: pageFilters = {}, globalSettings, statusCounts = {} } = usePage().props as any;
   const permissions = auth?.permissions || [];
+  const canManageServiceEligibility = auth?.roles?.some((role: string) => ['company', 'hr'].includes(role))
+    || (auth?.user?.type === 'company' && !(auth?.roles?.length));
 
   // State
   const [searchTerm, setSearchTerm] = useState(pageFilters.search || '');
@@ -288,6 +290,18 @@ export default function LeavePolicies() {
       )
     },
     {
+      key: 'minimum_service_months',
+      label: t('Service Eligibility'),
+      render: (value: number, row: any) => (
+        <div className="text-sm">
+          <div>{value} {t('months')}</div>
+          <div className="text-xs text-muted-foreground">
+            {row.prorate_entitlement ? t('Annual entitlement prorated') : t('Full annual entitlement')}
+          </div>
+        </div>
+      )
+    },
+    {
       key: 'requires_approval',
       label: t('Approval'),
       render: (value: boolean) => (
@@ -478,6 +492,20 @@ export default function LeavePolicies() {
             { name: 'carry_forward_limit', label: t('Carry Forward Limit (Days)'), type: 'number', required: true, min: 0, placeholder: t('e.g. 10') },
             { name: 'min_days_per_application', label: t('Min Days Per Application'), type: 'number', required: true, min: 1, placeholder: t('e.g. 1') },
             { name: 'max_days_per_application', label: t('Max Days Per Application'), type: 'number', required: true, min: 1, placeholder: t('e.g. 14') },
+            {
+              name: 'minimum_service_months',
+              label: t('Minimum Service (Months)'),
+              type: 'number',
+              required: true,
+              placeholder: '12',
+              conditional: () => canManageServiceEligibility
+            },
+            {
+              name: 'prorate_entitlement',
+              label: t('Prorate Annual Entitlement From Joining Date'),
+              type: 'checkbox',
+              conditional: () => canManageServiceEligibility
+            },
             { name: 'requires_approval', label: t('Requires Approval'), type: 'checkbox', defaultValue: true },
             {
               name: 'status',
@@ -494,7 +522,7 @@ export default function LeavePolicies() {
           ],
           modalSize: 'lg'
         }}
-        initialData={currentItem}
+        initialData={currentItem || { minimum_service_months: 12, prorate_entitlement: true }}
         title={
           formMode === 'create'
             ? t('Add New Leave Policy')

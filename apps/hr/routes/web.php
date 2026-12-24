@@ -122,6 +122,7 @@ use App\Http\Controllers\JobPostingController;
 use App\Http\Controllers\JobRequisitionController;
 use App\Http\Controllers\JobTypeController;
 use App\Http\Controllers\LeaveApplicationController;
+use App\Http\Controllers\LeaveWorkflowSettingsController;
 use App\Http\Controllers\LeaveBalanceController;
 use App\Http\Controllers\LeavePolicyController;
 use App\Http\Controllers\LeaveTypeController;
@@ -1117,6 +1118,11 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
             Route::put('leave-policies/{leavePolicy}', [LeavePolicyController::class, 'update'])->middleware('permission:edit-leave-policies')->name('hr.leave-policies.update');
             Route::delete('leave-policies/{leavePolicy}', [LeavePolicyController::class, 'destroy'])->middleware('permission:delete-leave-policies')->name('hr.leave-policies.destroy');
             Route::put('leave-policies/{leavePolicy}/toggle-status', [LeavePolicyController::class, 'toggleStatus'])->middleware('permission:edit-leave-policies')->name('hr.leave-policies.toggle-status');
+        });
+
+        Route::middleware('permission:manage-leave-policies')->group(function () {
+            Route::get('leave-workflow-settings', [LeaveWorkflowSettingsController::class, 'index'])->name('hr.leave-workflow-settings.index');
+            Route::put('leave-workflow-settings', [LeaveWorkflowSettingsController::class, 'update'])->name('hr.leave-workflow-settings.update');
         });
 
         // Leave Applications routes

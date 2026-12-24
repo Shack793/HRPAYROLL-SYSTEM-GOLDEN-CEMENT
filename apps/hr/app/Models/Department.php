@@ -12,6 +12,7 @@ class Department extends BaseModel
     protected $fillable = [
         'name',
         'branch_id',
+        'leave_approver_id',
         'description',
         'status',
         'created_by'
@@ -39,6 +40,11 @@ class Department extends BaseModel
     public function employees()
     {
         return $this->hasMany(Employee::class);
+    }
+
+    public function leaveApprover()
+    {
+        return $this->belongsTo(User::class, 'leave_approver_id');
     }
 
     public function desginations()

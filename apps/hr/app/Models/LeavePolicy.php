@@ -18,6 +18,8 @@ class LeavePolicy extends BaseModel
         'carry_forward_limit',
         'min_days_per_application',
         'max_days_per_application',
+        'minimum_service_months',
+        'prorate_entitlement',
         'requires_approval',
         'status',
         'created_by'
@@ -26,6 +28,7 @@ class LeavePolicy extends BaseModel
     protected $casts = [
         'accrual_rate' => 'decimal:2',
         'requires_approval' => 'boolean',
+        'prorate_entitlement' => 'boolean',
     ];
 
     /**
