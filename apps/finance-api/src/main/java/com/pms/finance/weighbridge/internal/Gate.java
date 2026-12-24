@@ -554,7 +554,8 @@ public class Gate {
             if ("DISPATCH".equals(t.operation()) && (slip==null || !slip.id().equals(t.slipId())))
                 return blocked("WRONG_LOADING_SLIP","A dispatch ticket for this vehicle does not match this gate pass's loading slip.");
         }
-        if (slip!=null && billedAtExit(slip)) return new ExitCheck(true,null,"Loaded at the bay: billed as it leaves",false,null,List.of());
+        if (slip!=null && billedAtExit(slip)) return new ExitCheck(true,null,slip.companyTruck()
+                ? "Loaded at the bay: a Golden Cement delivery, invoiced once the distributor confirms it" : "Loaded at the bay: billed as it leaves",false,null,List.of());
         boolean refused = tickets.stream().anyMatch(t -> "RECEIPT".equals(t.operation()) && "REFUSED".equals(t.outcome()));
         var supplierBooking = supplierDeliveries.forVisit(p.id());
         if (refused && tickets.stream().noneMatch(t -> "RECEIPT".equals(t.operation()) && "RECEIVED".equals(t.outcome())))
@@ -574,6 +575,9 @@ public class Gate {
             List<String> waybills=ids.isEmpty()?List.of():jdbc.sql("SELECT DISTINCT doc_no FROM documents.documents WHERE doc_type='WAYBILL' AND subject_id IN (:ids) ORDER BY doc_no")
                 .param("ids",ids).query(String.class).list();
             // No cement leaves without its tax invoice: a truck whose invoice failed waits here until finance issues it.
+            // A Golden Cement truck delivers to the site: it leaves with its waybill, and is invoiced once the distributor confirms delivery.
+            if (slip.invoiceNo()==null && slip.companyTruck())
+                return new ExitCheck(true,null,"Golden Cement delivery: "+(waybills.isEmpty()?"":"check the waybill; ")+"invoiced once the distributor confirms delivery",!waybills.isEmpty(),null,waybills);
             if (slip.invoiceNo()==null) return blocked("NOT_INVOICED","Not invoiced yet: finance issues its invoice (Billing, Invoice now), then let it out.");
             return new ExitCheck(true,null,"Dispatched: check invoice "+slip.invoiceNo()+(waybills.isEmpty()?"":" and the waybill"),true,slip.invoiceNo(),waybills);
         }

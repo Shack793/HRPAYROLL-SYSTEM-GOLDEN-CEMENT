@@ -5895,7 +5895,7 @@
         "tags": [
           "Distributor portal"
         ],
-        "summary": "Confirm the cement arrived",
+        "summary": "Confirm the cement arrived: any Golden Cement delivery still waiting is confirmed and invoiced too",
         "operationId": "received",
         "parameters": [
           {
@@ -5915,6 +5915,47 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OrderView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/orders/{id}/slips/{slipId}/confirm-delivery": {
+      "post": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "summary": "Confirm a Golden Cement truck's delivery: its load is invoiced then",
+        "operationId": "confirmDelivery",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "slipId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlipView"
                 }
               }
             }
@@ -29704,6 +29745,25 @@
           }
         }
       },
+      "OrderLoadSite": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string"
+          },
+          "loadIndex": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "siteName": {
+            "type": "string"
+          }
+        }
+      },
       "SettingView": {
         "type": "object",
         "properties": {
@@ -29818,6 +29878,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/OrderLoadDay"
+            }
+          },
+          "loadSites": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderLoadSite"
             }
           }
         }
@@ -31573,6 +31639,36 @@
           "expiredAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "companyTruck": {
+            "type": "boolean"
+          },
+          "driverDeliveredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "driverReceivedBy": {
+            "type": "string"
+          },
+          "deliveryConfirmedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deliveryConfirmedBy": {
+            "type": "string"
+          },
+          "deliveryAutoConfirmed": {
+            "type": "boolean"
+          },
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "siteName": {
+            "type": "string"
+          },
+          "siteAddress": {
+            "type": "string"
           }
         }
       },
@@ -33200,6 +33296,9 @@
           },
           "loadedBy": {
             "type": "string"
+          },
+          "companyTruck": {
+            "type": "boolean"
           }
         }
       },
@@ -37951,6 +38050,16 @@
             }
           },
           "truckDaySpread": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "loadSites": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderLoadSite"
+            }
+          },
+          "deliveryAutoInvoiceHours": {
             "type": "integer",
             "format": "int32"
           }

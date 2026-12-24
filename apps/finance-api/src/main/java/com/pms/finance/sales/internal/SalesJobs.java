@@ -48,11 +48,13 @@ class SalesJobs {
     private final SalesNotices notices;
     private final FinanceProperties properties;
     private final TransactionTemplate tx;
+    private final CompanyDeliveries deliveries;
 
     SalesJobs(JdbcClient jdbc, OrderService orders, BillingApi billing, SettingsService settings, NotificationsApi notifications,
               SalesNotices notices, FinanceProperties properties, PlatformTransactionManager txManager, com.pms.finance.receivables.ReceivablesApi receipts,
-              com.pms.finance.creditcontrol.CreditControlApi credit) {
+              com.pms.finance.creditcontrol.CreditControlApi credit, CompanyDeliveries deliveries) {
         this.jdbc = jdbc;
+        this.deliveries = deliveries;
         this.orders = orders;
         this.billing = billing;
         this.receipts=receipts;
@@ -173,8 +175,9 @@ class SalesJobs {
                 SELECT o.id FROM sales.orders o WHERE o.status = 'DISPATCHED'
                   AND NOT EXISTS (SELECT 1 FROM sales.loading_slips l WHERE l.order_id = o.id AND l.status = 'DISPATCHED'
                                   AND l.dispatched_at > now() - make_interval(days => :d))
+                  AND NOT EXISTS (SELECT 1 FROM sales.loading_slips l WHERE l.order_id = o.id AND %s)
                 LIMIT 200
-                """).param("d", days).query(UUID.class).list();
+                """.formatted(CompanyDeliveries.AWAITING)).param("d", days).query(UUID.class).list();
         for (UUID id : arrived) {
             run(() -> {
                 OrderView o = orders.lock(id);
@@ -199,6 +202,18 @@ class SalesJobs {
                 }, o.id());
             }
         }
+    }
+
+    /* ------------------------------------------------------------ Golden Cement deliveries nobody confirmed */
+
+    /** A company truck's delivery the distributor didn't confirm in time is invoiced anyway (and they are told). */
+    @Scheduled(cron = "0 */10 * * * *", zone = "Africa/Accra")
+    @SchedulerLock(name = "sales.company-deliveries")
+    public void invoiceUnconfirmedDeliveries() {
+        if (!properties.jobs().enabled()) {
+            return;
+        }
+        deliveries.overdue().forEach(id -> run(() -> deliveries.autoConfirm(id), id));
     }
 
     /* ------------------------------------------------------------ waiting too long */

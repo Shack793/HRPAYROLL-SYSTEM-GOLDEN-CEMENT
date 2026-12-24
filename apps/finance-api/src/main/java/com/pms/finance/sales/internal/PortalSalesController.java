@@ -56,9 +56,12 @@ public class PortalSalesController {
     private final SalesAccess access;
     private final DocumentsApi docs;
     private final DistributorTeam team;
+    private final CompanyDeliveries deliveries;
 
     public PortalSalesController(OrderService orders, OrderReads reads, LoadingService loading, DistributorService distributors,
-                                 SalesDocuments documents, SalesAccess access, DocumentsApi docs, DistributorTeam team) {
+                                 SalesDocuments documents, SalesAccess access, DocumentsApi docs, DistributorTeam team,
+                                 CompanyDeliveries deliveries) {
+        this.deliveries = deliveries;
         this.orders = orders;
         this.reads = reads;
         this.loading = loading;
@@ -152,10 +155,16 @@ public class PortalSalesController {
     public record RoadBreakdown(String note, String replacementReg) {
     }
 
-    @Operation(summary = "Confirm the cement arrived")
+    @Operation(summary = "Confirm the cement arrived: any Golden Cement delivery still waiting is confirmed and invoiced too")
     @PostMapping("/orders/{id}/received")
     public OrderView received(@PathVariable UUID id) {
-        return orders.confirmReceipt(id);
+        return deliveries.confirmReceipt(id);
+    }
+
+    @Operation(summary = "Confirm a Golden Cement truck's delivery: its load is invoiced then")
+    @PostMapping("/orders/{id}/slips/{slipId}/confirm-delivery")
+    public Sales.SlipView confirmDelivery(@PathVariable UUID id, @PathVariable UUID slipId) {
+        return deliveries.confirm(id, slipId);
     }
 
     @Operation(summary = "Report short or broken bags, or another problem with a delivery")

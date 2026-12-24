@@ -22,7 +22,8 @@
           <span th:text="'Account ' + ${customer.code}">Account</span>
           <span th:if="${customer.tin != null}" th:text="' · TIN ' + ${customer.tin}"></span>
         </div>
-        <div class="muted" th:if="${order.siteName != null}" th:text="'Deliver to ' + ${order.siteName} + ', ' + ${order.siteAddress}">site</div>
+        <div class="muted" th:if="${order.siteName != null and #lists.isEmpty(truckSites)}" th:text="'Deliver to ' + ${order.siteName} + ', ' + ${order.siteAddress}">site</div>
+        <div class="muted" th:if="${!#lists.isEmpty(truckSites)}" th:text="'Deliver to several sites: ' + ${#strings.listJoin(truckSites, ' · ')}">sites</div>
         <div class="muted" th:if="${order.siteName == null}">Collect at the Tsopoli plant</div>
       </div>
     </td>
@@ -99,10 +100,10 @@
         Pro-forma invoice while the sales manager approves this order. Please don't pay yet: we'll tell you once it's approved. It is not an invoice or a loading authorisation.
       </div>
       <div class="note" th:if="${approved and order.paymentMethod == 'CREDIT' and !cancelled}">
-        Pro-forma invoice for this approved order, on your account's credit terms. It is not an invoice: your invoice is issued as each truck leaves the plant and is due on your terms.
+        Pro-forma invoice for this approved order, on your account's credit terms. It is not an invoice: your invoice is issued <th:block th:text="${order.collection == 'DELIVERY' ? 'once you confirm each Golden Cement delivery' : 'as each truck leaves the plant'}">as each truck leaves the plant</th:block> and is due on your terms.
       </div>
       <div class="note" th:if="${approved and order.paymentMethod != 'CREDIT' and !cancelled}">
-        Pro-forma invoice for this approved order. Pay any outstanding balance against it by bank transfer, bank deposit or mobile money, quoting the order number as the reference, then tell us in the portal. Loading slips are issued once the cashier verifies the payment. It is not an invoice: your invoice is issued as each truck leaves the plant.
+        Pro-forma invoice for this approved order. Pay any outstanding balance against it by bank transfer, bank deposit or mobile money, quoting the order number as the reference, then tell us in the portal. Loading slips are issued once the cashier verifies the payment. It is not an invoice: your invoice is issued <th:block th:text="${order.collection == 'DELIVERY' ? 'once you confirm each Golden Cement delivery' : 'as each truck leaves the plant'}">as each truck leaves the plant</th:block>.
       </div>
       <div th:if="${cancelled}"><span class="stamp void">Cancelled</span></div>
     </td>

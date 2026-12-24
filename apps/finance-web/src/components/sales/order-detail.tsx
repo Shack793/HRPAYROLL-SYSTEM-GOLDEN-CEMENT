@@ -6,7 +6,7 @@ import {
 } from "@pms/ui";
 import {
   ArrowLeft, Ban, CalendarClock, CheckCheck, CircleAlert, Copy, FileText, HandCoins, MessageSquareWarning, PackageCheck, Pencil, RefreshCw, Send,
-  ShieldQuestion, Truck, Undo2, X, Factory, Clock3, Store, Wallet,
+  ShieldQuestion, Truck, Undo2, X, Factory, Clock3, Store, Wallet, MapPin,
 } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
@@ -163,7 +163,8 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
               </p>
             ) : (
               <div className="grid gap-2.5 md:grid-cols-2">
-                {openSlips.map((s) => <SlipCard key={s.id} s={s} base={base} canRelease={!portal && can.reschedule} chat={portal && !retailer} portal={portal} />)}
+                {openSlips.map((s) => <SlipCard key={s.id} s={s} base={base} canRelease={!portal && can.reschedule} chat={portal && !retailer} portal={portal}
+                  orderId={o.id} canConfirm={portal} autoHours={q.data.deliveryAutoInvoiceHours ?? 48} />)}
               </div>
             )}
           </Section>
@@ -215,7 +216,11 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
             <dl className="grid gap-3.5 text-[13px]">
               {showMoney ? <Fact k="Total">{<span className="text-[18px] font-semibold tabular text-ink">{money(o.total)}</span>}</Fact> : null}
               <Fact k="Load">{toNumber(o.tonnes).toLocaleString("en-GH")} t · {truckCount(o.trucks)}</Fact>
-              <Fact k={o.collection === "DELIVERY" ? "Deliver to" : "Collect from"}>{o.collection === "DELIVERY" ? <>{o.siteName}<span className="block text-[12px] text-muted">{o.siteAddress}</span></> : "Golden Cement plant, Tsopoli"}</Fact>
+              <Fact k={o.collection === "DELIVERY" ? "Deliver to" : "Collect from"}>{o.collection === "DELIVERY" ? (
+                truckSiteNames(q.data).length > 1
+                  ? <>{new Set(truckSiteNames(q.data)).size} sites<span className="block text-[12px] text-muted">{truckSiteNames(q.data).map((n, i) => `Truck ${i + 1} ${n}`).join(" · ")}</span></>
+                  : <>{o.siteName}<span className="block text-[12px] text-muted">{o.siteAddress}</span></>
+              ) : "Golden Cement plant, Tsopoli"}</Fact>
               {o.loadingPoint ? <Fact k="Loading point">{o.loadingPoint}</Fact> : null}
               {retailer ? <Fact k="Paid by">{o.customerName}</Fact> : <Fact k="Payment">{PAYMENT_LABEL[o.paymentMethod] ?? o.paymentMethod}</Fact>}
               {!portal && o.officerName ? <Fact k="Sales officer">{o.officerName}</Fact> : null}
@@ -257,7 +262,8 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
       </div>
 
       <Dialog open={receivedReview} onOpenChange={setReceivedReview} title="Confirm your delivery" description="Only once it has arrived."
-        footer={<><Button onClick={() => setReceivedReview(false)}>Back</Button><Button variant="primary" loading={act.isPending} onClick={() => act.mutate({path:'received',ok:'Delivery confirmed'}, {onSuccess:()=>setReceivedReview(false)})}>Confirm received</Button></>}><p className="text-sm text-muted">{o.orderNo} · {o.tonnes} t · {truckCount(o.trucks)}</p></Dialog>
+        footer={<><Button onClick={() => setReceivedReview(false)}>Back</Button><Button variant="primary" loading={act.isPending} onClick={() => act.mutate({path:'received',ok:'Delivery confirmed'}, {onSuccess:()=>setReceivedReview(false)})}>Confirm received</Button></>}><p className="text-sm text-muted">{o.orderNo} · {o.tonnes} t · {truckCount(o.trucks)}</p>
+        {slips.some((s) => s.companyTruck && s.status === "DISPATCHED" && !s.deliveryConfirmedAt) ? <p className="mt-2 text-[12.5px] text-faint">This also confirms the Golden Cement {slips.filter((s) => s.companyTruck && s.status === "DISPATCHED" && !s.deliveryConfirmedAt).length === 1 ? "delivery" : "deliveries"} still waiting, and issues their invoices.</p> : null}</Dialog>
       <ApproveDialog open={dialog === "approve"} onClose={() => setDialog(null)} base={base} detail={q.data} />
       <NoteDialog open={dialog === "return"} onClose={() => setDialog(null)} title="Send back for changes" label="What should change?" action="Send back"
         placeholder="For example: tomorrow is full, split it over two days" onSubmit={(note) => act.mutateAsync({ path: "return", body: { note }, ok: "Sent back to the distributor" })} />
@@ -381,8 +387,11 @@ function TruckTrack({ slips }: { slips: SlipView[] }) {
   );
 }
 
-function SlipCard({ s, base, canRelease, chat = false, portal = false }: { s: SlipView; base: string; canRelease: boolean; chat?: boolean; portal?: boolean }) {
+function SlipCard({ s, base, canRelease, chat = false, portal = false, orderId, canConfirm = false, autoHours = 48 }: {
+  s: SlipView; base: string; canRelease: boolean; chat?: boolean; portal?: boolean; orderId?: string; canConfirm?: boolean; autoHours?: number;
+}) {
   const [open, setOpen] = React.useState<null | "release" | "reweigh">(null);
+  const [confirming, setConfirming] = React.useState(false);
   const act = useAction((a: { path: string; note: string }) => api(`/api/v1/sales/slips/${s.id}/${a.path}`, { body: { note: a.note } }), {
     success: (_o, a) => a.path === "release" ? "Truck released" : "Truck sent back to reload", invalidate: ["/api/v1/sales"],
   });
@@ -394,6 +403,7 @@ function SlipCard({ s, base, canRelease, chat = false, portal = false }: { s: Sl
         <SlipBadge status={s.status} left={s.leftAt} />
       </div>
       <p className="text-[12.5px] text-muted">{qty(s.quantity, s.uom)}{s.loadingPoint ? ` · loading point ${s.loadingPoint}` : s.uom === "TONNE" ? " · bulk spouts" : ""}{s.driverName ? ` · ${s.driverName}` : ""}</p>
+      {s.siteName ? <p className="flex items-center gap-1.5 text-[12px] text-muted"><MapPin className="size-3.5 shrink-0" />To {s.siteName}{s.siteAddress ? <span className="truncate text-faint"> · {s.siteAddress}</span> : null}</p> : null}
       {s.status === "ISSUED" && (s.collectOn ?? s.scheduledDate) ? (
         <p className="flex items-center gap-1.5 text-[12px] text-muted"><CalendarClock className="size-3.5 shrink-0" />Comes {shortDay(s.collectOn ?? s.scheduledDate)}{s.collectBy ? <span> · by {dateTime(s.collectBy)}</span> : null}</p>
       ) : null}
@@ -402,7 +412,9 @@ function SlipCard({ s, base, canRelease, chat = false, portal = false }: { s: Sl
         : s.tareKg != null ? <p className="text-[12px] text-muted">Weighed empty at <span className="tabular">{kg(s.tareKg)}</span>: loading now</p> : null}
       {s.holdReason && s.status === "HELD" ? <p className="rounded-lg bg-bad-soft px-2.5 py-1.5 text-[12px] text-bad">{s.holdReason}</p> : null}
       <BreakdownNote s={s} />
+      <CompanyDelivery s={s} portal={portal} autoHours={autoHours} />
       <div className="flex flex-wrap gap-2">
+        {portal && canConfirm && orderId && awaitingConfirmation(s) ? <Button size="sm" variant="primary" onClick={() => setConfirming(true)}><PackageCheck />Confirm delivery</Button> : null}
         {s.status !== "CANCELLED" ? <a className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-accent hover:underline" href={`/api/bff${base}/slips/${s.id}/pdf`} target="_blank" rel="noopener"><FileText className="size-3.5" />View loading slip</a> : null}
         {portal ? <RoadBreakdownButton s={s} className="h-7 px-2" /> : null}
         {chat && s.vehicleReg && s.status !== "CANCELLED" ? <MessageMenu portal options={truckChats(s.id)} className="ml-auto" /> : null}
@@ -416,7 +428,52 @@ function SlipCard({ s, base, canRelease, chat = false, portal = false }: { s: Sl
       <NoteDialog open={!!open} onClose={() => setOpen(null)} title={open === "release" ? `Release ${s.vehicleReg ?? s.slipNo}` : `Send ${s.vehicleReg ?? s.slipNo} back to reload`}
         label="Note" action={open === "release" ? "Release truck" : "Send back"} description={s.holdReason ?? undefined}
         onSubmit={(note) => act.mutateAsync({ path: open ?? "release", note })} />
+      {orderId ? <ConfirmDeliveryDialog open={confirming} onClose={() => setConfirming(false)} s={s} orderId={orderId} /> : null}
     </div>
+  );
+}
+
+/** A delivery order with trucks to different sites: each truck's site name, numbered across the order; empty when all go to one site. */
+function truckSiteNames(detail: Detail): string[] {
+  const names = daySlots(detail).map((slot) => detail.slips.find((x) => x.sku === slot.sku && x.loadIndex === slot.index && x.status !== "CANCELLED")?.siteName
+    ?? detail.loadSites?.find((x) => x.sku === slot.sku && x.loadIndex === slot.index)?.siteName ?? "");
+  return new Set(detail.loadSites?.map((x) => x.siteId) ?? []).size > 1 ? names : [];
+}
+
+/** A Golden Cement truck out of the plant whose delivery isn't confirmed yet. */
+function awaitingConfirmation(s: SlipView) {
+  return !!s.companyTruck && s.status === "DISPATCHED" && !s.deliveryConfirmedAt;
+}
+
+/** Where a Golden Cement delivery stands: on the road, delivered and waiting for the distributor, or confirmed and invoiced. */
+function CompanyDelivery({ s, portal, autoHours }: { s: SlipView; portal: boolean; autoHours: number }) {
+  if (!s.companyTruck || s.status !== "DISPATCHED") return null;
+  if (s.deliveryConfirmedAt) {
+    return <p className="flex items-center gap-1.5 text-[12px] text-good"><CheckCheck className="size-3.5 shrink-0" />
+      {s.deliveryAutoConfirmed ? "Invoiced without confirmation" : `Delivery confirmed${s.deliveryConfirmedBy ? ` by ${s.deliveryConfirmedBy}` : ""}`} · {dateTime(s.deliveryConfirmedAt)}{s.invoiceNo ? ` · ${s.invoiceNo}` : ""}</p>;
+  }
+  if (s.driverDeliveredAt) {
+    const auto = new Date(new Date(s.driverDeliveredAt).getTime() + autoHours * 3_600_000).toISOString();
+    return <p className="rounded-lg bg-accent-soft px-2.5 py-1.5 text-[12px] text-fg">
+      Delivered by Golden Cement truck{s.driverReceivedBy ? `, received by ${s.driverReceivedBy}` : ""} · {dateTime(s.driverDeliveredAt)}.{" "}
+      {portal ? "Confirm it to get the invoice" : "Waiting for the distributor to confirm"}; invoiced by itself {dateTime(auto)}.</p>;
+  }
+  return <p className="flex items-center gap-1.5 text-[12px] text-muted"><Truck className="size-3.5 shrink-0" />
+    Golden Cement delivery on the way · {portal ? "invoiced once you confirm it arrived" : "invoiced once the distributor confirms it"}</p>;
+}
+
+function ConfirmDeliveryDialog({ open, onClose, s, orderId }: { open: boolean; onClose: () => void; s: SlipView; orderId: string }) {
+  const act = useAction(() => api(`/api/v1/portal/orders/${orderId}/slips/${s.id}/confirm-delivery`, { body: {} }), {
+    success: "Delivery confirmed", invalidate: ["/api/v1/portal", "/api/v1/sales"],
+  });
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()} title={`Confirm ${s.vehicleReg ?? s.slipNo}'s delivery`}
+      description="Only once the cement has arrived. Its invoice is issued now."
+      footer={<><Button variant="ghost" onClick={onClose}>Back</Button>
+        <Button variant="primary" loading={act.isPending} onClick={() => act.mutate(undefined, { onSuccess: onClose })}><PackageCheck />Confirm delivery</Button></>}>
+      <p className="text-sm text-muted">{qty(s.bagsLoaded != null && s.uom === "BAG" ? s.bagsLoaded : s.quantity, s.uom)}{s.netKg ? ` · ${kg(s.netKg)} net` : ""}</p>
+      <p className="mt-2 text-[12.5px] text-faint">Short or broken bags? Confirm, then report a problem on the order.</p>
+    </Dialog>
   );
 }
 

@@ -27,7 +27,7 @@ class LoadingApiAdapter implements LoadingApi {
                              AND ol.kind = 'PRODUCT' LIMIT 1), l.sku) AS product,
                    l.quantity, l.uom, l.tonnes, l.status, l.vehicle_reg, l.driver_name, l.driver_phone, l.loading_point,
                    coalesce(l.collect_on, o.scheduled_date) AS scheduled_date, l.tare_kg, l.gross_kg, l.net_kg, l.bags_loaded, l.weighbridge_ticket, l.hold_reason,
-                   l.weighed_in_at, l.loaded_at, l.dispatched_at, l.invoice_no, l.loaded_by_name AS loaded_by
+                   l.weighed_in_at, l.loaded_at, l.dispatched_at, l.invoice_no, l.loaded_by_name AS loaded_by, l.company_truck
             FROM sales.loading_slips l
             JOIN sales.orders o ON o.id = l.order_id
             JOIN customers.customers c ON c.id = o.customer_id
@@ -39,11 +39,13 @@ class LoadingApiAdapter implements LoadingApi {
     private final SalesNotices notices;
     private final FinanceClock clock;
     private final SalesAccess access;
+    private final CompanyDeliveries deliveries;
 
     LoadingApiAdapter(JdbcClient jdbc, LoadingService loading, OrderService orders, SalesNotices notices, FinanceClock clock,
-                      SalesAccess access) {
+                      SalesAccess access, CompanyDeliveries deliveries) {
         this.jdbc = jdbc;
         this.access = access;
+        this.deliveries = deliveries;
         this.clock = clock;
         this.loading = loading;
         this.orders = orders;
@@ -247,7 +249,7 @@ class LoadingApiAdapter implements LoadingApi {
                 ORDER BY truck_seq LIMIT 1 FOR UPDATE
                 """).param("o", orderId).query(UUID.class).optional()
                 .orElseThrow(() -> new BusinessRuleException("ALL_TRUCKS_NAMED", "Every truck on order " + o.orderNo() + " is already booked."));
-        jdbc.sql("UPDATE sales.loading_slips SET truck_id = NULL, vehicle_reg = :r, driver_name = :d, driver_phone = :p WHERE id = :id")
+        jdbc.sql("UPDATE sales.loading_slips SET truck_id = NULL, vehicle_reg = :r, driver_name = :d, driver_phone = :p, company_truck = true WHERE id = :id")
                 .param("r", reg).param("d", driverName).param("p", driverPhone).param("id", slipId).update();
         orders.event(orderId, "TRUCKS_ASSIGNED", o.status(), o.status(), "Company truck " + reg + " booked to deliver", Map.of("truck", reg));
         notices.driverSlip(o, slipId);
@@ -274,7 +276,7 @@ class LoadingApiAdapter implements LoadingApi {
         }
         if (jdbc.sql("SELECT count(*) FROM weighbridge.gate_passes WHERE slip_id=:id AND broke_down_at IS NULL").param("id",slipId).query(Long.class).single()>0)
             throw new BusinessRuleException("TRUCK_ALREADY_ADMITTED", "This truck has entered the gate. Its appointment cannot be changed.");
-        jdbc.sql("UPDATE sales.loading_slips SET vehicle_reg = NULL, driver_name = NULL, driver_phone = NULL, token=encode(gen_random_bytes(16),'hex'), pickup_at=NULL WHERE id = :id AND status = 'ISSUED'")
+        jdbc.sql("UPDATE sales.loading_slips SET vehicle_reg = NULL, driver_name = NULL, driver_phone = NULL, company_truck = false, token=encode(gen_random_bytes(16),'hex'), pickup_at=NULL WHERE id = :id AND status = 'ISSUED'")
                 .param("id", slipId).update();
         orders.event(s.orderId(), "TRUCKS_ASSIGNED", s.orderStatus(), s.orderStatus(), "Company truck " + s.vehicleReg() + " no longer booked",
                 Map.of("slip", s.slipNo()));
@@ -290,20 +292,9 @@ class LoadingApiAdapter implements LoadingApi {
 
     @Override
     public void deliveredToSite(String slipNo, String receivedBy, OffsetDateTime at, String note) {
-        find(slipNo).ifPresent(s -> {
-            jdbc.sql("UPDATE sales.loading_slips SET received_at = coalesce(received_at, :at) WHERE id = :id AND status = 'DISPATCHED'")
-                    .param("at", at).param("id", s.id()).update();
-            orders.event(s.orderId(), "DELIVERED_TO_SITE", s.orderStatus(), s.orderStatus(),
-                    "Slip " + s.slipNo() + " delivered by company truck " + s.vehicleReg() + ": received by " + receivedBy
-                            + (note == null ? "" : ". " + note),
-                    Map.of("slip", s.slipNo(), "receivedBy", receivedBy));
-            Sales.OrderView o = orders.lock(s.orderId());
-            boolean allReceived = jdbc.sql("SELECT NOT EXISTS (SELECT 1 FROM sales.loading_slips WHERE order_id = :o AND status <> 'CANCELLED'"
-                    + " AND received_at IS NULL)").param("o", o.id()).query(Boolean.class).single();
-            if ("DISPATCHED".equals(o.status()) && allReceived) {
-                orders.deliver(o, "Delivered by company truck: received by " + receivedBy);
-            }
-        });
+        // The driver's word that the load reached the site. The invoice waits for the distributor's own confirmation, or
+        // goes out by itself some hours after this report (see CompanyDeliveries).
+        find(slipNo).ifPresent(s -> deliveries.driverReported(s.id(), receivedBy, at, note));
     }
 
     static String key(String reg) {

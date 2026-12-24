@@ -107,14 +107,17 @@ public class OrderService {
     private final org.springframework.beans.factory.ObjectProvider<SpecialPrices> specialPrices;
     private final TruckLoads truckLoads;
     private final OrderLoadDays loadDays;
+    private final OrderLoadSites loadSites;
 
     public OrderService(JdbcClient jdbc, SalesAccess access, CustomersApi customers, PricingApi pricing, CreditControlApi credit,
                         NumberSeries numbers, AuditService audit, SettingsService settings, FinanceClock clock,
                         ApplicationEventPublisher events, SalesNotices notices, Json json, org.springframework.beans.factory.ObjectProvider<SalesDocuments> documents, com.pms.finance.receivables.ReceivablesApi receipts,OrderTruckPlans truckPlans,
                         StockPosition stock, DistributorStock distributorStock, OrderChanges changes, WalletConfirmation confirmation,
-                        org.springframework.beans.factory.ObjectProvider<SpecialPrices> specialPrices, TruckLoads truckLoads, OrderLoadDays loadDays) {
+                        org.springframework.beans.factory.ObjectProvider<SpecialPrices> specialPrices, TruckLoads truckLoads, OrderLoadDays loadDays,
+                        OrderLoadSites loadSites) {
         this.jdbc = jdbc;
         this.loadDays = loadDays;
+        this.loadSites = loadSites;
         this.truckLoads = truckLoads;
         this.specialPrices = specialPrices;
         this.confirmation = confirmation;
@@ -226,6 +229,7 @@ public class OrderService {
         writeLines(id, p);
         truckPlans.save(id,customerId,plannedFor(in),p.lines());
         loadDays.save(id, loadDays.resolve(in.loadDays(), OrderLoadDays.countsOfPriced(p.lines()), in.requestedDate()));
+        saveSites(id, in, p);
         event(id, "CREATED", null, "DRAFT", null, Map.of("total", p.total(), "channel", channel));
         audit.record("order.created", "order", id, null, Map.of("orderNo", no, "customer", c.code(), "total", p.total()));
         OrderView o = get(id);
@@ -282,6 +286,7 @@ public class OrderService {
         }
         truckPlans.save(id,o.customerId(),plannedFor(in),p.lines());
         loadDays.save(id, loadDays.resolve(in.loadDays(), OrderLoadDays.countsOfPriced(p.lines()), in.requestedDate()));
+        saveSites(id, in, p);
         changes.remember(id, approved, access.user().label());
         List<OrderChanges.Change> changed = changes.of(id).map(OrderChanges.Amendment::changes).orElse(null);
         Map<String, Object> data = new LinkedHashMap<>();
@@ -943,7 +948,7 @@ public class OrderService {
         for (TruckAssignment a : all) {
             if (a.truckId() == null && a.vehicleReg() == null) continue; // a new day only
             trucks++;
-            Map<String, Object> slip = jdbc.sql("SELECT status,vehicle_reg,token,pickup_at,collect_by FROM sales.loading_slips WHERE id = :s AND order_id = :o FOR UPDATE")
+            Map<String, Object> slip = jdbc.sql("SELECT status,vehicle_reg,token,pickup_at,collect_by,company_truck FROM sales.loading_slips WHERE id = :s AND order_id = :o FOR UPDATE")
                     .param("s", a.slipId()).param("o", id).query().listOfRows().stream().findFirst()
                     .orElseThrow(() -> NotFoundException.of("Loading slip", a.slipId()));
             if (!"ISSUED".equals(slip.get("status"))) {
@@ -965,6 +970,9 @@ public class OrderService {
             }
             if (reg == null) {
                 throw new BusinessRuleException("REG_REQUIRED", "Enter the truck's registration number.");
+            }
+            if (Boolean.TRUE.equals(slip.get("company_truck")) && !reg.equalsIgnoreCase(Objects.toString(slip.get("vehicle_reg"), ""))) {
+                throw new BusinessRuleException("COMPANY_TRUCK", "A Golden Cement truck is booked to deliver this load; its truck is changed by the plant.");
             }
             // The truck's own 48 hours (after any day change above), or the order's for a slip without one.
             java.time.OffsetDateTime due = slip.get("collect_by") instanceof java.sql.Timestamp ts ? ts.toInstant().atOffset(java.time.ZoneOffset.UTC) : o.pickupDeadline();
@@ -1184,15 +1192,39 @@ public class OrderService {
             if (in.siteId() == null) {
                 throw new BusinessRuleException("SITE_REQUIRED", "Choose where to deliver.");
             }
-            String zone = jdbc.sql("SELECT zone FROM sales.delivery_sites WHERE id = :s AND customer_id = :c AND active")
-                    .param("s", in.siteId()).param("c", c.id()).query(String.class).optional()
-                    .orElseThrow(() -> new BusinessRuleException("UNKNOWN_SITE", "That delivery site isn't on this account."));
-            String sku = "SVC-HAUL-ZONE-" + zone;
-            Product haul = pricing.product(sku).orElseThrow(() -> new BusinessRuleException("DELIVERY_NOT_PRICED", "Delivery to zone " + zone + " has no price yet."));
-            Quote q = pricing.quote(c.id(), sku, haul.baseUom(), tonnes, priceDate);
-            BigDecimal net = Amounts.money(q.net());
-            lines.add(new PricedLine(sku, haul.name(), tonnes, haul.baseUom(), q.unitPrice(), net, q.taxCode(),
-                    pricing.tax(q.taxCode(), net).totalTax(), BigDecimal.ZERO, null, "DELIVERY", null));
+            // Each truck to its own site, or all to the order's: delivery is priced by each site's zone, for the tonnes going there.
+            Map<String, UUID> sites = OrderLoadSites.chosen(in.loadSites(), OrderLoadDays.countsOfPriced(lines));
+            Map<UUID, String> zones = new HashMap<>();
+            Map<String, BigDecimal> byZone = new LinkedHashMap<>();
+            for (PricedLine l : List.copyOf(lines)) {
+                if (!"PRODUCT".equals(l.kind())) continue;
+                List<BigDecimal> loads = l.loads() != null && !l.loads().isEmpty() ? l.loads() : TruckLoads.split(l.quantity(), l.perTruck());
+                for (int i = 1; i <= loads.size(); i++) {
+                    UUID site = sites.getOrDefault(l.sku() + ":" + i, in.siteId());
+                    String zone = zones.computeIfAbsent(site, sid -> jdbc.sql("SELECT zone FROM sales.delivery_sites WHERE id = :s AND customer_id = :c AND active")
+                            .param("s", sid).param("c", c.id()).query(String.class).optional()
+                            .orElseThrow(() -> new BusinessRuleException("UNKNOWN_SITE", "That delivery site isn't on this account.")));
+                    byZone.merge(zone, pricing.tonnes(l.sku(), loads.get(i - 1), l.uom()), BigDecimal::add);
+                }
+            }
+            if (byZone.isEmpty()) {
+                byZone.put(zones.computeIfAbsent(in.siteId(), sid -> jdbc.sql("SELECT zone FROM sales.delivery_sites WHERE id = :s AND customer_id = :c AND active")
+                        .param("s", sid).param("c", c.id()).query(String.class).optional()
+                        .orElseThrow(() -> new BusinessRuleException("UNKNOWN_SITE", "That delivery site isn't on this account."))), tonnes);
+            }
+            if (byZone.size() == 1) {
+                byZone.put(byZone.keySet().iterator().next(), tonnes); // one zone: the order's tonnes, exactly as before
+            }
+            for (Map.Entry<String, BigDecimal> z : byZone.entrySet()) {
+                String zone = z.getKey();
+                BigDecimal zoneTonnes = z.getValue().setScale(3, RoundingMode.HALF_UP);
+                String sku = "SVC-HAUL-ZONE-" + zone;
+                Product haul = pricing.product(sku).orElseThrow(() -> new BusinessRuleException("DELIVERY_NOT_PRICED", "Delivery to zone " + zone + " has no price yet."));
+                Quote q = pricing.quote(c.id(), sku, haul.baseUom(), zoneTonnes, priceDate);
+                BigDecimal net = Amounts.money(q.net());
+                lines.add(new PricedLine(sku, haul.name(), zoneTonnes, haul.baseUom(), q.unitPrice(), net, q.taxCode(),
+                        pricing.tax(q.taxCode(), net).totalTax(), BigDecimal.ZERO, null, "DELIVERY", null));
+            }
         }
         BigDecimal net = lines.stream().map(PricedLine::net).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal tax = lines.stream().map(PricedLine::tax).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -1237,7 +1269,15 @@ public class OrderService {
     private OrderInput inputOf(OrderView o) {
         List<LineInput> lines = lines(o.id()).stream().filter(l -> "PRODUCT".equals(l.kind()))
                 .map(l -> new LineInput(l.sku(), l.quantity(), l.loads())).toList();
-        return new OrderInput(o.customerId(), lines, o.collection(), o.siteId(), o.requestedDate(), o.paymentMethod(), o.notes(), false);
+        return new OrderInput(o.customerId(), lines, o.collection(), o.siteId(), o.requestedDate(), o.paymentMethod(), o.notes(), false,
+                null, null, loadSites.get(o.id()));
+    }
+
+    /** A delivery order keeps each truck's site; a pickup order has none. */
+    private void saveSites(UUID id, OrderInput in, Priced p) {
+        String collection = collection(in);
+        loadSites.save(id, collection, "DELIVERY".equals(collection)
+                ? OrderLoadSites.resolve(in.loadSites(), OrderLoadDays.countsOfPriced(p.lines()), in.siteId()) : List.of());
     }
 
     /* ================================================================ loading slips */
@@ -1253,9 +1293,10 @@ public class OrderService {
                 var selected=truckPlans.forLoad(o.id(),o.customerId(),l.sku(),loadIndex++,l.uom(),pricing.tonnes(l.sku(),q,l.uom()));
                 UUID slipId = Ids.newId();
                 jdbc.sql("""
-                        INSERT INTO sales.loading_slips (id, slip_no, token, order_id, truck_seq, sku, quantity, uom, tonnes, loading_point, load_index, collect_on)
-                        VALUES (:id, :no, :tok, :o, :seq, :sku, :q, :u, :t, :p, :n, :day)
+                        INSERT INTO sales.loading_slips (id, slip_no, token, order_id, truck_seq, sku, quantity, uom, tonnes, loading_point, load_index, collect_on, site_id)
+                        VALUES (:id, :no, :tok, :o, :seq, :sku, :q, :u, :t, :p, :n, :day, :site)
                         """).param("id", slipId).param("no", numbers.next("LS", clock.today().getYear())).param("tok", token())
+                        .param("site", "DELIVERY".equals(o.collection()) ? loadSites.siteFor(o.id(), l.sku(), loadIndex - 1, o.siteId()) : null)
                         .param("o", o.id()).param("seq", seq++).param("sku", l.sku()).param("q", q).param("u", l.uom())
                         .param("t", pricing.tonnes(l.sku(), q, l.uom())).param("p", o.loadingPoint())
                         .param("n", loadIndex - 1).param("day", loadDays.dayFor(o.id(), l.sku(), loadIndex - 1,

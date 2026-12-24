@@ -99,6 +99,14 @@ class SalesDocuments implements DocumentsApi.StatusSource, DocumentsApi.Reprinte
         model.put("customer", c);
         model.put("lines", orders.lines(orderId));
         model.put("plannedTrucks",truckPlans.get(orderId));
+        // Trucks going to different sites: each one's site, in the order's product order.
+        List<String> sites = "DELIVERY".equals(o.collection()) ? jdbc.sql("""
+                SELECT s.name FROM sales.order_load_sites d JOIN sales.delivery_sites s ON s.id = d.site_id
+                LEFT JOIN (SELECT sku, min(line_no) AS line_no FROM sales.order_lines WHERE order_id = :o GROUP BY sku) l ON l.sku = d.sku
+                WHERE d.order_id = :o ORDER BY l.line_no NULLS LAST, d.sku, d.load_index
+                """).param("o", orderId).query(String.class).list() : List.of();
+        model.put("truckSites", sites.stream().distinct().count() > 1
+                ? java.util.stream.IntStream.range(0, sites.size()).mapToObj(i -> "Truck " + (i + 1) + ": " + sites.get(i)).toList() : List.of());
         // Every truck the weighbridge has weighed, or that left: empty, full and the cement between them.
         model.put("weighbridge", loading.forOrder(orderId).stream()
                 .filter(s -> !"CANCELLED".equals(s.status()) && (s.tareKg() != null || "DISPATCHED".equals(s.status()))).toList());

@@ -75,7 +75,13 @@ public final class Sales {
                     String invoiceNo, LocalDate scheduledDate, String customerName, OffsetDateTime pickupAt,
                     OffsetDateTime leftAt, String loadedBy, OffsetDateTime enteredAt, String brokeDownReg, OffsetDateTime brokeDownAt,
                     String breakdownReason, OffsetDateTime roadBreakdownAt, String roadBreakdownNote, String roadBreakdownReg,
-                    Integer loadIndex, LocalDate collectOn, OffsetDateTime collectBy, OffsetDateTime expiredAt) {
+                    Integer loadIndex, LocalDate collectOn, OffsetDateTime collectBy, OffsetDateTime expiredAt,
+                    /* A Golden Cement truck delivering to the site: invoiced when the distributor confirms the delivery
+                       (or automatically some hours after the driver records it), not as it leaves the plant. */
+                    boolean companyTruck, OffsetDateTime driverDeliveredAt, String driverReceivedBy,
+                    OffsetDateTime deliveryConfirmedAt, String deliveryConfirmedBy, boolean deliveryAutoConfirmed,
+                    /* A delivery order: where this truck goes (each truck can go to its own site). */
+                    UUID siteId, String siteName, String siteAddress) {
     }
 
     /** One check the sales manager sees before deciding: ok, warn or stop. */
@@ -94,7 +100,11 @@ public final class Sales {
     public record OrderDetail(OrderView order, List<LineView> lines, List<SlipView> slips, List<EventView> events,
                        List<Check> checks, List<Map<String, Object>> invoices, List<ClaimView> claims, List<NoticeView> notices,
                        Actions can, List<OrderTruckPlans.PlannedTruck> plannedTrucks, boolean weighbridgeDispatch, BigDecimal paymentAmount,
-                       OrderChanges.Amendment amendment, List<OrderLoadDays.LoadDay> loadDays, int truckDaySpread) {
+                       OrderChanges.Amendment amendment, List<OrderLoadDays.LoadDay> loadDays, int truckDaySpread,
+                       /* A delivery order: each truck's site. */
+                       List<OrderLoadSites.LoadSite> loadSites,
+                       /* Hours after the driver's report that an unconfirmed Golden Cement delivery is invoiced anyway. */
+                       int deliveryAutoInvoiceHours) {
     }
 
     /** What the person looking at an order may do with it now. */
@@ -118,14 +128,23 @@ public final class Sales {
      */
     public record OrderInput(UUID customerId, List<LineInput> lines, String collection, UUID siteId, LocalDate requestedDate,
                       String paymentMethod, String notes, Boolean submit, List<OrderTruckPlans.Selection> plannedTrucks,
-                      List<OrderLoadDays.LoadDay> loadDays) {
+                      List<OrderLoadDays.LoadDay> loadDays,
+                      /* A delivery order: each truck's site (all the same, or different); trucks given none go to siteId. */
+                      List<OrderLoadSites.LoadSite> loadSites) {
+        public OrderInput(UUID customerId, List<LineInput> lines, String collection, UUID siteId, LocalDate requestedDate, String paymentMethod,
+                          String notes, Boolean submit, List<OrderTruckPlans.Selection> plannedTrucks, List<OrderLoadDays.LoadDay> loadDays) {
+            this(customerId, lines, collection, siteId, requestedDate, paymentMethod, notes, submit, plannedTrucks, loadDays, null);
+        }
         public OrderInput(UUID customerId,List<LineInput> lines,String collection,UUID siteId,LocalDate requestedDate,String paymentMethod,String notes,Boolean submit){this(customerId,lines,collection,siteId,requestedDate,paymentMethod,notes,submit,null,null);}
         public OrderInput(UUID customerId,List<LineInput> lines,String collection,UUID siteId,LocalDate requestedDate,String paymentMethod,String notes,Boolean submit,List<OrderTruckPlans.Selection> plannedTrucks){this(customerId,lines,collection,siteId,requestedDate,paymentMethod,notes,submit,plannedTrucks,null);}
 
-        /** The first truck's day as the order's day. */
+        /** The first truck's day as the order's day, and (sent only per truck) the first truck's site as the order's site. */
         OrderInput withFirstDay() {
             LocalDate first = loadDays == null ? null : OrderLoadDays.first(loadDays.stream().filter(java.util.Objects::nonNull).filter(d -> d.day() != null).toList());
-            return first == null ? this : new OrderInput(customerId, lines, collection, siteId, first, paymentMethod, notes, submit, plannedTrucks, loadDays);
+            UUID site = siteId != null ? siteId : OrderLoadSites.first(loadSites);
+            return first == null && java.util.Objects.equals(site, siteId) ? this
+                    : new OrderInput(customerId, lines, collection, site, first != null ? first : requestedDate, paymentMethod, notes, submit,
+                    plannedTrucks, loadDays, loadSites);
         }
     }
 

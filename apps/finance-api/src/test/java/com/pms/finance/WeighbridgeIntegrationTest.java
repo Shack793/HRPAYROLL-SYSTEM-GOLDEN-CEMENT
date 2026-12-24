@@ -1309,8 +1309,11 @@ class WeighbridgeIntegrationTest {
         assertThat(scale(no, reg, "DISPATCH", null, "14000", null).vehicleId()).isEqualTo(truck);
         as(PACKING, () -> bay.confirm(slip.id(), null));
         assertThat(scale(no, reg, "DISPATCH", "44000", null, null).outcome()).isEqualTo("DISPATCHED");
+        // A Golden Cement truck leaves unbilled: its invoice is made when the distributor confirms the delivery.
         assertThat(jdbc.sql("SELECT count(*) FROM billing.billable_items WHERE source_module = 'sales' AND source_ref = :s")
-                .param("s", slip.slipNo()).query(Long.class).single()).isEqualTo(2);
+                .param("s", slip.slipNo()).query(Long.class).single()).isZero();
+        assertThat(loading.get(slip.id()).companyTruck()).isTrue();
+        assertThat(loading.get(slip.id()).invoiceId()).isNull();
         as(OPERATOR, () -> waybills.pdf(tickets.byNumber(no).orElseThrow().id()));
         as(GATE, () -> gate.exit(pass.id(), "WB-" + no));
         assertThat(appointments.get(appt.id()).status()).isEqualTo("DEPARTED");

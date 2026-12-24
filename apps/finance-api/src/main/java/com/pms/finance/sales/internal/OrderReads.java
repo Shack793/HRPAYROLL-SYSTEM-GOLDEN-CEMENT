@@ -51,6 +51,7 @@ public class OrderReads {
     private final BillingApi billing;
     private final OrderTruckPlans truckPlans;
     private final OrderLoadDays loadDays;
+    private final OrderLoadSites loadSites;
     private final SettingsService settings;
     private final FinanceClock clock;
     private final com.pms.finance.receivables.ReceivablesApi receipts;
@@ -59,7 +60,7 @@ public class OrderReads {
     private final OrderChanges changes;
 
     public OrderReads(JdbcClient jdbc, OrderService orders, LoadingService loading, SalesAccess access, CreditControlApi credit,
-                      BillingApi billing, SettingsService settings, FinanceClock clock,com.pms.finance.receivables.ReceivablesApi receipts,OrderTruckPlans truckPlans,OrderLoadDays loadDays,
+                      BillingApi billing, SettingsService settings, FinanceClock clock,com.pms.finance.receivables.ReceivablesApi receipts,OrderTruckPlans truckPlans,OrderLoadDays loadDays,OrderLoadSites loadSites,
                       StockPosition stock, DistributorStock distributorStock, OrderChanges changes) {
         this.distributorStock = distributorStock;
         this.changes = changes;
@@ -74,6 +75,7 @@ public class OrderReads {
         this.receipts=receipts;
         this.truckPlans=truckPlans;
         this.loadDays=loadDays;
+        this.loadSites=loadSites;
         this.stock = stock;
     }
 
@@ -192,7 +194,7 @@ public class OrderReads {
         }).toList();
         return new OrderDetail(o, lines, slips, events, checks, invoices, claims(id), notices(id), actions(o, slips), truckPlans.get(id),
                 settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH), orders.paymentAmount(id), changes.of(id).orElse(null),
-                loadDays.get(id), loadDays.spread());
+                loadDays.get(id), loadDays.spread(), loadSites.get(id), Math.max(1, settings.integer(SettingKey.SALES_DELIVERY_AUTO_INVOICE_HOURS)));
     }
 
     List<ClaimView> claims(UUID orderId) {

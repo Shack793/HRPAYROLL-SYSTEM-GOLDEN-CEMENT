@@ -59,6 +59,8 @@ public enum SettingKey {
             "After this the order is repriced and the sales manager approves it again."),
     SALES_APPROVAL_HOURS("sales", "Approve orders within (hours)", Type.INTEGER, "2",
             "Orders waiting longer are marked late in the approval queue."),
+    SALES_DELIVERY_AUTO_INVOICE_HOURS("sales", "Invoice an unconfirmed company delivery after (hours)", Type.INTEGER, "48",
+            "A Golden Cement truck's load is invoiced when the distributor confirms the delivery, or this many hours after the driver records it."),
     SALES_TRUCK_DAY_SPREAD("sales", "Trucks on one order come within (days)", Type.INTEGER, "7",
             "Each truck can have its own collection day, up to this many days after the first truck's."),
     SALES_TRUCK_MIN_BAGS("sales", "Fewest bags on a truck", Type.INTEGER, "800", "Smaller orders are refused."),
