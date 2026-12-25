@@ -73,6 +73,9 @@ class HseEscalation {
         }
         List<String> roles = new ArrayList<>(List.of(Roles.HSE_MANAGER, Roles.HSE_OFFICER));
         roles.addAll(managers(i.department()));
+        if (i.classLevel() == Incidents.EXTERNAL_CLASS) {
+            roles.add(Roles.GENERAL_MANAGER);
+        }
         Set<String> to;
         try {
             to = emails(roles);
@@ -105,6 +108,63 @@ class HseEscalation {
         jdbc.sql("UPDATE hse.incidents SET escalated_at = :now WHERE id = :id AND escalated_at IS NULL").param("now", clock.now())
                 .param("id", i.id()).update();
         audit.record("hse.incident_escalated", "hse_incident", i.id(), null, Map.of("no", i.incidentNo(), "people", to.size(), "roles", roles));
+    }
+
+    void askReview(Incidents.IncidentView i) {
+        if (i.department() == null) {
+            return;
+        }
+        Set<String> to;
+        try {
+            to = emails(Incidents.headRoles(i.department()));
+        } catch (RuntimeException e) {
+            log.warn("Could not look up the department head for {} ({})", i.incidentNo(), e.getMessage());
+            return;
+        }
+        String what = KIND_WORDS.getOrDefault(i.kind(), "event");
+        String subject = i.incidentNo() + ": please review this report for " + DEPARTMENT_WORDS.get(i.department());
+        String body = "Hello,\n\n" + i.incidentNo() + " was reported for " + DEPARTMENT_WORDS.get(i.department()) + ": " + what + " at " + i.area() + ".\n\n"
+                + shorten(i.description(), 400) + "\n\nAs head of the department, please add your comments and submit your review on the"
+                + " Report a safety concern page. The HSE team goes ahead with it at the same time.\n\nGolden Cement HSE";
+        for (String email : to) {
+            notifications.queue(NotificationsApi.Message.email(email, subject, body, "hse_incident", i.id(), "hse-review:" + i.id() + ":" + email));
+        }
+    }
+
+    private static final Map<String, String> PAPER_WORDS = Map.of("ROADWORTHY", "roadworthy certificate", "INSURANCE", "insurance", "LICENCE",
+            "driving licence");
+
+    int paperAlerts(List<HseDashboard.Paper> papers) {
+        if (papers.isEmpty()) {
+            return 0;
+        }
+        Set<String> to;
+        try {
+            to = emails(List.of(Roles.HSE_OFFICER, Roles.HSE_MANAGER));
+        } catch (RuntimeException e) {
+            log.warn("Could not look up the HSE team for paper alerts ({}); it is tried again tomorrow", e.getMessage());
+            return 0;
+        }
+        DateTimeFormatter day = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        int sent = 0;
+        for (HseDashboard.Paper p : papers) {
+            boolean expired = p.daysLeft() < 0;
+            String what = PAPER_WORDS.getOrDefault(p.paper(), "papers");
+            String whose = "DRIVER".equals(p.holderType()) ? p.holder() + "'s " + what : p.holder() + ": " + what;
+            String subject = expired ? whose + " has expired (" + p.until().format(day) + ")"
+                    : whose + " expires on " + p.until().format(day) + " (" + p.daysLeft() + (p.daysLeft() == 1 ? " day)" : " days)");
+            String body = "Hello,\n\n" + subject + ".\n\n" + (expired ? "The " + ("DRIVER".equals(p.holderType()) ? "driver" : "truck")
+                    + " should not go on the road until it is renewed. " : "Please make sure it is renewed in time. ")
+                    + "Fleet keeps the dates on the truck and driver records; the HSE dashboard lists every paper due in the next "
+                    + HseDashboard.PAPERS_WINDOW_DAYS + " days.\n\nGolden Cement HSE";
+            String stage = expired ? "expired" : "due";
+            for (String email : to) {
+                notifications.queue(NotificationsApi.Message.email(email, subject, body, "DRIVER".equals(p.holderType()) ? "fleet_driver" : "fleet_vehicle",
+                        p.holderId(), "hse-paper:" + p.holderId() + ":" + p.paper() + ":" + p.until() + ":" + stage + ":" + email));
+            }
+            sent++;
+        }
+        return sent;
     }
 
     @Transactional

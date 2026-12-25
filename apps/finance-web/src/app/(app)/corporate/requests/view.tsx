@@ -9,7 +9,7 @@ import * as React from "react";
 import { ConfirmDialog } from "@/components/operations/bits";
 import { Facts, MiniTable, Section } from "@/components/toolbar";
 import { api, download, useAction, useApi } from "@/lib/api";
-import { CAC, EVIDENCE_KIND, isOpen, MOST_EVIDENCE, PILLAR, type PillarKey, type RequestDetail, type RequestView, STEP, type Summary, TRIGGER } from "@/lib/corporate";
+import { CAC, EVIDENCE_KIND, isOpen, MOST_EVIDENCE, type Pillar, type RequestDetail, type RequestView, STEP, type Summary, TRIGGER } from "@/lib/corporate";
 import { fileSize } from "@/lib/files";
 import { useCan, useMe } from "@/lib/me";
 import { Dash, EvidenceUpload, invalidate, Muted, RequestDialog, StatusBadge, Sub } from "../parts";
@@ -26,6 +26,7 @@ export default function Requests() {
   const [openId, setOpenId] = useQueryState("open", parseAsString);
   const [create, setCreate] = useQueryState("new", parseAsString);
   const summary = useApi<Summary>(`${CAC}/summary`);
+  const pillars = useApi<Pillar[]>(`${CAC}/pillars`);
   const keys = (Object.keys(FILTERS) as Filter[]).filter((k) => k !== "APPROVALS" || approve);
   const current = (keys.includes(tab as Filter) ? tab : "OPEN") as Filter;
   const list = useApi<RequestView[]>(`${CAC}/requests`, { filter: current, pillar: pillar || undefined }, { keepPrevious: true, refetchInterval: 60_000 });
@@ -40,7 +41,7 @@ export default function Requests() {
         </div>
         <NativeSelect value={pillar} onChange={(e) => setPillar(e.target.value || null)} className="h-9 w-52" aria-label="Pillar">
           <option value="">Every pillar</option>
-          {(Object.keys(PILLAR) as PillarKey[]).map((k) => <option key={k} value={k}>{PILLAR[k]}</option>)}
+          {(pillars.data ?? []).map((p) => <option key={p.pillar} value={p.pillar}>{p.label}{p.active ? "" : " (retired)"}</option>)}
         </NativeSelect>
       </div>
       <MiniTable rows={list.data} empty={list.isLoading ? "Loading…" : "No requests here."} pageSize={25} cols={[
@@ -48,10 +49,11 @@ export default function Requests() {
           <button type="button" className="text-left" onClick={() => setOpenId(r.id)}>
             <span className="block text-ink hover:underline">{r.title}</span><Sub>{r.requestNo}</Sub>
           </button>) },
-        { h: "Pillar", sort: (r) => r.pillar, c: (r) => PILLAR[r.pillar] },
+        { h: "Pillar", sort: (r) => r.pillarLabel, c: (r) => r.pillarLabel },
         { h: "Owner", sort: (r) => r.ownerName, c: (r) => r.ownerName },
-        { h: "Approver", sort: (r) => r.approverName, c: (r) => r.approverName },
-        { h: "Due", sort: (r) => r.dueOn, c: (r) => <span className={r.overdue ? "font-semibold text-bad" : undefined}>{date(r.dueOn)}</span> },
+        { h: "Approver", sort: (r) => r.approverName, c: (r) => r.approverName ?? <Dash /> },
+        { h: "Due", sort: (r) => r.doneOn ?? r.dueOn, c: (r) => r.doneOn ? <span>Done {date(r.doneOn)}</span>
+          : <span className={r.overdue ? "font-semibold text-bad" : undefined}>{date(r.dueOn)}</span> },
         { h: "Status", sort: (r) => r.status, c: (r) => <StatusBadge request={r} /> },
         { h: "Evidence", right: true, sort: (r) => r.evidence, c: (r) => r.evidence || <Dash /> },
       ]} />
@@ -76,18 +78,19 @@ function Detail({ id, onClose }: { id: string | null; onClose: () => void }) {
   const isAuthor = !!r && r.createdBy === me.id;
   const isOwner = !!r && r.ownerId === me.id;
   const head = can("COMPLIANCE_MANAGE") && can("COMPLIANCE_APPROVE");
-  const canSign = !!r && r.status === "AWAITING_APPROVAL" && r.approverId === me.id && can("COMPLIANCE_APPROVE") && r.createdBy !== me.id;
+  const canSign = !!r && r.status === "AWAITING_APPROVAL" && can("COMPLIANCE_APPROVE") && (r.approverId === me.id || can("COMPLIANCE_MANAGE")) && r.createdBy !== me.id;
   const canEdit = !!r && (r.status === "AWAITING_APPROVAL" || r.status === "RETURNED") && (isAuthor || isOwner);
   const canWork = !!r && (isOwner || can("COMPLIANCE_MANAGE"));
   const canCancel = !!r && isOpen(r.status) && (isAuthor || isOwner || head);
   return (
-    <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} title={r?.title ?? "Request"} subtitle={r ? `${r.requestNo} · ${PILLAR[r.pillar]}` : undefined}
+    <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} title={r?.title ?? "Request"} subtitle={r ? `${r.requestNo} · ${r.pillarLabel}` : undefined}
       actions={r ? <StatusBadge request={r} /> : undefined}>
       {!d || !r ? <Muted>{q.isError ? "This request could not be loaded." : "Loading…"}</Muted> : (
         <div className="grid gap-6">
           <Facts items={[
-            ["Trigger", TRIGGER[r.trigger]], ["Pillar", PILLAR[r.pillar]], ["Due", date(r.dueOn)],
-            ["Owner", r.ownerName], ["Approver", r.approverName], ["Logged by", r.createdName],
+            ...(r.trigger !== "REQUEST" ? [["Trigger", TRIGGER[r.trigger]] as [string, string]] : []), ["Pillar", r.pillarLabel],
+            r.doneOn ? ["Done on", date(r.doneOn)] : ["Due", date(r.dueOn)],
+            [r.doneOn ? "Done by" : "Owner", r.ownerName], ["Approver", r.approverName ?? (r.doneOn ? "Not needed: already done" : "—")], ["Logged by", r.createdName],
             ["Licence", r.licenceName],
             ...(r.status === "CANCELLED" ? [["Cancelled because", r.cancelReason] as [string, string | null]] : []),
           ]} />
@@ -138,6 +141,11 @@ function Detail({ id, onClose }: { id: string | null; onClose: () => void }) {
               <div className="mt-2 grid gap-2">
                 {r.status === "EVIDENCE_NEEDED" ? <Muted>Filing the evidence completes the request.</Muted> : null}
                 <EvidenceUpload requestId={r.id} completes={r.status === "EVIDENCE_NEEDED"} />
+              </div>
+            ) : canWork && d.evidence.length < MOST_EVIDENCE && (r.status === "AWAITING_APPROVAL" || r.status === "RETURNED") ? (
+              <div className="mt-2 grid gap-2">
+                <Muted>Files added now support the request; the evidence of the work is filed after it is signed and done.</Muted>
+                <EvidenceUpload requestId={r.id} />
               </div>
             ) : null}
           </Section>

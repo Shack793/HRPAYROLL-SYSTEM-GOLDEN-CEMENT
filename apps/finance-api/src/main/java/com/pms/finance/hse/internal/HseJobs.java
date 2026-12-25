@@ -17,10 +17,12 @@ class HseJobs {
 
     private final HseEscalation escalation;
     private final Incidents incidents;
+    private final HseDashboard dashboard;
 
-    HseJobs(HseEscalation escalation, Incidents incidents) {
+    HseJobs(HseEscalation escalation, Incidents incidents, HseDashboard dashboard) {
         this.escalation = escalation;
         this.incidents = incidents;
+        this.dashboard = dashboard;
     }
 
     @Scheduled(fixedDelay = 120_000, initialDelay = 60_000)
@@ -30,6 +32,15 @@ class HseJobs {
             escalation.pending().forEach(id -> escalation.incident(incidents.get(id)));
             return null;
         });
+    }
+
+    @Scheduled(cron = "0 5 7 * * *", zone = "Africa/Accra")
+    @SchedulerLock(name = "hse.paper-alerts")
+    public void alertPapers() {
+        int alerted = CurrentUserProvider.runAs(ACTOR, () -> escalation.paperAlerts(dashboard.papers()));
+        if (alerted > 0) {
+            log.info("Told the HSE team about {} truck or driver papers due or expired", alerted);
+        }
     }
 
     @Scheduled(cron = "0 15 7-19 * * *", zone = "Africa/Accra")

@@ -92,7 +92,8 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
   // Supply: bulk discharges of raw material against the tonnes expected.
   "/operations/supply": ["SUPPLY_MANAGE", "OPERATIONS_OVERSIGHT", "OPERATIONS_APPROVE", "APPOINTMENTS_MANAGE"],
   "/operations/hse": ["HSE_VIEW"],
-  "/operations/hse/report": ["OPERATIONS_VIEW"],
+  "/operations/hse/report": ["SAFETY_REPORT"],
+  "/operations/hse/waste": ["HSE_VIEW", "APPOINTMENTS_MANAGE", "WEIGHBRIDGE_RECORD"],
   "/operations/lab": ["QUALITY_VIEW"],
   "/procurement": ["PROCUREMENT_VIEW"],
   "/procurement/requisitions": ["OPERATIONS_VIEW", "FINANCE_VIEW", "COMPLIANCE_VIEW", "PROCUREMENT_VIEW"],

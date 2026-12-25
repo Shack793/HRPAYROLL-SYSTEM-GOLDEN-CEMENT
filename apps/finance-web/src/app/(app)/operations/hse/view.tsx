@@ -10,7 +10,7 @@ import { ActionMeta, DepartmentActions } from "@/components/operations/hse-actio
 import { EmergencyContacts } from "@/components/operations/emergency-contacts";
 import { MiniTable, Section } from "@/components/toolbar";
 import { api, download, useAction, useApi } from "@/lib/api";
-import { type ActionView, barPercent, DEPARTMENT, type DocumentView, HSE, INCIDENT_KIND, type KpiYear, label, monthLabel, type Overview, type PermitView, PERMIT_KIND, plain, plural } from "@/lib/hse";
+import { type ActionView, allowedText, barPercent, DEPARTMENT, type DocumentView, HSE, INCIDENT_KIND, type KpiYear, label, monthLabel, type Overview, PAPER, type PermitView, PERMIT_KIND, plain, plural } from "@/lib/hse";
 import { useCan, useMe } from "@/lib/me";
 import { ActionDecision, CheckDialog, invalidate, LessonList, PermitDecision, type PermitMode, sourceName } from "./parts";
 
@@ -54,7 +54,7 @@ export default function Dashboard() {
             <Tile label="Permits live now" value={o.permits.live} sub={`${o.permits.awaiting} waiting for approval`} />
             <Tile label="Inspections this month" value={o.inspections.this_month} sub={plural(o.inspections.failed_items, "failed item")} />
             <Tile label="High risks" value={o.risks.high} tone={o.risks.high > 0 ? "warn" : undefined} sub={`${plural(o.risks.reviews_due, "review")} due`} />
-            <Tile label="Over the limit (30 days)" value={o.environment.exceedances_30} tone={o.environment.exceedances_30 > 0 ? "bad" : undefined} sub={plural(o.environment.readings_30, "reading")} />
+            <Tile label="Outside the limits (30 days)" value={o.environment.exceedances_30} tone={o.environment.exceedances_30 > 0 ? "bad" : undefined} sub={plural(o.environment.readings_30, "reading")} />
             <Tile label="Last drill" value={o.training.last_drill ? date(o.training.last_drill) : "None recorded"} />
             <Link href="/operations/hse/documents?status=DUE" className="block rounded-xl focus-visible:outline-2">
               <Tile label="Documents to review" value={documents.data ? documents.data.length : "—"} tone={documents.data?.some((d) => d.status === "OVERDUE") ? "bad" : documents.data?.length ? "warn" : undefined}
@@ -112,6 +112,16 @@ export default function Dashboard() {
                 ]} />
               </Section>
             ) : null}
+            {o.papers?.length ? (
+              <Section title="Truck and driver papers">
+                <MiniTable rows={o.papers} cols={[
+                  { h: "Truck or driver", c: (p) => <span className={p.holderType === "VEHICLE" ? "font-mono" : undefined}>{p.holder}</span> },
+                  { h: "Paper", c: (p) => label(PAPER, p.paper) },
+                  { h: "Expires", c: (p) => date(p.until) },
+                  { h: "", c: (p) => p.daysLeft < 0 ? <Badge tone="bad">Expired</Badge> : <Badge tone="warn">{p.daysLeft === 0 ? "Today" : `${p.daysLeft} day${p.daysLeft === 1 ? "" : "s"} left`}</Badge> },
+                ]} />
+              </Section>
+            ) : null}
             {o.permitsToClose.length ? (
               <Section title="Permits to close">
                 <MiniTable rows={o.permitsToClose} cols={[
@@ -140,13 +150,13 @@ export default function Dashboard() {
               </Section>
             ) : null}
             {o.exceedances.length ? (
-              <Section title="Readings over the limit">
+              <Section title="Readings outside the limits">
                 <MiniTable rows={o.exceedances} cols={[
                   { h: "When", c: (e) => dateTime(e.measured_at) },
                   { h: "What", c: (e) => e.label },
                   { h: "Where", c: (e) => e.point },
                   { h: "Value", right: true, c: (e) => `${plain(e.value)} ${e.unit}` },
-                  { h: "Limit", right: true, c: (e) => `${plain(e.limit_value)} ${e.unit}` },
+                  { h: "Allowed", right: true, c: (e) => allowedText(e.limit_min, e.limit_value, e.unit) },
                 ]} />
               </Section>
             ) : null}

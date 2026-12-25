@@ -11,6 +11,7 @@ import { useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 import { type Boq, type Demand, type Item, OPS, type ProductionOrder, type ProductionSummary, qty, tonnesOf, UNIT } from "@/lib/operations";
 import { LabFeedback } from "@/components/operations/lab-feedback";
+import { MillTests } from "@/components/operations/mill-tests";
 
 const TABS = [{ value: "orders", label: "Production orders" }, { value: "demand", label: "Confirmed orders to plan" }, { value: "boqs", label: "Bills of quantities" }];
 const STATUSES = [
@@ -40,7 +41,7 @@ export default function Production() {
           : <Tile label="Waiting for material" value={s?.planned ?? "—"} tone={s?.planned ? "warn" : undefined} />}
         <Tile label="Waiting for the supervisor" value={(s?.closing ?? 0) + (s?.pendingBoqs ?? 0)} />
       </div>
-      <LabFeedback />
+      <div className="mb-5 grid gap-5"><LabFeedback /><MillTests /></div>
       {tabs.length > 1 ? (
         <div className="-mx-1 mb-4 overflow-x-auto px-1 pb-0.5">
           <Segmented className="min-w-max" value={tab} onChange={(v) => setTab(v === "orders" ? null : v)} options={tabs} />

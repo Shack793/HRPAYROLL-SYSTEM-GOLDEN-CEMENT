@@ -113,6 +113,7 @@ public enum Permission {
     MANAGEMENT_VIEW,
     MILL_LOG_VIEW,
     MILL_LOG_RECORD,
+    SAFETY_REPORT,
     STOCK_APPROVE,
     MATERIALS_MANAGE;
 

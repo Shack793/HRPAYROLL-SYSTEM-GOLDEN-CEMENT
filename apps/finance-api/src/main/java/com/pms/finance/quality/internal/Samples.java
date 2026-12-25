@@ -329,7 +329,7 @@ class Samples {
         List<Map<String, Object>> rows = jdbc.sql("""
                 SELECT s.id AS sample_id, s.sample_no, s.stage, s.subject, s.point, sp.parameter,
                        CAST(s.sampled_at AT TIME ZONE :zone AS date)
-                         + CASE sp.parameter WHEN 'STRENGTH_2D' THEN 2 WHEN 'STRENGTH_7D' THEN 7 WHEN 'STRENGTH_28D' THEN 28 ELSE 0 END AS due_on
+                         + CASE sp.parameter WHEN 'STRENGTH_1D' THEN 1 WHEN 'STRENGTH_2D' THEN 2 WHEN 'STRENGTH_7D' THEN 7 WHEN 'STRENGTH_28D' THEN 28 ELSE 0 END AS due_on
                 FROM quality.samples s
                 JOIN quality.specs sp ON sp.active AND lower(sp.subject) = lower(s.subject) AND s.stage = ANY (sp.stages)
                 WHERE s.status = 'TESTING' AND s.sampled_at >= :from

@@ -1,4 +1,4 @@
-// One Excel sheet from a title, column headings and rows (numbers stay numbers, text is never a formula), and the download response that carries it.
+// Excel sheets from a title, column headings and rows (numbers stay numbers, text is never a formula), one or several to a workbook, and the download response that carries it.
 package com.pms.finance.platform;
 
 import java.io.ByteArrayOutputStream;
@@ -32,38 +32,49 @@ public final class Excel {
     private Excel() {
     }
 
+    public record Sheet(String name, String title, List<String> headings, List<List<Object>> rows) {
+    }
+
     public static byte[] sheet(String title, List<String> headings, List<List<Object>> rows) {
-        if (rows.size() > MAX_ROWS) {
-            throw new IllegalArgumentException("Too many rows for one sheet: " + rows.size());
+        return workbook(List.of(new Sheet(title.split(",", 2)[0], title, headings, rows)));
+    }
+
+    public static byte[] workbook(List<Sheet> sheets) {
+        for (Sheet s : sheets) {
+            if (s.rows().size() > MAX_ROWS) {
+                throw new IllegalArgumentException("Too many rows for one sheet: " + s.rows().size());
+            }
         }
         try (SXSSFWorkbook wb = new SXSSFWorkbook(200); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            String name = title.split(",", 2)[0].replaceAll("[\\\\/?*\\[\\]:]", " ").strip();
-            SXSSFSheet sheet = wb.createSheet(name.length() > 31 ? name.substring(0, 31) : name);
-            sheet.trackAllColumnsForAutoSizing();
             Font bold = wb.createFont();
             bold.setBold(true);
             CellStyle head = wb.createCellStyle();
             head.setFont(bold);
-            Row titleRow = sheet.createRow(0);
-            titleRow.createCell(0).setCellValue(title);
-            titleRow.getCell(0).setCellStyle(head);
-            Row headRow = sheet.createRow(2);
-            for (int i = 0; i < headings.size(); i++) {
-                Cell c = headRow.createCell(i);
-                c.setCellValue(headings.get(i));
-                c.setCellStyle(head);
-            }
-            int r = 3;
-            for (List<Object> values : rows) {
-                Row row = sheet.createRow(r++);
-                for (int i = 0; i < values.size(); i++) {
-                    write(row.createCell(i), values.get(i));
+            for (Sheet s : sheets) {
+                String name = s.name().replaceAll("[\\\\/?*\\[\\]:]", " ").strip();
+                SXSSFSheet sheet = wb.createSheet(name.length() > 31 ? name.substring(0, 31) : name);
+                sheet.trackAllColumnsForAutoSizing();
+                Row titleRow = sheet.createRow(0);
+                titleRow.createCell(0).setCellValue(s.title());
+                titleRow.getCell(0).setCellStyle(head);
+                Row headRow = sheet.createRow(2);
+                for (int i = 0; i < s.headings().size(); i++) {
+                    Cell c = headRow.createCell(i);
+                    c.setCellValue(s.headings().get(i));
+                    c.setCellStyle(head);
                 }
+                int r = 3;
+                for (List<Object> values : s.rows()) {
+                    Row row = sheet.createRow(r++);
+                    for (int i = 0; i < values.size(); i++) {
+                        write(row.createCell(i), values.get(i));
+                    }
+                }
+                for (int i = 0; i < s.headings().size(); i++) {
+                    sheet.autoSizeColumn(i);
+                }
+                sheet.createFreezePane(0, 3);
             }
-            for (int i = 0; i < headings.size(); i++) {
-                sheet.autoSizeColumn(i);
-            }
-            sheet.createFreezePane(0, 3);
             wb.write(out);
             return out.toByteArray();
         } catch (IOException e) {
@@ -72,7 +83,15 @@ public final class Excel {
     }
 
     public static Download download(String fileName, String title, List<String> headings, List<List<Object>> rows) {
-        return new Download(fileName.replaceAll("[^A-Za-z0-9._-]", "-") + ".xlsx", sheet(title, headings, rows));
+        return new Download(safeName(fileName), sheet(title, headings, rows));
+    }
+
+    public static Download download(String fileName, List<Sheet> sheets) {
+        return new Download(safeName(fileName), workbook(sheets));
+    }
+
+    private static String safeName(String fileName) {
+        return fileName.replaceAll("[^A-Za-z0-9._-]", "-") + ".xlsx";
     }
 
     public record Download(String fileName, byte[] body) {

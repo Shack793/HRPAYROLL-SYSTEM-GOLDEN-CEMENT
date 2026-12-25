@@ -15,6 +15,6 @@ class StaffRoleGrantsTest {
 
     @Test
     void hrAdministratorsOpenNoFinanceData() {
-        assertThat(RoleGrants.permissionsFor(Set.of(Roles.HR_ADMIN))).containsExactly(Permission.STAFF_MANAGE);
+        assertThat(RoleGrants.permissionsFor(Set.of(Roles.HR_ADMIN))).containsExactlyInAnyOrder(Permission.STAFF_MANAGE, Permission.SAFETY_REPORT);
     }
 }

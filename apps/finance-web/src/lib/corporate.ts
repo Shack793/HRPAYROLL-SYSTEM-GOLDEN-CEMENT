@@ -5,21 +5,26 @@ export const CAC = "/api/v1/compliance";
 
 type Label = [string, Tone];
 
-export type PillarKey = "GOVERNMENT" | "STAKEHOLDER" | "COMMUNICATIONS" | "SUSTAINABILITY" | "POLICY";
+export type PillarKey = string;
 export type TriggerKind = "ALERT" | "PLAN" | "REQUEST" | "ISSUE";
 export type RequestStatus = "AWAITING_APPROVAL" | "RETURNED" | "IN_PROGRESS" | "EVIDENCE_NEEDED" | "COMPLETED" | "CANCELLED";
 export type EvidenceKind = "MINUTES" | "PHOTO" | "RECEIPT" | "LETTER" | "REPORT" | "OTHER";
 export type LicenceState = "VALID" | "DUE" | "EXPIRED" | "NO_DATE";
 export type TrailStep = "SUBMITTED" | "CHANGED" | "RETURNED" | "RESUBMITTED" | "APPROVED" | "ACTION_DONE" | "EVIDENCE_FILED" | "COMPLETED" | "CANCELLED";
 
-export type Pillar = { pillar: PillarKey; label: string; weightPct: number; approverId: string | null; approverName: string | null; completed: number; progressPct: number };
+export type Pillar = {
+  pillar: PillarKey; label: string; description: string | null; weightPct: number; approverId: string | null; approverName: string | null; active: boolean;
+  open: number; completed: number; progressPct: number;
+};
+
+export type PillarInput = { label: string; description?: string; weightPct: number; approverId?: string };
 export type Person = { id: string; name: string };
 
 export type Summary = { awaitingMe: number; backToMe: number; attention: number };
 
 export type RequestView = {
-  id: string; requestNo: string; pillar: PillarKey; trigger: TriggerKind; title: string; details: string | null; ownerId: string; ownerName: string;
-  approverId: string; approverName: string; dueOn: string; status: RequestStatus; overdue: boolean; licenceId: string | null; licenceName: string | null;
+  id: string; requestNo: string; pillar: PillarKey; pillarLabel: string; trigger: TriggerKind; title: string; details: string | null; ownerId: string; ownerName: string;
+  approverId: string | null; approverName: string | null; dueOn: string; doneOn: string | null; status: RequestStatus; overdue: boolean; licenceId: string | null; licenceName: string | null;
   returnReason: string | null; approvedAt: string | null; approvalNote: string | null; actionNote: string | null; actionAt: string | null; completedAt: string | null;
   completedName: string | null; cancelReason: string | null; createdBy: string; createdName: string; createdAt: string; evidence: number;
 };
@@ -31,27 +36,48 @@ export type RequestDetail = { request: RequestView; events: TrailEvent[]; eviden
 export type LicenceView = {
   id: string; name: string; authority: string; law: string | null; referenceNo: string | null; issuedOn: string | null; expiresOn: string | null;
   renewDaysBefore: number; ownerName: string | null; note: string | null; active: boolean; state: LicenceState; daysLeft: number | null;
-  openRequestId: string | null; openRequestNo: string | null; updatedName: string | null; updatedAt: string | null;
+  openRequestId: string | null; openRequestNo: string | null; updatedName: string | null; updatedAt: string | null; files: number; legal: number; renewals: number;
+  department: string | null; typeId: string | null; about: string | null; supporting: string | null;
 };
+
+export type LicenceFile = { id: string; kind: "EVIDENCE" | "LEGAL"; fileName: string; contentType: string; sizeBytes: number; uploadedName: string; uploadedAt: string };
+export type LicenceType = { id: string; department: string; name: string; authority: string; purpose: string | null; supporting: string | null; law: string | null };
+export type LicenceTerm = {
+  id: string; referenceNo: string | null; issuedOn: string | null; expiresOn: string | null; renewedAt: string; renewedName: string; note: string | null; files: LicenceFile[];
+};
+export type LicenceDetail = { licence: LicenceView; files: LicenceFile[]; terms: LicenceTerm[] };
+export type LicenceHistoryRow = {
+  licenceId: string; name: string; department: string | null; authority: string; referenceNo: string | null; issuedOn: string | null; expiresOn: string | null;
+  kind: "RENEWED" | "RETIRED"; at: string; byName: string | null; note: string | null;
+};
+export type RenewInput = { referenceNo?: string; issuedOn?: string; expiresOn: string; note?: string };
+
+export const CAC_DEPARTMENTS = ["HSE", "QUALITY", "PRODUCTION", "LOGISTICS", "HR", "FINANCE", "IT", "CORPORATE", "INSURANCE"] as const;
+export const CAC_DEPARTMENT: Record<string, string> = {
+  HSE: "Health, Safety and Environment", QUALITY: "Quality Control and Laboratory", PRODUCTION: "Production, Engineering and Maintenance",
+  LOGISTICS: "Logistics and Procurement", HR: "Human Resources", FINANCE: "Finance", IT: "Information Technology",
+  CORPORATE: "Corporate Affairs and Compliance", INSURANCE: "Insurance policies and coverage",
+};
+
+export const MOST_LICENCE_FILES = 10;
 
 export type LicenceInput = {
   name: string; authority: string; law?: string; referenceNo?: string; issuedOn?: string; expiresOn?: string; renewDaysBefore?: number; ownerName?: string; note?: string;
+  department: string; typeId?: string; about?: string;
 };
 
 export type Overview = {
-  cycle: string; cycleStart: string; cycleEnd: string; cycles: string[]; overallPct: number; stepPct: number;
+  cycle: string; cycleStart: string; cycleEnd: string; cycles: string[]; overallPct: number; weightsPct: number; stepPct: number;
   counts: { open: number; awaiting_me: number; overdue: number; evidence_needed: number };
-  pillars: Pillar[]; tasks: RequestView[]; licencesDue: LicenceView[];
+  pillars: Pillar[]; items: RequestView[]; licencesDue: LicenceView[];
 };
 
-export type Options = { pillars: Pillar[]; triggers: TriggerKind[]; evidenceKinds: EvidenceKind[]; stepPct: number; owners: Person[]; approvers: Person[] };
+export type Options = {
+  pillars: Pillar[]; triggers: TriggerKind[]; departments: string[]; evidenceKinds: EvidenceKind[]; stepPct: number; owners: Person[]; approvers: Person[];
+};
 
 export type RequestInput = {
-  pillar: PillarKey; trigger: TriggerKind; title: string; details: string; ownerId?: string; approverId?: string; dueOn: string; licenceId?: string;
-};
-
-export const PILLAR: Record<PillarKey, string> = {
-  GOVERNMENT: "Government", STAKEHOLDER: "Stakeholder", COMMUNICATIONS: "Communications", SUSTAINABILITY: "Sustainability", POLICY: "Policy",
+  pillar: PillarKey; trigger?: TriggerKind; title: string; details: string; ownerId?: string; approverId?: string; dueOn?: string; licenceId?: string; doneOn?: string;
 };
 
 export const TRIGGER: Record<TriggerKind, string> = { ALERT: "Alert", PLAN: "Plan", REQUEST: "Request", ISSUE: "Issue" };

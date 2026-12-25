@@ -47,12 +47,12 @@ class Dispatch {
         this.samples = samples;
     }
 
-    record BagInput(String packer, String spout, String subject, OffsetDateTime checkedAt, List<BigDecimal> weights, String note) {
+    record BagInput(String packer, String spout, String subject, OffsetDateTime checkedAt, List<BigDecimal> weights, String dropTest, String note) {
     }
 
     record BagView(UUID id, String checkNo, String packer, String spout, String subject, OffsetDateTime checkedAt, int bags, BigDecimal meanKg,
-                   BigDecimal minKg, BigDecimal maxKg, BigDecimal sdKg, BigDecimal nominalKg, BigDecimal toleranceKg, int underTolerance, boolean passed,
-                   String note, String checkedName, OffsetDateTime createdAt) {
+                   BigDecimal minKg, BigDecimal maxKg, BigDecimal sdKg, BigDecimal nominalKg, BigDecimal toleranceKg, int underTolerance, String dropTest,
+                   boolean passed, String note, String checkedName, OffsetDateTime createdAt) {
     }
 
     record SiloInput(String silo, String subject, String decision, UUID sampleId, String note) {
@@ -68,7 +68,7 @@ class Dispatch {
     }
 
     BagView checkBags(BagInput in) {
-        BagInput d = in == null ? new BagInput(null, null, null, null, null, null) : in;
+        BagInput d = in == null ? new BagInput(null, null, null, null, null, null, null) : in;
         String packer = OperationsAccess.requiredText(d.packer(), 60, "Say which packer the bags came from.");
         String spout = OperationsAccess.text(d.spout(), 20, "The spout");
         String subject = specs.subjects("PRODUCT").stream().filter(s -> s.equalsIgnoreCase(d.subject() == null ? "" : d.subject().strip())).findFirst()
@@ -97,23 +97,24 @@ class Dispatch {
         }
         BigDecimal floor = nominal.subtract(tolerance);
         int under = (int) d.weights().stream().filter(w -> w.compareTo(floor) < 0).count();
-        boolean passed = mean.compareTo(nominal) >= 0 && under == 0;
+        String drop = Values.oneOf(d.dropTest(), List.of("PASS", "FAIL"), "Say whether the bags passed the drop test.");
+        boolean passed = mean.compareTo(nominal) >= 0 && under == 0 && drop.equals("PASS");
         String note = OperationsAccess.text(d.note(), 500, "The note");
         CurrentUser me = access.user();
         UUID id = Ids.newId();
         jdbc.sql("""
                 INSERT INTO quality.bag_checks (id, check_no, packer, spout, subject, checked_at, weights, bags, mean_kg, min_kg, max_kg, sd_kg, nominal_kg,
-                    tolerance_kg, under_tolerance, passed, note, checked_by, checked_name)
+                    tolerance_kg, under_tolerance, drop_test, passed, note, checked_by, checked_name)
                 VALUES (:id, :no, :packer, :spout, :subject, :at, CAST(string_to_array(:weights, ',') AS numeric(6,2)[]), :bags, :mean, :min, :max, :sd,
-                    :nominal, :tolerance, :under, :passed, :note, :by, :name)
+                    :nominal, :tolerance, :under, :drop, :passed, :note, :by, :name)
                 """).param("id", id).param("no", numbers.next("BAG", clock.today().getYear())).param("packer", packer).param("spout", spout)
                 .param("subject", subject).param("at", at)
                 .param("weights", String.join(",", d.weights().stream().map(BigDecimal::toPlainString).toList())).param("bags", n).param("mean", mean)
                 .param("min", min).param("max", max).param("sd", sd).param("nominal", nominal).param("tolerance", tolerance).param("under", under)
-                .param("passed", passed).param("note", note).param("by", me.id()).param("name", me.label()).update();
+                .param("drop", drop).param("passed", passed).param("note", note).param("by", me.id()).param("name", me.label()).update();
         BagView created = bag(id);
         audit.record("quality.bags_checked", "quality_bag_check", id, null, Map.of("no", created.checkNo(), "packer", packer, "bags", n, "mean", mean,
-                "passed", passed));
+                "dropTest", drop, "passed", passed));
         return created;
     }
 
@@ -126,7 +127,7 @@ class Dispatch {
 
     private static final String BAGS = """
             SELECT id, check_no, packer, spout, subject, checked_at, bags, mean_kg, min_kg, max_kg, sd_kg, nominal_kg, tolerance_kg, under_tolerance,
-                   passed, note, checked_name, created_at
+                   drop_test, passed, note, checked_name, created_at
             FROM quality.bag_checks
             """;
 

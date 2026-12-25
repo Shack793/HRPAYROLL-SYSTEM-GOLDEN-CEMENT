@@ -37,7 +37,7 @@ public class EmergencyContacts {
     @Transactional(readOnly = true)
     public List<ContactView> list() {
         CurrentUser u = access.user();
-        if (!u.has(Permission.OPERATIONS_VIEW) && !u.has(Permission.HSE_VIEW)) {
+        if (!u.has(Permission.SAFETY_REPORT) && !u.has(Permission.OPERATIONS_VIEW) && !u.has(Permission.HSE_VIEW)) {
             throw new BusinessRuleException("FORBIDDEN", "Your role does not allow you to see the emergency contacts.");
         }
         return jdbc.sql(SELECT + " ORDER BY service DESC, position, role").query(ContactView.class).list();

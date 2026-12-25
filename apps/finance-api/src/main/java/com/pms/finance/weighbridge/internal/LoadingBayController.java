@@ -36,12 +36,13 @@ class LoadingBayController {
         return bay.board(date);
     }
 
-    @Operation(summary = "The warehouse marks a truck loaded (bags: up to the slip; left out, the slip's count). With the weighbridge dispatching, after"
-            + " its empty weigh-in; without it, once the gate let it in. Again with another count, the count is corrected")
+    @Operation(summary = "The warehouse marks a truck loaded (bags: up to the slip; left out, the slip's count) with a photo of the loaded truck"
+            + " (photo: a JPEG, PNG or WebP data URL up to 3 MB). With the weighbridge dispatching, after its empty weigh-in; without it, once"
+            + " the gate let it in. Again with another count, the count is corrected and the photo is optional")
     @PostMapping("/slips/{id}/loaded")
     @PreAuthorize("hasAuthority('PERM_FINISHED_GOODS_MANAGE')")
     LoadingApi.Slip loaded(@PathVariable UUID id, @RequestBody(required = false) Loaded in) {
-        return bay.confirm(id, in == null ? null : in.bags());
+        return bay.confirm(id, in == null ? null : in.bags(), in == null ? null : in.photo());
     }
 
     @Operation(summary = "Undoes a truck marked loaded by mistake, until it is weighed out or let out: it waits to be loaded again")
@@ -51,7 +52,7 @@ class LoadingBayController {
         return bay.undo(id, in == null ? null : in.reason());
     }
 
-    record Loaded(BigDecimal bags) {
+    record Loaded(BigDecimal bags, String photo) {
     }
 
     record Undo(String reason) {

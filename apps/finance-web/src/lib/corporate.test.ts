@@ -1,7 +1,7 @@
 // Tests for the corporate affairs label maps and small helpers.
 import { describe, expect, it } from "vitest";
 import {
-  barPercent, cycleLabel, daysText, EVIDENCE_KIND, LICENCE_STATE, PILLAR, plural, progressText, renewalDue, STATUS, statusLabel, STEP, TRIGGER,
+  barPercent, cycleLabel, daysText, EVIDENCE_KIND, LICENCE_STATE, plural, progressText, renewalDue, STATUS, statusLabel, STEP, TRIGGER,
 } from "./corporate";
 
 describe("cycleLabel", () => {
@@ -57,7 +57,6 @@ describe("licence dates", () => {
 
 describe("label maps", () => {
   it("cover every value the API sends", () => {
-    expect(Object.keys(PILLAR)).toEqual(["GOVERNMENT", "STAKEHOLDER", "COMMUNICATIONS", "SUSTAINABILITY", "POLICY"]);
     expect(Object.keys(TRIGGER)).toEqual(["ALERT", "PLAN", "REQUEST", "ISSUE"]);
     expect(Object.keys(STATUS)).toHaveLength(6);
     expect(Object.keys(STEP)).toHaveLength(9);

@@ -36,6 +36,7 @@ class QualityIntegrationTest {
     @Autowired Samples samples;
     @Autowired Dispatch dispatch;
     @Autowired LabDashboard dashboard;
+    @Autowired MillTests millTests;
 
     @Test
     void aMillResultOutOfSpecificationReachesTheControlRoomAndACorrectionNeedsItsReason() {
@@ -59,6 +60,11 @@ class QualityIntegrationTest {
         assertRule(() -> as(ANALYST, () -> samples.record(mill.id(), results("BLAINE", "3600", null))), "CORRECTION_REASON");
         var corrected = as(ANALYST, () -> samples.record(mill.id(), results("BLAINE", "3600", "Typed 3300 instead of 3600")));
         assertThat(((Samples.SampleView) corrected.get("sample")).outOfSpec()).isZero();
+        as(ANALYST, () -> samples.record(mill.id(), results("SO3", "2.9", null)));
+        var millTest = as(PRODUCTION, () -> millTests.list(1)).stream().filter(t -> t.sampleId().equals(mill.id())).findFirst().orElseThrow();
+        assertThat(millTest.results()).extracting(MillTests.Result::parameter).containsExactly("BLAINE", "SO3");
+        assertThat(millTest.results().getFirst().inSpec()).isTrue();
+        assertRule(() -> as(PRODUCTION, () -> millTests.list(91)), "BAD_NUMBER");
 
         var silo = as(ANALYST, () -> samples.register(sample("SILO", "Silo 2", null, null)));
         assertRule(() -> as(ANALYST, () -> samples.record(silo.id(), results("STRENGTH_2D", "24", null))), "TOO_EARLY");
@@ -83,13 +89,44 @@ class QualityIntegrationTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void aNewTestHasNoPassOrFailUntilTheQualityManagerSetsItsLimits() {
+        String grade = "Trial grade " + Ids.newToken().substring(0, 6);
+        as(MANAGER, () -> specs.save(new Specs.SpecInput(grade, "PRODUCT", "SO3", List.of("SILO"), null, new BigDecimal("3.5"), "Trial limit")));
+        var first = as(ANALYST, () -> samples.register(new Samples.SampleInput("SILO", grade, "Silo 3", null, null, null, null, null)));
+        as(ANALYST, () -> samples.record(first.id(), results("FINAL_SET", "640", null)));
+        as(ANALYST, () -> samples.record(first.id(), results("SIO2", "21.4", null)));
+        var untested = (List<Samples.ResultView>) as(ANALYST, () -> samples.detail(first.id())).get("results");
+        assertThat(untested).extracting(Samples.ResultView::parameter).containsExactly("FINAL_SET", "SIO2");
+        assertThat(untested).allMatch(r -> r.inSpec() == null && r.minValue() == null && r.maxValue() == null);
+
+        assertRule(() -> as(ANALYST, () -> specs.save(new Specs.SpecInput(grade, "PRODUCT", "FINAL_SET", List.of("SILO"), null, new BigDecimal("600"),
+                "EN 197-1"))), "FORBIDDEN");
+        as(MANAGER, () -> specs.save(new Specs.SpecInput(grade, "PRODUCT", "FINAL_SET", List.of("SILO"), null, new BigDecimal("600"), "Plant limit")));
+        var second = as(ANALYST, () -> samples.register(new Samples.SampleInput("SILO", grade, "Silo 3", null, null, null, null, null)));
+        as(ANALYST, () -> samples.record(second.id(), results("FINAL_SET", "640", null)));
+        var judged = (List<Samples.ResultView>) as(ANALYST, () -> samples.detail(second.id())).get("results");
+        assertThat(judged).singleElement().satisfies(r -> {
+            assertThat(r.inSpec()).isFalse();
+            assertThat(r.maxValue()).isEqualByComparingTo("600");
+        });
+        assertRule(() -> as(ANALYST, () -> samples.record(second.id(), results("STRENGTH_1D", "11", null))), "TOO_EARLY");
+        assertThat(Specs.PARAMETERS).containsKeys("FE2O3", "AL2O3", "CAO", "SIEVE", "METHYLENE_BLUE");
+    }
+
+    @Test
     void bagWeightsAreJudgedAgainstTheToleranceAndASiloIsReleasedOnlyOnAGoodSample() {
-        var light = as(ANALYST, () -> dispatch.checkBags(bags("50.2", "50.1", "49.3")));
+        assertRule(() -> as(ANALYST, () -> dispatch.checkBags(bags(null, "50.3", "50.1", "50.0"))), "BAD_CHOICE");
+        var light = as(ANALYST, () -> dispatch.checkBags(bags("PASS", "50.2", "50.1", "49.3")));
         assertThat(light.passed()).isFalse();
         assertThat(light.underTolerance()).isEqualTo(1);
         assertThat(light.checkNo()).startsWith("BAG-");
-        var good = as(ANALYST, () -> dispatch.checkBags(bags("50.3", "50.1", "50.0")));
+        var good = as(ANALYST, () -> dispatch.checkBags(bags("PASS", "50.3", "50.1", "50.0")));
         assertThat(good.passed()).isTrue();
+        assertThat(good.dropTest()).isEqualTo("PASS");
+        var burst = as(ANALYST, () -> dispatch.checkBags(bags("FAIL", "50.3", "50.1", "50.0")));
+        assertThat(burst.passed()).isFalse();
+        assertThat(burst.underTolerance()).isZero();
         assertThat(good.meanKg()).isEqualByComparingTo("50.133");
 
         assertRule(() -> as(ANALYST, () -> samples.register(sample("DISPATCH", "Packer 1", "BAG", null))), "REQUIRED");
@@ -134,8 +171,8 @@ class QualityIntegrationTest {
         return new Samples.ResultsInput(List.of(new Samples.ResultInput(parameter, new BigDecimal(value))), null, correction);
     }
 
-    private static Dispatch.BagInput bags(String... weights) {
-        return new Dispatch.BagInput("Packer 1", "3", GRADE, null, java.util.Arrays.stream(weights).map(BigDecimal::new).toList(), null);
+    private static Dispatch.BagInput bags(String drop, String... weights) {
+        return new Dispatch.BagInput("Packer 1", "3", GRADE, null, java.util.Arrays.stream(weights).map(BigDecimal::new).toList(), drop, null);
     }
 
     static CurrentUser person(String id, String name, String role) {

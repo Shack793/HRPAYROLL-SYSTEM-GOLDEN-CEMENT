@@ -1,13 +1,14 @@
 "use client";
 
 import { Badge, Button, Card, type ColumnDef, DataTable, date, dateTime, EmptyState, Field, Input, Sheet, Skeleton, time, toNumber } from "@pms/ui";
-import { FileText, Info, PackageCheck, Pencil, Truck, Undo2 } from "lucide-react";
+import { Camera, FileText, Info, PackageCheck, Pencil, Truck, Undo2 } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { AccessLink } from "@/components/access-link";
 import { ConfirmDialog, OpsBadge, Tile } from "@/components/operations/bits";
 import { Facts, SearchBox, today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
+import { shrinkPhoto } from "@/lib/fleet";
 import { useCan } from "@/lib/me";
 import { type BayTruck, kg, type LoadingBoard, type LoadingSlip, OPS, qty, tonnesOf } from "@/lib/operations";
 import {
@@ -207,6 +208,15 @@ function CementSheet({ load: l, bay, weighbridge, loadable, onClose, onConfirm, 
             ]} />
             {s.status === "HELD" && s.holdReason ? <p className="rounded-lg bg-bad-soft px-3 py-2 text-[13px] text-bad">Held: {s.holdReason}</p> : null}
             {OPEN.includes(s.status) && !loadable && bay?.blocked ? <p className="rounded-lg bg-warn-soft px-3 py-2 text-[13px] text-warn">{bay.blocked}</p> : null}
+            {l!.photoAt ? (
+              <figure className="grid gap-1.5">
+                <figcaption className="text-[12px] font-semibold uppercase tracking-[0.06em] text-faint">Loaded truck · {l!.photoBy}, {time(l!.photoAt)}</figcaption>
+                <a href={`/api/bff${LOADING}/slips/${s.id}/photo`} target="_blank" rel="noopener" className="w-fit">
+                  <img src={`/api/bff${LOADING}/slips/${s.id}/photo`} alt={`The loaded truck ${s.vehicleReg ?? s.slipNo}`}
+                    className="max-h-56 rounded-lg border border-border object-contain" />
+                </a>
+              </figure>
+            ) : s.loadedAt ? <p className="text-[12.5px] text-faint">No photo was taken when it was loaded.</p> : null}
           </section>
           <section className="grid gap-2">
             <h3 className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted">Distribution</h3>
@@ -244,15 +254,23 @@ function CementSheet({ load: l, bay, weighbridge, loadable, onClose, onConfirm, 
  */
 function ConfirmLoading({ slip, weighbridge, onClose }: { slip: LoadingSlip | null; weighbridge: boolean; onClose: () => void }) {
   const [bags, setBags] = React.useState("");
+  const [photo, setPhoto] = React.useState<string | null>(null);
+  const [photoError, setPhotoError] = React.useState<string | null>(null);
   const again = slip?.status === "LOADED";
-  React.useEffect(() => { if (slip) setBags(String(toNumber(slip.bagsLoaded ?? slip.quantity))); }, [slip]);
-  const save = useAction(() => api<LoadingSlip>(`${OPS}/loading-bay/slips/${slip!.id}/loaded`, { body: { bags: slip!.uom === "BAG" ? bags : null } }),
+  React.useEffect(() => {
+    if (!slip) return;
+    setBags(String(toNumber(slip.bagsLoaded ?? slip.quantity)));
+    setPhoto(null);
+    setPhotoError(null);
+  }, [slip]);
+  const save = useAction(() => api<LoadingSlip>(`${OPS}/loading-bay/slips/${slip!.id}/loaded`,
+    { body: { bags: slip!.uom === "BAG" ? bags : null, ...(again ? {} : { photo }) } }),
     { success: (s) => `${s.vehicleReg}: ${again ? "count now " : ""}${qty(s.bagsLoaded ?? s.quantity, s.uom)}${again ? "" : " loaded"}`, invalidate: ["/api/v1/operations"] });
   if (!slip) return null;
   const bagged = slip.uom === "BAG";
   const n = toNumber(bags);
   const max = toNumber(slip.quantity);
-  const ok = (!bagged || (Number.isInteger(n) && n > 0 && n <= max)) && !(again && n === toNumber(slip.bagsLoaded ?? slip.quantity));
+  const ok = (again || !!photo) && (!bagged || (Number.isInteger(n) && n > 0 && n <= max)) && !(again && n === toNumber(slip.bagsLoaded ?? slip.quantity));
   return (
     <ConfirmDialog open={!!slip} onClose={onClose} title={`${again ? "Change count" : "Loaded"}: ${slip.vehicleReg ?? slip.slipNo}`} action={again ? "Save count" : "Confirm loading"} disabled={!ok}
       figures={[["Distributor", slip.customerName], ["On the slip", `${qty(slip.quantity, slip.uom)} ${slip.product}`], ["Slip", slip.slipNo], ["Loading point", POINT(slip)]]}
@@ -262,6 +280,19 @@ function ConfirmLoading({ slip, weighbridge, onClose }: { slip: LoadingSlip | nu
           <Input inputMode="numeric" autoFocus value={bags} onChange={(e) => setBags(e.target.value.replace(/[^0-9]/g, ""))} className="text-right tabular" />
         </Field>
       ) : <p className="text-[13px] text-muted">{weighbridge ? "Bulk: the weighbridge measures what went on at the weigh-out." : "Bulk: billed at the slip's tonnes as it leaves."}</p>}
+      {again ? null : <>
+        <Field label="Photo of the loaded truck" hint={photoError ?? "The whole truck and its load, clear and in focus."}>
+          <label className="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-border text-[13.5px] text-muted hover:bg-surface-2">
+            <Camera className="size-4" />{photo ? "Photo taken: take another" : "Take a photo of the loaded truck"}
+            <input type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Photo of the loaded truck" onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              try { setPhoto(await shrinkPhoto(file)); setPhotoError(null); } catch (err) { setPhotoError(err instanceof Error ? err.message : "That photo can't be used."); }
+            }} />
+          </label>
+        </Field>
+        {photo ? <img src={photo} alt="The loaded truck" className="max-h-44 rounded-lg border border-border object-contain" /> : null}
+      </>}
     </ConfirmDialog>
   );
 }

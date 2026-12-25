@@ -5,6 +5,7 @@ import { Badge, Button, Card, type ColumnDef, DataTable, date, dateTime, Dialog,
 import { Download, Gauge, Plus } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
+import { MillTests } from "@/components/operations/mill-tests";
 import { OperationsError } from "@/components/operations/workspace";
 import { DateRange, Facts, Section, Toolbar, today } from "@/components/toolbar";
 import { api, download, useAction, useApi } from "@/lib/api";
@@ -74,6 +75,7 @@ export default function MillLog() {
           empty={!rangeOk ? <EmptyState icon={<Gauge />} title={`Choose a date range of up to ${MAX_DAYS} days`} />
             : <EmptyState icon={<Gauge />} title="No hours logged in these dates" />} />
       </Card>
+      <div className="mt-6"><MillTests /></div>
       <EntrySheet entry={current} canCorrect={record} onClose={() => setOpen(null)} onCorrect={(e) => setForm({ entry: e })} />
       <EntryDialog value={form} lastProduct={page.data?.entries[0]?.itemId} onClose={() => setForm(null)} onSaved={(e) => setOpen(e.id)} />
     </>

@@ -120,6 +120,10 @@
     {
       "name": "Mill log",
       "description": "The control room's hourly cement mill readings from the DCS"
+    },
+    {
+      "name": "Mill tests",
+      "description": "The lab's cement mill results"
     }
   ],
   "paths": {
@@ -7358,7 +7362,7 @@
         "tags": [
           "Loading bay"
         ],
-        "summary": "The warehouse marks a truck loaded (bags: up to the slip; left out, the slip's count). With the weighbridge dispatching, after its empty weigh-in; without it, once the gate let it in. Again with another count, the count is corrected",
+        "summary": "The warehouse marks a truck loaded (bags: up to the slip; left out, the slip's count) with a photo of the loaded truck (photo: a JPEG, PNG or WebP data URL up to 3 MB). With the weighbridge dispatching, after its empty weigh-in; without it, once the gate let it in. Again with another count, the count is corrected and the photo is optional",
         "operationId": "loaded",
         "parameters": [
           {
@@ -21582,14 +21586,23 @@
         "tags": [
           "Corporate affairs"
         ],
+        "summary": "Licences, permits and insurance by department: IN_FORCE, EXPIRED, ACTIVE (both, the default), RETIRED or ALL",
         "operationId": "complianceLicences",
         "parameters": [
           {
-            "name": "all",
+            "name": "department",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "boolean"
+              "type": "string"
+            }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -21639,6 +21652,37 @@
       }
     },
     "/api/v1/compliance/licences/{id}": {
+      "get": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "summary": "A licence with its evidence for the current term, its legal documents and its past terms",
+        "operationId": "complianceLicence",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      },
       "patch": {
         "tags": [
           "Corporate affairs"
@@ -21779,8 +21823,8 @@
         "tags": [
           "Corporate affairs"
         ],
-        "summary": "Set who signs requests for a pillar by default (the head of corporate affairs)",
-        "operationId": "complianceSetApprover",
+        "summary": "Change a pillar's name, description, weight or default approver (the head of corporate affairs)",
+        "operationId": "complianceSavePillar",
         "parameters": [
           {
             "name": "pillar",
@@ -21795,7 +21839,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Approver"
+                "$ref": "#/components/schemas/PillarInput"
               }
             }
           },
@@ -23805,87 +23849,6 @@
             }
           }
         }
-      },
-      "patch": {
-        "tags": [
-          "HSE"
-        ],
-        "operationId": "hseChange",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/IncidentInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/IncidentView"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/hse/incidents/{id}/authority": {
-      "post": {
-        "tags": [
-          "HSE"
-        ],
-        "summary": "Record the statutory notice: which authority was told, when, and its reference",
-        "operationId": "hseNotifyAuthority",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AuthorityInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/IncidentView"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/api/v1/hse/incidents/{id}/close": {
@@ -23935,6 +23898,7 @@
         "tags": [
           "HSE"
         ],
+        "summary": "Start the investigation of a reported incident, naming who investigates (left out, the person starting it)",
         "operationId": "hseInvestigate",
         "parameters": [
           {
@@ -23947,6 +23911,15 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Investigator"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -24531,6 +24504,7 @@
         "tags": [
           "HSE"
         ],
+        "summary": "Readings in the last days, for one measure, or groundwater only (true) or everything but groundwater (false)",
         "operationId": "hseReadings",
         "parameters": [
           {
@@ -24539,6 +24513,14 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "groundwater",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -25016,6 +24998,16 @@
           "HSE"
         ],
         "operationId": "hseStandards",
+        "parameters": [
+          {
+            "name": "department",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -25172,6 +25164,14 @@
             "schema": {
               "type": "integer",
               "format": "int32"
+            }
+          },
+          {
+            "name": "department",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -30909,6 +30909,1351 @@
           }
         }
       }
+    },
+    "/api/v1/operations/inventory/loading/slips/{id}/photo": {
+      "get": {
+        "tags": [
+          "Warehouse loading"
+        ],
+        "summary": "The photo of the loaded truck, taken by the warehouse when it marked the truck loaded (the latest)",
+        "operationId": "photo_2",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/incidents/{id}/investigator": {
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "Name who is investigating now",
+        "operationId": "hseInvestigator",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Investigator"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/incidents/{id}/comments": {
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "Comment on an incident: the HSE team and the general manager; comments are never changed",
+        "operationId": "hseComment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Comment"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/incidents/{id}/case": {
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "Days lost (lost-time injury or fatality), and hours off work and monitoring until (restricted work case); a report itself is never edited",
+        "operationId": "hseCase",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaseInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance/licences/{id}/files": {
+      "get": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "summary": "A licence's current evidence (photos or PDFs of the licence itself) and its legal documents",
+        "operationId": "complianceLicenceFiles",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LicenceFile"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "summary": "Attach evidence (the licence itself) or a legal document (kind EVIDENCE or LEGAL; up to 5 MB, 10 of each); files are never removed",
+        "operationId": "complianceAddLicenceFile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenceFile"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance/licence-files/{fileId}": {
+      "get": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "summary": "A licence file: a photo shows in the page, a PDF downloads",
+        "operationId": "complianceLicenceFile",
+        "parameters": [
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/reports/reviews/{id}/submit": {
+      "post": {
+        "tags": [
+          "HSE reports"
+        ],
+        "summary": "The department head submits their review of the report; HSE does not wait for it",
+        "operationId": "submitReview",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Comment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/reports/reviews/{id}/comments": {
+      "post": {
+        "tags": [
+          "HSE reports"
+        ],
+        "summary": "The department head comments on a report from their department",
+        "operationId": "reviewComment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Comment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Comment"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/incidents/{id}/potential": {
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "How bad it could have been (low, medium, high or major), as HSE assesses it; major makes it a serious incident",
+        "operationId": "hsePotential",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Potential"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/incidents/{id}/notices": {
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "The general manager records a notice to an authority (DFI, Police, Labour office or GNFS) for a serious or fatal incident",
+        "operationId": "hseNotice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoticeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Notice"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/reports/reviews": {
+      "get": {
+        "tags": [
+          "HSE reports"
+        ],
+        "summary": "Reports from the departments I head, for my review (the lab: the quality manager; plant departments: the operations supervisor; offices: the HSE manager)",
+        "operationId": "reviews",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IncidentView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/reports/reviews/{id}": {
+      "get": {
+        "tags": [
+          "HSE reports"
+        ],
+        "operationId": "review_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/staff-hours": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "Staff hours worked from HR attendance for a date range (hours less breaks), by department; read-only",
+        "operationId": "hseStaffHours",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/reports/people": {
+      "get": {
+        "tags": [
+          "HSE reports"
+        ],
+        "summary": "Find who it happened to: staff (HR), clients (customers) or visitors (HR's visitor log); names only, contacts stay with HSE",
+        "operationId": "people",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Hit"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/trainings/{id}": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "A training session with who attended and, for a toolbox talk, its tasks with their hazards and controls",
+        "operationId": "hseTraining",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/training-records": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "Training records by person: who was trained, when, how, on what and their department",
+        "operationId": "hseTrainingRecords",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TrainingRecord"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/waste-loads": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "Waste loads by date (30 days back to 60 days ahead unless dates are given), optionally one status or OPEN (still to weigh)",
+        "operationId": "wasteLoads",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LoadView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "Book a truck to take waste off site: industrial or office waste, a company truck or the waste contractor's",
+        "operationId": "wasteBook",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Booking"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoadView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/waste-loads/{id}/weigh-out": {
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "The weighbridge weighs the truck out loaded; the net weight is loaded less empty",
+        "operationId": "wasteWeighOut",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Weight"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoadView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/waste-loads/{id}/weigh-in": {
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "The weighbridge weighs the booked truck in empty",
+        "operationId": "wasteWeighIn",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Weight"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoadView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/waste-loads/{id}/cancel": {
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "Cancel a booking that has not been weighed",
+        "operationId": "wasteCancel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reason"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoadView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/waste-loads/recorded": {
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "HSE records a waste load weighed elsewhere, with its net weight",
+        "operationId": "wasteRecord",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Recorded"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoadView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/spills": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "The spillage register for a period (the last 90 days unless dates are given)",
+        "operationId": "hseSpills",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SpillView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "Record a spill: what, where, how much, the clean-up, and whether it reached water or was reported to the EPA",
+        "operationId": "hseRecordSpill",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpillInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpillView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/waste-loads/export": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "Waste loads for a period as an Excel file",
+        "operationId": "wasteLoadsExcel",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/environment/report": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "The environment report for a period (this month unless dates are given), as Excel (xlsx) or a printable PDF (pdf)",
+        "operationId": "hseEnvironmentReport",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "xlsx"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/waste-loads/trucks": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "Company trucks in service, to choose the one taking the waste",
+        "operationId": "wasteTrucks",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TruckOption"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quality/mill-tests": {
+      "get": {
+        "tags": [
+          "Mill tests"
+        ],
+        "summary": "Cement mill samples of the last days (3 unless given, up to 90) with each result against its specification",
+        "operationId": "millTests",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MillTest"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance/pillars": {
+      "get": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "summary": "Every pillar, in use and retired, with its open requests and this quarter's progress",
+        "operationId": "compliancePillars",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PillarView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "summary": "Add a pillar: its name, description, weight and default approver (the head of corporate affairs)",
+        "operationId": "complianceAddPillar",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PillarInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PillarView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance/pillars/{pillar}/retire": {
+      "post": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "summary": "Retire a pillar with no open requests: it leaves the dashboard and new requests, and keeps its history",
+        "operationId": "complianceRetirePillar",
+        "parameters": [
+          {
+            "name": "pillar",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PillarView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance/pillars/{pillar}/restore": {
+      "post": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "summary": "Put a retired pillar back in use",
+        "operationId": "complianceRestorePillar",
+        "parameters": [
+          {
+            "name": "pillar",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PillarView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance/licences/{id}/renew": {
+      "post": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "summary": "Renew a licence: the current term goes into its history and the new reference and dates take over",
+        "operationId": "complianceRenewLicence",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenewInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenceView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance/licence-types": {
+      "get": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "summary": "The licences, permits and insurance each department needs, with the authority and why each matters",
+        "operationId": "complianceLicenceTypes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LicenceType"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance/licence-history": {
+      "get": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "summary": "Past licences: terms replaced by a renewal and licences no longer in use",
+        "operationId": "complianceLicenceHistory",
+        "parameters": [
+          {
+            "name": "department",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HistoryRow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -34382,6 +35727,9 @@
         "properties": {
           "bags": {
             "type": "number"
+          },
+          "photo": {
+            "type": "string"
           }
         }
       },
@@ -38782,70 +40130,80 @@
       "LoadView": {
         "type": "object",
         "properties": {
-          "ticketId": {
+          "id": {
             "type": "string",
             "format": "uuid"
           },
-          "ticketNo": {
+          "loadNo": {
             "type": "string"
           },
-          "weighedAt": {
+          "wasteType": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "onDate": {
             "type": "string",
-            "format": "date-time"
+            "format": "date"
+          },
+          "truckOwner": {
+            "type": "string"
+          },
+          "vehicleId": {
+            "type": "string",
+            "format": "uuid"
           },
           "vehicleReg": {
             "type": "string"
           },
-          "companyTruck": {
-            "type": "boolean"
+          "contractor": {
+            "type": "string"
           },
           "driverName": {
             "type": "string"
           },
-          "itemId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "material": {
+          "destination": {
             "type": "string"
           },
-          "supplierName": {
+          "status": {
             "type": "string"
           },
-          "waybillNo": {
-            "type": "string"
-          },
-          "waybillKg": {
+          "tareKg": {
             "type": "number"
           },
           "grossKg": {
             "type": "number"
           },
-          "tareKg": {
-            "type": "number"
-          },
           "netKg": {
             "type": "number"
           },
-          "source": {
-            "type": "string"
-          },
-          "voidedAt": {
+          "weighedInAt": {
             "type": "string",
             "format": "date-time"
           },
-          "apptNo": {
+          "weighedInName": {
             "type": "string"
           },
-          "how": {
-            "type": "string"
-          },
-          "assignedName": {
-            "type": "string"
-          },
-          "assignedAt": {
+          "weighedOutAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "weighedOutName": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "bookedName": {
+            "type": "string"
+          },
+          "bookedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cancelReason": {
+            "type": "string"
           }
         }
       },
@@ -40066,6 +41424,13 @@
           },
           "slipPrinted": {
             "type": "boolean"
+          },
+          "photoAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "photoBy": {
+            "type": "string"
           }
         }
       },
@@ -42050,14 +43415,6 @@
           }
         }
       },
-      "Approver": {
-        "type": "object",
-        "properties": {
-          "approverId": {
-            "type": "string"
-          }
-        }
-      },
       "BagInput": {
         "type": "object",
         "properties": {
@@ -42079,6 +43436,9 @@
             "items": {
               "type": "number"
             }
+          },
+          "dropTest": {
+            "type": "string"
           },
           "note": {
             "type": "string"
@@ -42133,6 +43493,9 @@
           "underTolerance": {
             "type": "integer",
             "format": "int32"
+          },
+          "dropTest": {
+            "type": "string"
           },
           "passed": {
             "type": "boolean"
@@ -42191,6 +43554,10 @@
           "licenceId": {
             "type": "string",
             "format": "uuid"
+          },
+          "doneOn": {
+            "type": "string",
+            "format": "date"
           }
         }
       },
@@ -42205,6 +43572,9 @@
             "type": "string"
           },
           "pillar": {
+            "type": "string"
+          },
+          "pillarLabel": {
             "type": "string"
           },
           "trigger": {
@@ -42285,6 +43655,10 @@
           "evidence": {
             "type": "integer",
             "format": "int32"
+          },
+          "doneOn": {
+            "type": "string",
+            "format": "date"
           }
         }
       },
@@ -42292,6 +43666,9 @@
         "type": "object",
         "properties": {
           "limitValue": {
+            "type": "number"
+          },
+          "limitMin": {
             "type": "number"
           },
           "basis": {
@@ -42485,6 +43862,28 @@
           },
           "workStopped": {
             "type": "boolean"
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hoursOff": {
+            "type": "number"
+          },
+          "monitoringUntil": {
+            "type": "string",
+            "format": "date"
+          },
+          "personRef": {
+            "type": "string"
+          },
+          "personPhone": {
+            "type": "string"
+          },
+          "personCompany": {
+            "type": "string"
           }
         }
       },
@@ -42617,6 +44016,59 @@
           "files": {
             "type": "integer",
             "format": "int32"
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "investigatorName": {
+            "type": "string"
+          },
+          "hoursOff": {
+            "type": "number"
+          },
+          "monitoringUntil": {
+            "type": "string",
+            "format": "date"
+          },
+          "comments": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "classLevel": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "notices": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "headReviewName": {
+            "type": "string"
+          },
+          "headReviewAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "headReviewNote": {
+            "type": "string"
+          },
+          "personPhone": {
+            "type": "string"
+          },
+          "personEmail": {
+            "type": "string"
+          },
+          "personCompany": {
+            "type": "string"
+          },
+          "personDepartment": {
+            "type": "string"
+          },
+          "personEmergency": {
+            "type": "string"
           }
         }
       },
@@ -42741,6 +44193,16 @@
           },
           "note": {
             "type": "string"
+          },
+          "department": {
+            "type": "string"
+          },
+          "typeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "about": {
+            "type": "string"
           }
         }
       },
@@ -42804,6 +44266,31 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "files": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "legal": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "renewals": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "department": {
+            "type": "string"
+          },
+          "typeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "about": {
+            "type": "string"
+          },
+          "supporting": {
+            "type": "string"
           }
         }
       },
@@ -42819,7 +44306,13 @@
           "unit": {
             "type": "string"
           },
+          "medium": {
+            "type": "string"
+          },
           "limitValue": {
+            "type": "number"
+          },
+          "limitMin": {
             "type": "number"
           },
           "basis": {
@@ -42899,6 +44392,18 @@
           "validTo": {
             "type": "string",
             "format": "date-time"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "scope": {
+            "type": "string"
+          },
+          "contractor": {
+            "type": "string"
           }
         }
       },
@@ -42983,6 +44488,16 @@
           "files": {
             "type": "integer",
             "format": "int32"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "contractor": {
+            "type": "string"
+          },
+          "stepCount": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -42995,6 +44510,9 @@
           "label": {
             "type": "string"
           },
+          "description": {
+            "type": "string"
+          },
           "weightPct": {
             "type": "integer",
             "format": "int32"
@@ -43004,6 +44522,13 @@
           },
           "approverName": {
             "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "open": {
+            "type": "integer",
+            "format": "int64"
           },
           "completed": {
             "type": "integer",
@@ -43052,6 +44577,9 @@
           "unit": {
             "type": "string"
           },
+          "medium": {
+            "type": "string"
+          },
           "point": {
             "type": "string"
           },
@@ -43063,6 +44591,9 @@
             "type": "number"
           },
           "limitValue": {
+            "type": "number"
+          },
+          "limitMin": {
             "type": "number"
           },
           "exceeded": {
@@ -43628,6 +45159,12 @@
           },
           "ownerName": {
             "type": "string"
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -43680,6 +45217,12 @@
           "files": {
             "type": "integer",
             "format": "int32"
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -43781,6 +45324,27 @@
           },
           "note": {
             "type": "string"
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "method": {
+            "type": "string"
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Attendee"
+            }
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ToolboxTask"
+            }
           }
         }
       },
@@ -43817,6 +45381,23 @@
           "recordedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "method": {
+            "type": "string"
+          },
+          "named": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tasks": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -44289,21 +45870,6 @@
         "properties": {
           "level": {
             "type": "number"
-          }
-        }
-      },
-      "AuthorityInput": {
-        "type": "object",
-        "properties": {
-          "authority": {
-            "type": "string"
-          },
-          "notifiedOn": {
-            "type": "string",
-            "format": "date"
-          },
-          "reference": {
-            "type": "string"
           }
         }
       },
@@ -47281,6 +48847,517 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "Investigator": {
+        "type": "object",
+        "properties": {
+          "investigator": {
+            "type": "string"
+          }
+        }
+      },
+      "CommentInput": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string"
+          }
+        }
+      },
+      "Comment": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string"
+          }
+        }
+      },
+      "CaseInput": {
+        "type": "object",
+        "properties": {
+          "daysLost": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hoursOff": {
+            "type": "number"
+          },
+          "monitoringUntil": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "LicenceFile": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "uploadedName": {
+            "type": "string"
+          },
+          "uploadedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Potential": {
+        "type": "object",
+        "properties": {
+          "potential": {
+            "type": "string"
+          }
+        }
+      },
+      "NoticeInput": {
+        "type": "object",
+        "properties": {
+          "authority": {
+            "type": "string"
+          },
+          "notifiedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "reference": {
+            "type": "string"
+          }
+        }
+      },
+      "Notice": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "authority": {
+            "type": "string"
+          },
+          "notifiedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "recordedName": {
+            "type": "string"
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Hit": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      },
+      "Attendee": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "department": {
+            "type": "string"
+          }
+        }
+      },
+      "ToolboxTask": {
+        "type": "object",
+        "properties": {
+          "task": {
+            "type": "string"
+          },
+          "hazards": {
+            "type": "string"
+          },
+          "controls": {
+            "type": "string"
+          }
+        }
+      },
+      "TrainingRecord": {
+        "type": "object",
+        "properties": {
+          "trainingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "department": {
+            "type": "string"
+          },
+          "heldOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "facilitator": {
+            "type": "string"
+          }
+        }
+      },
+      "Booking": {
+        "type": "object",
+        "properties": {
+          "wasteType": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "onDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "truckOwner": {
+            "type": "string"
+          },
+          "vehicleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vehicleReg": {
+            "type": "string"
+          },
+          "contractor": {
+            "type": "string"
+          },
+          "driverName": {
+            "type": "string"
+          },
+          "destination": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "Weight": {
+        "type": "object",
+        "properties": {
+          "kg": {
+            "type": "number"
+          }
+        }
+      },
+      "Recorded": {
+        "type": "object",
+        "properties": {
+          "wasteType": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "onDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "truckOwner": {
+            "type": "string"
+          },
+          "vehicleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vehicleReg": {
+            "type": "string"
+          },
+          "contractor": {
+            "type": "string"
+          },
+          "driverName": {
+            "type": "string"
+          },
+          "destination": {
+            "type": "string"
+          },
+          "netKg": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "SpillInput": {
+        "type": "object",
+        "properties": {
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "location": {
+            "type": "string"
+          },
+          "substance": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "cause": {
+            "type": "string"
+          },
+          "cleanup": {
+            "type": "string"
+          },
+          "reachedWater": {
+            "type": "boolean"
+          },
+          "reportedToEpa": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SpillView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "spillNo": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "location": {
+            "type": "string"
+          },
+          "substance": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "cause": {
+            "type": "string"
+          },
+          "cleanup": {
+            "type": "string"
+          },
+          "reachedWater": {
+            "type": "boolean"
+          },
+          "reportedToEpa": {
+            "type": "boolean"
+          },
+          "recordedName": {
+            "type": "string"
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "TruckOption": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "regNo": {
+            "type": "string"
+          },
+          "fleetNo": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "MillTest": {
+        "type": "object",
+        "properties": {
+          "sampleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sampleNo": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "point": {
+            "type": "string"
+          },
+          "sampledAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Result"
+            }
+          }
+        }
+      },
+      "PillarInput": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "weightPct": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "approverId": {
+            "type": "string"
+          }
+        }
+      },
+      "RenewInput": {
+        "type": "object",
+        "properties": {
+          "referenceNo": {
+            "type": "string"
+          },
+          "issuedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "expiresOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "LicenceType": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "department": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "authority": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "supporting": {
+            "type": "string"
+          },
+          "law": {
+            "type": "string"
+          }
+        }
+      },
+      "HistoryRow": {
+        "type": "object",
+        "properties": {
+          "licenceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "department": {
+            "type": "string"
+          },
+          "authority": {
+            "type": "string"
+          },
+          "referenceNo": {
+            "type": "string"
+          },
+          "issuedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "expiresOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "byName": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
           }
         }
       }

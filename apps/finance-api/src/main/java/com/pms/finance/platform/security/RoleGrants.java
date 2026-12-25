@@ -18,7 +18,7 @@ public final class RoleGrants {
             WALLETS_MANAGE, COLLECTIONS_WORK, PERIOD_CLOSE, REPORTS_VIEW, EXPORTS, AUDIT_VIEW,
             COMMAND_CENTRE, COSTING_EDIT, BUDGETS_EDIT, EXECUTIVE_VIEW, EXECUTIVE_MANAGE, SALES_VIEW, MARGINS_VIEW);
 
-    private static final Map<String, Set<Permission>> GRANTS = Map.ofEntries(
+    private static final Map<String, Set<Permission>> BASE = Map.ofEntries(
             Map.entry(Roles.FINANCE_OFFICER, EnumSet.of(
                     FINANCE_VIEW, CUSTOMERS_EDIT, BILLING_RUN, INVOICE_ISSUE, DEBIT_NOTE_CREATE, PROFORMA_CREATE,
                     RECEIPTS_RECORD, ALLOCATE, CREDIT_NOTE_REQUEST, WRITE_OFF_REQUEST, REFUND_REQUEST, WALLETS_MANAGE,
@@ -63,12 +63,24 @@ public final class RoleGrants {
             Map.entry(Roles.QUALITY_MANAGER, EnumSet.of(OPERATIONS_VIEW, QUALITY_VIEW, QUALITY_RECORD, QUALITY_APPROVE, MILL_LOG_VIEW)),
             Map.entry(Roles.PROCUREMENT_OFFICER, EnumSet.of(OPERATIONS_VIEW, PROCUREMENT_VIEW, PROCUREMENT_MANAGE)),
             Map.entry(Roles.GENERAL_MANAGER, EnumSet.of(OPERATIONS_VIEW, OPERATIONS_OVERSIGHT, HSE_VIEW, QUALITY_VIEW, FLEET_TRACK, PROCUREMENT_VIEW,
-                    PROCUREMENT_APPROVE, MANAGEMENT_VIEW, MARGINS_VIEW, MILL_LOG_VIEW, STOCK_APPROVE)),
+                    PROCUREMENT_APPROVE, MANAGEMENT_VIEW, MARGINS_VIEW, MILL_LOG_VIEW, STOCK_APPROVE, COMPLIANCE_VIEW)),
             Map.entry(Roles.CONTROL_ROOM, EnumSet.of(OPERATIONS_VIEW, MILL_LOG_VIEW, MILL_LOG_RECORD)),
             Map.entry(Roles.CORPORATE_AFFAIRS_OFFICER, EnumSet.of(COMPLIANCE_VIEW, COMPLIANCE_MANAGE)),
             Map.entry(Roles.CORPORATE_AFFAIRS_HEAD, EnumSet.of(COMPLIANCE_VIEW, COMPLIANCE_MANAGE, COMPLIANCE_APPROVE)));
 
+    private static final Map<String, Set<Permission>> GRANTS = everyoneReports(BASE);
+
     private RoleGrants() {
+    }
+
+    private static Map<String, Set<Permission>> everyoneReports(Map<String, Set<Permission>> base) {
+        Map<String, Set<Permission>> out = new java.util.HashMap<>(base);
+        for (String role : Roles.ALL) {
+            if (!Roles.isPortal(role)) {
+                out.put(role, union(base.getOrDefault(role, EnumSet.noneOf(Permission.class)), EnumSet.of(SAFETY_REPORT)));
+            }
+        }
+        return Map.copyOf(out);
     }
 
     public static Set<Permission> permissionsFor(Set<String> roles) {

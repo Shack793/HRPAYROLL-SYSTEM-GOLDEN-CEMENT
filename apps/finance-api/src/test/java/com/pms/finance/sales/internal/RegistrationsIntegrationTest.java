@@ -1,4 +1,4 @@
-// Customer registration: links and markup are refused, institutions send an authority letter, a TIN opens one account, and an approved contractor becomes a withholding customer.
+// Customer registration: links and markup are refused, institutions send an authority letter, a TIN opens one account, an approved contractor withholds tax, and every kind of customer orders like a distributor.
 package com.pms.finance.sales.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -12,8 +12,15 @@ import com.pms.finance.platform.security.CurrentUser;
 import com.pms.finance.platform.security.CurrentUserProvider;
 import com.pms.finance.platform.security.RoleGrants;
 import com.pms.finance.platform.security.Roles;
+import com.pms.finance.platform.settings.SettingKey;
+import com.pms.finance.platform.settings.SettingsService;
+import com.pms.finance.pricing.internal.PricingService;
 import com.pms.finance.staff.StaffApi;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -31,9 +38,13 @@ class RegistrationsIntegrationTest {
 
     static final CurrentUser OFFICER = person("t-reg-officer", "Efua Owusu", Roles.SALES_OFFICER);
     static final CurrentUser MANAGER = person("t-reg-manager", "Kwaku Mensah", Roles.SALES_MANAGER);
+    static final CurrentUser FINANCE = person("t-reg-finance", "Test Finance", Roles.FINANCE_OFFICER);
 
     @Autowired Registrations registrations;
     @Autowired DistributorService distributors;
+    @Autowired OrderService orders;
+    @Autowired PricingService pricing;
+    @Autowired SettingsService settings;
     @Autowired JdbcClient jdbc;
     @MockitoBean StaffApi staff;
 
@@ -77,6 +88,35 @@ class RegistrationsIntegrationTest {
     }
 
     @Test
+    void everyKindOfApprovedCustomerOrdersOnThePortalLikeADistributor() {
+        String sku = "CEM-KINDS-50";
+        as(FINANCE, () -> pricing.upsertProduct(new PricingService.ProductInput(sku, "Test cement 42.5R, 50 kg (every kind of customer)",
+                "CEMENT_BAGGED", "BAG", new BigDecimal("50"), null, "STD", true, "LOCAL")));
+        priceList("TEST-KINDS-EVERYONE", null, sku, "90.00");
+        priceList("TEST-KINDS-CONTRACTOR", "CONTRACTOR", sku, "80.00");
+        BigDecimal truck = BigDecimal.valueOf(settings.integer(SettingKey.SALES_TRUCK_MAX_BAGS));
+        Map<String, String> businesses = Map.of("CONSTRUCTION", "Boateng Builders Limited", "FACTORY", "Boateng Blocks Factory",
+                "GOVERNMENT", "Ministry of Works and Housing", "RETAILER", "Boateng Cement Shop");
+        Map<String, String> prices = Map.of("CONSTRUCTION", "80.00", "FACTORY", "80.00", "GOVERNMENT", "90.00", "RETAILER", "90.00");
+        businesses.forEach((category, business) -> {
+            String login = "kc-" + category.toLowerCase(Locale.ROOT) + "-" + System.nanoTime();
+            when(staff.createDistributorLogin(any(), any(), any(), any())).thenReturn(new StaffApi.PortalLogin(login, "owner", null, true));
+            Registrations.SignUp s = new Registrations.SignUp(business, tin(), "Akua", "Boateng", "kind" + System.nanoTime() + "@example.com",
+                    "024 412 3456", "Greater Accra", "Plot 9, Community 1, Tema", null, null, category, null, "STANDARD");
+            List<Registrations.Upload> docs = Registrations.INSTITUTIONS.contains(category) ? letter() : files();
+            UUID id = UUID.fromString(String.valueOf(as(OFFICER, () -> distributors.registerApplication(null, s, "PREPAID", docs)).get("id")));
+            as(MANAGER, () -> distributors.decideApplication(id, true, null, null));
+            UUID customer = jdbc.sql("SELECT customer_id FROM sales.applications WHERE id = :id").param("id", id).query(UUID.class).single();
+            jdbc.sql("UPDATE customers.customers SET status = 'ACTIVE' WHERE id = :c").param("c", customer).update();
+            Sales.OrderView o = as(owner(login, customer), () -> orders.create(new Sales.OrderInput(null, List.of(new Sales.LineInput(sku, truck)),
+                    "PICKUP", null, LocalDate.now(ZoneId.of("Africa/Accra")).plusDays(1), "BANK_TRANSFER", null, true)));
+            assertThat(o.status()).as(category).isEqualTo("SUBMITTED");
+            assertThat(orders.lines(o.id())).filteredOn(l -> sku.equals(l.sku())).singleElement()
+                    .satisfies(l -> assertThat(l.unitPrice()).as(category).isEqualByComparingTo(prices.get(category)));
+        });
+    }
+
+    @Test
     void namesAndAddressesWithLinksOrMarkupAreRefusedAndAGoodSignUpIsKept() {
         String ip = "198.51.100." + (int) (System.nanoTime() % 200 + 1);
         String email = "signup" + System.nanoTime() + "@example.com";
@@ -110,6 +150,26 @@ class RegistrationsIntegrationTest {
         byte[] pdf = "%PDF-1.4\n%authority letter\n".getBytes();
         return List.of(new Registrations.Upload("AUTHORITY_LETTER", "letter.pdf", "application/pdf", pdf),
                 new Registrations.Upload("GHANA_CARD", "card.pdf", "application/pdf", pdf));
+    }
+
+    private void priceList(String code, String segment, String sku, String price) {
+        UUID list = jdbc.sql("SELECT id FROM pricing.price_lists WHERE code = :c").param("c", code).query(UUID.class).optional().orElseGet(() -> {
+            UUID id = Ids.newId();
+            jdbc.sql("INSERT INTO pricing.price_lists (id, code, name, segment) VALUES (:id, :c, :c, :s)")
+                    .param("id", id).param("c", code).param("s", segment).update();
+            return id;
+        });
+        jdbc.sql("""
+                INSERT INTO pricing.price_list_items (id, price_list_id, sku, uom, min_qty, unit_price, valid_from)
+                SELECT :i, :l, :sku, 'BAG', 0, :p, '2025-01-01'
+                WHERE NOT EXISTS (SELECT 1 FROM pricing.price_list_items WHERE price_list_id = :l AND sku = :sku)
+                """).param("i", Ids.newId()).param("l", list).param("sku", sku).param("p", new BigDecimal(price)).update();
+    }
+
+    private static CurrentUser owner(String login, UUID customer) {
+        Set<String> roles = Set.of(Roles.DISTRIBUTOR);
+        return new CurrentUser(login, login, "Akua Boateng", null, roles, RoleGrants.permissionsFor(roles), Set.of(), customer,
+                "finance-web", "1", false);
     }
 
     private static CurrentUser person(String id, String name, String role) {
