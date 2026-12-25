@@ -2,6 +2,7 @@ package com.pms.finance.procurement.internal;
 
 import com.pms.finance.operations.OperationsAccess;
 import com.pms.finance.operations.SupplierDeliveryApi;
+import com.pms.finance.platform.Amounts;
 import com.pms.finance.platform.FinanceClock;
 import com.pms.finance.platform.Ids;
 import com.pms.finance.platform.NumberSeries;
@@ -29,7 +30,7 @@ class DeliveryAppointments implements SupplierDeliveryApi {
                a.vehicle_reg, a.driver_name, a.driver_phone, a.arrival_from, a.arrival_to, a.status,
                (a.exception_approved_at IS NOT NULL AND a.exception_approved_at >= now() - interval '24 hours') AS exception_approved, o.currency,
                a.gate_pass_id, a.ticket_id, a.received_quantity, a.exception_reason, a.exception_approved_name AS exception_approved_by_name, a.exception_approved_at, a.cancellation_reason,
-               a.refusal_reason, a.refused_at
+               a.refusal_reason, a.refused_at, a.gate_counted_quantity, a.gate_counted_at, a.gate_counted_name
         FROM procurement.delivery_appointments a JOIN procurement.orders o ON o.id=a.order_id
         JOIN procurement.order_lines l ON l.id=a.order_line_id JOIN payables.suppliers s ON s.id=o.supplier_id
         LEFT JOIN inventory.items i ON i.id=l.item_id
@@ -158,7 +159,7 @@ class DeliveryAppointments implements SupplierDeliveryApi {
     @Override public Optional<SupplierDeliveryArrival> forVisit(UUID gatePassId) {
         if(gatePassId==null)return Optional.empty();return jdbc.sql(SELECT+" WHERE a.gate_pass_id=:p").param("p",gatePassId).query(SupplierDeliveryArrival.class).optional();
     }
-    @Override public SupplierDeliveryArrival admit(UUID id,UUID passId,String plate) {
+    @Override public SupplierDeliveryArrival admit(UUID id,UUID passId,String plate,BigDecimal gateCount) {
         lock(id);var a=raw(id);
         if(!"SCHEDULED".equals(a.status()))throw new BusinessRuleException("APPOINTMENT_NOT_SCHEDULED","This appointment is "+a.status().toLowerCase().replace('_',' ')+" and cannot admit a truck.");
         var o=orders.row(a.orderId());
@@ -168,9 +169,23 @@ class DeliveryAppointments implements SupplierDeliveryApi {
             throw new BusinessRuleException("OUTSIDE_ARRIVAL_WINDOW","This arrival is outside its booking window. Procurement must request a GM or operations supervisor exception.");
         var line=orders.lines(a.orderId()).stream().filter(l->l.id().equals(a.orderLineId())).findFirst().orElseThrow();
         if(a.expectedQuantity().compareTo(line.quantity().subtract(line.accepted()))>0)throw new BusinessRuleException("OVER_ORDERED","The booking exceeds the PO quantity still to be accepted.");
-        jdbc.sql("UPDATE procurement.delivery_appointments SET status='ARRIVED',gate_pass_id=:p,arrived_at=:at WHERE id=:id")
-                .param("p",passId).param("at",clock.now()).param("id",id).update();
-        audit.record("procurement.delivery_arrived","delivery_appointment",id,null,Map.of("pass",passId,"truck",plate));return raw(id);
+        // Other goods aren't weighed: the gate counts what the truck brought before it comes in. Nothing more than
+        // booked comes in; a short count is let in and recorded, and caps what can be received.
+        BigDecimal counted=null;
+        if("STORE".equals(a.receiveMethod())){
+            String unit=a.unit()==null?"":" "+a.unit().toLowerCase(java.util.Locale.ROOT);
+            if(gateCount==null)throw new BusinessRuleException("GATE_COUNT_REQUIRED","Count what "+plate+" brought: "
+                    +Amounts.quantityText(a.expectedQuantity())+unit+" of "+a.description()+" are booked.");
+            counted=OperationsAccess.positive(gateCount,PurchaseRules.MAX_QUANTITY,"Enter what you counted, above zero (up to 3 decimals). If nothing came, don't let the truck in.");
+            if(counted.compareTo(a.expectedQuantity())>0)throw new BusinessRuleException("MORE_THAN_BOOKED","Only "
+                    +Amounts.quantityText(a.expectedQuantity())+unit+" are booked on this truck. Let in what was booked and send the rest back.");
+        }
+        var me=access.user();
+        jdbc.sql("UPDATE procurement.delivery_appointments SET status='ARRIVED',gate_pass_id=:p,arrived_at=:at,gate_counted_quantity=:c,gate_counted_at=:cat,gate_counted_name=:cn WHERE id=:id")
+                .param("p",passId).param("at",clock.now()).param("c",counted).param("cat",counted==null?null:clock.now())
+                .param("cn",counted==null?null:me.label()).param("id",id).update();
+        audit.record("procurement.delivery_arrived","delivery_appointment",id,null,counted==null?Map.of("pass",passId,"truck",plate)
+                :Map.of("pass",passId,"truck",plate,"counted",counted,"booked",a.expectedQuantity()));return raw(id);
     }
     @Override @Transactional(noRollbackFor=com.pms.finance.platform.error.BusinessRuleException.class) public void weighed(UUID id,UUID ticketId,BigDecimal qty) {
         lock(id);var a=raw(id);
@@ -187,6 +202,9 @@ class DeliveryAppointments implements SupplierDeliveryApi {
         if(!"ARRIVED".equals(a.status())||!orderId.equals(a.orderId())||!lineId.equals(a.orderLineId())||!"STORE".equals(a.receiveMethod()))
             throw new BusinessRuleException("BAD_DELIVERY_APPOINTMENT","Choose an arrived store-delivery appointment for this PO line.");
         checkQuantity(a,delivered);
+        if(a.gateCountedQuantity()!=null&&delivered.compareTo(a.gateCountedQuantity())>0)
+            throw new BusinessRuleException("MORE_THAN_GATE_COUNT","The gate counted "+Amounts.quantityText(a.gateCountedQuantity())
+                    +(a.unit()==null?"":" "+a.unit().toLowerCase(java.util.Locale.ROOT))+" on "+a.vehicleReg()+": you can't receive more than that.");
         jdbc.sql("UPDATE procurement.delivery_appointments SET status='RECEIVED',received_quantity=:q,received_at=:at WHERE id=:id")
                 .param("q",accepted).param("at",clock.now()).param("id",id).update();
         audit.record("procurement.delivery_received","delivery_appointment",id,null,Map.of("accepted",accepted,"delivered",delivered));
@@ -195,6 +213,31 @@ class DeliveryAppointments implements SupplierDeliveryApi {
         var line=orders.lines(a.orderId()).stream().filter(l->l.id().equals(a.orderLineId())).findFirst().orElseThrow();
         if(qty==null||qty.signum()<=0||qty.compareTo(a.expectedQuantity())>0||qty.compareTo(line.quantity().subtract(line.accepted()))>0)
             throw new BusinessRuleException("DELIVERY_QUANTITY","The delivered load exceeds its booking or the remaining PO quantity. Resolve it before receiving.");
+    }
+    @Override @Transactional(readOnly=true) public Optional<OrderTrucks> trucks(String poNo) {
+        if(poNo==null||poNo.isBlank())return Optional.empty();
+        return jdbc.sql("""
+          SELECT o.po_no, o.status,
+            count(a.id) FILTER (WHERE a.status<>'CANCELLED') AS trucks,
+            count(a.id) FILTER (WHERE a.status IN ('RECEIVED','COMPLETED','REFUSED','VOIDED')) AS finished,
+            count(a.id) FILTER (WHERE a.status='ARRIVED') AS at_plant,
+            string_agg(a.vehicle_reg, ', ' ORDER BY a.arrived_at) FILTER (WHERE a.status='ARRIVED') AS plates
+          FROM procurement.orders o LEFT JOIN procurement.delivery_appointments a ON a.order_id=o.id
+          WHERE upper(o.po_no)=upper(:po) AND o.status NOT IN ('DRAFT','CANCELLED')
+            AND EXISTS (SELECT 1 FROM procurement.order_lines l WHERE l.order_id=o.id AND l.receive_method IN ('WEIGHBRIDGE','STORE'))
+          GROUP BY o.po_no, o.status
+          """).param("po",poNo.strip()).query((rs,n)->{
+            String po=rs.getString("po_no");
+            boolean delivered=List.of("RECEIVED","CLOSED").contains(rs.getString("status"));
+            int trucks=rs.getInt("trucks"),finished=rs.getInt("finished"),here=rs.getInt("at_plant");
+            String counts=trucks==0?"":" "+finished+" of "+trucks+" truck"+(trucks==1?"":"s")+" in.";
+            String message=here>0?"Waiting for trucks on "+po+": "+rs.getString("plates")+(here==1?" is":" are")
+                    +" still at the plant, not offloaded and confirmed yet."+counts
+                    :!delivered?"Waiting for trucks on "+po+": the order isn't fully delivered yet."+counts
+                    +" Procurement can close the rest of the order short."
+                    :trucks==0?po+" is fully delivered.":"All "+trucks+" truck"+(trucks==1?"":"s")+" on "+po+" offloaded and confirmed.";
+            return new OrderTrucks(po,delivered&&here==0,delivered,trucks,finished,here,message);
+        }).optional();
     }
     @Override public void departed(UUID passId) {
         var a=forVisit(passId);if(a.isEmpty())return;lock(a.get().id());

@@ -62,6 +62,7 @@
         <div class="party" th:text="${customer.name}">Distributor</div>
         <div class="muted" th:text="'Account ' + ${customer.code}">Account</div>
         <div class="muted" th:if="${pickupAt != null}">Pickup appointment <span class="strong" th:text="${pickupAt}"></span></div>
+        <div class="muted" th:if="${slip.siteName != null}">Deliver to <span class="strong" th:text="${slip.siteName}">site</span><th:block th:if="${slip.siteAddress != null}" th:text="${' · ' + slip.siteAddress}"></th:block></div>
       </div>
     </td>
     <td style="padding-left: 7pt;">

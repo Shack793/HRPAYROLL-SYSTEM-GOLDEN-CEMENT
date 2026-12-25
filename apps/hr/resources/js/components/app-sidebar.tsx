@@ -123,6 +123,12 @@ export function AppSidebar() {
         if (hasPermission(permissions, 'manage-own-tickets')) {
             items.push({ title: t('My Tickets'), href: route('hr.my-tickets.index'), icon: Ticket, group: t('Overview') });
         }
+        if (
+            hasPermission(permissions, 'manage-own-resignations')
+            || (auth.user?.type === 'employee' && !hasPermission(permissions, 'manage-resignations'))
+        ) {
+            items.push({ title: t('Resignations'), href: route('hr.resignations.index'), icon: FileText, group: t('Overview') });
+        }
         if (hasPermission(permissions, 'manage-own-visitors')) {
             items.push({ title: t('My Visitors'), href: route('hr.my-visitors.index'), icon: UserCheck, group: t('Overview') });
         }
@@ -178,6 +184,9 @@ export function AppSidebar() {
         if (hasPermission(permissions, 'manage-leave-balances')) leaveChildren.push({ title: t('Leave Balances'), href: route('hr.leave-balances.index') });
         if (hasPermission(permissions, 'manage-leave-types')) leaveChildren.push({ title: t('Leave Types'), href: route('hr.leave-types.index') });
         if (hasPermission(permissions, 'manage-leave-policies')) leaveChildren.push({ title: t('Leave Policies'), href: route('hr.leave-policies.index') });
+        if (hasPermission(permissions, 'manage-leave-policies') && auth?.roles?.some((role: string) => ['company', 'hr'].includes(role))) {
+            leaveChildren.push({ title: t('Workflow Settings'), href: route('hr.leave-workflow-settings.index') });
+        }
         if (leaveChildren.length > 0) items.push({ title: t('Leave Management'), icon: CalendarDays, children: leaveChildren, group: t('Workforce Management') });
 
         // ── 3. TALENT & GROWTH ───────────────────────────────────────────────

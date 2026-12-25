@@ -122,7 +122,7 @@ public class Waybills implements DocumentsApi.StatusSource, DocumentsApi.Reprint
         String operator=dispatch ? t.grossBy() : t.tareBy();
         model.put("operator", operator != null ? operator : t.operatorName());
         if(t.slipId()!=null) {
-            jdbc.sql("SELECT s.quantity, s.bags_loaded, s.uom, s.sku, coalesce(d.address,'Customer collection') AS destination FROM sales.loading_slips s JOIN sales.orders o ON o.id=s.order_id LEFT JOIN sales.delivery_sites d ON d.id=o.site_id WHERE s.id=:id")
+            jdbc.sql("SELECT s.quantity, s.bags_loaded, s.uom, s.sku, coalesce(d.address,'Customer collection') AS destination FROM sales.loading_slips s JOIN sales.orders o ON o.id=s.order_id LEFT JOIN sales.delivery_sites d ON d.id=coalesce(s.site_id, CASE WHEN o.collection='DELIVERY' THEN o.site_id END) WHERE s.id=:id")
                     .param("id", t.slipId()).query().listOfRows().forEach(r -> {
                         model.put("destination",r.get("destination"));
                         model.put("quantity",quantity((BigDecimal)(r.get("bags_loaded")!=null?r.get("bags_loaded"):r.get("quantity")),(String)r.get("uom")));

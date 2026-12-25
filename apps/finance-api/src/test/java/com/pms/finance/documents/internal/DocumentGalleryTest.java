@@ -152,7 +152,8 @@ class DocumentGalleryTest {
                             "tareKg", d("15020"), "grossKg", d("50010"), "netKg", d("34990"), "status", "DISPATCHED")));
             case "loading-slip" -> m("_template", "loading-slip", "title", "Loading slip",
                     "slip", m("slipNo", "LS-2026-000777", "tonnes", d("30.000"), "vehicleReg", "GR 4521-22", "driverName", "Kofi Asante",
-                            "driverPhone", "024 412 9981", "loadingPoint", 2, "orderNo", "SO-2026-003046", "truckSeq", 1),
+                            "driverPhone", "024 412 9981", "loadingPoint", 2, "orderNo", "SO-2026-003046", "truckSeq", 1,
+                            "siteName", null, "siteAddress", null),
                     "released", true, "releasedBy", null, "releasedAt", null, "automatic", true, "pickupAt", null,
                     "quantity", "600 bags", "product", "Cement CEM II/A-L 42.5R, 50 kg bag",
                     "customer", m("name", "Tema Depot Distributors", "code", "CUS-00002"), "day", LocalDate.of(2026, 12, 9), "trucks", 2);

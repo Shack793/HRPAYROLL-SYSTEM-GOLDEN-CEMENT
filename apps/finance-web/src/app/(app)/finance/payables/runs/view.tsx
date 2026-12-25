@@ -6,7 +6,7 @@ import { Can } from "@/components/can";
 import {
   Badge, Button, cn, type ColumnDef, DataTable, date, dateTime, Dialog, EmptyState, Field, Input, money, Sheet, Skeleton, StatCard, StatusBadge,
   toNumber, Segmented, number } from "@pms/ui";
-import { Banknote, CircleCheck, ClipboardCheck, Plus, Send, ShieldCheck } from "lucide-react";
+import { Banknote, CircleCheck, ClipboardCheck, Plus, Send, ShieldCheck, Truck } from "lucide-react";
 import { useQueryState, parseAsString } from "nuqs";
 import * as React from "react";
 import { Facts, MiniTable, Section, today, matchesQuery, SearchBox, Toolbar } from "@/components/toolbar";
@@ -15,7 +15,7 @@ import { useCan } from "@/lib/me";
 
 type Run = { approval_request_id?: string | null; cancellation_reason?: string | null; warnings?: { code: string; message: string }[]; id: string; run_no: string; run_date: string; status: string; total: string; wht_total: string; net_total: string; approved_name: string | null; approved_at: string | null; created_name: string; created_at: string; items: number | Item[]; paid_items?: number };
 type Item = { id: string; bill_id: string; supplier_name: string; bill_no: string; supplier_invoice_no: string; due_date: string; currency: string; amount: string; wht_amount: string; net_amount: string; status: string; payout_ref: string | null; paid_at: string | null };
-type Bill = { in_open_run?: boolean; credit_pending?: boolean; id: string; bill_no: string; supplier_name: string; due_date: string; currency: string; supplier_id: string; balance: string; fx_rate: string; days_overdue: number; status: string };
+type Bill = { in_open_run?: boolean; credit_pending?: boolean; waiting_for_trucks?: string | null; id: string; bill_no: string; supplier_name: string; due_date: string; currency: string; supplier_id: string; balance: string; fx_rate: string; days_overdue: number; status: string };
 
 export default function PaymentRunsPage() {
   const can = useCan();
@@ -62,7 +62,8 @@ function NewRun({ open, onClose, onCreated }: { open: boolean; onClose: () => vo
   const [picked, setPicked] = React.useState<Set<string>>(new Set());
   const bills = useApi<Bill[]>(open ? "/api/v1/payables/bills" : null);
   const advances = useApi<{ supplier_id: string; currency: string; open_amount: string; supplier_name: string }[]>(open ? "/api/v1/payables/advances" : null, { status: "PAID" });
-  const payable = (bills.data ?? []).filter((b) => (b.status === "POSTED" || b.status === "PART_PAID") && toNumber(b.balance) > 0 && !b.in_open_run && !b.credit_pending);
+  const payable = (bills.data ?? []).filter((b) => (b.status === "POSTED" || b.status === "PART_PAID") && toNumber(b.balance) > 0 && !b.in_open_run && !b.credit_pending && !b.waiting_for_trucks);
+  const waiting = (bills.data ?? []).filter((b) => (b.status === "POSTED" || b.status === "PART_PAID") && toNumber(b.balance) > 0 && !!b.waiting_for_trucks);
   React.useEffect(() => { if (open) setPicked(new Set(payable.filter((b) => b.due_date.slice(0, 10) <= dueBy).map((b) => b.id))); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [open, dueBy, bills.data]);
   const base = payable.filter((b) => picked.has(b.id)).reduce((s, b) => s + toNumber(b.balance) * toNumber(b.fx_rate || 1), 0);
   const m = useAction(() => api<{ id: string }>("/api/v1/payables/runs", { body: { runDate, dueBy, billIds: [...picked] } }), {
@@ -89,7 +90,7 @@ function NewRun({ open, onClose, onCreated }: { open: boolean; onClose: () => vo
             </label>
           ))}
           {!payable.length ? <p className="py-8 text-center text-[13px] text-muted">No approved bills are waiting to be paid.</p> : null}
-        </div></FormSection><ContextNote title="Two people, one approved run" icon={ShieldCheck}>The finance manager and executive sign the run before supplier payments can be confirmed.</ContextNote>
+        </div></FormSection>{waiting.length ? <ContextNote title={`${waiting.length} bill${waiting.length === 1 ? "" : "s"} waiting for trucks`} tone="warn" icon={Truck}>{waiting.map((b) => <p key={b.id}><span className="font-mono">{b.bill_no}</span>: {b.waiting_for_trucks}</p>)}</ContextNote> : null}<ContextNote title="Two people, one approved run" icon={ShieldCheck}>The finance manager and executive sign the run before supplier payments can be confirmed.</ContextNote>
       </div>
     </Dialog>
   );

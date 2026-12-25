@@ -8,6 +8,7 @@ use App\Models\LeaveBalanceSync;
 use App\Models\LeavePolicy;
 use App\Models\LeaveType;
 use App\Models\User;
+use App\Services\LeaveEntitlementService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
@@ -29,8 +30,11 @@ class LeaveBalanceController extends Controller
             ->where('type', 'employee')
             ->where('status', 'active')
             ->pluck('id');
+        $employeeRecords = Employee::whereIn('user_id', $employees)->get()->keyBy('user_id');
+        $entitlementService = app(LeaveEntitlementService::class);
 
         foreach ($employees as $employeeId) {
+            $employeeRecord = $employeeRecords->get($employeeId);
             foreach ($leaveTypes as $leaveType) {
 
                 // Skip if balance already exists for this year
@@ -69,7 +73,11 @@ class LeaveBalanceController extends Controller
                     }
                 }
 
-                $allocatedDays = (float) ($leaveType->max_days_per_year ?? 0);
+                if (!$employeeRecord) {
+                    continue;
+                }
+
+                $allocatedDays = $entitlementService->annualEntitlement($employeeRecord, $leaveType, $leavePolicy, $year);
                 $remainingDays = $allocatedDays + $carriedForward;
 
                 LeaveBalance::create([

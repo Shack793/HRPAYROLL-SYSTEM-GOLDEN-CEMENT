@@ -11,6 +11,7 @@ use App\Models\HrType;
 use App\Models\PayrollEntry;
 use App\Models\PayrollRun;
 use App\Models\Payslip;
+use App\Models\Resignation;
 use App\Models\Shift;
 use App\Models\Setting;
 use App\Models\User;
@@ -407,6 +408,150 @@ test('my tickets only lists the employee own tickets and stores configured compl
         ->and($ticket->is_anonymous)->toBeTrue()
         ->and($ticket->status)->toBe('submitted')
         ->and($ticket->assigned_to)->toBe($hr->id);
+});
+
+test('my tickets can optionally be filed against another employee in the same company', function () {
+    $company = phase7Company();
+    $employee = phase7User($company, 'employee');
+    $otherEmployee = phase7User($company, 'employee');
+    $hr = phase7User($company, 'hr');
+
+    $otherCompany = User::factory()->create(['type' => 'company', 'status' => 'active']);
+    $outsider = User::factory()->create([
+        'type' => 'employee',
+        'status' => 'active',
+        'created_by' => $otherCompany->id,
+    ]);
+
+    $complaintType = HrType::create([
+        'category' => 'complaint',
+        'name' => 'Misconduct',
+        'status' => 'active',
+        'created_by' => $company->id,
+    ]);
+
+    $this->actingAs($employee)
+        ->get(route('hr.my-tickets.index'))
+        ->assertInertia(fn ($page) => $page
+            ->component('hr/my-tickets')
+            ->has('againstEmployees', 2)
+            ->where('againstEmployees.0.id', $otherEmployee->id)
+            ->where('againstEmployees.1.id', $hr->id));
+
+    $this->actingAs($employee)
+        ->post(route('hr.my-tickets.store'), [
+            'against_employee_id' => $otherEmployee->id,
+            'complaint_type_id' => $complaintType->id,
+            'subject' => 'Ticket against colleague',
+            'complaint_date' => now()->toDateString(),
+            'description' => 'Details of the issue.',
+        ])
+        ->assertRedirect();
+
+    $ticket = Complaint::where('subject', 'Ticket against colleague')->firstOrFail();
+    expect($ticket->against_employee_id)->toBe($otherEmployee->id);
+
+    $this->actingAs($employee)
+        ->post(route('hr.my-tickets.store'), [
+            'against_employee_id' => $employee->id,
+            'complaint_type_id' => $complaintType->id,
+            'subject' => 'Ticket against self',
+            'complaint_date' => now()->toDateString(),
+        ])
+        ->assertSessionHasErrors('against_employee_id');
+
+    $this->actingAs($employee)
+        ->post(route('hr.my-tickets.store'), [
+            'against_employee_id' => $outsider->id,
+            'complaint_type_id' => $complaintType->id,
+            'subject' => 'Ticket against outsider',
+            'complaint_date' => now()->toDateString(),
+        ])
+        ->assertSessionHasErrors('against_employee_id');
+
+    $this->actingAs($employee)
+        ->post(route('hr.my-tickets.store'), [
+            'complaint_type_id' => $complaintType->id,
+            'subject' => 'Ticket without against',
+            'complaint_date' => now()->toDateString(),
+        ])
+        ->assertRedirect();
+
+    expect(Complaint::where('subject', 'Ticket without against')->firstOrFail()->against_employee_id)->toBeNull();
+});
+
+test('employees can submit and view only their own resignations while HR sees all', function () {
+    $company = phase7Company();
+    $employee = phase7User($company, 'employee');
+    $otherEmployee = phase7User($company, 'employee');
+    $hr = phase7User($company, 'hr');
+
+    Resignation::create([
+        'employee_id' => $employee->id,
+        'resignation_date' => now()->toDateString(),
+        'reason' => 'Own resignation',
+        'status' => 'pending',
+        'created_by' => $employee->id,
+    ]);
+
+    Resignation::create([
+        'employee_id' => $otherEmployee->id,
+        'resignation_date' => now()->toDateString(),
+        'reason' => 'Other resignation',
+        'status' => 'pending',
+        'created_by' => $company->id,
+    ]);
+
+    $this->actingAs($employee)
+        ->get(route('hr.resignations.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('hr/resignations/index')
+            ->where('selfServiceOnly', true)
+            ->has('resignations.data', 1)
+            ->where('resignations.data.0.employee_id', $employee->id));
+
+    $this->actingAs($employee)
+        ->post(route('hr.resignations.store'), [
+            'employee_id' => $otherEmployee->id,
+            'resignation_date' => now()->toDateString(),
+            'reason' => 'Submitted by employee',
+            'description' => 'Personal reasons.',
+        ])
+        ->assertRedirect();
+
+    $created = Resignation::where('reason', 'Submitted by employee')->firstOrFail();
+    expect($created->employee_id)->toBe($employee->id)
+        ->and($created->created_by)->toBe($employee->id)
+        ->and($created->status)->toBe('pending');
+
+    $this->actingAs($employee)
+        ->put(route('hr.resignations.update', $created), [
+            'employee_id' => $employee->id,
+            'resignation_date' => now()->toDateString(),
+            'last_working_day' => now()->addMonth()->toDateString(),
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($employee)
+        ->delete(route('hr.resignations.destroy', $created))
+        ->assertForbidden();
+
+    $this->actingAs($hr)
+        ->get(route('hr.resignations.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('hr/resignations/index')
+            ->where('selfServiceOnly', false)
+            ->has('resignations.data', 3));
+
+    $this->actingAs($hr)
+        ->put(route('hr.resignations.change-status', $created), [
+            'status' => 'approved',
+        ])
+        ->assertRedirect();
+
+    expect($created->fresh()->status)->toBe('approved');
 });
 
 test('hr types can be configured, toggled, and are protected while in use', function () {

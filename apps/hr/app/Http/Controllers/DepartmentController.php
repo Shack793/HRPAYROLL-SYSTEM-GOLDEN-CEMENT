@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Branch;
 use App\Models\Department;
+use App\Models\Permission;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
@@ -14,7 +16,7 @@ class DepartmentController extends Controller
     {
         if (Auth::user()->can('manage-departments')) {
 
-            $query = Department::with(['branch', 'creator'])->where(function ($q) {
+            $query = Department::with(['branch', 'creator', 'leaveApprover'])->where(function ($q) {
                 if (Auth::user()->can('manage-any-departments')) {
                     $q->whereIn('created_by',  getCompanyAndUsersId());
                 } elseif (Auth::user()->can('manage-own-departments')) {
@@ -67,9 +69,18 @@ class DepartmentController extends Controller
                 ->where('status', 'active')
                 ->get(['id', 'name']);
 
+            $canManageLeaveApprovers = $this->mayManageLeaveApprovers();
+
             return Inertia::render('hr/departments/index', [
                 'departments'  => $departments,
                 'branches'     => $branches,
+                'canManageLeaveApprovers' => $canManageLeaveApprovers,
+                'leaveApprovers' => $canManageLeaveApprovers ? User::whereIn('created_by', getCompanyAndUsersId())
+                    ->whereIn('type', ['employee', 'manager', 'hr'])
+                    ->where('status', 'active')
+                    ->get(['id', 'name'])
+                    ->filter(fn (User $user) => $this->isDepartmentHeadCandidate($user))
+                    ->values() : collect(),
                 'statusCounts' => $statusCounts,
                 'filters'      => $request->all(['search', 'branch_id', 'status', 'sort_field', 'sort_direction', 'per_page']),
             ]);
@@ -86,10 +97,17 @@ class DepartmentController extends Controller
                 'branch_id' => 'required|exists:branches,id',
                 'description' => 'nullable|string',
                 'status' => 'nullable|in:active,inactive',
+                'leave_approver_id' => 'nullable|integer',
             ]);
 
             $validated['created_by'] = creatorId();
             $validated['status'] = $validated['status'] ?? 'active';
+            if (!$this->mayManageLeaveApprovers()) {
+                if (!empty($validated['leave_approver_id'])) {
+                    return redirect()->back()->with('error', __('Only HR or the company administrator may configure department leave approvers.'));
+                }
+                unset($validated['leave_approver_id']);
+            }
 
             // Check if branch belongs to the current user's company
             $branch = Branch::where('id', $validated['branch_id'])
@@ -98,6 +116,11 @@ class DepartmentController extends Controller
 
             if (!$branch) {
                 return redirect()->back()->with('error', __('Invalid branch selected.'));
+            }
+
+            $approver = $this->validatedLeaveApprover($validated['leave_approver_id'] ?? null);
+            if (($validated['leave_approver_id'] ?? null) && !$approver) {
+                return redirect()->back()->with('error', __('Select an active employee with leave-management access as department approver.'));
             }
 
             // Check if department with same name already exists in this branch
@@ -110,7 +133,8 @@ class DepartmentController extends Controller
                 return redirect()->back()->with('error', __('Department with this name already exists in the selected branch.'));
             }
 
-            Department::create($validated);
+            $department = Department::create($validated);
+            $this->grantLeaveApprovalPermissions($approver);
 
             return redirect()->back()->with('success', __('Department created successfully.'));
         } else {
@@ -132,7 +156,15 @@ class DepartmentController extends Controller
                         'branch_id' => 'required|exists:branches,id',
                         'description' => 'nullable|string',
                         'status' => 'nullable|in:active,inactive',
+                        'leave_approver_id' => 'nullable|integer',
                     ]);
+                    if (!$this->mayManageLeaveApprovers()) {
+                        if (array_key_exists('leave_approver_id', $validated)
+                            && $validated['leave_approver_id'] != $department->leave_approver_id) {
+                            return redirect()->back()->with('error', __('Only HR or the company administrator may configure department leave approvers.'));
+                        }
+                        unset($validated['leave_approver_id']);
+                    }
 
                     // Check if branch belongs to the current user's company
                     $branch = Branch::where('id', $validated['branch_id'])
@@ -141,6 +173,11 @@ class DepartmentController extends Controller
 
                     if (!$branch) {
                         return redirect()->back()->with('error', __('Invalid branch selected.'));
+                    }
+
+                    $approver = $this->validatedLeaveApprover($validated['leave_approver_id'] ?? null);
+                    if (($validated['leave_approver_id'] ?? null) && !$approver) {
+                        return redirect()->back()->with('error', __('Select an active employee with leave-management access as department approver.'));
                     }
 
                     // Check if department with same name already exists in this branch (excluding current department)
@@ -155,6 +192,7 @@ class DepartmentController extends Controller
                     }
 
                     $department->update($validated);
+                    $this->grantLeaveApprovalPermissions($approver);
 
                     return redirect()->back()->with('success', __('Department updated successfully'));
                 } catch (\Exception $e) {
@@ -166,6 +204,53 @@ class DepartmentController extends Controller
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
+    }
+
+    private function validatedLeaveApprover($approverId): ?User
+    {
+        if (!$approverId) {
+            return null;
+        }
+
+        $approver = User::where('id', $approverId)
+            ->whereIn('type', ['employee', 'manager', 'hr'])
+            ->where('status', 'active')
+            ->whereIn('created_by', getCompanyAndUsersId())
+            ->first();
+
+        return $approver && $this->isDepartmentHeadCandidate($approver) ? $approver : null;
+    }
+
+    private function isDepartmentHeadCandidate(User $user): bool
+    {
+        return $user->can('manage-leave-applications')
+            && ($user->hasRole('manager')
+                || $user->hasRole('hr')
+                || $user->can('manage-any-leave-applications'));
+    }
+
+    private function grantLeaveApprovalPermissions(?User $approver): void
+    {
+        if (!$approver) {
+            return;
+        }
+
+        $permissions = Permission::whereIn('name', [
+            'manage-leave-applications',
+            'approve-leave-applications',
+            'reject-leave-applications',
+        ])->get();
+
+        $approver->givePermissionTo($permissions);
+    }
+
+    private function mayManageLeaveApprovers(): bool
+    {
+        $user = Auth::user();
+
+        return $user->hasRole('company')
+            || $user->hasRole('hr')
+            || ($user->type === 'company' && !$user->roles()->exists());
     }
 
     public function destroy($departmentId)

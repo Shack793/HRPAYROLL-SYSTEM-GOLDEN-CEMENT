@@ -5,7 +5,7 @@ import java.sql.Statement;
 import org.flywaydb.core.api.migration.BaseJavaMigration;
 import org.flywaydb.core.api.migration.Context;
 
-public class V103__Mill_log extends BaseJavaMigration {
+public class V109__Mill_log extends BaseJavaMigration {
 
     private static final String[] SQL = {
             """

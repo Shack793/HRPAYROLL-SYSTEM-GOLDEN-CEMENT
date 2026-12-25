@@ -8,9 +8,11 @@ import { LAYERS } from "../lib/layers";
 
 /* ------------------------------------------------------------------ Dialog */
 
-export function Dialog({ open, onOpenChange, title, description, children, footer, className }: {
+export function Dialog({ open, onOpenChange, title, description, children, footer, className, bare = false }: {
   open: boolean; onOpenChange: (open: boolean) => void; title: React.ReactNode; description?: React.ReactNode;
   children: React.ReactNode; footer?: React.ReactNode; className?: string;
+  /** Children draw the whole window, using DialogTitle, DialogDescription and DialogClose; title and footer are not drawn. */
+  bare?: boolean;
 }) {
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
@@ -23,6 +25,7 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
             className,
           )}
         >
+          {bare ? children : <>
           <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-4">
             <div>
               <D.Title className="text-[17px] font-semibold text-ink">{title}</D.Title>
@@ -32,11 +35,17 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
           </div>
           <div className="max-h-[70vh] overflow-y-auto px-6 py-5 scrollbar-thin">{children}</div>
           {footer ? <div className="flex justify-end gap-2 border-t border-border bg-surface-2 px-6 py-3 rounded-b-2xl">{footer}</div> : null}
+          </>}
         </D.Content>
       </D.Portal>
     </D.Root>
   );
 }
+
+/** For a bare Dialog: its title, description and close button. */
+export const DialogTitle = D.Title;
+export const DialogDescription = D.Description;
+export const DialogClose = D.Close;
 
 /* ------------------------------------------------------------------ Sheet (side panel over the list) */
 

@@ -5,7 +5,7 @@ import java.sql.Statement;
 import org.flywaydb.core.api.migration.BaseJavaMigration;
 import org.flywaydb.core.api.migration.Context;
 
-public class V104__Paper_bags_stock_approvals_and_dumping extends BaseJavaMigration {
+public class V110__Paper_bags_stock_approvals_and_dumping extends BaseJavaMigration {
 
     private static final String[] SQL = {
             """

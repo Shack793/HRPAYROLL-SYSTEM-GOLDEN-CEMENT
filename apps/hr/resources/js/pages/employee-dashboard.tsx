@@ -3,7 +3,7 @@ import { PageTemplate } from '@/components/page-template';
 import {
   RefreshCw, Bell, Users, Trophy, AlertTriangle, MessageSquareWarning,
   Clock, ChevronRight, ArrowUpRight, LogIn, LogOut,
-  Fingerprint, ScanFace, Utensils,
+  Fingerprint, ScanFace, Utensils, FileText,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -726,6 +726,24 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
           </Card>
 
         </div>
+
+        {/* ── Resignation shortcut ── */}
+        <Card className={`border border-amber-200 shadow-sm dark:border-amber-900/50 dark:bg-card ${fadeUp(150)}`}>
+          <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3">
+              <div className="rounded-xl bg-amber-100 p-3 dark:bg-amber-900/40">
+                <FileText className="h-5 w-5 text-amber-700 dark:text-amber-300" />
+              </div>
+              <div>
+                <p className="font-semibold">{t('Resignation')}</p>
+                <p className="text-sm text-muted-foreground">{t('Submit or track your resignation request.')}</p>
+              </div>
+            </div>
+            <Button asChild variant="outline">
+              <Link href={route('hr.resignations.index')}>{t('Open Resignations')}</Link>
+            </Button>
+          </CardContent>
+        </Card>
 
         {/* ── Attendance Card ── */}
         {hasPermission(permissions, 'clock-in-out') && (

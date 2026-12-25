@@ -20,7 +20,7 @@ test("bagged cement: type the bags, see the trucks; amounts that can't be shared
 
   await bags.fill("1500");
   await expect(page.getByText(/1,500 bags can't be shared over trucks of 800 to 1,000 bags/).first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "Send for approval", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "View order", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "1,600 bags · 2 trucks" }).first().click();
   await expect(bags).toHaveValue("1,600");
   await expect(page.getByText(/800 \+ 800 bags/).first()).toBeVisible();
@@ -70,8 +70,11 @@ test("a sales officer registers a customer on the full form, straight to the sal
   await expect(page.getByRole("heading", { name: "What happens next" })).toBeVisible();
 
   // Nothing filled in: every required field says so, and nothing is sent.
-  await page.getByRole("button", { name: "Send to the sales manager" }).click();
-  await expect(page.getByText("Enter the name as registered.")).toBeVisible();
+  // Clicked before the page's scripts load, the browser would send the form itself: retry until the page checks it.
+  await expect(async () => {
+    await page.getByRole("button", { name: "Send to the sales manager" }).click();
+    await expect(page.getByText("Enter the name as registered.")).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
   await expect(page.getByText("Attach the business registration certificate.")).toBeVisible();
 
   let sent: string | null = null;

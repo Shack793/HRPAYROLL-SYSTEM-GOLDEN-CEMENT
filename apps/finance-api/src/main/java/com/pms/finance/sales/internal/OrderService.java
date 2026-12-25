@@ -37,9 +37,11 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -66,7 +68,7 @@ public class OrderService {
                    o.submitted_at, o.decided_by, o.decided_name, o.decided_at, o.reservation_id, o.credit_reasons,
                    o.credit_message, o.proforma_doc_id, o.delivered_at, a.officer_id, a.officer_name, o.version,
                    o.created_at, o.updated_at, o.fully_paid_at, o.pickup_deadline, o.pickup_expired_at,
-                   o.review_status, o.review_requested_at, o.reviewed_name, o.reviewed_at, o.review_note
+                   o.review_status, o.review_requested_at, o.reviewed_name, o.reviewed_at, o.review_note, o.transport_source
             FROM sales.orders o
             JOIN customers.customers c ON c.id = o.customer_id
             LEFT JOIN sales.delivery_sites s ON s.id = o.site_id
@@ -74,6 +76,8 @@ public class OrderService {
             """;
 
     private static final Set<String> EDITABLE = Set.of("DRAFT", "SUBMITTED", "RETURNED", "CREDIT_HOLD", "CONFIRMED");
+    /** Approved and paid (or cleared on credit): the distributor changes only its trucks and their days. */
+    static final Set<String> PAID_AND_APPROVED = Set.of("CONFIRMED", "LOADING");
     private static final Set<String> CANCELLABLE = Set.of("DRAFT", "SUBMITTED", "RETURNED", "APPROVED", "CREDIT_HOLD", "CONFIRMED", "LOADING");
     /** The sales manager approves first; only then is the order's invoice paid and reported to the cashier. */
     static final Set<String> PAYABLE = Set.of("APPROVED", "CREDIT_HOLD", "CONFIRMED", "LOADING");
@@ -102,13 +106,18 @@ public class OrderService {
     private final WalletConfirmation confirmation;
     private final org.springframework.beans.factory.ObjectProvider<SpecialPrices> specialPrices;
     private final TruckLoads truckLoads;
+    private final OrderLoadDays loadDays;
+    private final OrderLoadSites loadSites;
 
     public OrderService(JdbcClient jdbc, SalesAccess access, CustomersApi customers, PricingApi pricing, CreditControlApi credit,
                         NumberSeries numbers, AuditService audit, SettingsService settings, FinanceClock clock,
                         ApplicationEventPublisher events, SalesNotices notices, Json json, org.springframework.beans.factory.ObjectProvider<SalesDocuments> documents, com.pms.finance.receivables.ReceivablesApi receipts,OrderTruckPlans truckPlans,
                         StockPosition stock, DistributorStock distributorStock, OrderChanges changes, WalletConfirmation confirmation,
-                        org.springframework.beans.factory.ObjectProvider<SpecialPrices> specialPrices, TruckLoads truckLoads) {
+                        org.springframework.beans.factory.ObjectProvider<SpecialPrices> specialPrices, TruckLoads truckLoads, OrderLoadDays loadDays,
+                        OrderLoadSites loadSites) {
         this.jdbc = jdbc;
+        this.loadDays = loadDays;
+        this.loadSites = loadSites;
         this.truckLoads = truckLoads;
         this.specialPrices = specialPrices;
         this.confirmation = confirmation;
@@ -184,6 +193,7 @@ public class OrderService {
     /* ================================================================ creating and changing */
 
     public OrderView create(OrderInput in) {
+        in = in == null ? null : in.withFirstDay();
         CurrentUser u = access.user();
         UUID customerId;
         String channel;
@@ -202,6 +212,7 @@ public class OrderService {
         }
         CustomerView c = customers.get(customerId);
         Priced p = price(c, in, false);
+        String transport = transportSource(in, "OWN");
         String pay = paymentMethod(c, in.paymentMethod());
         if (Boolean.TRUE.equals(in.submit()) && WalletConfirmation.drawsOnWallet(pay)) {
             confirmation.require("send this order"); // before anything is written, so the same request can simply be sent again
@@ -210,14 +221,16 @@ public class OrderService {
         String no = numbers.next("SO", clock.today().getYear());
         jdbc.sql("""
                 INSERT INTO sales.orders (id, order_no, customer_id, channel, status, collection, site_id, requested_date,
-                    payment_method, net, tax, total, tonnes, trucks, notes, created_by, created_name)
-                VALUES (:id, :no, :c, :ch, 'DRAFT', :col, :site, :req, :pay, :net, :tax, :total, :t, :trucks, :notes, :by, :name)
+                    payment_method, net, tax, total, tonnes, trucks, notes, created_by, created_name, transport_source)
+                VALUES (:id, :no, :c, :ch, 'DRAFT', :col, :site, :req, :pay, :net, :tax, :total, :t, :trucks, :notes, :by, :name, :transport)
                 """).param("id", id).param("no", no).param("c", customerId).param("ch", channel).param("col", collection(in))
                 .param("site", in.siteId()).param("req", in.requestedDate()).param("pay", pay)
                 .param("net", p.net()).param("tax", p.tax()).param("total", p.total()).param("t", p.tonnes()).param("trucks", p.trucks())
-                .param("notes", trim(in.notes())).param("by", u.id()).param("name", u.label()).update();
+                .param("transport", transport).param("notes", trim(in.notes())).param("by", u.id()).param("name", u.label()).update();
         writeLines(id, p);
-        truckPlans.save(id,customerId,plannedFor(in),p.lines());
+        truckPlans.save(id,customerId,"COMPANY".equals(transport) ? List.of() : plannedFor(in),p.lines());
+        loadDays.save(id, loadDays.resolve(in.loadDays(), OrderLoadDays.countsOfPriced(p.lines()), in.requestedDate()));
+        saveSites(id, in, p);
         event(id, "CREATED", null, "DRAFT", null, Map.of("total", p.total(), "channel", channel));
         audit.record("order.created", "order", id, null, Map.of("orderNo", no, "customer", c.code(), "total", p.total()));
         OrderView o = get(id);
@@ -225,9 +238,13 @@ public class OrderService {
     }
 
     public OrderView update(UUID id, OrderInput in) {
+        in = in == null ? null : in.withFirstDay();
         OrderView o = lock(id);
         guardEditor(o);
         requireNotRetailer();
+        if (access.isPortal() && PAID_AND_APPROVED.contains(o.status()) && o.fullyPaidAt() != null) {
+            throw new BusinessRuleException("PAID_ORDER", "This order is approved and paid: you can change only its trucks and pickup days.");
+        }
         if (!EDITABLE.contains(o.status())) {
             throw new BusinessRuleException("NOT_EDITABLE", "This order can't be changed now: it is " + label(o.status()) + ".");
         }
@@ -236,6 +253,7 @@ public class OrderService {
         }
         CustomerView c = customers.get(o.customerId());
         Priced p = price(c, in, false, lines(id));
+        String transport = transportSource(in, o.transportSource());
         // Different products or quantities: a special price asked for or approved on the old ones no longer applies.
         specialPrices.getObject().beforeChange(id, p);
         boolean afterApproval = Set.of("CONFIRMED", "CREDIT_HOLD").contains(o.status());
@@ -255,12 +273,12 @@ public class OrderService {
         }
         jdbc.sql("""
                 UPDATE sales.orders SET collection = :col, site_id = :site, requested_date = :req, payment_method = :pay,
-                    net = :net, tax = :tax, total = :total, tonnes = :t, trucks = :trucks, notes = :notes,
+                    net = :net, tax = :tax, total = :total, tonnes = :t, trucks = :trucks, notes = :notes, transport_source = :transport,
                     reservation_id = NULL, updated_at = now()
                 WHERE id = :id
                 """).param("col", collection(in)).param("site", in.siteId()).param("req", in.requestedDate())
                 .param("pay", pay).param("net", p.net()).param("tax", p.tax()).param("total", p.total())
-                .param("t", p.tonnes()).param("trucks", p.trucks()).param("notes", trim(in.notes()))
+                .param("t", p.tonnes()).param("trucks", p.trucks()).param("transport", transport).param("notes", trim(in.notes()))
                 .param("id", id).update();
         jdbc.sql("DELETE FROM sales.order_lines WHERE order_id = :id").param("id", id).update();
         writeLines(id, p);
@@ -268,7 +286,9 @@ public class OrderService {
             OrderView kept = get(id);
             p = new Priced(p.lines(), kept.net(), kept.tax(), kept.total(), p.tonnes(), p.trucks());
         }
-        truckPlans.save(id,o.customerId(),plannedFor(in),p.lines());
+        truckPlans.save(id,o.customerId(),"COMPANY".equals(transport) ? List.of() : plannedFor(in),p.lines());
+        loadDays.save(id, loadDays.resolve(in.loadDays(), OrderLoadDays.countsOfPriced(p.lines()), in.requestedDate()));
+        saveSites(id, in, p);
         changes.remember(id, approved, access.user().label());
         List<OrderChanges.Change> changed = changes.of(id).map(OrderChanges.Amendment::changes).orElse(null);
         Map<String, Object> data = new LinkedHashMap<>();
@@ -365,12 +385,12 @@ public class OrderService {
                         + Amounts.moneyText(p.total()) + " (was GHS " + Amounts.moneyText(o.total()) + "). Check it and approve again.");
             }
         }
-        LocalDate date = in != null && in.scheduledDate() != null ? in.scheduledDate() : o.requestedDate();
-        if (o.pickupDeadline()!=null && date.isAfter(o.pickupDeadline().atZoneSameInstant(clock.zone()).toLocalDate()))
-            throw new BusinessRuleException("PICKUP_WINDOW", "Choose a collection date within 48 hours of full payment.");
+        List<OrderLoadDays.LoadDay> days = decidedDays(o, in);
+        LocalDate date = OrderLoadDays.first(days);
         if (date.isBefore(clock.today())) {
             throw new BusinessRuleException("DATE_PASSED", "Choose a pickup date from today on.");
         }
+        loadDays.save(id, days);
         // Sales don't choose the loading point: approval books the least busy one, and accounts may change it when they confirm payment.
         Integer point = bagged(id) ? quietestPoint(date) : null;
         int points = settings.integer(SettingKey.SALES_LOADING_POINTS);
@@ -390,6 +410,9 @@ public class OrderService {
         }
         if (!date.equals(o.requestedDate())) {
             data.put("requestedDate", o.requestedDate().toString());
+        }
+        if (!date.equals(OrderLoadDays.last(days))) {
+            data.put("lastTruckDate", OrderLoadDays.last(days).toString());
         }
         OrderView approved = move(get(id), "APPROVED", "APPROVED", in == null ? null : trim(in.note()), data);
         audit.record("order.approved", "order", id, Map.of("status", "SUBMITTED"), Map.of("status", "APPROVED", "scheduledDate", date.toString()));
@@ -658,8 +681,9 @@ public class OrderService {
         jdbc.sql("SELECT pg_advisory_xact_lock(hashtext(:k))").param("k","credit:"+o.customerId()).query().listOfRows();
         releaseCredit(o,"Replacing the provisional payment reservation");
         jdbc.sql("UPDATE sales.orders SET reservation_id=NULL WHERE id=:id").param("id",o.id()).update();
+        LocalDate lastDay = lastDay(o);
         int hours = (int) Math.max(24, Duration.between(clock.now(),
-                o.scheduledDate().plusDays(3).atStartOfDay(clock.zone())).toHours());
+                lastDay.plusDays(3).atStartOfDay(clock.zone())).toHours());
         CreditDecision d = credit.check(new CreditControlApi.CheckRequest(o.customerCode(), o.total(), o.orderNo(), true, hours, !"CREDIT".equals(o.paymentMethod())));
         if ("APPROVED".equals(d.decision())) {
             if (!"CREDIT".equals(o.paymentMethod())) startPickupWindow(o);
@@ -696,11 +720,74 @@ public class OrderService {
         int changed = jdbc.sql("UPDATE sales.orders SET fully_paid_at=:at, pickup_deadline=:due WHERE id=:id AND fully_paid_at IS NULL")
                 .param("at", paid).param("due", paid.plusHours(48)).param("id", o.id()).update();
         if (changed > 0) {
-            event(o.id(), "PICKUP_DEADLINE_SET", o.status(), o.status(),
-                    "To be collected within 48 hours of full payment. Anything not collected is cancelled, and its money goes back to the distributor's wallet.",
-                    Map.of("deadline", paid.plusHours(48).toString()));
+            var due = refreshDeadlines(o.id());
+            boolean oneDay = Objects.equals(OrderLoadDays.first(loadDays.get(o.id())), OrderLoadDays.last(loadDays.get(o.id())));
+            event(o.id(), "PICKUP_DEADLINE_SET", o.status(), o.status(), oneDay
+                    ? "To be collected within 48 hours of full payment. Anything not collected is cancelled, and its money goes back to the distributor's wallet."
+                    : "Each truck is collected within 48 hours of its own day. A truck that misses its time is cancelled, and its share goes back to the distributor's wallet.",
+                    Map.of("deadline", (due == null ? paid.plusHours(48) : due).toString()));
             notices.pickupDeadline(get(o.id()));
         }
+    }
+
+    /**
+     * Once a pay-first order is paid, each truck that hasn't come must come within 48 hours of its own day, or of payment if
+     * that is later. The order's deadline is the last of them. Returns it, or null before payment.
+     */
+    java.time.OffsetDateTime refreshDeadlines(UUID id) {
+        Map<String, Object> o = jdbc.sql("SELECT fully_paid_at, payment_method, pickup_expired_at FROM sales.orders WHERE id = :id")
+                .param("id", id).query().singleRow();
+        if (o.get("fully_paid_at") == null || "CREDIT".equals(o.get("payment_method")) || o.get("pickup_expired_at") != null) return null;
+        String zone = clock.zone().getId();
+        jdbc.sql("""
+                UPDATE sales.loading_slips l
+                SET collect_by = greatest(o.fully_paid_at, (l.collect_on::timestamp AT TIME ZONE :zone)) + interval '48 hours'
+                FROM sales.orders o
+                WHERE o.id = l.order_id AND l.order_id = :id AND l.status = 'ISSUED' AND l.expired_at IS NULL AND l.collect_on IS NOT NULL
+                  AND l.collect_by IS NULL
+                """).param("zone", zone).param("id", id).update();
+        // With slips, the last waiting truck's time; before them, the last planned day's.
+        java.time.OffsetDateTime due = jdbc.sql("""
+                SELECT coalesce(
+                    (SELECT max(collect_by) FROM sales.loading_slips WHERE order_id = :id AND status = 'ISSUED' AND expired_at IS NULL),
+                    (SELECT max(greatest(o.fully_paid_at, (d.collect_on::timestamp AT TIME ZONE :zone))) + interval '48 hours'
+                     FROM sales.order_load_days d JOIN sales.orders o ON o.id = d.order_id WHERE d.order_id = :id
+                       AND NOT EXISTS (SELECT 1 FROM sales.loading_slips l WHERE l.order_id = :id AND l.status <> 'CANCELLED')))
+                """).param("id", id).param("zone", zone).query(java.time.OffsetDateTime.class).optional().orElse(null);
+        if (due != null) {
+            jdbc.sql("UPDATE sales.orders SET pickup_deadline = :due WHERE id = :id").param("due", due).param("id", id).update();
+        }
+        return due;
+    }
+
+    /** The day the order's last truck comes. */
+    LocalDate lastDay(OrderView o) {
+        LocalDate last = OrderLoadDays.last(loadDays.get(o.id()));
+        LocalDate day = o.scheduledDate() != null ? o.scheduledDate() : o.requestedDate();
+        return last == null || last.isBefore(day) ? day : last;
+    }
+
+    /** The days the sales manager approves: each truck's own, or every truck moved together to a new first day. */
+    private List<OrderLoadDays.LoadDay> decidedDays(OrderView o, DecisionInput in) {
+        Map<String, Integer> counts = OrderLoadDays.countsOfLines(lines(o.id()));
+        List<OrderLoadDays.LoadDay> current = loadDays.get(o.id());
+        if (current.isEmpty()) current = loadDays.resolve(null, counts, o.requestedDate());
+        if (in != null && in.loadDays() != null && !in.loadDays().isEmpty()) {
+            Map<String, OrderLoadDays.LoadDay> merged = new LinkedHashMap<>();
+            current.forEach(d -> merged.put(d.sku() + ":" + d.loadIndex(), d));
+            for (OrderLoadDays.LoadDay d : in.loadDays()) {
+                if (d != null && d.sku() != null) merged.put(d.sku() + ":" + d.loadIndex(), d);
+            }
+            return loadDays.resolve(new ArrayList<>(merged.values()), counts, null);
+        }
+        List<OrderLoadDays.LoadDay> days = in != null && in.scheduledDate() != null ? OrderLoadDays.shifted(current, in.scheduledDate()) : current;
+        return loadDays.resolve(days, counts, null);
+    }
+
+    /** More time for one truck, never less: it broke down at the plant. The order's deadline follows. */
+    void extendTruck(UUID slipId, java.time.OffsetDateTime due) {
+        jdbc.sql("UPDATE sales.loading_slips SET collect_by = :due WHERE id = :id AND (collect_by IS NULL OR collect_by < :due)")
+                .param("due", due).param("id", slipId).update();
     }
 
     /** More time to collect, never less: a truck broke down at the plant. */
@@ -710,6 +797,48 @@ public class OrderService {
         if (changed > 0) {
             event(o.id(), "PICKUP_DEADLINE_EXTENDED", o.status(), o.status(), note, Map.of("deadline", due.toString()));
         }
+    }
+
+    /**
+     * One truck missed its 48 hours: it is cancelled on its own and its share of the money goes back to the distributor's
+     * wallet. The order's other trucks keep their days. The last truck to go this way closes the order as the deadline does.
+     */
+    public OrderView expireTruck(UUID slipId) {
+        UUID orderId = jdbc.sql("SELECT order_id FROM sales.loading_slips WHERE id = :s").param("s", slipId).query(UUID.class).optional().orElse(null);
+        if (orderId == null) return null;
+        OrderView o = lock(orderId);
+        Map<String, Object> s = jdbc.sql("SELECT slip_no, status, collect_by, expired_at, tonnes, vehicle_reg, collect_on FROM sales.loading_slips WHERE id = :s FOR UPDATE")
+                .param("s", slipId).query().singleRow();
+        java.time.OffsetDateTime due = s.get("collect_by") instanceof java.sql.Timestamp ts ? ts.toInstant().atOffset(java.time.ZoneOffset.UTC) : (java.time.OffsetDateTime) s.get("collect_by");
+        if (!"ISSUED".equals(s.get("status")) || s.get("expired_at") != null || due == null || due.isAfter(clock.now())
+                || o.pickupExpiredAt() != null || "CREDIT".equals(o.paymentMethod()) || !PAID_AND_APPROVED.contains(o.status())) return o;
+        long others = jdbc.sql("SELECT count(*) FROM sales.loading_slips WHERE order_id = :o AND id <> :s AND status NOT IN ('DISPATCHED','CANCELLED')")
+                .param("o", orderId).param("s", slipId).query(Long.class).single();
+        if (others == 0) {
+            // The last truck: the order ends as at its deadline.
+            jdbc.sql("UPDATE sales.orders SET pickup_deadline = least(pickup_deadline, :now) WHERE id = :id").param("now", clock.now()).param("id", orderId).update();
+            return expirePickup(orderId);
+        }
+        BigDecimal tonnes = (BigDecimal) s.get("tonnes");
+        BigDecimal value = share(o, tonnes);
+        jdbc.sql("UPDATE sales.loading_slips SET status = 'CANCELLED', expired_at = :now WHERE id = :s").param("now", clock.now()).param("s", slipId).update();
+        if (o.reservationId() != null) credit.reduce(o.reservationId(), value, "Truck " + s.get("slip_no") + " missed its collection time (" + o.orderNo() + ")");
+        refreshDeadlines(orderId);
+        String what = s.get("slip_no") + (s.get("vehicle_reg") == null ? "" : " (" + s.get("vehicle_reg") + ")");
+        event(orderId, "TRUCK_EXPIRED", o.status(), o.status(),
+                what + " wasn't collected within 48 hours of its day. That truck is cancelled; GHS " + Amounts.moneyText(value)
+                        + " goes back to your wallet. The other trucks keep their days.",
+                Map.of("slip", String.valueOf(s.get("slip_no")), "tonnes", tonnes, "value", value));
+        audit.record("loading_slip.expired", "loading_slip", slipId, Map.of("status", "ISSUED"), Map.of("status", "CANCELLED", "value", value));
+        notices.truckExpired(get(orderId), what, value);
+        slipChanged(slipId);
+        OrderView after = get(orderId);
+        // Every remaining truck has left: the order is dispatched.
+        long open = jdbc.sql("SELECT count(*) FROM sales.loading_slips WHERE order_id = :o AND status NOT IN ('DISPATCHED','CANCELLED')").param("o", orderId).query(Long.class).single();
+        if (open == 0 && "LOADING".equals(after.status())) {
+            move(after, "DISPATCHED", "DISPATCHED", "All trucks still due have left", Map.of());
+        }
+        return get(orderId);
     }
 
     /** Called by the scheduler with one locked order per transaction. In-flight trucks are never cancelled. */
@@ -771,15 +900,22 @@ public class OrderService {
         if (!access.canDecide()) {
             throw new BusinessRuleException("NOT_APPROVER", "Only the sales manager can move an approved order.");
         }
-        if (!Set.of("CONFIRMED", "CREDIT_HOLD").contains(o.status()) || in == null || in.scheduledDate() == null) {
+        boolean perTruck = in != null && in.loadDays() != null && !in.loadDays().isEmpty();
+        if (!Set.of("CONFIRMED", "CREDIT_HOLD").contains(o.status()) || in == null || (in.scheduledDate() == null && !perTruck)) {
             throw new BusinessRuleException("NOT_SCHEDULABLE", "Choose a new date for a confirmed order.");
         }
-        if (in.scheduledDate().isBefore(clock.today())) {
+        if (in.scheduledDate() != null && in.scheduledDate().isBefore(clock.today())) {
             throw new BusinessRuleException("DATE_PASSED", "Choose a date from today on.");
         }
+        List<OrderLoadDays.LoadDay> days = movedDays(o, in);
         Integer point = o.loadingPoint(); // the loading point is for accounts to change (see loadingPoint)
+        LocalDate first = OrderLoadDays.first(days);
+        in = new DecisionInput(in.note(), first, in.loadingPoint(), in.loadDays());
         jdbc.sql("UPDATE sales.orders SET scheduled_date = :d, loading_point = :p, updated_at = now() WHERE id = :id")
-                .param("d", in.scheduledDate()).param("p", point).param("id", id).update();
+                .param("d", first).param("p", point).param("id", id).update();
+        loadDays.save(id, days);
+        loadDays.toSlips(id);
+        refreshDeadlines(id);
         jdbc.sql("UPDATE sales.loading_slips SET loading_point = :p WHERE order_id = :id AND status = 'ISSUED'")
                 .param("p", point).param("id", id).update();
         event(id, "RESCHEDULED", o.status(), o.status(), trim(in.note()),
@@ -808,8 +944,14 @@ public class OrderService {
         if (!Set.of("CONFIRMED", "LOADING").contains(o.status())) {
             throw new BusinessRuleException("NOT_CONFIRMED", "Trucks are added once the order is confirmed.");
         }
-        for (TruckAssignment a : assignments == null ? List.<TruckAssignment>of() : assignments) {
-            Map<String, Object> slip = jdbc.sql("SELECT status,vehicle_reg,token,pickup_at FROM sales.loading_slips WHERE id = :s AND order_id = :o FOR UPDATE")
+        List<TruckAssignment> all = assignments == null ? List.of() : assignments;
+        List<String> dayChanges = moveTruckDays(o, all);
+        int trucks = 0;
+        for (TruckAssignment a : all) {
+            if (a.truckId() == null && a.vehicleReg() == null) continue; // a new day only
+            if ("COMPANY".equals(o.transportSource())) throw new BusinessRuleException("COMPANY_TRANSPORT", "Company transport is assigned by dispatch. Change the order to use your own vehicles first.");
+            trucks++;
+            Map<String, Object> slip = jdbc.sql("SELECT status,vehicle_reg,token,pickup_at,collect_by,company_truck FROM sales.loading_slips WHERE id = :s AND order_id = :o FOR UPDATE")
                     .param("s", a.slipId()).param("o", id).query().listOfRows().stream().findFirst()
                     .orElseThrow(() -> NotFoundException.of("Loading slip", a.slipId()));
             if (!"ISSUED".equals(slip.get("status"))) {
@@ -832,8 +974,13 @@ public class OrderService {
             if (reg == null) {
                 throw new BusinessRuleException("REG_REQUIRED", "Enter the truck's registration number.");
             }
-            if (a.pickupAt() != null && (a.pickupAt().isBefore(clock.now()) || (o.pickupDeadline() != null && a.pickupAt().isAfter(o.pickupDeadline()))))
-                throw new BusinessRuleException("PICKUP_TIME", "Choose a future pickup time within the order's 48-hour collection window.");
+            if (Boolean.TRUE.equals(slip.get("company_truck")) && !reg.equalsIgnoreCase(Objects.toString(slip.get("vehicle_reg"), ""))) {
+                throw new BusinessRuleException("COMPANY_TRUCK", "A Golden Cement truck is booked to deliver this load; its truck is changed by the plant.");
+            }
+            // The truck's own 48 hours (after any day change above), or the order's for a slip without one.
+            java.time.OffsetDateTime due = slip.get("collect_by") instanceof java.sql.Timestamp ts ? ts.toInstant().atOffset(java.time.ZoneOffset.UTC) : o.pickupDeadline();
+            if (a.pickupAt() != null && (a.pickupAt().isBefore(clock.now()) || (due != null && a.pickupAt().isAfter(due))))
+                throw new BusinessRuleException("PICKUP_TIME", "Choose a future arrival time within this truck's 48 hours.");
             String token = slip.get("vehicle_reg") == null || Objects.equals(reg.toUpperCase(), slip.get("vehicle_reg")) ? (String) slip.get("token") : Ids.newToken();
             jdbc.sql("UPDATE sales.loading_slips SET truck_id = :t, vehicle_reg = :r, driver_name = :d, driver_phone = :p, pickup_at=coalesce(:pickup,pickup_at), token=:token WHERE id = :s")
                     .param("t", a.truckId()).param("r", reg.toUpperCase()).param("d", driver).param("p", phone).param("pickup", a.pickupAt())
@@ -843,8 +990,57 @@ public class OrderService {
             notices.driverSlip(o, a.slipId());
             slipChanged(a.slipId());
         }
-        event(id, "TRUCKS_ASSIGNED", o.status(), o.status(), null, Map.of("trucks", assignments == null ? 0 : assignments.size()));
+        if (trucks > 0) event(id, "TRUCKS_ASSIGNED", o.status(), o.status(), null, Map.of("trucks", trucks));
+        if (!dayChanges.isEmpty()) {
+            event(id, "TRUCK_DAYS_CHANGED", o.status(), o.status(), String.join("; ", dayChanges) + ".", Map.of("changes", dayChanges));
+            notices.truckDaysChanged(get(id), dayChanges);
+        }
         return get(id);
+    }
+
+    private static final java.time.format.DateTimeFormatter DAY_TEXT = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK);
+
+    /** The distributor moves trucks that haven't come yet to other days, within the spread of the first truck's day. */
+    private List<String> moveTruckDays(OrderView o, List<TruckAssignment> all) {
+        List<TruckAssignment> moves = all.stream().filter(a -> a != null && a.collectOn() != null).toList();
+        if (moves.isEmpty()) return List.of();
+        List<Map<String, Object>> slips = jdbc.sql("""
+                SELECT id, slip_no, status, sku, load_index, coalesce(collect_on, :fallback) AS collect_on, vehicle_reg
+                FROM sales.loading_slips WHERE order_id = :o AND status <> 'CANCELLED' FOR UPDATE
+                """).param("o", o.id()).param("fallback", o.scheduledDate() != null ? o.scheduledDate() : o.requestedDate()).query().listOfRows();
+        Map<UUID, Map<String, Object>> byId = new HashMap<>();
+        slips.forEach(r -> byId.put((UUID) r.get("id"), r));
+        Map<UUID, LocalDate> next = new LinkedHashMap<>();
+        for (TruckAssignment a : moves) {
+            Map<String, Object> r = byId.get(a.slipId());
+            if (r == null) throw NotFoundException.of("Loading slip", a.slipId());
+            LocalDate was = ((java.sql.Date) r.get("collect_on")).toLocalDate();
+            if (was.equals(a.collectOn())) continue;
+            if (!"ISSUED".equals(r.get("status"))) throw new BusinessRuleException("SLIP_IN_USE", "That truck is already at the plant; its day can't change.");
+            next.put(a.slipId(), a.collectOn());
+        }
+        if (next.isEmpty()) return List.of();
+        List<LocalDate> every = slips.stream().map(r -> next.getOrDefault((UUID) r.get("id"), ((java.sql.Date) r.get("collect_on")).toLocalDate())).toList();
+        loadDays.check(every, new ArrayList<>(next.values()));
+        List<String> out = new ArrayList<>();
+        next.forEach((slipId, day) -> {
+            Map<String, Object> r = byId.get(slipId);
+            // A pickup time on another day no longer fits; the distributor can give a new one.
+            jdbc.sql("""
+                    UPDATE sales.loading_slips SET collect_on = :d, collect_by = NULL,
+                           pickup_at = CASE WHEN (pickup_at AT TIME ZONE :zone)::date = :d THEN pickup_at END
+                    WHERE id = :s
+                    """).param("d", day).param("zone", clock.zone().getId()).param("s", slipId).update();
+            if (r.get("load_index") != null) loadDays.move(o.id(), (String) r.get("sku"), ((Number) r.get("load_index")).intValue(), day);
+            String truck = r.get("vehicle_reg") != null ? (String) r.get("vehicle_reg") : (String) r.get("slip_no");
+            out.add(truck + " moved from " + ((java.sql.Date) r.get("collect_on")).toLocalDate().format(DAY_TEXT) + " to " + day.format(DAY_TEXT));
+            audit.record("loading_slip.day_changed", "loading_slip", slipId, Map.of("collectOn", r.get("collect_on").toString()), Map.of("collectOn", day.toString()));
+            slipChanged(slipId);
+        });
+        LocalDate first = every.stream().min(Comparator.naturalOrder()).orElse(null);
+        jdbc.sql("UPDATE sales.orders SET scheduled_date = :d, updated_at = now() WHERE id = :id").param("d", first).param("id", o.id()).update();
+        refreshDeadlines(o.id());
+        return out;
     }
 
     /** The distributor confirms the cement arrived. */
@@ -999,15 +1195,39 @@ public class OrderService {
             if (in.siteId() == null) {
                 throw new BusinessRuleException("SITE_REQUIRED", "Choose where to deliver.");
             }
-            String zone = jdbc.sql("SELECT zone FROM sales.delivery_sites WHERE id = :s AND customer_id = :c AND active")
-                    .param("s", in.siteId()).param("c", c.id()).query(String.class).optional()
-                    .orElseThrow(() -> new BusinessRuleException("UNKNOWN_SITE", "That delivery site isn't on this account."));
-            String sku = "SVC-HAUL-ZONE-" + zone;
-            Product haul = pricing.product(sku).orElseThrow(() -> new BusinessRuleException("DELIVERY_NOT_PRICED", "Delivery to zone " + zone + " has no price yet."));
-            Quote q = pricing.quote(c.id(), sku, haul.baseUom(), tonnes, priceDate);
-            BigDecimal net = Amounts.money(q.net());
-            lines.add(new PricedLine(sku, haul.name(), tonnes, haul.baseUom(), q.unitPrice(), net, q.taxCode(),
-                    pricing.tax(q.taxCode(), net).totalTax(), BigDecimal.ZERO, null, "DELIVERY", null));
+            // Each truck to its own site, or all to the order's: delivery is priced by each site's zone, for the tonnes going there.
+            Map<String, UUID> sites = OrderLoadSites.chosen(in.loadSites(), OrderLoadDays.countsOfPriced(lines));
+            Map<UUID, String> zones = new HashMap<>();
+            Map<String, BigDecimal> byZone = new LinkedHashMap<>();
+            for (PricedLine l : List.copyOf(lines)) {
+                if (!"PRODUCT".equals(l.kind())) continue;
+                List<BigDecimal> loads = l.loads() != null && !l.loads().isEmpty() ? l.loads() : TruckLoads.split(l.quantity(), l.perTruck());
+                for (int i = 1; i <= loads.size(); i++) {
+                    UUID site = sites.getOrDefault(l.sku() + ":" + i, in.siteId());
+                    String zone = zones.computeIfAbsent(site, sid -> jdbc.sql("SELECT zone FROM sales.delivery_sites WHERE id = :s AND customer_id = :c AND active")
+                            .param("s", sid).param("c", c.id()).query(String.class).optional()
+                            .orElseThrow(() -> new BusinessRuleException("UNKNOWN_SITE", "That delivery site isn't on this account.")));
+                    byZone.merge(zone, pricing.tonnes(l.sku(), loads.get(i - 1), l.uom()), BigDecimal::add);
+                }
+            }
+            if (byZone.isEmpty()) {
+                byZone.put(zones.computeIfAbsent(in.siteId(), sid -> jdbc.sql("SELECT zone FROM sales.delivery_sites WHERE id = :s AND customer_id = :c AND active")
+                        .param("s", sid).param("c", c.id()).query(String.class).optional()
+                        .orElseThrow(() -> new BusinessRuleException("UNKNOWN_SITE", "That delivery site isn't on this account."))), tonnes);
+            }
+            if (byZone.size() == 1) {
+                byZone.put(byZone.keySet().iterator().next(), tonnes); // one zone: the order's tonnes, exactly as before
+            }
+            for (Map.Entry<String, BigDecimal> z : byZone.entrySet()) {
+                String zone = z.getKey();
+                BigDecimal zoneTonnes = z.getValue().setScale(3, RoundingMode.HALF_UP);
+                String sku = "SVC-HAUL-ZONE-" + zone;
+                Product haul = pricing.product(sku).orElseThrow(() -> new BusinessRuleException("DELIVERY_NOT_PRICED", "Delivery to zone " + zone + " has no price yet."));
+                Quote q = pricing.quote(c.id(), sku, haul.baseUom(), zoneTonnes, priceDate);
+                BigDecimal net = Amounts.money(q.net());
+                lines.add(new PricedLine(sku, haul.name(), zoneTonnes, haul.baseUom(), q.unitPrice(), net, q.taxCode(),
+                        pricing.tax(q.taxCode(), net).totalTax(), BigDecimal.ZERO, null, "DELIVERY", null));
+            }
         }
         BigDecimal net = lines.stream().map(PricedLine::net).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal tax = lines.stream().map(PricedLine::tax).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -1052,7 +1272,15 @@ public class OrderService {
     private OrderInput inputOf(OrderView o) {
         List<LineInput> lines = lines(o.id()).stream().filter(l -> "PRODUCT".equals(l.kind()))
                 .map(l -> new LineInput(l.sku(), l.quantity(), l.loads())).toList();
-        return new OrderInput(o.customerId(), lines, o.collection(), o.siteId(), o.requestedDate(), o.paymentMethod(), o.notes(), false);
+        return new OrderInput(o.customerId(), lines, o.collection(), o.siteId(), o.requestedDate(), o.paymentMethod(), o.notes(), false,
+                null, null, loadSites.get(o.id()), o.transportSource());
+    }
+
+    /** A delivery order keeps each truck's site; a pickup order has none. */
+    private void saveSites(UUID id, OrderInput in, Priced p) {
+        String collection = collection(in);
+        loadSites.save(id, collection, "DELIVERY".equals(collection)
+                ? OrderLoadSites.resolve(in.loadSites(), OrderLoadDays.countsOfPriced(p.lines()), in.siteId()) : List.of());
     }
 
     /* ================================================================ loading slips */
@@ -1068,11 +1296,14 @@ public class OrderService {
                 var selected=truckPlans.forLoad(o.id(),o.customerId(),l.sku(),loadIndex++,l.uom(),pricing.tonnes(l.sku(),q,l.uom()));
                 UUID slipId = Ids.newId();
                 jdbc.sql("""
-                        INSERT INTO sales.loading_slips (id, slip_no, token, order_id, truck_seq, sku, quantity, uom, tonnes, loading_point)
-                        VALUES (:id, :no, :tok, :o, :seq, :sku, :q, :u, :t, :p)
+                        INSERT INTO sales.loading_slips (id, slip_no, token, order_id, truck_seq, sku, quantity, uom, tonnes, loading_point, load_index, collect_on, site_id)
+                        VALUES (:id, :no, :tok, :o, :seq, :sku, :q, :u, :t, :p, :n, :day, :site)
                         """).param("id", slipId).param("no", numbers.next("LS", clock.today().getYear())).param("tok", token())
+                        .param("site", "DELIVERY".equals(o.collection()) ? loadSites.siteFor(o.id(), l.sku(), loadIndex - 1, o.siteId()) : null)
                         .param("o", o.id()).param("seq", seq++).param("sku", l.sku()).param("q", q).param("u", l.uom())
-                        .param("t", pricing.tonnes(l.sku(), q, l.uom())).param("p", o.loadingPoint()).update();
+                        .param("t", pricing.tonnes(l.sku(), q, l.uom())).param("p", o.loadingPoint())
+                        .param("n", loadIndex - 1).param("day", loadDays.dayFor(o.id(), l.sku(), loadIndex - 1,
+                                o.scheduledDate() != null ? o.scheduledDate() : o.requestedDate())).update();
                 if(selected!=null){
                     jdbc.sql("UPDATE sales.loading_slips SET truck_id=:t,vehicle_reg=:r,driver_name=:d,driver_phone=:p WHERE id=:id")
                         .param("t",selected.id()).param("r",selected.vehicleReg()).param("d",selected.driverName()).param("p",selected.driverPhone()).param("id",slipId).update();
@@ -1081,6 +1312,37 @@ public class OrderService {
                 slipChanged(slipId);
             }
         }
+        refreshDeadlines(o.id());
+    }
+
+    /**
+     * New days for trucks that haven't come yet: each truck's own, or all of them moved together. Trucks already at the
+     * plant or gone keep theirs, and every day stays within the spread of the first.
+     */
+    private List<OrderLoadDays.LoadDay> movedDays(OrderView o, DecisionInput in) {
+        Map<String, Integer> counts = OrderLoadDays.countsOfLines(lines(o.id()));
+        List<OrderLoadDays.LoadDay> current = loadDays.get(o.id());
+        if (current.isEmpty()) current = loadDays.resolve(null, counts, o.scheduledDate() != null ? o.scheduledDate() : o.requestedDate());
+        Map<String, String> fixed = new HashMap<>();
+        jdbc.sql("SELECT sku, load_index, status, coalesce(vehicle_reg, slip_no) AS truck FROM sales.loading_slips WHERE order_id = :o AND status NOT IN ('ISSUED','CANCELLED') AND load_index IS NOT NULL")
+                .param("o", o.id()).query().listOfRows().forEach(r -> fixed.put(r.get("sku") + ":" + r.get("load_index"), (String) r.get("truck")));
+        Map<String, OrderLoadDays.LoadDay> merged = new LinkedHashMap<>();
+        current.forEach(d -> merged.put(d.sku() + ":" + d.loadIndex(), d));
+        List<OrderLoadDays.LoadDay> wanted = in.loadDays() != null && !in.loadDays().isEmpty() ? in.loadDays()
+                : OrderLoadDays.shifted(current.stream().filter(d -> !fixed.containsKey(d.sku() + ":" + d.loadIndex())).toList(), in.scheduledDate());
+        List<LocalDate> moved = new ArrayList<>();
+        for (OrderLoadDays.LoadDay d : wanted) {
+            if (d == null || d.sku() == null || d.day() == null) throw new BusinessRuleException("TRUCK_DAY_REQUIRED", "Choose a collection day for each truck.");
+            String key = d.sku() + ":" + d.loadIndex();
+            if (!merged.containsKey(key)) throw new BusinessRuleException("TRUCK_LOAD", "Each day must belong to a truck on this order.");
+            if (merged.get(key).day().equals(d.day())) continue;
+            if (fixed.containsKey(key)) throw new BusinessRuleException("SLIP_IN_USE", fixed.get(key) + " is already at the plant or gone: its day can't change.");
+            merged.put(key, d);
+            moved.add(d.day());
+        }
+        List<OrderLoadDays.LoadDay> days = new ArrayList<>(merged.values());
+        loadDays.check(days.stream().map(OrderLoadDays.LoadDay::day).toList(), moved);
+        return days;
     }
 
     void cancelSlips(UUID orderId) {
@@ -1161,7 +1423,7 @@ public class OrderService {
         }
         jdbc.sql("""
                 SELECT l.loading_point, count(*) AS n FROM sales.loading_slips l JOIN sales.orders o ON o.id = l.order_id
-                WHERE o.scheduled_date = :d AND l.status <> 'CANCELLED' AND l.loading_point IS NOT NULL GROUP BY l.loading_point
+                WHERE coalesce(l.collect_on, o.scheduled_date) = :d AND l.status <> 'CANCELLED' AND l.loading_point IS NOT NULL GROUP BY l.loading_point
                 """).param("d", date).query().listOfRows()
                 .forEach(r -> booked.computeIfPresent(((Number) r.get("loading_point")).intValue(), (k, v) -> ((Number) r.get("n")).intValue()));
         return booked.entrySet().stream().min(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(1);
@@ -1213,6 +1475,18 @@ public class OrderService {
             return null;
         }
         return in.plannedTrucks();
+    }
+
+    static String transportSource(OrderInput in, String previous) {
+        String source = in.transportSource() == null ? Objects.toString(previous, "OWN") : in.transportSource();
+        if (!Set.of("OWN", "COMPANY").contains(source)) {
+            throw new BusinessRuleException("TRANSPORT_SOURCE", "Choose your own vehicles or company vehicles.");
+        }
+        if ("COMPANY".equals(source)) {
+            if (!"DELIVERY".equals(collection(in))) throw new BusinessRuleException("COMPANY_DELIVERY", "Choose a delivery site for company transport.");
+            if (in.plannedTrucks() != null && !in.plannedTrucks().isEmpty()) throw new BusinessRuleException("COMPANY_TRUCKS", "Do not select distributor trucks when requesting company vehicles.");
+        }
+        return source;
     }
 
     private static String collection(OrderInput in) {

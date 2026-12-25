@@ -7,7 +7,7 @@ export type OrderStatus =
 
 export type OrderView = {
   id: string; orderNo: string; customerId: string; customerName: string; customerCode: string; accountType: string;
-  channel: "PORTAL" | "OFFICER"; status: OrderStatus; collection: "PICKUP" | "DELIVERY"; siteId: string | null; siteName: string | null;
+  transportSource?: "OWN" | "COMPANY"; channel: "PORTAL" | "OFFICER"; status: OrderStatus; collection: "PICKUP" | "DELIVERY"; siteId: string | null; siteName: string | null;
   siteAddress: string | null; requestedDate: string; scheduledDate: string | null; loadingPoint: number | null; paymentMethod: string;
   priceFixedAt: string | null; priceValidUntil: string | null; net: string; tax: string; total: string; tonnes: string; trucks: number;
   notes: string | null; decisionNote: string | null; createdBy: string; createdName: string; submittedAt: string | null;
@@ -43,6 +43,15 @@ export type SlipView = {
   brokeDownReg?: string | null; brokeDownAt?: string | null; breakdownReason?: string | null;
   /** The distributor's truck broke down on the road after it left with the cement. */
   roadBreakdownAt?: string | null; roadBreakdownNote?: string | null; roadBreakdownReg?: string | null;
+  /** Which truckload of its product this slip carries (1, 2, …), the day it comes, and the end of its 48 hours (pay-first orders). */
+  loadIndex?: number | null; collectOn?: string | null; collectBy?: string | null;
+  /** The truck missed its 48 hours and was cancelled on its own. */
+  expiredAt?: string | null;
+  /** A Golden Cement truck delivering to the site: invoiced when the distributor confirms the delivery (or by itself later), not as it leaves. */
+  companyTruck?: boolean; driverDeliveredAt?: string | null; driverReceivedBy?: string | null;
+  deliveryConfirmedAt?: string | null; deliveryConfirmedBy?: string | null; deliveryAutoConfirmed?: boolean;
+  /** A delivery order: where this truck goes (each truck can go to its own site). */
+  siteId?: string | null; siteName?: string | null; siteAddress?: string | null;
 };
 
 export type EventView = { id: number; at: string; actorName: string | null; kind: string; fromStatus: string | null; toStatus: string | null; note: string | null };
@@ -70,6 +79,12 @@ export type OrderDetail = {
   claims: ClaimView[]; notices: NoticeView[]; can: Actions; plannedTrucks?: PlannedTruck[]; amendment?: Amendment | null;
   /** On: loading is automatic; each truck is marked loaded, dispatched and billed at its weigh-out. Off: sales marks orders loaded. */
   weighbridgeDispatch?: boolean;
+  /** Each truckload's collection day, and how many days after the first truck the last may come. */
+  loadDays?: LoadDay[]; truckDaySpread?: number;
+  /** A delivery order: each truck's site. */
+  loadSites?: LoadSite[];
+  /** Hours after the driver's report that an unconfirmed Golden Cement delivery is invoiced anyway. */
+  deliveryAutoInvoiceHours?: number;
 };
 export type QueueItem = {
   order: OrderView; lines: { sku: string; description: string; quantity: string; uom: string; kind: string; net: string }[];
@@ -102,13 +117,23 @@ export type Position = {
   customerId: string; accountType: string; limit: string; exposure: string; reserved: string; available: string; overdue: string;
   oldestOverdueDays: number; onHold: boolean; active: boolean;
 };
+/** A delivery order: where one truck goes. */
+export type LoadSite = { sku: string; loadIndex: number; siteId: string; siteName?: string | null };
+
 export type Site = { id: string; name: string; address: string; digital_address: string | null; zone: "A" | "B"; contact_phone: string | null };
 export type Truck = { id: string; reg_no: string; kind: "FLATBED" | "TANKER"; capacity_t: string; driver_name: string | null; driver_phone: string | null; last_trip?: string | null };
 export type Day = { date: string; booked: number; capacity: number; level: "open" | "busy" | "full" };
 export type PlannedTruck = {sku:string;loadIndex:number;truckId:string;vehicleReg:string;driverName:string|null;driverPhone:string|null;kind:string;capacityT:string};
+/** One truckload's collection day: {@code loadIndex} counts the product's trucks from 1. */
+export type LoadDay = { sku: string; loadIndex: number; day: string };
 export type OrderInput = {
+  transportSource?: "OWN" | "COMPANY";
   customerId?: string | null; lines: { sku: string; quantity: number; loads?: number[] }[]; collection: "PICKUP" | "DELIVERY"; siteId?: string | null;
   requestedDate: string; paymentMethod?: string | null; notes?: string | null; submit?: boolean; plannedTrucks?: {sku:string;loadIndex:number;truckId:string}[];
+  /** A day for each truck. Leave out to collect everything on {@code requestedDate}. */
+  loadDays?: LoadDay[];
+  /** A delivery order: a site for each truck. Leave out to send every truck to {@code siteId}. */
+  loadSites?: LoadSite[];
 };
 
 export const STATUS_META: Record<OrderStatus, { label: string; tone: Tone; portal?: string }> = {
@@ -221,6 +246,11 @@ export function qty(quantity: string | number, uom: string): string {
   if (uom === "BAG") return `${s} ${n === 1 ? "bag" : "bags"}`;
   if (uom === "TONNE") return `${s} t`;
   return `${s} ${uom.toLowerCase()}`;
+}
+
+/** "Cement CEM II/B-L 32.5R, 50 kg bag" → "CEM II/B-L 32.5R": the grade is what tells loads apart. */
+export function shortProduct(name: string): string {
+  return name.replace(/^Cement\s+/i, "").replace(/,\s*\d+\s*kg bag$/i, "").trim() || name;
 }
 
 export function truckCount(n: number): string {

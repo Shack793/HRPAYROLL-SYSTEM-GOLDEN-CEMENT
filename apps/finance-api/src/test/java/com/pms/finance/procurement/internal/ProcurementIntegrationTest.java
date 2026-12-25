@@ -497,7 +497,7 @@ class ProcurementIntegrationTest {
         assertRule(()->as(STAFF,()->gate.admitOther(new com.pms.finance.weighbridge.internal.Gate.OtherEntry("SUPPLIER_DELIVERY",booking.vehicleReg(),"Wrong supplier",null,null,booking.id()))),"WRONG_SUPPLIER");
         assertRule(()->as(STAFF,()->gate.admitOther(new com.pms.finance.weighbridge.internal.Gate.OtherEntry("SUPPLIER_DELIVERY",booking.vehicleReg(),null,"Another driver",null,booking.id()))),"WRONG_DRIVER");
         assertRule(()->as(STAFF,()->gate.admitOther(new com.pms.finance.weighbridge.internal.Gate.OtherEntry("SUPPLIER_DELIVERY","GC " + tag + "-26",null,null,null,booking.id()))),"WRONG_TRUCK");
-        var pass=as(STAFF,()->gate.admitOther(new com.pms.finance.weighbridge.internal.Gate.OtherEntry("SUPPLIER_DELIVERY","GA " + tag + "-26",null,null,null,booking.id())));
+        var pass=as(STAFF,()->gate.admitOther(new com.pms.finance.weighbridge.internal.Gate.OtherEntry("SUPPLIER_DELIVERY","GA " + tag + "-26",null,null,null,booking.id(),new BigDecimal("6"))));
         assertThat(pass.orderNo()).isEqualTo(po.poNo());
         assertThat(as(STAFF,()->gate.vehicle(booking.appointmentNo(),null)).get("deliveryAppointment")).isNotNull();
         assertRule(()->as(STAFF,()->gate.exit(pass.id(),null)),"DELIVERY_NOT_RECEIVED");

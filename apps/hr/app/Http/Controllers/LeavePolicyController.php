@@ -93,6 +93,8 @@ class LeavePolicyController extends Controller
             'carry_forward_limit' => 'required|integer|min:0',
             'min_days_per_application' => 'required|integer|min:1',
             'max_days_per_application' => 'required|integer|min:1',
+            'minimum_service_months' => 'nullable|integer|min:0|max:120',
+            'prorate_entitlement' => 'boolean',
             'requires_approval' => 'boolean',
             'status' => 'nullable|in:active,inactive',
         ]);
@@ -100,6 +102,11 @@ class LeavePolicyController extends Controller
         $validated['created_by'] = creatorId();
         $validated['status'] = $validated['status'] ?? 'active';
         $validated['requires_approval'] = $validated['requires_approval'] ?? true;
+        if (!$this->mayManageServiceEligibility()) {
+            unset($validated['minimum_service_months'], $validated['prorate_entitlement']);
+        }
+        $validated['minimum_service_months'] = $validated['minimum_service_months'] ?? 12;
+        $validated['prorate_entitlement'] = $validated['prorate_entitlement'] ?? true;
 
         // Check if leave type belongs to the current user's company
         $leaveType = LeaveType::where('id', $validated['leave_type_id'])
@@ -132,6 +139,8 @@ class LeavePolicyController extends Controller
                     'carry_forward_limit' => 'required|integer|min:0',
                     'min_days_per_application' => 'required|integer|min:1',
                     'max_days_per_application' => 'required|integer|min:1',
+                    'minimum_service_months' => 'nullable|integer|min:0|max:120',
+                    'prorate_entitlement' => 'boolean',
                     'requires_approval' => 'boolean',
                     'status' => 'nullable|in:active,inactive',
                 ]);
@@ -145,6 +154,12 @@ class LeavePolicyController extends Controller
                     return redirect()->back()->with('error', __('Invalid leave type selected.'));
                 }
 
+                if (!$this->mayManageServiceEligibility()) {
+                    unset($validated['minimum_service_months'], $validated['prorate_entitlement']);
+                } else {
+                    $validated['minimum_service_months'] = $validated['minimum_service_months'] ?? $leavePolicy->minimum_service_months;
+                    $validated['prorate_entitlement'] = $validated['prorate_entitlement'] ?? $leavePolicy->prorate_entitlement;
+                }
                 $leavePolicy->update($validated);
 
                 return redirect()->back()->with('success', __('Leave policy updated successfully'));
@@ -192,5 +207,14 @@ class LeavePolicyController extends Controller
         } else {
             return redirect()->back()->with('error', __('Leave policy Not Found.'));
         }
+    }
+
+    private function mayManageServiceEligibility(): bool
+    {
+        $user = Auth::user();
+
+        return $user->hasRole('company')
+            || $user->hasRole('hr')
+            || ($user->type === 'company' && !$user->roles()->exists());
     }
 }

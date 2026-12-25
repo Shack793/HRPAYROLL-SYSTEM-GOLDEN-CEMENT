@@ -123,6 +123,7 @@ use App\Http\Controllers\JobPostingController;
 use App\Http\Controllers\JobRequisitionController;
 use App\Http\Controllers\JobTypeController;
 use App\Http\Controllers\LeaveApplicationController;
+use App\Http\Controllers\LeaveWorkflowSettingsController;
 use App\Http\Controllers\LeaveBalanceController;
 use App\Http\Controllers\LeavePolicyController;
 use App\Http\Controllers\LeaveTypeController;
@@ -524,12 +525,12 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
         });
 
         // Resignation Routes
+        Route::get('resignations', [ResignationController::class, 'index'])->name('hr.resignations.index');
+        Route::post('resignations', [ResignationController::class, 'store'])->name('hr.resignations.store');
+        Route::get('resignations/{resignation}/download-document', [ResignationController::class, 'downloadDocument'])->name('hr.resignations.download-document');
         Route::middleware('permission:manage-resignations')->group(function () {
-            Route::get('resignations', [ResignationController::class, 'index'])->name('hr.resignations.index');
-            Route::post('resignations', [ResignationController::class, 'store'])->middleware('permission:create-resignations')->name('hr.resignations.store');
             Route::put('resignations/{resignation}', [ResignationController::class, 'update'])->middleware('permission:edit-resignations')->name('hr.resignations.update');
             Route::delete('resignations/{resignation}', [ResignationController::class, 'destroy'])->middleware('permission:delete-resignations')->name('hr.resignations.destroy');
-            Route::get('resignations/{resignation}/download-document', [ResignationController::class, 'downloadDocument'])->middleware('permission:view-resignations')->name('hr.resignations.download-document');
             Route::put('resignations/{resignation}/change-status', [ResignationController::class, 'changeStatus'])->middleware('permission:edit-resignations')->name('hr.resignations.change-status');
         });
 
@@ -1121,6 +1122,11 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
             Route::put('leave-policies/{leavePolicy}', [LeavePolicyController::class, 'update'])->middleware('permission:edit-leave-policies')->name('hr.leave-policies.update');
             Route::delete('leave-policies/{leavePolicy}', [LeavePolicyController::class, 'destroy'])->middleware('permission:delete-leave-policies')->name('hr.leave-policies.destroy');
             Route::put('leave-policies/{leavePolicy}/toggle-status', [LeavePolicyController::class, 'toggleStatus'])->middleware('permission:edit-leave-policies')->name('hr.leave-policies.toggle-status');
+        });
+
+        Route::middleware('permission:manage-leave-policies')->group(function () {
+            Route::get('leave-workflow-settings', [LeaveWorkflowSettingsController::class, 'index'])->name('hr.leave-workflow-settings.index');
+            Route::put('leave-workflow-settings', [LeaveWorkflowSettingsController::class, 'update'])->name('hr.leave-workflow-settings.update');
         });
 
         // Leave Applications routes

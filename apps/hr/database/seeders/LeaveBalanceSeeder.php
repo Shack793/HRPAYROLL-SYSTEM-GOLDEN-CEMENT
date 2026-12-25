@@ -7,6 +7,7 @@ use App\Models\LeaveBalance;
 use App\Models\LeavePolicy;
 use App\Models\LeaveType;
 use App\Models\User;
+use App\Services\LeaveEntitlementService;
 use Illuminate\Database\Seeder;
 
 class LeaveBalanceSeeder extends Seeder
@@ -31,6 +32,7 @@ class LeaveBalanceSeeder extends Seeder
             $employees = User::where('type', 'employee')
                 ->where('created_by', $company->id)
                 ->where('status', 'active')
+                ->with('employee')
                 ->get();
 
             if ($employees->isEmpty()) {
@@ -65,8 +67,14 @@ class LeaveBalanceSeeder extends Seeder
                         continue;
                     }
 
-                    // allocated_days from leaveType->max_days_per_year (matches ensureYearBalances)
-                    $allocatedDays = (float) ($leaveType->max_days_per_year ?? 0);
+                    $allocatedDays = $employee->employee
+                        ? app(LeaveEntitlementService::class)->annualEntitlement(
+                            $employee->employee,
+                            $leaveType,
+                            $leavePolicy,
+                            $currentYear
+                        )
+                        : (float) ($leaveType->max_days_per_year ?? 0);
 
                     // Calculate carry forward from previous year (matches ensureYearBalances logic)
                     $carriedForward = 0;

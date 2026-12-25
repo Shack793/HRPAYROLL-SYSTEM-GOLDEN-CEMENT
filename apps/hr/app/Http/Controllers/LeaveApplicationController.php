@@ -4,13 +4,20 @@ namespace App\Http\Controllers;
 
 use App\Models\Employee;
 use App\Models\LeaveApplication;
+use App\Models\Department;
 use App\Models\LeaveBalance;
 use App\Models\LeavePolicy;
 use App\Models\LeaveType;
+use App\Models\LeaveWorkflowSetting;
 use App\Models\User;
+use App\Services\LeaveEntitlementService;
+use App\Services\LeaveWorkflowNotifier;
+use App\Services\LeaveWorkflowService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class LeaveApplicationController extends Controller
@@ -18,9 +25,23 @@ class LeaveApplicationController extends Controller
     public function index(Request $request)
     {
         if (Auth::user()->can('manage-leave-applications')) {
-            $query = LeaveApplication::with(['employee', 'leaveType', 'leavePolicy', 'approver', 'creator'])
-                ->where(function ($q) {
-                    if (Auth::user()->can('manage-any-leave-applications')) {
+            $companyIds = getCompanyAndUsersId();
+            $assignedDepartmentIds = Department::where('leave_approver_id', Auth::id())->pluck('id');
+            $workflowSettingsForUser = $this->workflowSettings();
+            $isConfiguredHr = $this->isConfiguredHrApprover(Auth::user());
+            $isLegacyApprover = $this->isWorkflowHrOrAdministrator(Auth::user(), $workflowSettingsForUser);
+            $isDepartmentApproverOnly = $assignedDepartmentIds->isNotEmpty()
+                && !$isConfiguredHr
+                && !($this->isCompanyLeaveAdministrator(Auth::user()));
+
+            $query = LeaveApplication::with(['employee.employee', 'leaveType', 'leavePolicy', 'approver', 'creator', 'approvals.approver', 'eligibilityOverrideBy'])
+                ->whereIn('created_by', $companyIds)
+                ->where(function ($q) use ($isDepartmentApproverOnly) {
+                    if ($isDepartmentApproverOnly) {
+                        $q->whereHas('approvals', fn ($approvalQuery) => $approvalQuery
+                            ->where('approver_id', Auth::id())
+                            ->whereIn('status', ['pending', 'approved', 'rejected']));
+                    } elseif (Auth::user()->can('manage-any-leave-applications')) {
                         $q->whereIn('created_by', getCompanyAndUsersId());
                     } elseif (Auth::user()->can('manage-own-leave-applications')) {
                         $q->where('created_by', Auth::id())->orWhere('employee_id', Auth::id())->orWhere('approved_by', Auth::id());
@@ -75,20 +96,29 @@ class LeaveApplicationController extends Controller
 
             $leaveApplications = $query->paginate($request->per_page ?? 10);
 
-            $leaveApplications->getCollection()->transform(function ($application) {
+            $leaveApplications->getCollection()->transform(function ($application) use ($isLegacyApprover) {
                 if ($application->employee) {
                     $rawAvatar = $application->employee->getRawOriginal('avatar');
                     $application->employee->avatar = check_file($rawAvatar)
                         ? get_file($rawAvatar)
                         : get_file('avatars/avatar.png');
                 }
+                $pendingApprovals = $application->approvals->where('status', 'pending');
+                $legacyPending = $application->approvals->isEmpty() && $application->status === 'pending' && $isLegacyApprover;
+                $application->setAttribute('current_approval_stage', $pendingApprovals->first()?->stage ?? ($legacyPending ? 'hr' : null));
+                $application->setAttribute('can_decide', $pendingApprovals->contains('approver_id', Auth::id()) || $legacyPending);
                 return $application;
             });
 
             // Get employees for filter dropdown
             $employees = User::where('type', 'employee')
                 ->whereIn('created_by', getCompanyAndUsersId())
+                ->with('employee')
                 ->get(['id', 'name']);
+            if ($isDepartmentApproverOnly) {
+                $employees = $employees->filter(fn (User $employee) => $employee->employee
+                    && $assignedDepartmentIds->contains($employee->employee->department_id))->values();
+            }
             $relievers = User::where('type', 'employee')
                 ->where('status', 'active')
                 ->whereIn('created_by', getCompanyAndUsersId())
@@ -129,6 +159,9 @@ class LeaveApplicationController extends Controller
                 ->with(['employee.designation']);
             if (Auth::user()->can('manage-own-leave-applications') && ! Auth::user()->can('manage-any-leave-applications')) {
                 $employeeQuery->where('id', Auth::id());                
+            }
+            if ($isDepartmentApproverOnly) {
+                $employeeQuery->whereHas('employee', fn ($employeeQuery) => $employeeQuery->whereIn('department_id', $assignedDepartmentIds));
             }
 
             if ($request->filled('calendar_employee_id') && $request->calendar_employee_id !== 'all') {
@@ -210,6 +243,13 @@ class LeaveApplicationController extends Controller
             });
         }
 
+        $departmentIds = Department::where('leave_approver_id', Auth::id())->pluck('id');
+        if ($departmentIds->isNotEmpty()
+            && !$this->isConfiguredHrApprover(Auth::user())
+            && !$this->isCompanyLeaveAdministrator(Auth::user())) {
+            $employeeQuery->whereIn('department_id', $departmentIds);
+        }
+
         $employees = User::emp()
             ->with('employee')
             ->whereIn('created_by', getCompanyAndUsersId())
@@ -228,6 +268,56 @@ class LeaveApplicationController extends Controller
         return $employees;
     }
 
+    private function companyId(): int
+    {
+        return (int) (getCompanyId(Auth::id()) ?? creatorId());
+    }
+
+    private function workflowSettings(): ?LeaveWorkflowSetting
+    {
+        return LeaveWorkflowSetting::where('company_id', $this->companyId())->first();
+    }
+
+    private function isConfiguredHrApprover(User $user): bool
+    {
+        $settings = $this->workflowSettings();
+
+        return in_array((int) $user->id, array_map('intval', $settings?->hr_approver_ids ?? []), true);
+    }
+
+    private function isCompanyLeaveAdministrator(User $user): bool
+    {
+        return $user->type === 'company'
+            && ($user->hasRole('company') || !$user->roles()->exists());
+    }
+
+    private function isWorkflowHrOrAdministrator(User $user, ?LeaveWorkflowSetting $settings): bool
+    {
+        $hrApproverIds = array_map('intval', $settings?->hr_approver_ids ?? []);
+
+        return in_array((int) $user->id, $hrApproverIds, true)
+            || $user->hasRole('hr')
+            || $this->isCompanyLeaveAdministrator($user);
+    }
+
+    private function canOverrideServiceEligibility(User $user): bool
+    {
+        $settings = $this->workflowSettings();
+
+        return $this->isWorkflowHrOrAdministrator($user, $settings);
+    }
+
+    private function notificationResponse(array $failures, string $successMessage)
+    {
+        if ($failures) {
+            return redirect()->back()->with('warning', __('The leave request was saved, but notifications failed for: :recipients', [
+                'recipients' => implode(', ', array_unique($failures)),
+            ]));
+        }
+
+        return redirect()->back()->with('success', $successMessage);
+    }
+
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -238,7 +328,37 @@ class LeaveApplicationController extends Controller
             'reason' => 'required|string',
             'attachment' => 'nullable|string',
             'reliever_id' => 'required|exists:users,id',
+            'override_service_eligibility' => 'sometimes|boolean',
+            'service_eligibility_override_reason' => 'nullable|string|required_if:override_service_eligibility,1|max:2000',
         ]);
+
+        $companyIds = getCompanyAndUsersId();
+        if ((int) $validated['employee_id'] !== (int) Auth::id()
+            && !Auth::user()->can('manage-any-leave-applications')) {
+            return redirect()->back()->with('error', __('You may only submit leave requests for yourself.'));
+        }
+
+        $employeeUser = User::where('id', $validated['employee_id'])
+            ->where('type', 'employee')
+            ->where('status', 'active')
+            ->whereIn('created_by', $companyIds)
+            ->with('employee')
+            ->first();
+
+        if (!$employeeUser || !$employeeUser->employee) {
+            return redirect()->back()->with('error', __('Select an active employee with an employment record.'));
+        }
+        if (!in_array($employeeUser->employee->employee_status, ['active', 'probation'], true)) {
+            return redirect()->back()->with('error', __('Leave applications are only available to active employees.'));
+        }
+
+        $assignedDepartmentIds = Department::where('leave_approver_id', Auth::id())->pluck('id');
+        if ($assignedDepartmentIds->isNotEmpty()
+            && !$this->isConfiguredHrApprover(Auth::user())
+            && !$this->isCompanyLeaveAdministrator(Auth::user())
+            && !$assignedDepartmentIds->contains($employeeUser->employee->department_id)) {
+            return redirect()->back()->with('error', __('Department approvers may only submit requests for employees in their assigned departments.'));
+        }
 
         if ((int) $validated['employee_id'] === (int) $validated['reliever_id']
             || ! $this->relieverIsAvailable($validated['reliever_id'], $validated['start_date'], $validated['end_date'])) {
@@ -246,8 +366,6 @@ class LeaveApplicationController extends Controller
                 'reliever_id' => __('Select an active employee who is not on leave during the requested dates.'),
             ])->withInput();
         }
-
-        $validated['created_by'] = creatorId();
 
         // Get working days from company settings
         $globalSettings     = settings();
@@ -266,16 +384,22 @@ class LeaveApplicationController extends Controller
         $validated['total_days'] = $totalDays;
 
         // Get leave policy for this leave type
-        $leavePolicy = LeavePolicy::where('leave_type_id', $validated['leave_type_id'])
-            ->whereIn('created_by', getCompanyAndUsersId())
+        $leaveType = LeaveType::where('id', $validated['leave_type_id'])
+            ->whereIn('created_by', $companyIds)
+            ->first();
+
+        if (!$leaveType) {
+            return redirect()->back()->with('error', __('Invalid leave type selected.'));
+        }
+
+        $leavePolicy = LeavePolicy::where('leave_type_id', $leaveType->id)
+            ->whereIn('created_by', $companyIds)
             ->where('status', 'active')
             ->first();
 
         if (! $leavePolicy) {
             return redirect()->back()->with('error', __('No active policy found for selected leave type.'));
         }
-
-        $validated['leave_policy_id'] = $leavePolicy->id;
 
         // Validate days per application
         if (
@@ -291,23 +415,75 @@ class LeaveApplicationController extends Controller
             );
         }
 
-        // Check if employee has enough leave balance
+        $employeeRecord = $employeeUser->employee;
+        $entitlementService = app(LeaveEntitlementService::class);
+        $eligible = $entitlementService->isEligible($employeeRecord, $leavePolicy, $validated['start_date']);
+        $overrideRequested = (bool) ($validated['override_service_eligibility'] ?? false);
+        $overrideAllowed = $this->canOverrideServiceEligibility(Auth::user());
+
+        if ($overrideRequested && !$overrideAllowed) {
+            return redirect()->back()->with('error', __('Only the configured HR approvers or company administrator may override service eligibility.'));
+        }
+
+        if (!$eligible && (!$overrideRequested || !$overrideAllowed)) {
+            $eligibleDate = $employeeRecord->date_of_joining
+                ? Carbon::parse($employeeRecord->date_of_joining)->addMonthsNoOverflow((int) $leavePolicy->minimum_service_months)->toDateString()
+                : __('a valid joining date is recorded');
+
+            return redirect()->back()->with('error', __('Employee does not meet the :months-month service requirement. Earliest eligible date: :date.', [
+                'months' => $leavePolicy->minimum_service_months,
+                'date' => $eligibleDate,
+            ]));
+        }
+
+        $workflowSettings = $this->workflowSettings();
+        $department = Department::where('id', $employeeRecord->department_id)
+            ->whereIn('created_by', $companyIds)
+            ->with('leaveApprover')
+            ->first();
+        $departmentApprover = $department?->leaveApprover;
+        $hrApproverIds = collect($workflowSettings?->hr_approver_ids ?? [])
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
+
+        $hrApprovers = User::whereIn('id', $hrApproverIds)
+            ->whereIn('created_by', $companyIds)
+            ->where('status', 'active')
+            ->get()
+            ->filter(fn (User $user) => $user->can('approve-leave-applications'))
+            ->reject(fn (User $user) => $user->id === $departmentApprover?->id || $user->id === $employeeUser->id)
+            ->values();
+
+        if ($leavePolicy->requires_approval && $departmentApprover?->id === $employeeUser->id) {
+            return redirect()->back()->with('error', __('A department approver cannot approve their own leave request. Assign another department approver first.'));
+        }
+
+        if ($leavePolicy->requires_approval
+            && (!$departmentApprover
+                || $departmentApprover->status !== 'active'
+                || !$departmentApprover->can('approve-leave-applications')
+                || $hrApprovers->isEmpty())) {
+            return redirect()->back()->with('error', __('Configure an active approver for the employee department and at least one HR approver before accepting leave requests.'));
+        }
+
+        // Create the current-year balance using the same entitlement calculation used by balance sync.
         $currentYear = now()->year;
         $leaveBalance = LeaveBalance::where('employee_id', $validated['employee_id'])
-            ->where('leave_type_id', $validated['leave_type_id'])
+            ->where('leave_type_id', $leaveType->id)
             ->where('year', $currentYear)
             ->first();
 
         if (! $leaveBalance) {
-            // Create initial balance if doesn't exist
+            $allocatedDays = $entitlementService->annualEntitlement($employeeRecord, $leaveType, $leavePolicy, $currentYear);
             $leaveBalance = LeaveBalance::create([
                 'employee_id' => $validated['employee_id'],
-                'leave_type_id' => $validated['leave_type_id'],
+                'leave_type_id' => $leaveType->id,
                 'leave_policy_id' => $leavePolicy->id,
                 'year' => $currentYear,
-                'allocated_days' => $leavePolicy->max_days_per_year ?? 10,
+                'allocated_days' => $allocatedDays,
                 'used_days' => 0,
-                'remaining_days' => $leavePolicy->max_days_per_year ?? 10,
+                'remaining_days' => $allocatedDays,
                 'created_by' => creatorId(),
             ]);
         }
@@ -324,21 +500,62 @@ class LeaveApplicationController extends Controller
         }
 
         // Handle attachment from media library
-        if ($request->has('attachment')) {
-            $validated['attachment'] = $request->attachment;
+        $applicationData = [
+            'employee_id' => $employeeUser->id,
+            'reliever_id' => $validated['reliever_id'],
+            'leave_type_id' => $leaveType->id,
+            'leave_policy_id' => $leavePolicy->id,
+            'start_date' => $validated['start_date'],
+            'end_date' => $validated['end_date'],
+            'total_days' => $totalDays,
+            'reason' => $validated['reason'],
+            'attachment' => $request->input('attachment'),
+            'status' => $leavePolicy->requires_approval ? 'pending' : 'approved',
+            'created_by' => creatorId(),
+            'service_eligibility_overridden_by' => !$eligible ? Auth::id() : null,
+            'service_eligibility_override_reason' => !$eligible ? $validated['service_eligibility_override_reason'] : null,
+        ];
+
+        $leaveApplication = DB::transaction(function () use ($applicationData, $leavePolicy, $departmentApprover, $hrApprovers) {
+            $application = LeaveApplication::create($applicationData);
+
+            if ($leavePolicy->requires_approval) {
+                app(LeaveWorkflowService::class)->createApprovals(
+                    $application,
+                    $departmentApprover->id,
+                    $hrApprovers->pluck('id')->all()
+                );
+            } else {
+                $application->createAttendanceRecords();
+            }
+
+            return $application->load(['employee.employee', 'leaveType', 'approver']);
+        });
+
+        $settings = $workflowSettings ?? new LeaveWorkflowSetting([
+            'email_notifications_enabled' => true,
+            'sms_notifications_enabled' => false,
+        ]);
+        $notifier = app(LeaveWorkflowNotifier::class);
+        $failures = $notifier->notify(
+            $leaveApplication,
+            [$employeeUser],
+            $leaveApplication->status === 'approved' ? 'Approved' : 'Pending department approval',
+            $settings,
+            'Leave Request Status Change'
+        );
+
+        if ($leavePolicy->requires_approval) {
+            $failures = array_merge($failures, $notifier->notify(
+                $leaveApplication,
+                [$departmentApprover],
+                'Pending your approval',
+                $settings,
+                'New Leave Request'
+            ));
         }
 
-        // Set status based on policy
-        $validated['status'] = $leavePolicy->requires_approval ? 'pending' : 'approved';
-
-        $leaveApplication = LeaveApplication::create($validated);
-
-        // Create attendance records if auto-approved
-        if ($validated['status'] === 'approved') {
-            $leaveApplication->createAttendanceRecords();
-        }
-
-        return redirect()->back()->with('success', __('Leave application created successfully.'));
+        return $this->notificationResponse($failures, __('Leave application created successfully.'));
     }
 
     public function update(Request $request, $leaveApplicationId)
@@ -435,60 +652,149 @@ class LeaveApplicationController extends Controller
             'manager_comments' => 'nullable|string',
         ]);
 
+        $companyIds = getCompanyAndUsersId();
         $leaveApplication = LeaveApplication::where('id', $leaveApplicationId)
-            ->whereIn('created_by', getCompanyAndUsersId())
+            ->whereIn('created_by', $companyIds)
             ->first();
 
-        if ($leaveApplication) {
-            try {
-                // Create attendance records if approved
-                if ($validated['status'] === 'approved') {
-                    if (! $this->relieverIsAvailable(
-                        $leaveApplication->reliever_id,
-                        $leaveApplication->start_date,
-                        $leaveApplication->end_date,
-                        $leaveApplication->id
-                    )) {
-                        return redirect()->back()->with('error', __('Cannot approve: the selected reliever has another pending or approved leave during these dates.'));
+        if (!$leaveApplication) {
+            return redirect()->back()->with('error', __('Leave application Not Found.'));
+        }
+
+        if ($leaveApplication->status !== 'pending') {
+            return redirect()->back()->with('error', __('Only pending leave applications can be decided.'));
+        }
+
+        $workflowSettings = $this->workflowSettings();
+        $approvalsExist = $leaveApplication->approvals()->exists();
+        $result = null;
+
+        try {
+            DB::transaction(function () use ($leaveApplication, $validated, $approvalsExist, $workflowSettings, &$result) {
+                $application = LeaveApplication::whereKey($leaveApplication->id)->lockForUpdate()->firstOrFail();
+
+                if ($approvalsExist) {
+                    $workflow = app(LeaveWorkflowService::class);
+                    $stage = $workflow->currentStage($application);
+
+                    if ($stage === 'hr' && $validated['status'] === 'approved') {
+                        if (!$this->relieverIsAvailable(
+                            $application->reliever_id,
+                            $application->start_date,
+                            $application->end_date,
+                            $application->id
+                        )) {
+                            throw new \RuntimeException(__('Cannot approve: the selected reliever has another pending or approved leave during these dates.'));
+                        }
+
+                        $leaveBalance = LeaveBalance::where('employee_id', $application->employee_id)
+                            ->where('leave_type_id', $application->leave_type_id)
+                            ->where('year', now()->year)
+                            ->lockForUpdate()
+                            ->first();
+
+                        if ($leaveBalance && $leaveBalance->remaining_days < $application->total_days) {
+                            throw new \RuntimeException(__('Cannot approve: Insufficient leave balance. Available: :available days, Required: :required days', [
+                                'available' => $leaveBalance->remaining_days,
+                                'required' => $application->total_days,
+                            ]));
+                        }
                     }
 
-                    // Double-check balance before final approval
-                    $currentYear = now()->year;
-                    $leaveBalance = LeaveBalance::where('employee_id', $leaveApplication->employee_id)
-                        ->where('leave_type_id', $leaveApplication->leave_type_id)
-                        ->where('year', $currentYear)
+                    $result = $workflow->decide($application, Auth::user(), $validated['status'], $validated['manager_comments'] ?? null);
+                    if ($result === 'approved') {
+                        $application->refresh()->createAttendanceRecords();
+                    }
+
+                    return;
+                }
+
+                if (!$this->isWorkflowHrOrAdministrator(Auth::user(), $workflowSettings)) {
+                    throw new \RuntimeException(__('Only HR or a company administrator may decide legacy leave requests without approval-stage assignments.'));
+                }
+
+                if ($validated['status'] === 'approved') {
+                    if (!$this->relieverIsAvailable(
+                        $application->reliever_id,
+                        $application->start_date,
+                        $application->end_date,
+                        $application->id
+                    )) {
+                        throw new \RuntimeException(__('Cannot approve: the selected reliever has another pending or approved leave during these dates.'));
+                    }
+
+                    $leaveBalance = LeaveBalance::where('employee_id', $application->employee_id)
+                        ->where('leave_type_id', $application->leave_type_id)
+                        ->where('year', now()->year)
+                        ->lockForUpdate()
                         ->first();
 
-                    if ($leaveBalance && $leaveBalance->remaining_days < $leaveApplication->total_days) {
-                        return redirect()->back()->with(
-                            'error',
-                            __('Cannot approve: Insufficient leave balance. Available: :available days, Required: :required days', [
-                                'available' => $leaveBalance->remaining_days,
-                                'required' => $leaveApplication->total_days,
-                            ])
-                        );
+                    if ($leaveBalance && $leaveBalance->remaining_days < $application->total_days) {
+                        throw new \RuntimeException(__('Cannot approve: Insufficient leave balance. Available: :available days, Required: :required days', [
+                            'available' => $leaveBalance->remaining_days,
+                            'required' => $application->total_days,
+                        ]));
                     }
                 }
 
-                $leaveApplication->update([
+                $application->update([
                     'status' => $validated['status'],
-                    'manager_comments' => $validated['manager_comments'],
+                    'manager_comments' => $validated['manager_comments'] ?? null,
                     'approved_by' => Auth::id(),
                     'approved_at' => now(),
                 ]);
 
                 if ($validated['status'] === 'approved') {
-                    $leaveApplication->createAttendanceRecords();
+                    $application->createAttendanceRecords();
                 }
-
-                return redirect()->back()->with('success', __('Leave application status updated successfully'));
-            } catch (\Exception $e) {
-                return redirect()->back()->with('error', $e->getMessage() ?: __('Failed to update leave application status'));
-            }
-
-        } else {
-            return redirect()->back()->with('error', __('Leave application Not Found.'));
+                $result = $validated['status'];
+            });
+        } catch (ValidationException $exception) {
+            throw $exception;
+        } catch (\Exception $exception) {
+            return redirect()->back()->with('error', $exception->getMessage() ?: __('Failed to update leave application status.'));
         }
+
+        $leaveApplication->refresh()->load(['employee.employee', 'leaveType', 'approver']);
+        $settings = $workflowSettings ?? new LeaveWorkflowSetting([
+            'email_notifications_enabled' => true,
+            'sms_notifications_enabled' => false,
+        ]);
+        $notifier = app(LeaveWorkflowNotifier::class);
+        $failures = [];
+
+        if ($result === 'hr_pending') {
+            $hrRecipients = User::whereIn('id', $leaveApplication->approvals()
+                ->where('stage', 'hr')
+                ->where('status', 'pending')
+                ->pluck('approver_id'))
+                ->whereIn('created_by', $companyIds)
+                ->get();
+            $failures = array_merge($failures, $notifier->notify(
+                $leaveApplication,
+                $hrRecipients->all(),
+                'Pending your approval',
+                $settings,
+                'New Leave Request'
+            ));
+            $failures = array_merge($failures, $notifier->notify(
+                $leaveApplication,
+                [$leaveApplication->employee],
+                'Awaiting final HR approval',
+                $settings,
+                'Leave Request Status Change'
+            ));
+        } else {
+            $failures = $notifier->notify(
+                $leaveApplication,
+                [$leaveApplication->employee],
+                ucfirst($result),
+                $settings,
+                'Leave Request Status Change'
+            );
+        }
+
+        return $this->notificationResponse($failures, __('Leave application status updated successfully.'));
     }
 
     private function relieverIsAvailable($relieverId, $startDate, $endDate, $excludeApplicationId = null): bool
@@ -522,6 +828,10 @@ class LeaveApplicationController extends Controller
                 : Carbon::now()->startOfWeek(Carbon::MONDAY);
 
             $weekEnd = $weekStart->copy()->endOfWeek(Carbon::SUNDAY);
+            $assignedDepartmentIds = Department::where('leave_approver_id', Auth::id())->pluck('id');
+            $isDepartmentApproverOnly = $assignedDepartmentIds->isNotEmpty()
+                && !$this->isConfiguredHrApprover(Auth::user())
+                && !$this->isCompanyLeaveAdministrator(Auth::user());
 
             // Build 7 day headers for the week
             $weekDays = [];
@@ -543,6 +853,9 @@ class LeaveApplicationController extends Controller
 
             if (Auth::user()->can('manage-own-leave-applications') && ! Auth::user()->can('manage-any-leave-applications')) {
                 $employeeQuery->where('id', Auth::id());
+            }
+            if ($isDepartmentApproverOnly) {
+                $employeeQuery->whereHas('employee', fn ($employeeQuery) => $employeeQuery->whereIn('department_id', $assignedDepartmentIds));
             }
 
             // Employee filter
@@ -623,6 +936,13 @@ class LeaveApplicationController extends Controller
                             $q->whereRaw('1 = 0');
                         }
                     })->get();
+                $assignedDepartmentIds = Department::where('leave_approver_id', Auth::id())->pluck('id');
+                if ($assignedDepartmentIds->isNotEmpty()
+                    && !$this->isConfiguredHrApprover(Auth::user())
+                    && !$this->isCompanyLeaveAdministrator(Auth::user())) {
+                    $leaveApplications = $leaveApplications->filter(fn (LeaveApplication $application) => $application->employee?->employee
+                        && $assignedDepartmentIds->contains($application->employee->employee->department_id));
+                }
 
                 $fileName = 'leave_applications_'.date('Y-m-d_His').'.csv';
                 $headers = [

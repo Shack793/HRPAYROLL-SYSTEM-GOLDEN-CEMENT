@@ -323,6 +323,15 @@ public class Gate {
         return p;
     }
 
+    /** "Counted 18 of 20 pieces, 2 short": what the gate counted on a booked delivery of other goods. */
+    static String countNote(com.pms.finance.operations.SupplierDeliveryApi.SupplierDeliveryArrival a) {
+        String unit = a.unit() == null ? "" : " " + a.unit().toLowerCase(java.util.Locale.ROOT);
+        java.math.BigDecimal shortBy = a.expectedQuantity().subtract(a.gateCountedQuantity());
+        return "Counted " + com.pms.finance.platform.Amounts.quantityText(a.gateCountedQuantity()) + " of "
+                + com.pms.finance.platform.Amounts.quantityText(a.expectedQuantity()) + unit
+                + (shortBy.signum() > 0 ? ", " + com.pms.finance.platform.Amounts.quantityText(shortBy) + " short" : "");
+    }
+
     /** Any other truck in: a supplier's delivery, or a visitor, fuel, repairs. */
     public PassView admitOther(OtherEntry in) {
         access.require(Permission.GATE_RECORD, "let trucks in");
@@ -368,10 +377,11 @@ public class Gate {
         onSiteCheck(reg);
         UUID id = insert(purpose, reg, null, party, OperationsAccess.text(in.driverName(), 120, "The driver"), note);
         if (booking != null) {
-            var arrived = supplierDeliveries.admit(booking.id(), id, reg);
-            jdbc.sql("UPDATE weighbridge.gate_passes SET delivery_appointment_id=:a, order_no=:po, driver_name=:driver, note=concat_ws(' · ',:booking,note) WHERE id=:id")
+            var arrived = supplierDeliveries.admit(booking.id(), id, reg, in.countedQuantity());
+            String count = arrived.gateCountedQuantity() == null ? null : countNote(arrived);
+            jdbc.sql("UPDATE weighbridge.gate_passes SET delivery_appointment_id=:a, order_no=:po, driver_name=:driver, note=concat_ws(' · ',CAST(:booking AS text),CAST(:count AS text),note) WHERE id=:id")
                     .param("a", arrived.id()).param("po", arrived.poNo()).param("driver", arrived.driverName())
-                    .param("booking", arrived.appointmentNo()).param("id", id).update();
+                    .param("booking", arrived.appointmentNo()).param("count", count).param("id", id).update();
         }
         tickets.gateRecorded(id, reg);
         PassView p = get(id);
@@ -544,7 +554,8 @@ public class Gate {
             if ("DISPATCH".equals(t.operation()) && (slip==null || !slip.id().equals(t.slipId())))
                 return blocked("WRONG_LOADING_SLIP","A dispatch ticket for this vehicle does not match this gate pass's loading slip.");
         }
-        if (slip!=null && billedAtExit(slip)) return new ExitCheck(true,null,"Loaded at the bay: billed as it leaves",false,null,List.of());
+        if (slip!=null && billedAtExit(slip)) return new ExitCheck(true,null,slip.companyTruck()
+                ? "Loaded at the bay: a Golden Cement delivery, invoiced once the distributor confirms it" : "Loaded at the bay: billed as it leaves",false,null,List.of());
         boolean refused = tickets.stream().anyMatch(t -> "RECEIPT".equals(t.operation()) && "REFUSED".equals(t.outcome()));
         var supplierBooking = supplierDeliveries.forVisit(p.id());
         if (refused && tickets.stream().noneMatch(t -> "RECEIPT".equals(t.operation()) && "RECEIVED".equals(t.outcome())))
@@ -564,6 +575,9 @@ public class Gate {
             List<String> waybills=ids.isEmpty()?List.of():jdbc.sql("SELECT DISTINCT doc_no FROM documents.documents WHERE doc_type='WAYBILL' AND subject_id IN (:ids) ORDER BY doc_no")
                 .param("ids",ids).query(String.class).list();
             // No cement leaves without its tax invoice: a truck whose invoice failed waits here until finance issues it.
+            // A Golden Cement truck delivers to the site: it leaves with its waybill, and is invoiced once the distributor confirms delivery.
+            if (slip.invoiceNo()==null && slip.companyTruck())
+                return new ExitCheck(true,null,"Golden Cement delivery: "+(waybills.isEmpty()?"":"check the waybill; ")+"invoiced once the distributor confirms delivery",!waybills.isEmpty(),null,waybills);
             if (slip.invoiceNo()==null) return blocked("NOT_INVOICED","Not invoiced yet: finance issues its invoice (Billing, Invoice now), then let it out.");
             return new ExitCheck(true,null,"Dispatched: check invoice "+slip.invoiceNo()+(waybills.isEmpty()?"":" and the waybill"),true,slip.invoiceNo(),waybills);
         }
@@ -607,9 +621,14 @@ public class Gate {
 
     /* ================================================================ shapes */
 
-    public record OtherEntry(String purpose, String vehicleReg, String party, String driverName, String note, UUID deliveryAppointmentId) {
+    /** {@code countedQuantity}: what the gate counted on a booked delivery of other goods (not weighed). */
+    public record OtherEntry(String purpose, String vehicleReg, String party, String driverName, String note, UUID deliveryAppointmentId,
+                             java.math.BigDecimal countedQuantity) {
+        public OtherEntry(String purpose, String vehicleReg, String party, String driverName, String note, UUID deliveryAppointmentId) {
+            this(purpose,vehicleReg,party,driverName,note,deliveryAppointmentId,null);
+        }
         public OtherEntry(String purpose, String vehicleReg, String party, String driverName, String note) {
-            this(purpose,vehicleReg,party,driverName,note,null);
+            this(purpose,vehicleReg,party,driverName,note,null,null);
         }
     }
 

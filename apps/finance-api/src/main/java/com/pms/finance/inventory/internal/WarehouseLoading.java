@@ -95,6 +95,13 @@ public class WarehouseLoading {
                 LEFT JOIN sales.delivery_sites s ON s.id = o.site_id
                 WHERE o.id IN (:orders)
                 """).param("orders", orders).query((rs, i) -> distribution(rs)).list().forEach(x -> where.put(x.orderId(), x));
+        // A delivery order's trucks can each go to their own site: the slip's site, where it has one.
+        Map<UUID, String[]> sites = new HashMap<>();
+        jdbc.sql("""
+                SELECT l.id, s.name, s.address, s.digital_address, s.zone, s.contact_phone FROM sales.loading_slips l
+                JOIN sales.delivery_sites s ON s.id = l.site_id WHERE l.id IN (:ids)
+                """).param("ids", ids).query((rs, i) -> sites.put(rs.getObject("id", UUID.class), new String[] {rs.getString("name"),
+                        rs.getString("address"), rs.getString("digital_address"), rs.getString("zone"), rs.getString("contact_phone")})).list();
         Map<UUID, Weighing> weighed = new HashMap<>();
         jdbc.sql("""
                 SELECT DISTINCT ON (slip_id) slip_id, ticket_no, outcome, outcome_note, tare_kg, gross_kg, net_kg, tare_at, gross_at
@@ -118,7 +125,10 @@ public class WarehouseLoading {
         List<CementLoad> out = new ArrayList<>();
         for (LoadingApi.Slip s : slips) {
             Object[] trip = s.vehicleReg() == null ? null : trips.get(s.orderId() + "|" + s.vehicleReg().toUpperCase(java.util.Locale.ROOT));
-            out.add(new CementLoad(s, where.get(s.orderId()), weighed.get(s.id()), trip == null ? null : (UUID) trip[0],
+            Distribution to = where.get(s.orderId());
+            String[] site = sites.get(s.id());
+            if (to != null && site != null) to = to.toSite(site[0], site[1], site[2], site[3], site[4]);
+            out.add(new CementLoad(s, to, weighed.get(s.id()), trip == null ? null : (UUID) trip[0],
                     trip == null ? null : (String) trip[1], printed.contains(s.id())));
         }
         out.sort(Comparator.comparingInt((CementLoad c) -> CEMENT_ORDER.getOrDefault(c.slip().status(), 9))
@@ -288,6 +298,11 @@ public class WarehouseLoading {
                                LocalDate scheduledDate, OffsetDateTime pickupDeadline, BigDecimal orderTonnes, int orderTrucks, String orderNotes,
                                String customerCode, String customerName, String segment, String phone, String email, String region,
                                String address, String siteName, String siteAddress, String digitalAddress, String zone, String sitePhone) {
+        /** The same order, going to one truck's own site. */
+        Distribution toSite(String name, String siteAddress, String digital, String zone, String phone) {
+            return new Distribution(orderId, orderNo, orderStatus, collection, channel, requestedDate, scheduledDate, pickupDeadline, orderTonnes,
+                    orderTrucks, orderNotes, customerCode, customerName, segment, this.phone, email, region, address, name, siteAddress, digital, zone, phone);
+        }
     }
 
     public record Weighing(String ticketNo, String outcome, String outcomeNote, BigDecimal tareKg, BigDecimal grossKg, BigDecimal netKg,

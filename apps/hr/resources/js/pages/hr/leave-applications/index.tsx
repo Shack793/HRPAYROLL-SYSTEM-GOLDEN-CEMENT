@@ -38,6 +38,8 @@ export default function LeaveApplications() {
   } = usePage().props as any;
 
   const permissions  = auth?.permissions || [];
+  const canOverrideEligibility = auth?.user?.type === 'company'
+    || auth?.roles?.some((role: string) => ['company', 'hr'].includes(role));
   const getInitials  = useInitials();
 
   // State
@@ -129,10 +131,12 @@ export default function LeaveApplications() {
       if (!globalSettings?.is_demo) toast.loading(t('Creating leave application...'));
       router.post(route('hr.leave-applications.store'), formData, {
         onSuccess: (page) => {
+          const flash = (page.props as { flash?: { warning?: string; success?: string; error?: string } }).flash;
           setIsFormModalOpen(false);
           if (!globalSettings?.is_demo) toast.dismiss();
-          if (page.props.flash?.success) toast.success(t(page.props.flash.success));
-          else if (page.props.flash?.error) toast.error(t(page.props.flash.error));
+          if (flash?.warning) toast.error(t(flash.warning));
+          else if (flash?.success) toast.success(t(flash.success));
+          else if (flash?.error) toast.error(t(flash.error));
         },
         onError: (errors) => {
           if (!globalSettings?.is_demo) toast.dismiss();
@@ -143,10 +147,12 @@ export default function LeaveApplications() {
       if (!globalSettings?.is_demo) toast.loading(t('Updating leave application...'));
       router.put(route('hr.leave-applications.update', currentItem.id), formData, {
         onSuccess: (page) => {
+          const flash = (page.props as { flash?: { warning?: string; success?: string; error?: string } }).flash;
           setIsFormModalOpen(false);
           if (!globalSettings?.is_demo) toast.dismiss();
-          if (page.props.flash?.success) toast.success(t(page.props.flash.success));
-          else if (page.props.flash?.error) toast.error(t(page.props.flash.error));
+          if (flash?.warning) toast.error(t(flash.warning));
+          else if (flash?.success) toast.success(t(flash.success));
+          else if (flash?.error) toast.error(t(flash.error));
         },
         onError: (errors) => {
           if (!globalSettings?.is_demo) toast.dismiss();
@@ -160,10 +166,12 @@ export default function LeaveApplications() {
     if (!globalSettings?.is_demo) toast.loading(t('Deleting leave application...'));
     router.delete(route('hr.leave-applications.destroy', currentItem.id), {
       onSuccess: (page) => {
+        const flash = (page.props as { flash?: { warning?: string; success?: string; error?: string } }).flash;
         setIsDeleteModalOpen(false);
         if (!globalSettings?.is_demo) toast.dismiss();
-        if (page.props.flash?.success) toast.success(t(page.props.flash.success));
-        else if (page.props.flash?.error) toast.error(t(page.props.flash.error));
+        if (flash?.warning) toast.error(t(flash.warning));
+        else if (flash?.success) toast.success(t(flash.success));
+        else if (flash?.error) toast.error(t(flash.error));
       },
       onError: (errors) => {
         if (!globalSettings?.is_demo) toast.dismiss();
@@ -268,9 +276,11 @@ export default function LeaveApplications() {
       manager_comments: ''
     }, {
       onSuccess: (page) => {
+        const flash = (page.props as { flash?: { warning?: string; success?: string; error?: string } }).flash;
         if (!globalSettings?.is_demo) toast.dismiss();
-        if (page.props.flash?.success) toast.success(t(page.props.flash.success));
-        else if (page.props.flash?.error) toast.error(t(page.props.flash.error));
+        if (flash?.warning) toast.error(t(flash.warning));
+        else if (flash?.success) toast.success(t(flash.success));
+        else if (flash?.error) toast.error(t(flash.error));
       },
       onError: (errors) => {
         if (!globalSettings?.is_demo) toast.dismiss();
@@ -668,6 +678,10 @@ export default function LeaveApplications() {
                 }
               },
               {
+                key: 'current_approval_stage', label: t('Next Approval'),
+                render: (value: string) => value ? t(value === 'department' ? 'Department Head' : 'HR') : '-'
+              },
+              {
                 key: 'created_at', label: t('Applied On'), sortable: true,
                 render: (value: string) => window.appSettings?.formatDateTimeSimple(value, false) || new Date(value).toLocaleDateString()
               },
@@ -675,8 +689,8 @@ export default function LeaveApplications() {
             actions={[
               { label: t('View'),    icon: 'Eye',         action: 'view',    className: 'text-blue-500',  requiredPermission: 'view-leave-applications' },
               { label: t('Edit'),    icon: 'Edit',        action: 'edit',    className: 'text-amber-500', requiredPermission: 'edit-leave-applications',    condition: (item: any) => item.status === 'pending' },
-              { label: t('Approve'), icon: 'CheckCircle', action: 'approve', className: 'text-green-500', requiredPermission: 'approve-leave-applications', condition: (item: any) => item.status === 'pending' },
-              { label: t('Reject'),  icon: 'XCircle',     action: 'reject',  className: 'text-red-500',   requiredPermission: 'reject-leave-applications',  condition: (item: any) => item.status === 'pending' },
+              { label: t('Approve'), icon: 'CheckCircle', action: 'approve', className: 'text-green-500', requiredPermission: 'approve-leave-applications', condition: (item: any) => item.status === 'pending' && item.can_decide },
+              { label: t('Reject'),  icon: 'XCircle',     action: 'reject',  className: 'text-red-500',   requiredPermission: 'reject-leave-applications',  condition: (item: any) => item.status === 'pending' && item.can_decide },
               { label: t('Delete'),  icon: 'Trash2',      action: 'delete',  className: 'text-red-500',   requiredPermission: 'delete-leave-applications' },
             ]}
             data={leaveApplications?.data || []}
@@ -734,7 +748,7 @@ export default function LeaveApplications() {
               required: true,
               placeholder: t('Select Employee'),
               searchable: true,
-              options: relievers.map((emp: any) => ({
+              options: employees.map((emp: any) => ({
                 value: emp.id.toString(),
                 label: emp.name,
               })),
@@ -746,7 +760,7 @@ export default function LeaveApplications() {
               required: true,
               placeholder: t('Select a reliever'),
               searchable: true,
-              options: employees ? employees.map((emp: any) => ({
+              options: relievers ? relievers.map((emp: any) => ({
                 value: emp.id.toString(),
                 label: emp.name,
               })) : [],
@@ -767,6 +781,18 @@ export default function LeaveApplications() {
             { name: 'start_date', label: t('Start Date'), type: 'date', required: true, placeholder: t('Select Start Date') },
             { name: 'end_date',   label: t('End Date'),   type: 'date', required: true, placeholder: t('Select End Date') },
             { name: 'reason',     label: t('Reason'),     type: 'textarea', required: true, placeholder: t('e.g. Family emergency, Medical appointment...') },
+            {
+              name: 'override_service_eligibility',
+              label: t('Override Minimum Service Requirement'),
+              type: 'checkbox',
+              conditional: () => canOverrideEligibility && formMode === 'create'
+            },
+            {
+              name: 'service_eligibility_override_reason',
+              label: t('Override Reason (required when overriding)'),
+              type: 'textarea',
+              conditional: () => canOverrideEligibility && formMode === 'create'
+            },
             {
               name: 'attachment',
               label: t('Attachment'),

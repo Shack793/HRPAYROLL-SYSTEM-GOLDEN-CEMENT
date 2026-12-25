@@ -126,7 +126,8 @@ class SalesNotices {
                     "The sales manager approved order " + o.orderNo() + ". Your pro-forma totals GHS " + money(o.total())
                             + ". Pay any outstanding balance against it by bank transfer, bank deposit or mobile money, quoting " + o.orderNo() + " as the reference.\n\n" + msg
                             + "\n\nThen tell us in the portal with the payment reference (\"I've paid\"). As soon as the cashier verifies it,"
-                            + " the order is confirmed and you get your loading slips. Your invoice is issued as each truck leaves the plant."
+                            + " the order is confirmed and you get your loading slips. Your invoice is issued "
+                            + ("DELIVERY".equals(o.collection()) ? "once you confirm each Golden Cement delivery." : "as each truck leaves the plant.")
                             + "\n\nPro-forma and order: " + portal(o), "credit-hold");
         } else {
             toDistributor(o, "Order " + o.orderNo() + " is approved: payment needed",
@@ -138,9 +139,23 @@ class SalesNotices {
     }
 
     void pickupDeadline(OrderView o) {
-        toDistributor(o, "Collect " + o.orderNo() + " within 48 hours",
-                "Full payment has been verified. Collect by " + o.pickupDeadline() + ". Uncollected quantities will be cancelled after this deadline."
-                + " Any unused money goes back to your wallet in the portal, ready for another order.\n" + portal(o), "pickup-deadline");
+        String last = o.pickupDeadline() == null ? "" : DAY.format(o.pickupDeadline().atZoneSameInstant(java.time.ZoneId.of("Africa/Accra")).toLocalDate());
+        toDistributor(o, "Collect " + o.orderNo() + " on time",
+                "Full payment has been verified. Each truck must come within 48 hours of its own collection day" + (last.isEmpty() ? "" : "; the last by " + last) + "."
+                + " A truck that misses its time is cancelled, and its share of the money goes back to your wallet in the portal, ready for another order."
+                + " You can move a truck that hasn't come to another day on the portal.\n" + portal(o), "pickup-deadline");
+    }
+
+    void truckExpired(OrderView o, String truck, java.math.BigDecimal value) {
+        String body = "Truck " + truck + " on order " + o.orderNo() + " wasn't collected within 48 hours of its day, so it is cancelled."
+                + " GHS " + com.pms.finance.platform.Amounts.moneyText(value) + " is back in your wallet in the portal. The order's other trucks keep their days.\n" + portal(o);
+        toDistributor(o, "Truck cancelled on " + o.orderNo(), body, "truck-expired:" + truck);
+        officer(o, "Uncollected truck cancelled: " + o.orderNo(), body, "truck-expired:" + truck);
+    }
+
+    void truckDaysChanged(OrderView o, java.util.List<String> changes) {
+        officer(o, "Collection days changed: " + o.orderNo(), o.customerName() + " moved trucks on " + o.orderNo() + ": " + String.join("; ", changes) + ".",
+                "truck-days:" + String.join(",", changes).hashCode());
     }
 
     void pickupExpired(OrderView o) {
@@ -207,7 +222,26 @@ class SalesNotices {
         String net = s.netKg() == null ? "" : " (" + new DecimalFormat("#,##0.00").format(s.netKg().divide(new BigDecimal("1000"), 2, java.math.RoundingMode.HALF_UP)) + " t net)";
         sms(o, "Golden Cement: truck " + (s.vehicleReg() != null ? s.vehicleReg() : s.slipNo()) + " left the plant with "
                 + qty(s.bagsLoaded() != null && "BAG".equals(s.uom()) ? s.bagsLoaded() : s.quantity(), s.uom()) + net + " for order " + o.orderNo()
-                + (s.invoiceNo() != null ? ". Invoice " + s.invoiceNo() : "") + ". Track it: " + portal(o), "truck-left:" + s.slipNo());
+                + (s.invoiceNo() != null ? ". Invoice " + s.invoiceNo() : s.companyTruck() ? ". It's invoiced once you confirm the delivery" : "")
+                + ". Track it: " + portal(o), "truck-left:" + s.slipNo());
+    }
+
+    /** A Golden Cement truck's driver recorded the delivery at the distributor's site: they confirm it, and it is invoiced then. */
+    void deliveryToConfirm(OrderView o, Sales.SlipView s, String receivedBy, String invoiceBy) {
+        String truck = s.vehicleReg() != null ? s.vehicleReg() : s.slipNo();
+        sms(o, "Golden Cement: truck " + truck + " delivered " + qty(s.bagsLoaded() != null && "BAG".equals(s.uom()) ? s.bagsLoaded() : s.quantity(), s.uom())
+                + " for order " + o.orderNo() + (receivedBy == null ? "" : ", received by " + receivedBy) + ". Confirm the delivery: " + portal(o)
+                + ". It's invoiced then, or automatically on " + invoiceBy + ".", "delivery-to-confirm:" + s.slipNo());
+    }
+
+    /** No confirmation came in time: the delivery was invoiced without it. */
+    void deliveryInvoicedUnconfirmed(OrderView o, Sales.SlipView s, String invoiceNo) {
+        String truck = s.vehicleReg() != null ? s.vehicleReg() : s.slipNo();
+        String body = "Truck " + truck + "'s delivery for order " + o.orderNo() + " wasn't confirmed in time, so it is invoiced without your confirmation"
+                + (invoiceNo == null ? "" : ": invoice " + invoiceNo) + ". If something was short or broken, raise a claim on the order.\n" + portal(o);
+        toDistributor(o, "Delivery invoiced: " + o.orderNo(), body, "delivery-auto:" + s.slipNo());
+        officer(o, "Delivery invoiced without confirmation: " + o.orderNo(), o.customerName() + " didn't confirm " + truck + "'s delivery in time, so it is invoiced"
+                + (invoiceNo == null ? "" : " (" + invoiceNo + ")") + ".", "delivery-auto:" + s.slipNo());
     }
 
     /** The distributor's truck broke down at the plant before it was loaded: they name another truck for the slip. */

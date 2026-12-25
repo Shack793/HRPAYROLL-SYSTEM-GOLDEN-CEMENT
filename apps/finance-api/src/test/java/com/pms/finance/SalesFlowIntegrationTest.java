@@ -145,7 +145,10 @@ class SalesFlowIntegrationTest {
         assertThat(orders.get(o.id()).pickupDeadline()).isNull();
         verifyPaid(tellPaid(portal,o,"27000","REST-"+Ids.newToken()),"27000");
         var paid=orders.get(o.id());
-        assertThat(java.time.Duration.between(paid.fullyPaidAt(),paid.pickupDeadline()).toHours()).isEqualTo(48);
+        // The truck has 48 hours from its collection day, or from full payment if that came later.
+        OffsetDateTime dayStart=tomorrow.atStartOfDay(java.time.ZoneId.of("Africa/Accra")).toOffsetDateTime();
+        OffsetDateTime from=paid.fullyPaidAt().isAfter(dayStart)?paid.fullyPaidAt():dayStart;
+        assertThat(paid.pickupDeadline()).isCloseTo(from.plusHours(48),org.assertj.core.api.Assertions.within(1,java.time.temporal.ChronoUnit.SECONDS));
         assertThat(receivables.depositBalance(c.id())).isEqualByComparingTo("54000");
         jdbc.sql("UPDATE sales.orders SET pickup_deadline=now()-interval '1 second' WHERE id=:id").param("id",o.id()).update();
         as(MANAGER,()->orders.expirePickup(o.id()));

@@ -3,8 +3,11 @@
 namespace Database\Seeders;
 
 use App\Models\Employee;
+use App\Models\LeavePolicy;
+use App\Models\LeaveType;
 use App\Models\Payslip;
 use App\Models\User;
+use App\Services\LeaveEntitlementService;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -40,7 +43,7 @@ class EmployeeSelfServiceDemoSeeder extends Seeder
 
         $approvedLeaveDates = $this->seedLeaveApplications($employeeId, $companyId, $managerId, $leaveTypes, $leavePolicies);
 
-        $this->seedLeaveBalances($employeeId, $companyId, $leaveTypes, $leavePolicies);
+        $this->seedLeaveBalances($employeeId, $companyId, $employee, $leaveTypes, $leavePolicies);
 
         $this->seedAttendance($employeeId, $companyId, $shiftId, $policyId, $approvedLeaveDates);
 
@@ -147,7 +150,7 @@ class EmployeeSelfServiceDemoSeeder extends Seeder
         return $approvedDates;
     }
 
-    private function seedLeaveBalances(int $employeeId, int $companyId, $leaveTypes, $leavePolicies): void
+    private function seedLeaveBalances(int $employeeId, int $companyId, ?Employee $employee, $leaveTypes, $leavePolicies): void
     {
         $year = (int) date('Y');
 
@@ -165,7 +168,14 @@ class EmployeeSelfServiceDemoSeeder extends Seeder
                 continue;
             }
 
-            $allocated = (float) ($type->max_days_per_year ?? 0);
+            $allocated = $employee
+                ? app(LeaveEntitlementService::class)->annualEntitlement(
+                    $employee,
+                    new LeaveType((array) $type),
+                    new LeavePolicy((array) $policy),
+                    $year
+                )
+                : (float) ($type->max_days_per_year ?? 0);
             $carried = 0.0;
             if ((int) $policy->carry_forward_limit > 0 && $type->name === 'Annual Leave') {
                 $carried = (float) min(2, (int) $policy->carry_forward_limit);

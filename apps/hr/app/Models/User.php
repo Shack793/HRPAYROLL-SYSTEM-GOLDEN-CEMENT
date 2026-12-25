@@ -852,8 +852,8 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
 
             // Employee lifecycle administration (HR only)
             'manage-awards', 'manage-any-awards', 'manage-own-awards', 'view-awards',
-            'manage-resignations', 'manage-any-resignations', 'manage-own-resignations', 'view-resignations',
-            'create-resignations', 'edit-resignations', 'delete-resignations',
+            'manage-resignations', 'manage-any-resignations',
+            'edit-resignations', 'delete-resignations',
             'manage-warnings', 'manage-any-warnings', 'manage-own-warnings', 'view-warnings',
             'manage-trips', 'manage-any-trips', 'manage-own-trips', 'view-trips', 'manage-trip-expenses',
             'manage-complaints', 'manage-any-complaints', 'manage-own-complaints', 'view-complaints',
