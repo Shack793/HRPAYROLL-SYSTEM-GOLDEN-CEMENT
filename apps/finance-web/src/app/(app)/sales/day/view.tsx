@@ -8,6 +8,7 @@ import * as React from "react";
 import { DashboardHero, HeroLink } from "@/components/dashboard-hero";
 import { ActivityDialog } from "@/components/sales/activity-dialog";
 import { OrderBadge, SlipBadge } from "@/components/sales/bits";
+import { SalesRegisterView } from "@/components/sales/register/register-view";
 import { SalesShortcuts } from "@/components/sales/workspace";
 import { today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
@@ -167,6 +168,10 @@ export default function MyDay() {
           </Card>
         </div>
       </div>
+      <section className="mt-8" aria-labelledby="my-sales">
+        <h2 id="my-sales" className="mb-4 text-[18px] font-semibold tracking-[-0.01em] text-ink">My sales</h2>
+        <SalesRegisterView prefix="s_" compact />
+      </section>
       <ActivityDialog target={log} onClose={() => setLog(null)} />
     </>
   );

@@ -35,6 +35,9 @@ public class SalesDashboards {
 
     /* ================================================================ the sales manager */
 
+    /** Invoices that count as sales: issued, whatever has been paid or credited since. */
+    static final List<String> INVOICED = List.of("ISSUED", "PART_PAID", "PAID", "CREDITED", "WRITTEN_OFF");
+
     public Map<String, Object> overview() {
         LocalDate today = clock.today();
         LocalDate month = today.withDayOfMonth(1);
@@ -48,10 +51,10 @@ public class SalesDashboards {
                   (SELECT count(*) FROM sales.orders WHERE decided_at >= CAST(:today AS date) AND status NOT IN ('RETURNED','REJECTED')) AS approved_today,
                   (SELECT count(*) FROM sales.orders WHERE status = 'CREDIT_HOLD') AS credit_holds,
                   (SELECT coalesce(sum(total), 0) FROM sales.orders WHERE status = 'CREDIT_HOLD') AS credit_hold_value,
-                  (SELECT coalesce(sum(tonnes), 0) FROM sales.orders WHERE status IN (:sold) AND coalesce(scheduled_date, requested_date) >= :m) AS month_tonnes,
-                  (SELECT coalesce(sum(total), 0) FROM sales.orders WHERE status IN (:sold) AND coalesce(scheduled_date, requested_date) >= :m) AS month_value,
-                  (SELECT coalesce(sum(tonnes), 0) FROM sales.orders WHERE status IN (:sold) AND coalesce(scheduled_date, requested_date) >= :lm
-                     AND coalesce(scheduled_date, requested_date) < :lmEnd) AS last_month_same_days_tonnes,
+                  (SELECT coalesce(sum(l.tonnes), 0) FROM billing.invoices i JOIN billing.invoice_lines l ON l.invoice_id = i.id WHERE i.kind = 'INVOICE' AND i.status IN (:invoiced) AND l.sku NOT LIKE 'SVC-%' AND i.invoice_date >= :m) AS month_tonnes,
+                  (SELECT coalesce(sum(total), 0) FROM billing.invoices WHERE kind = 'INVOICE' AND status IN (:invoiced) AND invoice_date >= :m) AS month_value,
+                  (SELECT coalesce(sum(l.tonnes), 0) FROM billing.invoices i JOIN billing.invoice_lines l ON l.invoice_id = i.id WHERE i.kind = 'INVOICE' AND i.status IN (:invoiced) AND l.sku NOT LIKE 'SVC-%' AND i.invoice_date >= :lm
+                     AND i.invoice_date < :lmEnd) AS last_month_same_days_tonnes,
                   (SELECT coalesce(sum(tonnes), 0) FROM sales.targets WHERE month = :m) AS month_target,
                   (SELECT coalesce(sum(tonnes), 0) FROM sales.orders WHERE scheduled_date = :today AND status IN ('CONFIRMED','LOADING','DISPATCHED','DELIVERED','CLOSED')) AS today_tonnes,
                   (SELECT coalesce(sum(trucks), 0) FROM sales.orders WHERE scheduled_date = :today AND status IN ('CONFIRMED','LOADING','DISPATCHED','DELIVERED','CLOSED')) AS today_trucks,
@@ -62,25 +65,27 @@ public class SalesDashboards {
                   (SELECT count(*) FROM customers.customers WHERE status = 'ACTIVE') AS distributors,
                   (SELECT avg(extract(epoch FROM decided_at - submitted_at) / 60) FROM sales.orders
                      WHERE decided_at >= now() - interval '30 days' AND submitted_at IS NOT NULL AND decided_at > submitted_at) AS avg_decision_minutes
-                """).param("h", settings.integer(SettingKey.SALES_APPROVAL_HOURS)).param("today", today).param("sold", Sales.SOLD)
+                """).param("h", settings.integer(SettingKey.SALES_APPROVAL_HOURS)).param("today", today).param("sold", Sales.SOLD).param("invoiced", INVOICED)
                 .param("m", month).param("lm", month.minusMonths(1)).param("lmEnd", today.minusMonths(1).plusDays(1))
                 .query().singleRow());
         out.put("daily", jdbc.sql("""
                 SELECT d::date AS day,
-                       coalesce((SELECT sum(o.tonnes) FROM sales.orders o WHERE o.status IN (:sold) AND coalesce(o.scheduled_date, o.requested_date) = d::date), 0) AS tonnes,
-                       coalesce((SELECT sum(o.total) FROM sales.orders o WHERE o.status IN (:sold) AND coalesce(o.scheduled_date, o.requested_date) = d::date), 0) AS value
+                       coalesce((SELECT sum(l.tonnes) FROM billing.invoices i JOIN billing.invoice_lines l ON l.invoice_id = i.id WHERE i.kind = 'INVOICE' AND i.status IN (:invoiced) AND l.sku NOT LIKE 'SVC-%' AND i.invoice_date = d::date), 0) AS tonnes,
+                       coalesce((SELECT sum(i.total) FROM billing.invoices i WHERE i.kind = 'INVOICE' AND i.status IN (:invoiced) AND i.invoice_date = d::date), 0) AS value
                 FROM generate_series(CAST(:from AS date), CAST(:to AS date), interval '1 day') d ORDER BY 1
-                """).param("sold", Sales.SOLD).param("from", today.minusDays(29)).param("to", today).query().listOfRows());
+                """).param("invoiced", INVOICED).param("from", today.minusDays(29)).param("to", today).query().listOfRows());
         out.put("pipeline", jdbc.sql("""
                 SELECT status, count(*) AS orders, coalesce(sum(tonnes), 0) AS tonnes, coalesce(sum(total), 0) AS value
                 FROM sales.orders WHERE status IN (:active) GROUP BY status
                 """).param("active", Sales.ACTIVE).query().listOfRows());
         out.put("topDistributors", jdbc.sql("""
-                SELECT c.id, c.name, c.code, sum(o.tonnes) AS tonnes, sum(o.total) AS value, count(*) AS orders
-                FROM sales.orders o JOIN customers.customers c ON c.id = o.customer_id
-                WHERE o.status IN (:sold) AND coalesce(o.scheduled_date, o.requested_date) >= :m
+                SELECT c.id, c.name, c.code,
+                       coalesce(sum((SELECT sum(l.tonnes) FROM billing.invoice_lines l WHERE l.invoice_id = i.id AND l.sku NOT LIKE 'SVC-%')), 0) AS tonnes,
+                       sum(i.total) AS value, count(*) AS sales
+                FROM billing.invoices i JOIN customers.customers c ON c.id = i.customer_id
+                WHERE i.kind = 'INVOICE' AND i.status IN (:invoiced) AND i.invoice_date >= :m
                 GROUP BY c.id, c.name, c.code ORDER BY tonnes DESC LIMIT 8
-                """).param("sold", Sales.SOLD).param("m", month).query().listOfRows());
+                """).param("invoiced", INVOICED).param("m", month).query().listOfRows());
         out.put("capacity", week(today));
         out.put("team", team(month));
         out.put("quiet", quiet(null, 30));
