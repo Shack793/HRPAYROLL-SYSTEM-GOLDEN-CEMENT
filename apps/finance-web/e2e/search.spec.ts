@@ -35,7 +35,7 @@ test("lists that had no search can now be searched and filtered", async ({ page 
 test("bank lines are searched on the server, across every page", async ({ page }) => {
   await signIn(page, "officer", "/finance/banking?status=");
   const lines = page.waitForResponse((r) => r.url().includes("/api/v1/banking/lines") && r.url().includes("q=VOLTA"));
-  await page.getByPlaceholder("Narration, reference, distributor or invoice").fill("VOLTA");
+  await page.getByPlaceholder("Reference, distributor, supplier or invoice").fill("VOLTA");
   await lines;
   await expect(page.locator("tbody tr").first()).toContainText(/VOLTA/i);
   await page.getByRole("tab", { name: "Money out" }).click();

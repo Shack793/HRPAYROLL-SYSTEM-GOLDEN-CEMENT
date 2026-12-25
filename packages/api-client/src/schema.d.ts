@@ -11832,6 +11832,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/banking/imports/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["sendForReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -12366,6 +12382,7 @@ export interface components {
             /** Format: int32 */
             approvalsRequired?: number;
             coSignerRole?: string;
+            altRole?: string;
         };
         AutoInput: {
             enabled?: boolean;
@@ -14781,6 +14798,7 @@ export interface components {
             /** Format: int32 */
             signatureCount?: number;
             signedBy?: string;
+            altRole?: string;
         };
         CreditLine: {
             /** Format: uuid */
@@ -25213,7 +25231,11 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
             };
         };
     };
@@ -37909,6 +37931,30 @@ export interface operations {
                 "multipart/form-data": components["schemas"]["SignUp"];
             };
         };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    sendForReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {

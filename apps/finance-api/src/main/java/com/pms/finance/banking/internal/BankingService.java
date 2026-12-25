@@ -307,6 +307,7 @@ public class BankingService {
     public List<Map<String, Object>> imports(UUID bankAccountId) {
         return jdbc.sql("""
                 SELECT i.id, i.bank_account_id, b.name AS account_name, i.file_name, i.lines_total, i.imported_name, i.imported_at,
+                       i.review_status, i.submitted_name, i.submitted_at, i.reviewed_name, i.reviewed_at, i.review_note,
                        count(l.*) FILTER (WHERE l.status = 'MATCHED') AS matched,
                        count(l.*) FILTER (WHERE l.status = 'SUGGESTED') AS suggested,
                        count(l.*) FILTER (WHERE l.status = 'UNMATCHED') AS unmatched,
@@ -380,8 +381,19 @@ public class BankingService {
                     SELECT count(*) FROM banking.statement_lines WHERE status IN ('UNMATCHED','SUGGESTED')
                       AND line_date BETWEEN :f AND :t
                     """).param("f", from).param("t", to).query(Long.class).single();
-            return n == 0 ? List.of() : List.of(new Issue("Banking", "UNMATCHED_BANK_LINES",
-                    n + " bank statement line(s) in the month are not matched", n, false, "/finance/banking"));
+            long unreviewed = jdbc.sql("""
+                    SELECT count(DISTINCT i.id) FROM banking.statement_imports i JOIN banking.statement_lines l ON l.import_id = i.id
+                    WHERE l.line_date BETWEEN :f AND :t AND i.review_status IS DISTINCT FROM 'REVIEWED'
+                    """).param("f", from).param("t", to).query(Long.class).single();
+            List<Issue> issues = new java.util.ArrayList<>();
+            if (n > 0) {
+                issues.add(new Issue("Banking", "UNMATCHED_BANK_LINES", n + " bank statement line(s) in the month are not matched", n, false, "/finance/banking"));
+            }
+            if (unreviewed > 0) {
+                issues.add(new Issue("Banking", "BANK_STATEMENTS_NOT_REVIEWED",
+                        unreviewed + " bank statement(s) in the month aren't reviewed by the finance manager", unreviewed, false, "/finance/banking"));
+            }
+            return issues;
         }
     }
 

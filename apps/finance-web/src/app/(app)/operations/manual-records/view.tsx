@@ -1,19 +1,20 @@
 "use client";
 
-import { Badge, Button, Card, CardHeader, type ColumnDef, DataTable, EmptyState, PageHeader, Segmented, Skeleton, StatCard, dateTime, time, toNumber } from "@pms/ui";
-import { Camera, Download, GitCompareArrows, ListChecks, PencilLine } from "lucide-react";
+import { Badge, Button, Card, CardHeader, type ColumnDef, DataTable, Dialog, EmptyState, Field, PageHeader, Segmented, Skeleton, StatCard, Textarea, dateTime, time, toNumber } from "@pms/ui";
+import { Camera, CircleCheck, Download, Flag, GitCompareArrows, ListChecks, PencilLine, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { OutcomeBadge, party, TicketSheet } from "@/components/operations/ticket-sheet";
 import { DateRange, SearchBox, Toolbar, today } from "@/components/toolbar";
-import { useApi } from "@/lib/api";
+import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 import { type DuplicatePair, kg, type ManualStats, OPERATION, OPS, type Ticket } from "@/lib/operations";
 
 /**
- * Manual records, SmartPort-style: every ticket logged by hand (each approved as it is logged), voids and corrections, and the
- * reconciliation that finds a hand-logged truck the weighbridge software sent again after an outage.
+ * Manual records, SmartPort-style: every ticket logged by hand, voids and corrections, the reconciliation that finds a
+ * hand-logged truck the weighbridge software sent again after an outage, and the supervisor's review of typed weights,
+ * which never holds a truck up.
  */
 export default function ManualRecords() {
   const can = useCan();
@@ -27,6 +28,10 @@ export default function ManualRecords() {
   const list = useApi<Ticket[]>(`${OPS}/weighbridge/tickets`, { source: "MANUAL", q: q || undefined, from, to, voided: true },
     { refetchInterval: 30_000, keepPrevious: true });
   const pairs = useApi<DuplicatePair[]>(tab === "reconcile" ? `${OPS}/weighbridge/manual/duplicates` : null, { from, to }, { refetchInterval: 60_000 });
+  const reviewer = can("OPERATIONS_APPROVE");
+  // Typed weights waiting for the supervisor, from the past year whatever the date range shows.
+  const pending = useApi<Ticket[]>(reviewer ? `${OPS}/weighbridge/tickets` : null, { source: "MANUAL", review: "PENDING", from: today(-365), to: today() },
+    { refetchInterval: 30_000 });
   const rows = list.data;
 
   const cols = React.useMemo<ColumnDef<Ticket, unknown>[]>(() => [
@@ -43,7 +48,8 @@ export default function ManualRecords() {
     ) },
     { accessorKey: "outcome", header: "Did", cell: ({ row: { original: t } }) => t.voidedAt
       ? <div><Badge tone="neutral">Voided</Badge><p className="mt-0.5 max-w-[180px] truncate text-[11px] text-faint">{t.correctedBy ? `Replaced by ${t.correctedBy}` : t.voidReason}</p></div>
-      : <div className="flex flex-col items-start gap-1">{t.reviewStatus === "REJECTED" ? <Badge tone="bad">Rejected</Badge> : <OutcomeBadge t={t} />}
+      : <div className="flex flex-col items-start gap-1">{t.reviewStatus === "REJECTED" ? <Badge tone="bad">Flagged</Badge> : <OutcomeBadge t={t} />}
+        {t.reviewStatus === "PENDING" ? <Badge tone="warn" dot={false}>To review</Badge> : null}
         {t.correctsTicketNo ? <span className="text-[11px] text-faint">Corrects {t.correctsTicketNo}</span> : null}</div> },
   ], []);
 
@@ -51,7 +57,7 @@ export default function ManualRecords() {
     const head = ["Weighing", "Weighed", "Truck", "Operation", "For", "Gross (kg)", "Tare (kg)", "Net (kg)", "Logged by", "Note", "Outcome", "Voided", "Corrects", "Replaced by"];
     const cell = (v: unknown) => { const s = v == null ? "" : String(v); const safe = /^[=+\-@]/.test(s) ? `'${s}` : s; return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe; };
     const lines = (rows ?? []).map((t) => [t.ticketNo, t.weighedAt, t.vehicleReg, OPERATION[t.operation], party(t), t.grossKg, t.tareKg, t.netKg, t.operatorName, t.reason,
-      t.reviewStatus === "REJECTED" ? "REJECTED" : t.outcome, t.voidedAt ? `Voided: ${t.voidReason}` : "", t.correctsTicketNo, t.correctedBy].map(cell).join(","));
+      t.reviewStatus === "REJECTED" ? "FLAGGED" : t.outcome, t.voidedAt ? `Voided: ${t.voidReason}` : "", t.correctsTicketNo, t.correctedBy].map(cell).join(","));
     const blob = new Blob([[head.join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -89,11 +95,13 @@ export default function ManualRecords() {
         <Segmented value={tab} onChange={(v) => setTab(v === "records" ? null : v)} options={[
           { value: "records", label: <span className="flex items-center gap-1.5"><ListChecks className="size-4" />Records</span>, count: rows?.length },
           { value: "reconcile", label: <span className="flex items-center gap-1.5"><GitCompareArrows className="size-4" />Possible duplicates</span>, count: pairs.data?.length },
+          ...(reviewer ? [{ value: "review", label: <span className="flex items-center gap-1.5"><ShieldCheck className="size-4" />To review</span>, count: pending.data?.length }] : []),
         ]} />
         <DateRange from={from} to={to} onChange={(f, t) => { setFrom(f || null); setTo(t || null); }} />
       </div>
 
-      {tab === "reconcile" ? <Reconcile pairs={pairs.data} loading={pairs.isLoading} onOpen={(id) => setOpen(id)} /> : (
+      {tab === "review" && reviewer ? <Review rows={pending.data} loading={pending.isLoading} cols={cols} onOpen={(id) => setOpen(id)} />
+        : tab === "reconcile" ? <Reconcile pairs={pairs.data} loading={pairs.isLoading} onOpen={(id) => setOpen(id)} /> : (
         <>
           <Toolbar>
             <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Weighing, truck, customer, supplier, operator" />
@@ -107,6 +115,47 @@ export default function ManualRecords() {
       )}
 
       <TicketSheet id={open} onClose={() => setOpen(null)} siblings={rows?.map((t) => t.id)} onNavigate={(id) => setOpen(id)} />
+    </>
+  );
+}
+
+/** Typed weights waiting for the supervisor: confirm them, or flag one with the reason. The truck has carried on meanwhile. */
+function Review({ rows, loading, cols, onOpen }: { rows: Ticket[] | undefined; loading: boolean; cols: ColumnDef<Ticket, unknown>[]; onOpen: (id: string) => void }) {
+  const [flag, setFlag] = React.useState<Ticket | null>(null);
+  const [note, setNote] = React.useState("");
+  const invalidate = [`${OPS}/weighbridge`];
+  type Result = { ok: number; failed: number; results: { ok: boolean; error?: string }[] };
+  const failures = (r: Result) => r.results.filter((x) => !x.ok && x.error).map((x) => x.error).join(" ");
+  const confirm = useAction((ids: string[]) => api<Result>(`${OPS}/weighbridge/manual/review`, { body: { ids, decision: "APPROVED" } }), {
+    success: (r) => r.failed ? `${r.ok} confirmed. ${failures(r)}` : `${r.ok} confirmed`, invalidate,
+  });
+  const reject = useAction(() => api<Result>(`${OPS}/weighbridge/manual/review`, { body: { ids: [flag?.id], decision: "REJECTED", note } }), {
+    success: (r) => r.failed ? failures(r) : `${flag?.ticketNo} flagged`, invalidate, onSuccess: () => { setFlag(null); setNote(""); },
+  });
+  const columns = React.useMemo<ColumnDef<Ticket, unknown>[]>(() => [...cols.filter((c) => (c as { accessorKey?: string }).accessorKey !== "outcome"), {
+    id: "review", header: "", cell: ({ row: { original: t } }) => (
+      <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+        <Button size="sm" variant="soft" loading={confirm.isPending && confirm.variables?.length === 1 && confirm.variables[0] === t.id} onClick={() => confirm.mutate([t.id])}><CircleCheck />Confirm</Button>
+        <Button size="sm" variant="ghost" onClick={() => setFlag(t)}><Flag />Flag</Button>
+      </div>
+    ),
+  }], [cols, confirm]);
+  return (
+    <>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <p className="text-[13px] text-muted">Weights typed by hand. Trucks aren't held while they wait.</p>
+        <Button variant="primary" disabled={!rows?.length} loading={confirm.isPending && (confirm.variables?.length ?? 0) > 1}
+          onClick={() => confirm.mutate((rows ?? []).slice(0, 200).map((t) => t.id))}><CircleCheck />Confirm all</Button>
+      </div>
+      <Card>
+        <DataTable columns={columns} data={rows} loading={loading} getRowId={(t) => t.id} onRowClick={(t) => onOpen(t.id)}
+          empty={<EmptyState icon={<ShieldCheck />} title="Nothing to review" />} />
+      </Card>
+      <Dialog open={!!flag} onOpenChange={(o) => { if (!o) { setFlag(null); setNote(""); } }} title={`Flag ${flag?.ticketNo ?? ""}?`}
+        description="It shows on the daily dispatch reconciliation. A truck still on site can't leave until it's corrected."
+        footer={<><Button onClick={() => { setFlag(null); setNote(""); }}>Cancel</Button><Button variant="danger" disabled={note.trim().length < 3} loading={reject.isPending} onClick={() => reject.mutate(undefined)}>Flag weight</Button></>}>
+        <Field label="Why"><Textarea autoFocus value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Tare 2 t lighter than this truck's usual weight" /></Field>
+      </Dialog>
     </>
   );
 }

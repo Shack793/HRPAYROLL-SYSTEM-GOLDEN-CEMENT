@@ -151,9 +151,7 @@ public class TicketDocuments implements DocumentsApi.StatusSource, DocumentsApi.
         if (t.netKg() == null || t.netKg().signum() <= 0) {
             return "The net weight isn't above zero";
         }
-        if ("PENDING".equals(t.reviewStatus())) {
-            return "Waiting for the supervisor's approval";
-        }
+        // A typed weighing waiting for the supervisor's review is final: the review comes after and holds nothing up.
         boolean dispatch = "DISPATCH".equals(t.operation());
         return switch (t.outcome()) {
             case "DISPATCHED", "RELOADED", "RECEIVED" -> null;

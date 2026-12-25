@@ -34,9 +34,14 @@ public final class ActionTypes {
     /** A special price the sales manager asked for themselves: the finance manager approves. */
     public static final String SPECIAL_PRICE_BY_MANAGER = "SPECIAL_PRICE_BY_MANAGER";
 
+    /** Releasing a credit or overdue hold: asked with a reason, the finance manager or general manager approves. */
+    public static final String CREDIT_HOLD_RELEASE = "CREDIT_HOLD_RELEASE";
+    /** A reconciled bank statement, for the finance manager's review. */
+    public static final String BANK_RECONCILIATION = "BANK_RECONCILIATION";
+
     public static final List<String> ALL = List.of(CREDIT_NOTE, WRITE_OFF, REFUND, RECEIPT_REVERSAL, MANUAL_JOURNAL,
             PERIOD_REOPEN, CREDIT_OVERRIDE, CREDIT_LIMIT_CHANGE, CREDIT_UNAPPLY, PRICE_LIST, SUPPLIER_BILL, PAYMENT_RUN, SUPPLIER_ADVANCE, SUPPLIER_DEBIT_NOTE, BUDGET, STAFF_ROLE_GRANT,
-            CUSTOMER_ACTIVATION, DISTRIBUTOR_ACTIVATION, SPECIAL_PRICE, SPECIAL_PRICE_BY_MANAGER);
+            CUSTOMER_ACTIVATION, DISTRIBUTOR_ACTIVATION, SPECIAL_PRICE, SPECIAL_PRICE_BY_MANAGER, CREDIT_HOLD_RELEASE, BANK_RECONCILIATION);
 
     private ActionTypes() {
     }

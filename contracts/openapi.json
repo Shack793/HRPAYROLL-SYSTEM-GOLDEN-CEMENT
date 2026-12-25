@@ -11090,7 +11090,15 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
           }
         }
       }
@@ -29749,6 +29757,38 @@
           }
         }
       }
+    },
+    "/api/v1/banking/imports/{id}/review": {
+      "post": {
+        "tags": [
+          "Banking"
+        ],
+        "operationId": "sendForReview",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -31084,6 +31124,9 @@
             "format": "int32"
           },
           "coSignerRole": {
+            "type": "string"
+          },
+          "altRole": {
             "type": "string"
           }
         }
@@ -37422,6 +37465,9 @@
             "format": "int32"
           },
           "signedBy": {
+            "type": "string"
+          },
+          "altRole": {
             "type": "string"
           }
         }

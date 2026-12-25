@@ -231,7 +231,71 @@ class SalesReportsIntegrationTest {
                 .divide(new BigDecimal("500000"), 1, java.math.RoundingMode.HALF_UP));
     }
 
+    /* ================================================================ sections 5 and 6: detailed ageing, the receivables tie-out, direct cost */
+
+    @Test
+    void detailedAgeingListsEachOpenInvoiceAndTheReceivablesTieOutStopsTheCloseWhenTheyDiffer() {
+        CustomerView c = distributor();
+        InvoiceService.Issued issued = invoice(c, "CEM-P4-R", 100, "DN-P4-AGE");
+        BigDecimal total = jdbc.sql("SELECT total FROM billing.invoices WHERE id = :i").param("i", issued.invoiceId()).query(BigDecimal.class).single();
+
+        ReportsService.Report detail = as(FINANCE, () -> reports.run("aged-receivables-detail", null, null, today));
+        Map<String, Object> row = detail.rows().stream().filter(x -> issued.invoiceNo().equals(x.get("invoice_no"))).findFirst().orElseThrow();
+        assertThat(row.get("code")).isEqualTo(c.code());
+        assertThat((BigDecimal) row.get("balance")).isEqualByComparingTo(total);
+        assertThat(((Number) row.get("days_overdue")).intValue()).isZero();
+        assertThat((BigDecimal) row.get("credit_limit")).isEqualByComparingTo("500000");
+
+        ReportsService.Report tie = as(FINANCE, () -> reports.run("receivables-tie-out", null, null, null));
+        assertThat(tie.rows().getFirst()).satisfies(r -> {
+            assertThat(r.get("area")).isEqualTo("All customers");
+            assertThat(r.get("state")).isEqualTo("Agrees");
+        });
+        assertThat(closeIssues()).noneMatch(i -> "RECEIVABLES_TIE_OUT".equals(i.code()));
+
+        // A balance changed outside the books: the tie-out names the customer and the close is blocked until it agrees.
+        jdbc.sql("UPDATE billing.invoices SET paid_total = paid_total + 500 WHERE id = :i").param("i", issued.invoiceId()).update();
+        try {
+            ReportsService.Report off = as(FINANCE, () -> reports.run("receivables-tie-out", null, null, null));
+            assertThat(off.rows()).anySatisfy(r -> {
+                assertThat((String) r.get("area")).startsWith(c.code());
+                assertThat((BigDecimal) r.get("difference")).isEqualByComparingTo("-500");
+                assertThat(r.get("state")).isEqualTo("Investigate");
+            });
+            assertThat(closeIssues()).anySatisfy(i -> {
+                assertThat(i.code()).isEqualTo("RECEIVABLES_TIE_OUT");
+                assertThat(i.blocking()).isTrue();
+            });
+        } finally {
+            jdbc.sql("UPDATE billing.invoices SET paid_total = paid_total - 500 WHERE id = :i").param("i", issued.invoiceId()).update();
+        }
+    }
+
+    @Test
+    void costOfSalesIsDirectCostOnlyAndOverheadsStayInTheMonthsExpenses() {
+        as(FINANCE, () -> {
+            pricing.upsertProduct(new PricingService.ProductInput("CEM-P4-OH", "Phase 4 overhead test cement", "CEMENT_BAGGED", "BAG",
+                    new BigDecimal("50"), null, "STD", true, "LOCAL"));
+            return null;
+        });
+        as(SUPERVISOR, () -> costing.recordProduction(new CostingApi.ProductionReport(thisMonth.toString(), "CEM-P4-OH", new BigDecimal("50"),
+                "P4-OH-" + thisMonth, List.of(
+                        new CostingApi.ProductionReport.Input("MATERIAL", "Clinker and gypsum", null, null, new BigDecimal("30000")),
+                        new CostingApi.ProductionReport.Input("ENERGY", "Power", null, null, new BigDecimal("10000")),
+                        new CostingApi.ProductionReport.Input("OVERHEAD", "Plant overheads", null, null, new BigDecimal("15000"))))));
+        BigDecimal value = as(SUPERVISOR, () -> costingService.onHand()).stream().filter(r -> "CEM-P4-OH".equals(r.get("sku")))
+                .map(r -> (BigDecimal) r.get("value")).findFirst().orElseThrow();
+        assertThat(value).as("50 t at the direct cost of 40,000, without the 15,000 of overheads").isEqualByComparingTo("40000.00");
+        assertThat(jdbc.sql("SELECT overhead_in_cost FROM costing.production_output WHERE sku = 'CEM-P4-OH'").query(Boolean.class).single()).isFalse();
+    }
+
     /* ================================================================ helpers */
+
+    @Autowired List<com.pms.finance.ledger.PeriodCloseCheck> closeChecks;
+
+    private List<com.pms.finance.ledger.PeriodCloseCheck.Issue> closeIssues() {
+        return as(FM, () -> closeChecks.stream().flatMap(k -> k.check(thisMonth.toString(), thisMonth.atDay(1), thisMonth.atEndOfMonth()).stream()).toList());
+    }
 
     private BigDecimal onHandValue() {
         return as(SUPERVISOR, () -> costingService.onHand()).stream()

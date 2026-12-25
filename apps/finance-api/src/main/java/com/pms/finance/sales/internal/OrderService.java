@@ -348,6 +348,12 @@ public class OrderService {
         if (WalletConfirmation.drawsOnWallet(moved.paymentMethod())) {
             confirmation.stamp(o.id());
         }
+        if (autoApprovable(moved)) {
+            // A distributor's own order at list prices, within the limit and with nothing overdue: approved by the system.
+            approveAs(moved, new DecisionInput(AUTO_APPROVAL_NOTE, null, null, null), CurrentUser.system(AUTO_APPROVER));
+            if (o.reservationId() != null && !"CREDIT".equals(o.paymentMethod())) paymentRecorded(o.id());
+            return get(o.id());
+        }
         if (!com.pms.finance.platform.SeedFlag.active()) documents.getObject().order(o.id());
         notices.submitted(get(o.id()));
         // Money paid under the earlier rule (before approval) waits on the account until approval takes it.
@@ -361,6 +367,35 @@ public class OrderService {
     public Decision approve(UUID id, DecisionInput in) {
         OrderView o = lock(id);
         requireDecider(o);
+        return approveAs(o, in, access.user());
+    }
+
+    static final String AUTO_APPROVER = "Automatic approval";
+    static final String AUTO_APPROVAL_NOTE = "Approved automatically: list prices, within the credit limit, nothing overdue";
+
+    /**
+     * Sales controls, section 5: a standard order is approved by the system when it's within the limit. Only a
+     * distributor's own order qualifies: one sales staff placed for them, a special price, an account on hold or overdue,
+     * or a credit order beyond what the account has available goes to the sales manager.
+     */
+    private boolean autoApprovable(OrderView o) {
+        if (!settings.flag(SettingKey.SALES_AUTO_APPROVE_OWN_ORDERS) || !access.isPortal()
+                || !Objects.equals(o.customerId(), access.portalCustomer())) {
+            return false;
+        }
+        if (specialPrices.getObject().pending(o.id()) || specialPrices.getObject().specialPriceId(o.id()) != null) {
+            return false;
+        }
+        CreditControlApi.Position p = credit.position(o.customerId());
+        if (p == null || !p.active() || p.onHold() || p.oldestOverdueDays() > 0
+                || p.overdue() != null && p.overdue().signum() > 0) {
+            return false;
+        }
+        return !"CREDIT".equals(o.paymentMethod()) || p.available() != null && p.available().compareTo(o.total()) >= 0;
+    }
+
+    private Decision approveAs(OrderView o, DecisionInput in, CurrentUser u) {
+        UUID id = o.id();
         if (!"SUBMITTED".equals(o.status())) {
             throw new BusinessRuleException("NOT_WAITING", "This order isn't waiting for approval: it is " + label(o.status()) + ".");
         }
@@ -397,7 +432,6 @@ public class OrderService {
         if (point != null && (point < 1 || point > points)) {
             throw new BusinessRuleException("NO_SUCH_POINT", "Loading points are numbered 1 to " + points + ".");
         }
-        CurrentUser u = access.user();
         jdbc.sql("""
                 UPDATE sales.orders SET scheduled_date = :d, loading_point = :p, decided_by = :by, decided_name = :name,
                     decided_at = now(), decision_note = :note, updated_at = now() WHERE id = :id
@@ -415,6 +449,13 @@ public class OrderService {
             data.put("lastTruckDate", OrderLoadDays.last(days).toString());
         }
         OrderView approved = move(get(id), "APPROVED", "APPROVED", in == null ? null : trim(in.note()), data);
+        if (u.isSystem()) {
+            // The history shows the system approved it, not the distributor who sent it.
+            jdbc.sql("""
+                    UPDATE sales.order_events SET actor_id = :a, actor_name = :n
+                    WHERE id = (SELECT max(id) FROM sales.order_events WHERE order_id = :o AND kind = 'APPROVED')
+                    """).param("a", u.id()).param("n", u.label()).param("o", id).update();
+        }
         audit.record("order.approved", "order", id, Map.of("status", "SUBMITTED"), Map.of("status", "APPROVED", "scheduledDate", date.toString()));
         reserve(approved);
         // Approval reprints the pro-forma as approved, for the distributor to pay against.

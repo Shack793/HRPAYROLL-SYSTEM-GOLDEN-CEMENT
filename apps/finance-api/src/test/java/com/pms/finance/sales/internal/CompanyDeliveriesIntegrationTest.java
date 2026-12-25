@@ -64,8 +64,14 @@ class CompanyDeliveriesIntegrationTest {
     UUID priceList;
     final LocalDate today = LocalDate.now(ACCRA);
 
+    @org.junit.jupiter.api.AfterEach void restoreAutoApproval() {
+        as(CurrentUser.system("Test cleanup"), () -> autoApproval.update(com.pms.finance.platform.settings.SettingKey.SALES_AUTO_APPROVE_OWN_ORDERS.key(), "true"));
+    }
+
+    @Autowired com.pms.finance.platform.settings.SettingsService autoApproval;
     @BeforeEach
     void setUp() {
+        as(CurrentUser.system("Manager approval test"), () -> autoApproval.update(com.pms.finance.platform.settings.SettingKey.SALES_AUTO_APPROVE_OWN_ORDERS.key(), "false"));
         as(FINANCE, () -> {
             pricing.upsertProduct(new PricingService.ProductInput(SKU, "Test cement 42.5R, 50 kg (company trucks)", "CEMENT_BAGGED", "BAG",
                     new BigDecimal("50"), null, "STD", true, "LOCAL"));

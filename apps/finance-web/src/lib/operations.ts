@@ -178,7 +178,7 @@ export const OUTCOME: Record<Outcome, [string, Tone]> = {
 };
 
 export const REVIEW: Record<ReviewStatus, [string, Tone]> = {
-  PENDING: ["Awaiting review", "warn"], APPROVED: ["Approved", "good"], REJECTED: ["Rejected", "bad"],
+  PENDING: ["To review", "warn"], APPROVED: ["Confirmed", "good"], REJECTED: ["Flagged", "bad"],
 };
 
 export type GatePurpose = "CEMENT_DISPATCH" | "SUPPLIER_DELIVERY" | "OTHER";

@@ -52,6 +52,10 @@ public class ReportsService {
             new Definition("tax-reconciliation", "Tax reconciliation", "Tax", "Input/output tax and withholding schedules against the ledger.", List.of("from","to")),
             new Definition("outstanding-supplier-payments", "Outstanding supplier payments", "Payables", "Paid supplier bills and advances not yet matched to a bank statement.", List.of("asAt")),
             new Definition("aged-receivables", "Aged receivables", "Receivables", "What each customer owes, by how late it is.", List.of("asAt")),
+            new Definition("aged-receivables-detail", "Aged receivables, detailed", "Receivables",
+                    "Every open invoice by customer, with its due date, days overdue and age band.", List.of("asAt")),
+            new Definition("receivables-tie-out", "Receivables tie-out", "Accounting",
+                    "Open customer balances in the receivables records against Trade receivables in the general ledger, as they stand now.", List.of()),
             new Definition("customer-balances", "Customer balances", "Receivables", "Owed, credit held and net position per customer.", List.of("asAt")),
             new Definition("collections", "Collections", "Receivables", "Money received by day and payment method.", List.of("from", "to")),
             new Definition("credit-notes", "Credit notes and write-offs", "Receivables", "Every approved correction in the period.", List.of("from", "to")),
@@ -173,6 +177,24 @@ public class ReportsService {
                                        ORDER BY k.receives_statements DESC, k.created_at LIMIT 1) ct ON true
                     ORDER BY a.total DESC
                     """, Map.of("at", at), List.of("current", "d1_30", "d31_60", "d61_90", "d90_plus", "total"));
+            case "aged-receivables-detail" -> table("Aged receivables, detailed", "As at " + fmt(at), List.of(
+                    col("code", "Code"), col("name", "Customer"), col("invoice_no", "Invoice"), date("invoice_date", "Dated"), date("due_date", "Due"),
+                    num("days_overdue", "Days overdue"), money("current", "Current"), money("d1_30", "1–30 days"), money("d31_60", "31–60 days"),
+                    money("d61_90", "61–90 days"), money("d90_plus", "Over 90 days"), money("balance", "Balance"), money("credit_limit", "Credit limit"),
+                    percent("limit_used", "Limit used")), """
+                    SELECT c.code, c.name, x.invoice_no, x.invoice_date, x.due_date, greatest(x.d, 0) AS days_overdue,
+                           CASE WHEN x.d <= 0 THEN x.b END AS current, CASE WHEN x.d BETWEEN 1 AND 30 THEN x.b END AS d1_30,
+                           CASE WHEN x.d BETWEEN 31 AND 60 THEN x.b END AS d31_60, CASE WHEN x.d BETWEEN 61 AND 90 THEN x.b END AS d61_90,
+                           CASE WHEN x.d > 90 THEN x.b END AS d90_plus, x.b AS balance, c.credit_limit,
+                           CASE WHEN c.credit_limit > 0 THEN round(sum(x.b) OVER (PARTITION BY c.id) * 100 / c.credit_limit, 1) END AS limit_used
+                    FROM (SELECT customer_id, invoice_no, invoice_date, due_date, total - paid_total - credited_total - written_off_total AS b,
+                                 CAST(:at AS date) - due_date AS d
+                          FROM billing.invoices WHERE status IN ('ISSUED','PART_PAID') AND invoice_date <= :at) x
+                    JOIN customers.customers c ON c.id = x.customer_id
+                    WHERE x.b <> 0
+                    ORDER BY c.name, x.due_date, x.invoice_no
+                    """, Map.of("at", at), List.of("current", "d1_30", "d31_60", "d61_90", "d90_plus", "balance"));
+            case "receivables-tie-out" -> receivablesTieOut();
             case "customer-balances" -> table("Customer balances", "As at " + fmt(at), List.of(
                     col("code", "Code"), col("name", "Customer"), col("account_type", "Type"), money("credit_limit", "Credit limit"),
                     money("owed", "Owed"), money("credit", "Credit held"), money("net", "Net position")), """
@@ -380,14 +402,18 @@ public class ReportsService {
                     date("day", "Dispatched"), col("time", "Time"), col("slip_no", "Loading slip"), col("order_no", "Order"), col("customer", "Customer"),
                     col("vehicle_reg", "Truck"), col("pass_no", "Gate pass"), col("ticket", "Weighing"), col("quantity", "Loaded"),
                     tonnes("tonnes", "Tonnes"), col("invoice_no", "Invoice"), money("invoice_total", "Invoice total"), col("evat", "E-VAT"),
-                    col("left_at", "Left the plant"), col("check", "Check")), """
+                    col("left_at", "Left the plant"), col("weighing_review", "Weighing review"), col("check", "Check")), """
                     SELECT (s.dispatched_at AT TIME ZONE 'Africa/Accra')::date AS day, to_char(s.dispatched_at AT TIME ZONE 'Africa/Accra', 'HH24:MI') AS time,
                            s.slip_no, o.order_no, c.name AS customer, s.vehicle_reg, p.pass_no, s.weighbridge_ticket AS ticket,
                            CASE WHEN s.uom = 'BAG' THEN coalesce(s.bags_loaded, s.quantity)::bigint || ' bags' ELSE round(coalesce(s.net_kg / 1000, s.tonnes), 3) || ' t' END AS quantity,
                            round(coalesce(s.net_kg / 1000, s.tonnes), 3) AS tonnes, i.invoice_no, i.total AS invoice_total,
                            CASE WHEN i.id IS NULL THEN NULL ELSE initcap(replace(i.evat_status, '_', ' ')) END AS evat,
                            to_char(s.left_at AT TIME ZONE 'Africa/Accra', 'DD Mon HH24:MI') AS left_at,
-                           CASE WHEN i.id IS NULL AND s.left_at IS NOT NULL THEN 'Left without an invoice'
+                           CASE w.review_status WHEN 'PENDING' THEN 'Typed, to review' WHEN 'REJECTED' THEN 'Flagged: ' || coalesce(w.review_note, '')
+                                WHEN 'APPROVED' THEN CASE WHEN w.reviewed_by IS NULL THEN 'Typed' ELSE 'Typed, confirmed' END
+                                ELSE CASE WHEN w.id IS NULL THEN NULL ELSE 'From the scale' END END AS weighing_review,
+                           CASE WHEN i.id IS NULL AND s.company_truck AND s.delivery_confirmed_at IS NULL THEN 'Golden Cement truck: invoiced on delivery'
+                                WHEN i.id IS NULL AND s.left_at IS NOT NULL THEN 'Left without an invoice'
                                 WHEN i.id IS NULL THEN 'Waiting for its invoice'
                                 WHEN i.status IN ('VOID','DISCARDED') THEN 'Invoice voided'
                                 WHEN round(coalesce(s.net_kg / 1000, s.tonnes), 3) <> round(coalesce((SELECT sum(l.tonnes) FROM billing.invoice_lines l
@@ -400,6 +426,8 @@ public class ReportsService {
                     LEFT JOIN billing.invoices i ON i.id = s.invoice_id
                     LEFT JOIN LATERAL (SELECT g.pass_no FROM weighbridge.gate_passes g WHERE g.slip_id = s.id AND g.broke_down_at IS NULL
                                        ORDER BY g.entered_at DESC LIMIT 1) p ON true
+                    LEFT JOIN LATERAL (SELECT k.id, k.review_status, k.reviewed_by, k.review_note FROM weighbridge.tickets k
+                                       WHERE k.ticket_no = s.weighbridge_ticket AND k.voided_at IS NULL LIMIT 1) w ON true
                     WHERE s.status = 'DISPATCHED' AND (s.dispatched_at AT TIME ZONE 'Africa/Accra')::date BETWEEN :f AND :t
                     ORDER BY s.dispatched_at DESC
                     """, Map.of("f", f, "t", t), List.of("tonnes", "invoice_total"));
@@ -809,6 +837,38 @@ public class ReportsService {
                 date("day", "Date"), col("kind", "Entry"), col("ref", "Number"), col("their_ref", "Their reference"), col("currency", "Currency"),
                 money("billed", "Billed"), money("settled", "Paid or credited"), money("wht", "Of which WHT"), money("balance", "Balance")),
                 rows, totals);
+    }
+
+    /**
+     * Sales controls, section 4: the open balances in the receivables records must equal Trade receivables in the ledger.
+     * One line for the total, then every customer whose two figures differ.
+     */
+    private Report receivablesTieOut() {
+        List<Map<String, Object>> rows = new ArrayList<>(jdbc.sql("""
+                WITH sub AS (SELECT customer_id, sum(total - paid_total - credited_total - written_off_total) AS s FROM billing.invoices
+                             WHERE status IN ('ISSUED','PART_PAID') GROUP BY customer_id),
+                     gl AS (SELECT customer_id, sum(debit) - sum(credit) AS g FROM ledger.journal_lines
+                            WHERE account_code = (SELECT code FROM ledger.accounts WHERE purpose = 'receivables') GROUP BY customer_id),
+                     both_ AS (SELECT coalesce(sub.customer_id, gl.customer_id) AS customer_id, coalesce(sub.s, 0) AS s, coalesce(gl.g, 0) AS g
+                               FROM sub FULL JOIN gl ON gl.customer_id = sub.customer_id)
+                SELECT 'All customers' AS area, sum(s) AS sub_ledger, sum(g) AS ledger, sum(s) - sum(g) AS difference, 0 AS ord FROM both_
+                UNION ALL
+                SELECT coalesce(c.code || ' · ' || c.name, 'No customer'), b.s, b.g, b.s - b.g, 1 FROM both_ b
+                LEFT JOIN customers.customers c ON c.id = b.customer_id WHERE abs(b.s - b.g) > 1
+                ORDER BY ord, area
+                """).query().listOfRows());
+        BigDecimal diff = BigDecimal.ZERO;
+        for (Map<String, Object> r : rows) {
+            BigDecimal d = (BigDecimal) r.get("difference");
+            r.remove("ord");
+            r.put("state", d == null || d.abs().compareTo(new BigDecimal("1.00")) <= 0 ? "Agrees" : "Investigate");
+            if ("All customers".equals(r.get("area")) && d != null) {
+                diff = d;
+            }
+        }
+        return new Report("receivables-tie-out", "Receivables tie-out", "Now, " + fmt(clock.today()) + " · open invoices against Trade receivables", List.of(
+                col("area", "Customers"), money("sub_ledger", "Receivables records"), money("ledger", "General ledger"), money("difference", "Difference"),
+                col("state", "")), rows, Map.of("difference", diff));
     }
 
     private Report tieOut(LocalDate at) {

@@ -63,7 +63,7 @@ function writeQueue(q: Queued[]) {
 
 /**
  * Manual Entry, the SmartPort way: a weighing logged by hand when the scale, its camera or the weighbridge software is down.
- * It is approved as it is logged. Offline, it is kept on this device and sent when the connection returns, in order and once.
+ * The supervisor reviews it afterwards, without holding the truck. Offline, it is kept on this device and sent when the connection returns, in order and once.
  *
  * The truck number is what the operator types: it brings up the loading slip the truck is here for now (never one already
  * used) and the ticket it is part-way through. Each screen stands at one bridge, remembered on the device, and takes one

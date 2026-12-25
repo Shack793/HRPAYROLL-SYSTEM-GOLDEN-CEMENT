@@ -21,6 +21,8 @@ public enum Permission {
     WRITE_OFF_REQUEST,
     REFUND_REQUEST,
     CREDIT_CONTROL,
+    /** Sign credit limits, loads over the limit and hold releases as the finance manager's alternate (the general manager). */
+    CREDIT_APPROVE,
     WALLETS_MANAGE,
     BANK_RECONCILE,
     COLLECTIONS_WORK,

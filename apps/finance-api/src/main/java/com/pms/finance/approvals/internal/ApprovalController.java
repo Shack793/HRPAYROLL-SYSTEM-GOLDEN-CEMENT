@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Approvals")
 @RestController
 @RequestMapping("/api/v1/approvals")
-@PreAuthorize("hasAuthority('PERM_FINANCE_VIEW')")
+@PreAuthorize("hasAuthority('PERM_FINANCE_VIEW') or hasAuthority('PERM_CREDIT_APPROVE')")
 public class ApprovalController {
 
     private final ApprovalService service;

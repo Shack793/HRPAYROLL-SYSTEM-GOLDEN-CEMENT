@@ -57,6 +57,8 @@ public enum SettingKey {
 
     SALES_PRICE_HOLD_DAYS("sales", "An order's price holds for (days)", Type.INTEGER, "7",
             "After this the order is repriced and the sales manager approves it again."),
+    SALES_AUTO_APPROVE_OWN_ORDERS("sales", "Approve a distributor's own orders automatically", Type.BOOLEAN, "true",
+            "At list prices, within the credit limit and with nothing overdue or on hold. Orders sales staff place, and every exception, go to the sales manager."),
     SALES_APPROVAL_HOURS("sales", "Approve orders within (hours)", Type.INTEGER, "2",
             "Orders waiting longer are marked late in the approval queue."),
     SALES_DELIVERY_AUTO_INVOICE_HOURS("sales", "Invoice an unconfirmed company delivery after (hours)", Type.INTEGER, "48",

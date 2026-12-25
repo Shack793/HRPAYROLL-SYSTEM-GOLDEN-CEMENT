@@ -29,8 +29,10 @@ public class CreditControlController {
     private final CreditControlService service;
     private final JdbcClient jdbc;
     private final FinanceClock clock;
+    private final HoldReleases holdReleases;
 
-    public CreditControlController(CreditControlService service, JdbcClient jdbc, FinanceClock clock) {
+    public CreditControlController(CreditControlService service, JdbcClient jdbc, FinanceClock clock, HoldReleases holdReleases) {
+        this.holdReleases = holdReleases;
         this.service = service;
         this.jdbc = jdbc;
         this.clock = clock;
@@ -127,7 +129,9 @@ public class CreditControlController {
     public List<Map<String, Object>> holds(@RequestParam(defaultValue = "true") boolean active) {
         return jdbc.sql("""
                 SELECT h.id, h.customer_id, c.name AS customer_name, c.code AS customer_code, h.reason, h.note, h.active,
-                       h.placed_name, h.placed_at, h.released_name, h.released_at, h.release_note
+                       h.placed_name, h.placed_at, h.released_name, h.released_at, h.release_note,
+                       (SELECT a.request_no FROM creditcontrol.hold_releases r JOIN approvals.requests a ON a.id = r.approval_request_id
+                        WHERE r.hold_id = h.id AND r.status = 'REQUESTED' LIMIT 1) AS release_request_no
                 FROM creditcontrol.holds h JOIN customers.customers c ON c.id = h.customer_id
                 WHERE h.active = :a ORDER BY h.placed_at DESC LIMIT 200
                 """).param("a", active).query().listOfRows();
@@ -139,10 +143,18 @@ public class CreditControlController {
         return Map.of("id", service.placeHold(in.customerId(), "MANUAL", in.note()));
     }
 
+    /**
+     * Releases a hold, with a reason. The finance manager or general manager releases it now; anyone else's release waits
+     * for one of them to approve it ({@code requestNo} is then the approval request).
+     */
     @PostMapping("/holds/{id}/release")
     @PreAuthorize("hasAuthority('PERM_CREDIT_CONTROL')")
-    public void releaseHold(@PathVariable UUID id, @RequestBody(required = false) Map<String, String> body) {
-        service.releaseHold(id, body == null ? null : body.get("note"));
+    public Map<String, Object> releaseHold(@PathVariable UUID id, @RequestBody(required = false) Map<String, String> body) {
+        String requestNo = holdReleases.release(id, body == null ? null : body.get("note"));
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("released", requestNo == null);
+        out.put("requestNo", requestNo);
+        return out;
     }
 
     @GetMapping("/overrides")

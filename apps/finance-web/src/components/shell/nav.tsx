@@ -18,7 +18,7 @@ export const NAV: NavGroup[] = [
     items: [
       { href: "/finance", label: "Command centre", icon: <LayoutDashboard /> },
       { href: "/executive", label: "Executive cockpit", icon: <Gauge /> },
-      { href: "/finance/approvals", label: "Approvals", icon: <Inbox />, badge: "approvals" },
+      { href: "/finance/approvals", label: "Approvals", icon: <Inbox />, badge: "approvals", menuHiddenFor: ["CREDIT_APPROVE"] },
       { href: "/finance/reports", label: "Reports", icon: <ChartColumn /> },
     ],
   },
@@ -126,6 +126,7 @@ export const NAV: NavGroup[] = [
     items: [
       { href: "/management", label: "Plant overview", icon: <Gauge /> },
       { href: "/management/profitability", label: "Profitability", icon: <TrendingUp />, menuFor: ["MANAGEMENT_VIEW"] },
+      { href: "/finance/approvals", label: "Approvals", icon: <Inbox />, badge: "approvals", menuFor: ["CREDIT_APPROVE"] },
     ],
   },
   {

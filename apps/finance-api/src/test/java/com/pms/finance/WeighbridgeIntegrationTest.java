@@ -476,7 +476,7 @@ class WeighbridgeIntegrationTest {
     /* ================================================================ manual entry */
 
     @Test
-    void manualEntryRecordsAWeighingWithoutTheScaleApprovedAsItIsLogged() {
+    void manualEntryRecordsAWeighingWithoutTheScaleForTheSupervisorToReview() {
         CustomerView c = distributor();
         String reg = reg("GM");
         Sales.OrderView o = confirmedOrder(c, reg);
@@ -501,9 +501,9 @@ class WeighbridgeIntegrationTest {
         assertThat(in.slipNo()).isEqualTo(slip.slipNo());
         assertThat(in.tareBridge()).isEqualTo("ENTRY");
         assertThat(in.grossKg()).isNull();
-        // Approved as it is logged: no supervisor signs it off.
-        assertThat(in.reviewStatus()).isEqualTo("APPROVED");
-        assertThat(in.reviewedName()).isEqualTo("Approved automatically");
+        // Typed weighings go on the supervisor's review list; the truck carries on meanwhile.
+        assertThat(in.reviewStatus()).isEqualTo("PENDING");
+        assertThat(in.reviewedName()).isNull();
         assertThat(in.reason()).isNull();
         assertThat(in.hasPhoto()).isTrue();
         assertThat(tickets.photo(in.id())).hasValueSatisfying(p -> assertThat(p.contentType()).isEqualTo("image/png"));
@@ -1540,7 +1540,7 @@ class WeighbridgeIntegrationTest {
         assertThat(out.id()).isEqualTo(in.id());
         assertThat(out.grossSource()).isEqualTo("SCALE");
         assertThat(out.outcome()).isEqualTo("DISPATCHED");
-        assertThat(out.reviewStatus()).isEqualTo("APPROVED"); // the weighing by hand was approved as it was logged
+        assertThat(out.reviewStatus()).isEqualTo("PENDING"); // the weighing by hand waits for the supervisor, without holding the truck
 
         // The exit bridge is down: the software's empty weight, then the loaded weight by hand on the same ticket.
         String reg2 = reg("GN");
@@ -1561,13 +1561,19 @@ class WeighbridgeIntegrationTest {
         assertThat(byHand.grossBy()).isEqualTo(byHand.operatorName());
         assertThat(byHand.tareBy()).isEqualTo(scaleIn.tareBy());
         assertThat(byHand.reason()).isEqualTo("Scale down");
-        // Approved as it is logged: nothing waits for the supervisor.
-        assertThat(byHand.reviewStatus()).isEqualTo("APPROVED");
-        assertThat(byHand.reviewedName()).isEqualTo("Approved automatically");
+        // The truck leaves; the typed weight waits on the supervisor's review list.
+        assertThat(byHand.reviewStatus()).isEqualTo("PENDING");
+        assertThat(byHand.reviewedName()).isNull();
         assertThat(byHand.outcome()).isEqualTo("DISPATCHED");
         assertThat(as(SUPERVISOR, () -> tickets.list(new Tickets.Filter(null, null, "MANUAL", null, "PENDING", null, null, null))))
+                .anyMatch(t -> t.id().equals(scaleIn.id()));
+        as(SUPERVISOR, () -> tickets.review(new Tickets.Review(List.of(scaleIn.id()), "APPROVED", null)));
+        assertThat(tickets.get(scaleIn.id())).satisfies(t -> {
+            assertThat(t.reviewStatus()).isEqualTo("APPROVED");
+            assertThat(t.reviewedName()).isNotNull().isNotEqualTo("Approved automatically");
+        });
+        assertThat(as(SUPERVISOR, () -> tickets.list(new Tickets.Filter(null, null, "MANUAL", null, "PENDING", null, null, null))))
                 .noneMatch(t -> t.id().equals(scaleIn.id()));
-        assertThat(tickets.get(scaleIn.id()).reviewStatus()).isEqualTo("APPROVED");
     }
 
     @Test

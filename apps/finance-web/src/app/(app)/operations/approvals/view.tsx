@@ -14,8 +14,8 @@ import {
 const invalidate = ["/api/v1/operations"];
 
 /**
- * Everything waiting for the operations supervisor, in one place. Each decision goes to the person who asked. Manual weighbridge
- * entries are not among them: each is approved as it is logged.
+ * Everything waiting for the operations supervisor, in one place. Each decision goes to the person who asked. Typed weighbridge
+ * weights are reviewed under Manual records, To review.
  */
 export default function OperationsApprovals() {
   const adjustments = useApi<Adjustment[]>(`${OPS}/inventory/adjustments`, { status: "PENDING" }, { refetchInterval: 30_000 });

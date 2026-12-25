@@ -70,7 +70,7 @@ export default function ReportPage() {
           <div className="ap-toolbar w-full print:hidden">
             {params.includes("supplier") ? <NativeSelect aria-label="Supplier" value={supplierId} onChange={(e) => setSupplierId(e.target.value || null)}><option value="">Choose supplier…</option>{(suppliers.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</NativeSelect> : null}
             {flat && rows.length > 10 ? <SearchBox value={q} onChange={setQ} placeholder="Search this report" className="sm:w-56" /> : null}
-            {params.includes("asAt") ? <Input type="date" value={asAt} max={today()} onChange={(e) => setAsAt(e.target.value || null)} className="h-9 w-[160px]" aria-label="As at" /> : (
+            {params.includes("asAt") ? <Input type="date" value={asAt} max={today()} onChange={(e) => setAsAt(e.target.value || null)} className="h-9 w-[160px]" aria-label="As at" /> : !params.length ? null : (
               <div className="flex items-center gap-1.5 text-[13px] text-muted">
                 <Input type="date" value={from} onChange={(e) => setFrom(e.target.value || null)} className="h-9 w-[150px]" aria-label="From" />to
                 <Input type="date" value={to} max={today()} onChange={(e) => setTo(e.target.value || null)} className="h-9 w-[150px]" aria-label="To" />

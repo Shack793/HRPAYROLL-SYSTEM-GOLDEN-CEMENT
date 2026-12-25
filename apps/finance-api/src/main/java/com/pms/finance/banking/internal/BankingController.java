@@ -27,10 +27,12 @@ public class BankingController {
 
     private final BankingService service;
     private final SupplierPaymentMatching outgoing;
+    private final BankReconciliationReview review;
 
-    public BankingController(BankingService service, SupplierPaymentMatching outgoing) {
+    public BankingController(BankingService service, SupplierPaymentMatching outgoing, BankReconciliationReview review) {
         this.service = service;
         this.outgoing = outgoing;
+        this.review = review;
     }
 
     @GetMapping("/accounts")
@@ -60,6 +62,13 @@ public class BankingController {
     @GetMapping("/imports")
     public List<Map<String, Object>> imports(@RequestParam(required = false) UUID bankAccountId) {
         return service.imports(bankAccountId);
+    }
+
+    /** Sends a reconciled statement to the finance manager for review. */
+    @PostMapping("/imports/{id}/review")
+    @PreAuthorize("hasAuthority('PERM_BANK_RECONCILE')")
+    public Map<String, Object> sendForReview(@PathVariable UUID id) {
+        return review.submit(id);
     }
 
     @GetMapping("/lines")

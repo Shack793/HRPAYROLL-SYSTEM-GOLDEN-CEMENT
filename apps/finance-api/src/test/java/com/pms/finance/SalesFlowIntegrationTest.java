@@ -75,8 +75,14 @@ class SalesFlowIntegrationTest {
     UUID priceList;
     LocalDate tomorrow = LocalDate.now().plusDays(1);
 
+    @org.junit.jupiter.api.AfterEach void restoreAutoApproval() {
+        as(CurrentUser.system("Test cleanup"), () -> autoApproval.update(com.pms.finance.platform.settings.SettingKey.SALES_AUTO_APPROVE_OWN_ORDERS.key(), "true"));
+    }
+
+    @Autowired com.pms.finance.platform.settings.SettingsService autoApproval;
     @BeforeEach
     void setUp() {
+        as(CurrentUser.system("Manager approval test"), () -> autoApproval.update(com.pms.finance.platform.settings.SettingKey.SALES_AUTO_APPROVE_OWN_ORDERS.key(), "false"));
         as(FINANCE, () -> {
             pricing.upsertProduct(new PricingService.ProductInput("CEM-SALES-50", "Test cement 42.5R, 50 kg", "CEMENT_BAGGED", "BAG",
                     new BigDecimal("50"), null, "STD", true, "LOCAL"));
@@ -410,7 +416,7 @@ class SalesFlowIntegrationTest {
         assertThat(amended.vehicleReg()).isEqualTo("GR-NEW-26");
         assertThat(amended.pickupAt().toInstant()).isEqualTo(pickup.toInstant());
         assertThat(amended.token()).isNotEqualTo(oldToken);
-        assertRule(()->as(portal,()->orders.assignTrucks(o.id(),List.of(new Sales.TruckAssignment(slip.id(),null,"GR-LATE-26","Driver",null,OffsetDateTime.now().plusHours(60))))),"PICKUP_TIME");
+        assertRule(()->as(portal,()->orders.assignTrucks(o.id(),List.of(new Sales.TruckAssignment(slip.id(),null,"GR-LATE-26","Driver",null,OffsetDateTime.now().plusHours(80))))),"PICKUP_TIME");
     }
 
     @Autowired com.pms.finance.sales.internal.DistributorExpenses expenses;

@@ -148,8 +148,8 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
 
   const voidIt = useAction((reason: string) => api<Ticket>(`${OPS}/weighbridge/tickets/${viewId}/void`, { body: { reason } }), { success: (v) => `${v.ticketNo} voided`, invalidate });
 
-  // Logged by hand, whole or one weighing of it: approved as it is logged, and corrected or voided the same way. Its operator may
-  // take back their own entry; a supervisor, anyone's.
+  // Logged by hand, whole or one weighing of it: the supervisor reviews it afterwards, without holding the truck. Its operator may
+  // take back their own entry until it's reviewed; a supervisor, anyone's.
   const manual = !!t && (t.source === "MANUAL" || !!t.reviewStatus);
   const live = !!t && !t.voidedAt;
   const own = !!t && t.operatorId === me.id;
@@ -580,8 +580,8 @@ function ManualPanel({ t, detail, onPhoto, onOpen }: { t: Ticket; detail: Ticket
           {t.reason ? <div><dt className="text-[11.5px] text-muted">Why</dt><dd className="mt-0.5 text-[13.5px] font-medium text-ink">{t.reason}</dd></div> : null}
           <div><dt className="text-[11.5px] text-muted">Logged by</dt><dd className="mt-0.5 text-[13.5px] font-medium text-ink">{t.operatorName} <span className="font-normal text-faint">· {relative(t.createdAt)}</span></dd></div>
           {t.supervisor ? <div><dt className="text-[11.5px] text-muted">Authorised by</dt><dd className="mt-0.5 text-[13.5px] font-medium text-ink">{t.supervisor}</dd></div> : null}
-          <div><dt className="text-[11.5px] text-muted">{t.reviewStatus === "REJECTED" ? "Rejected" : "Approved"}</dt><dd className="mt-0.5 text-[13.5px] font-medium text-ink">
-            {t.reviewedName === AUTO_APPROVED ? "As it was logged"
+          <div><dt className="text-[11.5px] text-muted">{t.reviewStatus === "REJECTED" ? "Flagged" : t.reviewStatus === "PENDING" ? "Review" : "Confirmed"}</dt><dd className="mt-0.5 text-[13.5px] font-medium text-ink">
+            {t.reviewedName === AUTO_APPROVED ? "As it was logged, under the earlier rule"
               : t.reviewedAt ? <>{t.reviewedName} <span className="font-normal text-faint">· {relative(t.reviewedAt)}</span>{t.reviewNote ? <span className="block text-[12.5px] font-normal text-muted">“{t.reviewNote}”</span> : null}</>
                 : <span className="text-warn">Waiting for the supervisor</span>}
           </dd></div>

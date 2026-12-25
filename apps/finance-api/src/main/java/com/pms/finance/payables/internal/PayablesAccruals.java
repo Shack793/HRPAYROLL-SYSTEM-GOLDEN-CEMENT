@@ -156,7 +156,7 @@ public class PayablesAccruals {
         return out;
     }
 
-    private BigDecimal ppvOpen(YearMonth ym) {
+    public BigDecimal ppvOpen(YearMonth ym) {
         return jdbc.sql("""
                 SELECT coalesce(sum(l.debit - l.credit), 0) FROM ledger.journal_lines l
                 WHERE l.account_code = (SELECT code FROM ledger.accounts WHERE purpose = 'ppv') AND l.entry_date BETWEEN :f AND :t

@@ -11,14 +11,14 @@ import * as React from "react";
 import { CustomerPicker, type PickedCustomer } from "@/components/customer-picker";
 import { MoneyInput, matchesQuery, SearchBox } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
-import { useCan } from "@/lib/me";
+import { useCan, useMe } from "@/lib/me";
 
 type Desk = {
   id: string; code: string; name: string; segment: string; account_type: string; credit_limit: string; status: string; terms_days: number;
   open_balance: string; overdue: string; oldest_overdue_days: number; unbilled: string; reserved: string; deposits: string;
   hold_reasons: string | null; exposure: string; available: string; utilisation: string | null;
 };
-type Hold = { id: string; customer_id: string; customer_name: string; customer_code: string; reason: string; note: string | null; active: boolean; placed_name: string; placed_at: string; released_name: string | null; released_at: string | null };
+type Hold = { id: string; customer_id: string; customer_name: string; customer_code: string; reason: string; note: string | null; active: boolean; placed_name: string; placed_at: string; released_name: string | null; released_at: string | null ; release_request_no?: string | null };
 type Override = { id: string; customer_id: string; customer_name: string; order_ref: string | null; amount: string; reason: string; status: string; valid_until: string | null; requested_name: string; created_at: string; decided_name: string | null; used_at: string | null };
 type Check = { id: string; customer_id: string; customer_name: string; order_ref: string | null; amount: string; decision: string; reasons: string; available: string; requested_by: string; created_at: string };
 type Decision = { decision: string; customerName: string; requested: string; creditLimit: string; exposure: string; available: string; reasons: string[]; message: string };
@@ -125,7 +125,8 @@ export default function CreditPage() {
               </div>
               <p className="text-[13.5px] text-fg">{h.note}</p>
               <p className="text-[12px] text-muted">{h.placed_name} · {relative(h.placed_at)}</p>
-              {can("CREDIT_CONTROL") ? <Button size="sm" className="mt-1 justify-self-start" onClick={() => setRelease(h)}><LockOpen />Release</Button> : null}
+              {h.release_request_no ? <Badge tone="warn" className="mt-1 justify-self-start">Release asked · {h.release_request_no}</Badge>
+                : can("CREDIT_CONTROL") ? <Button size="sm" className="mt-1 justify-self-start" onClick={() => setRelease(h)}><LockOpen />Release</Button> : null}
             </div>
           ))}
           {!holds.data?.length ? <div className="md:col-span-2 xl:col-span-3"><EmptyState icon={<CircleCheck />} title="No one is on hold" /></div> : null}
@@ -184,15 +185,20 @@ function HoldDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
 }
 
 function ReleaseDialog({ hold, onClose }: { hold: Hold | null; onClose: () => void }) {
+  const me = useMe();
   const [note, setNote] = React.useState("");
-  const m = useAction(() => api(`/api/v1/credit/holds/${hold?.id}/release`, { body: { note } }), {
-    success: () => `${hold?.customer_name} can load again`, invalidate: ["/api/v1/credit", "/api/v1/customers", "/api/v1/command-centre"], onSuccess: () => { onClose(); setNote(""); },
+  // The finance manager or general manager releases at once; anyone else asks them.
+  const direct = !!me.roles?.some((r) => r === "finance_manager" || r === "general_manager");
+  const m = useAction(() => api<{ released: boolean; requestNo: string | null }>(`/api/v1/credit/holds/${hold?.id}/release`, { body: { note } }), {
+    success: (r) => r.released ? `${hold?.customer_name} can load again` : `Sent to the finance manager · ${r.requestNo}`,
+    invalidate: ["/api/v1/credit", "/api/v1/customers", "/api/v1/command-centre", "/api/v1/approvals"], onSuccess: () => { onClose(); setNote(""); },
   });
   return (
-    <Dialog open={!!hold} onOpenChange={(o) => !o && onClose()} title={`Release ${hold?.customer_name ?? ""}?`}
-      description={hold?.reason === "OVERDUE" ? "Overdue accounts may be held again tonight." : "Resumes credit loads within the limit."}
-      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={note.trim().length < 3} loading={m.isPending} onClick={() => m.mutate(undefined)}>Release hold</Button></>}>
-      <Field label="Note"><Textarea autoFocus value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Paid GH₵ 60,000 at the branch; balance within terms" /></Field>
+    <Dialog open={!!hold} onOpenChange={(o) => !o && onClose()} title={`${direct ? "Release" : "Ask to release"} ${hold?.customer_name ?? ""}?`}
+      description={direct ? (hold?.reason === "OVERDUE" ? "Overdue accounts may be held again tonight." : "Resumes credit loads within the limit.")
+        : "The finance manager or general manager approves it."}
+      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={note.trim().length < 5} loading={m.isPending} onClick={() => m.mutate(undefined)}>{direct ? "Release hold" : "Send for approval"}</Button></>}>
+      <Field label="Reason"><Textarea autoFocus value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Paid GH₵ 60,000 at the branch; balance within terms" /></Field>
     </Dialog>
   );
 }

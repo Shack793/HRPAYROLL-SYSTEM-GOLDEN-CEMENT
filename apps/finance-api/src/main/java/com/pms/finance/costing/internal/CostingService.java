@@ -96,7 +96,8 @@ public class CostingService implements CostingApi {
         }
         jdbc.sql("""
                 INSERT INTO costing.production_output (period, sku, tonnes, source_ref) VALUES (:p, :s, :t, :src)
-                ON CONFLICT (period, sku) DO UPDATE SET tonnes = EXCLUDED.tonnes, source_ref = EXCLUDED.source_ref, updated_at = now()
+                ON CONFLICT (period, sku) DO UPDATE SET tonnes = EXCLUDED.tonnes, source_ref = EXCLUDED.source_ref, overhead_in_cost = false,
+                  updated_at = now()
                 """).param("p", r.period()).param("s", r.sku()).param("t", r.tonnesProduced()).param("src", source).update();
         UUID id = recompute(r.period(), r.sku());
         absorb(r.period(), r.sku());
@@ -106,16 +107,19 @@ public class CostingService implements CostingApi {
     }
 
     /**
-     * Capitalises the month's production into finished goods: Dr Finished cement, Cr raw materials and
-     * packaging consumed, Cr energy, labour and overhead absorbed. A corrected report reverses the earlier entry.
+     * Capitalises the month's production into finished goods at its direct cost: Dr Finished cement, Cr raw materials and
+     * packaging consumed, Cr energy and labour absorbed. Factory overhead stays a cost of the month: cost of sales is the
+     * direct cost of the cement sold (sales controls, notes). A corrected report reverses the earlier entry.
      */
     void absorb(String period, String sku) {
         jdbc.sql("SELECT entry_id FROM costing.production_output WHERE period = :p AND sku = :s AND entry_id IS NOT NULL")
                 .param("p", period).param("s", sku).query(UUID.class).optional()
                 .ifPresent(previous -> ledger.reverse(previous, clock.today(), "Production report for " + period + " " + sku + " replaced"));
         Map<String, BigDecimal> byType = new LinkedHashMap<>();
-        jdbc.sql("SELECT input_type, sum(amount) AS amount FROM costing.production_inputs WHERE period = :p AND sku = :s GROUP BY input_type")
-                .param("p", period).param("s", sku).query((rs, i) -> byType.put(rs.getString(1), rs.getBigDecimal(2))).list();
+        jdbc.sql("""
+                SELECT input_type, sum(amount) AS amount FROM costing.production_inputs
+                WHERE period = :p AND sku = :s AND input_type <> 'OVERHEAD' GROUP BY input_type
+                """).param("p", period).param("s", sku).query((rs, i) -> byType.put(rs.getString(1), rs.getBigDecimal(2))).list();
         BigDecimal total = byType.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
         if (total.signum() <= 0) {
             return;
@@ -129,7 +133,7 @@ public class CostingService implements CostingApi {
                 .memo("Production " + period + " · " + sku + " capitalised to finished goods")
                 .debit(AccountPurpose.INVENTORY_FINISHED, total).sku(sku);
         Map<String, String> credit = Map.of("MATERIAL", AccountPurpose.INVENTORY_RAW, "PACKAGING", AccountPurpose.INVENTORY_PACKAGING,
-                "ENERGY", "5200", "LABOUR", "5400", "OVERHEAD", "5500");
+                "ENERGY", "5200", "LABOUR", "5400");
         byType.forEach((type, amount) -> j.credit(credit.get(type), amount).sku(sku));
         LedgerApi.PostedEntry e = ledger.post(j.build());
         jdbc.sql("UPDATE costing.production_output SET entry_id = :e WHERE period = :p AND sku = :s")
@@ -140,7 +144,8 @@ public class CostingService implements CostingApi {
         BigDecimal tonnes = jdbc.sql("SELECT tonnes FROM costing.production_output WHERE period = :p AND sku = :s")
                 .param("p", period).param("s", sku).query(BigDecimal.class).single();
         List<Map<String, Object>> parts = jdbc.sql("""
-                SELECT input_type, sum(amount) AS amount FROM costing.production_inputs WHERE period = :p AND sku = :s GROUP BY input_type
+                SELECT input_type, sum(amount) AS amount FROM costing.production_inputs
+                WHERE period = :p AND sku = :s AND input_type <> 'OVERHEAD' GROUP BY input_type
                 """).param("p", period).param("s", sku).query().listOfRows();
         BigDecimal total = parts.stream().map(m -> (BigDecimal) m.get("amount")).reduce(BigDecimal.ZERO, BigDecimal::add);
         Map<String, Object> components = new LinkedHashMap<>();
@@ -241,7 +246,8 @@ public class CostingService implements CostingApi {
         Map<String, Object> r = jdbc.sql("""
                 WITH made AS (
                   SELECT coalesce(sum(o.tonnes), 0) AS tonnes,
-                         coalesce(sum((SELECT sum(i.amount) FROM costing.production_inputs i WHERE i.period = o.period AND i.sku = o.sku)), 0) AS value
+                         coalesce(sum((SELECT sum(i.amount) FROM costing.production_inputs i WHERE i.period = o.period AND i.sku = o.sku
+                                        AND (i.input_type <> 'OVERHEAD' OR o.overhead_in_cost))), 0) AS value
                   FROM costing.production_output o WHERE o.sku = :s AND o.entry_id IS NOT NULL),
                 moved AS (
                   SELECT coalesce(sum(CASE kind WHEN 'RETURN' THEN tonnes ELSE -tonnes END), 0) AS tonnes,
@@ -262,7 +268,8 @@ public class CostingService implements CostingApi {
         return jdbc.sql("""
                 WITH made AS (
                   SELECT o.sku, sum(o.tonnes) AS tonnes,
-                         sum((SELECT sum(i.amount) FROM costing.production_inputs i WHERE i.period = o.period AND i.sku = o.sku)) AS value
+                         sum((SELECT sum(i.amount) FROM costing.production_inputs i WHERE i.period = o.period AND i.sku = o.sku
+                                        AND (i.input_type <> 'OVERHEAD' OR o.overhead_in_cost))) AS value
                   FROM costing.production_output o WHERE o.entry_id IS NOT NULL GROUP BY o.sku),
                 moved AS (
                   SELECT sku, sum(CASE kind WHEN 'RETURN' THEN tonnes ELSE -tonnes END) AS tonnes,

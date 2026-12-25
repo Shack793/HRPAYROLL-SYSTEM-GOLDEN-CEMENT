@@ -41,6 +41,17 @@ class BillingCloseCheck implements PeriodCloseCheck {
             issues.add(new Issue("Billing", "EVAT_UNSIGNED", unsigned + " invoice(s) are not yet signed through GRA E-VAT",
                     unsigned, false, "/finance/billing/invoices?evat=FAILED"));
         }
+        // Sales controls, section 4: open customer balances must equal Trade receivables in the ledger.
+        java.math.BigDecimal difference = jdbc.sql("""
+                SELECT coalesce((SELECT sum(total - paid_total - credited_total - written_off_total) FROM billing.invoices
+                                 WHERE status IN ('ISSUED','PART_PAID')), 0)
+                     - coalesce((SELECT sum(debit) - sum(credit) FROM ledger.journal_lines
+                                 WHERE account_code = (SELECT code FROM ledger.accounts WHERE purpose = 'receivables')), 0)
+                """).query(java.math.BigDecimal.class).single();
+        if (difference != null && difference.abs().compareTo(java.math.BigDecimal.ONE) > 0) {
+            issues.add(new Issue("Billing", "RECEIVABLES_TIE_OUT", "Open customer balances differ from Trade receivables in the ledger by GHS "
+                    + String.format("%,.2f", difference), 1, true, "/finance/reports/receivables-tie-out"));
+        }
         return issues;
     }
 }

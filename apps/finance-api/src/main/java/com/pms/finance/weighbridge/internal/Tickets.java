@@ -68,8 +68,8 @@ public class Tickets {
     /** The reasons older Manual Entry forms gave for logging by hand. The form no longer asks; a reason sent is still checked. */
     static final List<String> REASONS = List.of("Scale down", "Camera failure", "Weighbridge software offline", "Other");
     /**
-     * A weighing logged by hand is approved as it is logged: no supervisor signs it off. The operator who logged it can still
-     * void or correct it; one a supervisor reviewed under the old rule stays theirs to change.
+     * A weighing logged by hand waits on the supervisor's review list without holding the truck. Weighings approved as they
+     * were logged, under the rule before the sales controls document, carry this name; their operator can still void them.
      */
     static final String AUTO_APPROVED = "Approved automatically";
     /** Two weighings of the same truck this close together are worth a second look before logging another. */
@@ -824,9 +824,9 @@ public class Tickets {
         insertBase(id, ticketNo, MANUAL, operation, at, reg, gross, tare, "EXITED", bridge, null, in.driverName(), in.driverPhone(), in.trailerNo(),
                 u.id(), u.label(), reason, supervisor, clientRef, Boolean.TRUE.equals(in.duplicateAck()));
         jdbc.sql("""
-                UPDATE weighbridge.tickets SET review_status = 'APPROVED', reviewed_name = :auto, reviewed_at = now(), corrects_ticket_no = :corrects
+                UPDATE weighbridge.tickets SET review_status = 'PENDING', reviewed_name = NULL, reviewed_at = NULL, corrects_ticket_no = :corrects
                 WHERE id = :id
-                """).param("auto", AUTO_APPROVED).param("corrects", corrected == null ? null : corrected.ticketNo()).param("id", id).update();
+                """).param("corrects", corrected == null ? null : corrected.ticketNo()).param("id", id).update();
         if (photo != null) {
             jdbc.sql("INSERT INTO weighbridge.ticket_photos (ticket_id, file_name, content_type, bytes) VALUES (:id, :n, :t, :b)")
                     .param("id", id).param("n", photo.fileName()).param("t", photo.contentType()).param("b", photo.bytes()).update();
@@ -878,7 +878,7 @@ public class Tickets {
 
     /**
      * The visit's second weighing logged by hand: it completes the open ticket, whoever took the first. Like every weighing
-     * logged by hand, it is approved as it is logged.
+     * logged by hand, it goes on the supervisor's review list.
      */
     private TicketView completeByHand(TicketView t, boolean gross, BigDecimal kg, String bridge, OffsetDateTime at, CurrentUser u, String reason,
                                       String supervisor, Photo photo, String clientRef, boolean duplicateAck, LoadingApi.Slip slip) {
@@ -897,9 +897,9 @@ public class Tickets {
                 UPDATE weighbridge.tickets SET reason = coalesce(reason, :reason), supervisor = coalesce(supervisor, :sup),
                     operator_id = coalesce(operator_id, :uid), operator_name = CASE WHEN operator_id IS NULL THEN :uname ELSE operator_name END,
                     duplicate_ack = duplicate_ack OR :dup,
-                    review_status = 'APPROVED', reviewed_by = NULL, reviewed_name = :auto, reviewed_at = now(), review_note = NULL WHERE id = :id
+                    review_status = 'PENDING', reviewed_by = NULL, reviewed_name = NULL, reviewed_at = NULL, review_note = NULL WHERE id = :id
                 """).param("reason", reason).param("sup", supervisor).param("uid", u.id()).param("uname", u.label()).param("dup", duplicateAck)
-                .param("auto", AUTO_APPROVED).param("id", t.id()).update();
+                .param("id", t.id()).update();
         if (photo != null) {
             jdbc.sql("""
                     INSERT INTO weighbridge.ticket_photos (ticket_id, file_name, content_type, bytes) VALUES (:id, :n, :t, :b)

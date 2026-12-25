@@ -72,8 +72,14 @@ class WalletTwoFactorIntegrationTest {
 
     UUID priceList;
 
+    @org.junit.jupiter.api.AfterEach void restoreAutoApproval() {
+        as(CurrentUser.system("Test cleanup"), () -> autoApproval.update(com.pms.finance.platform.settings.SettingKey.SALES_AUTO_APPROVE_OWN_ORDERS.key(), "true"));
+    }
+
+    @Autowired com.pms.finance.platform.settings.SettingsService autoApproval;
     @BeforeEach
     void setUp() {
+        as(CurrentUser.system("Manager approval test"), () -> autoApproval.update(com.pms.finance.platform.settings.SettingKey.SALES_AUTO_APPROVE_OWN_ORDERS.key(), "false"));
         when(staff.distributorSecondFactors(anyString())).thenReturn(new StaffApi.SecondFactors(true, 0));
         as(FINANCE, () -> {
             pricing.upsertProduct(new PricingService.ProductInput("CEM-SALES-50", "Test cement 42.5R, 50 kg", "CEMENT_BAGGED", "BAG",

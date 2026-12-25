@@ -20,6 +20,11 @@ type Line = {
   status: string; confidence: number; match_reason: string | null; suggested_customer_id: string | null; suggested_customer_name: string | null;
   suggested_invoice_id: string | null; suggested_invoice_no: string | null; receipt_id: string | null; receipt_no: string | null; decided_name: string | null;
 };
+type StatementImport = {
+  id: string; account_name: string; file_name: string; lines_total: number; imported_name: string; imported_at: string; matched: number; suggested: number; unmatched: number;
+  money_in: string; review_status: "PENDING" | "REVIEWED" | "RETURNED" | null; submitted_name: string | null; submitted_at: string | null;
+  reviewed_name: string | null; reviewed_at: string | null; review_note: string | null;
+};
 type OpenItems = { invoices: { id: string; invoiceNo: string; balance: string; dueDate: string }[] };
 
 export default function BankingPage() {
@@ -31,7 +36,7 @@ export default function BankingPage() {
   const [q, setQ] = useQueryState("q", parseAsString.withDefault(""));
   const [direction, setDirection] = useQueryState("dir", parseAsString.withDefault(""));
   const accounts = useApi<Account[]>("/api/v1/banking/accounts");
-  const lines = useApi<Paged<Line>>("/api/v1/banking/lines", { bankAccountId: account, status, direction, q, page, size }, { keepPrevious: true });
+  const lines = useApi<Paged<Line>>(status === "STATEMENTS" ? null : "/api/v1/banking/lines", { bankAccountId: account, status, direction, q, page, size }, { keepPrevious: true });
   const counts = {
     SUGGESTED: useApi<Paged<Line>>("/api/v1/banking/lines", { bankAccountId: account, status: "SUGGESTED", size: 1 }).data?.total,
     UNMATCHED: useApi<Paged<Line>>("/api/v1/banking/lines", { bankAccountId: account, status: "UNMATCHED", size: 1 }).data?.total,
@@ -99,23 +104,59 @@ export default function BankingPage() {
 
       <div className="mb-4 flex flex-wrap items-center gap-2.5">
         <SearchBox value={q} onChange={(v) => { setQ(v || null); setPage(0); }} placeholder="Reference, distributor, supplier or invoice" />
-        <Segmented value={direction} onChange={(v) => { setDirection(v || null); setPage(0); }} options={[{ value: "", label: "In and out" }, { value: "IN", label: "Money in" }, { value: "OUT", label: "Money out" }]} />
+        {status !== "STATEMENTS" ? <Segmented value={direction} onChange={(v) => { setDirection(v || null); setPage(0); }} options={[{ value: "", label: "In and out" }, { value: "IN", label: "Money in" }, { value: "OUT", label: "Money out" }]} /> : null}
         <Segmented value={status} onChange={(v) => { setStatus(v); setPage(0); }} options={[
           { value: "SUGGESTED", label: "Suggested", count: counts.SUGGESTED }, { value: "UNMATCHED", label: "Unmatched", count: counts.UNMATCHED },
-          { value: "MATCHED", label: "Matched" }, { value: "IGNORED", label: "Ignored" },
+          { value: "MATCHED", label: "Matched" }, { value: "IGNORED", label: "Ignored" }, { value: "STATEMENTS", label: "Statements" },
         ]} />
       </div>
+      {status === "STATEMENTS" ? <Statements account={account} q={q} /> : <>
       {direction !== "IN" ? <Unpresented account={account} /> : null}
       <DataTable columns={columns} data={lines.data?.items} loading={lines.isLoading} getRowId={(l) => l.id}
         page={page} pageSize={size} onPageSizeChange={(s) => { setSize(s === 25 ? null : s); setPage(0); }} total={lines.data?.total} onPageChange={setPage}
         empty={<EmptyState icon={<Landmark />} title={({ SUGGESTED: "No suggestions waiting", UNMATCHED: "No unmatched lines", MATCHED: "No matched lines yet", IGNORED: "No lines ignored" } as Record<string, string>)[status] ?? "Nothing here"}
           description={status === "SUGGESTED" || status === "UNMATCHED" ? "Import the latest statement to match what came in and went out." : undefined} />} />
+      </>}
 
       <ImportDialog open={importing} onClose={() => setImporting(false)} accounts={accounts.data ?? []} />
       <MatchDialog line={match?.direction === "IN" ? match : null} onClose={() => setMatch(null)} /><MatchOutDialog line={match?.direction === "OUT" ? match : null} onClose={() => setMatch(null)} />
       <IgnoreDialog line={ignore} onClose={() => setIgnore(null)} />
     </>
   );
+}
+
+/** Each imported statement: once every line is matched or set aside, it goes to the finance manager for review. */
+function Statements({ account, q }: { account: string; q: string }) {
+  const can = useCan();
+  const imports = useApi<StatementImport[]>("/api/v1/banking/imports", { bankAccountId: account || undefined });
+  const send = useAction((i: StatementImport) => api<{ requestNo: string }>(`/api/v1/banking/imports/${i.id}/review`, { body: {} }), {
+    success: (r) => `Sent to the finance manager · ${r.requestNo}`, invalidate: ["/api/v1/banking", "/api/v1/approvals"],
+  });
+  const needle = q.trim().toLowerCase();
+  const rows = (imports.data ?? []).filter((i) => !needle || `${i.file_name} ${i.account_name} ${i.imported_name}`.toLowerCase().includes(needle));
+  const columns: ColumnDef<StatementImport, unknown>[] = [
+    { accessorKey: "file_name", header: "Statement", cell: ({ row: { original: i } }) => (
+      <div className="max-w-[320px]"><p className="truncate font-medium text-fg">{i.file_name}</p><p className="text-[11.5px] text-faint">{i.account_name} · {i.imported_name} · {dateTime(i.imported_at)}</p></div>
+    ) },
+    { id: "lines", header: "Lines", cell: ({ row: { original: i } }) => {
+      const open = Number(i.suggested) + Number(i.unmatched);
+      return <div><p className="tabular text-fg">{number(i.lines_total)} lines</p><p className={cn("text-[11.5px]", open ? "text-warn" : "text-faint")}>{open ? `${number(open)} still to match` : "All matched or set aside"}</p></div>;
+    } },
+    { accessorKey: "money_in", header: "Money in", meta: { align: "right" }, cell: ({ row: { original: i } }) => <span className="font-semibold tabular">{money(i.money_in)}</span> },
+    { id: "review", header: "Review", cell: ({ row: { original: i } }) => i.review_status === "REVIEWED"
+      ? <div><Badge tone="good">Reviewed</Badge><p className="mt-0.5 text-[11.5px] text-faint">{i.reviewed_name} · {relative(i.reviewed_at ?? "")}</p></div>
+      : i.review_status === "PENDING" ? <div><Badge tone="warn">Waiting for review</Badge><p className="mt-0.5 text-[11.5px] text-faint">Sent by {i.submitted_name}</p></div>
+      : i.review_status === "RETURNED" ? <div><Badge tone="bad">Returned</Badge><p className="mt-0.5 max-w-[240px] truncate text-[11.5px] text-faint" title={i.review_note ?? ""}>{i.reviewed_name}{i.review_note ? `: ${i.review_note}` : ""}</p></div>
+      : <span className="text-[12.5px] text-muted">Not sent</span> },
+    { id: "act", header: "", cell: ({ row: { original: i } }) => {
+      const open = Number(i.suggested) + Number(i.unmatched);
+      if (!can("BANK_RECONCILE") || i.review_status === "PENDING" || i.review_status === "REVIEWED") return null;
+      return <div className="flex justify-end"><Button size="sm" variant="soft" disabled={open > 0} title={open ? "Match or set aside every line first" : undefined}
+        loading={send.isPending && send.variables?.id === i.id} onClick={() => send.mutate(i)}>{i.review_status === "RETURNED" ? "Send again" : "Send for review"}</Button></div>;
+    } },
+  ];
+  return <DataTable columns={columns} data={rows} loading={imports.isLoading} getRowId={(i) => i.id}
+    empty={<EmptyState icon={<Landmark />} title="No statements imported yet" />} />;
 }
 
 function AccountTile({ name, sub, value, active, onClick, badge, foot }: { name: string; sub: string; value: string; active: boolean; onClick: () => void; badge?: string; foot?: string }) {
