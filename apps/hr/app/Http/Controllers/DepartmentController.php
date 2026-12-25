@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Branch;
 use App\Models\Department;
+use App\Models\EmployeeResource;
 use App\Models\Permission;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -273,6 +274,20 @@ class DepartmentController extends Controller
                         }
                     }
                     $department->delete();
+
+                    EmployeeResource::query()
+                        ->whereIn('created_by', getCompanyAndUsersId())
+                        ->whereNotNull('department_ids')
+                        ->get()
+                        ->each(function (EmployeeResource $resource) use ($departmentId) {
+                            $departmentIds = array_map('intval', $resource->department_ids ?? []);
+                            if (in_array((int) $departmentId, $departmentIds, true)) {
+                                $resource->update([
+                                    'department_ids' => array_values(array_diff($departmentIds, [(int) $departmentId])),
+                                ]);
+                            }
+                        });
+
                     return redirect()->back()->with('success', __('Department deleted successfully'));
                 } catch (\Exception $e) {
                     return redirect()->back()->with('error', $e->getMessage() ?: __('Failed to delete department'));

@@ -472,6 +472,7 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
 
         Route::middleware('permission:manage-own-visitors')->group(function () {
             Route::get('my-visitors', [VisitorLogController::class, 'myVisitors'])->name('hr.my-visitors.index');
+            Route::post('my-visitors', [VisitorLogController::class, 'storeMyVisitor'])->name('hr.my-visitors.store');
         });
 
         Route::middleware('permission:manage-meal-menus')->group(function () {

@@ -195,12 +195,29 @@ class AttendanceRegularizationController extends Controller
 
     public function update(Request $request, $regularizationId)
     {
-        $regularization = AttendanceRegularization::where('id', $regularizationId)
-            ->whereIn('created_by', getCompanyAndUsersId())
-            ->first();
+        if (!Auth::user()->can('edit-attendance-regularizations')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $query = AttendanceRegularization::where('id', $regularizationId)
+            ->whereIn('created_by', getCompanyAndUsersId());
+
+        if (!Auth::user()->can('manage-any-attendance-regularizations')) {
+            $query->where(function ($q) {
+                $q->where('created_by', Auth::id())
+                    ->orWhere('employee_id', Auth::id());
+            });
+        }
+
+        $regularization = $query->first();
 
         if ($regularization) {
             try {
+                // Only allow updates if status is pending
+                if ($regularization->status !== 'pending') {
+                    return redirect()->back()->with('error', __('Cannot update processed regularization request.'));
+                }
+
                 $validated = $request->validate([
                     'employee_id' => 'required|exists:users,id',
                     'attendance_record_id' => 'required|exists:attendance_records,id',
@@ -209,9 +226,8 @@ class AttendanceRegularizationController extends Controller
                     'reason' => 'required|string',
                 ]);
 
-                // Only allow updates if status is pending
-                if ($regularization->status !== 'pending') {
-                    return redirect()->back()->with('error', __('Cannot update processed regularization request.'));
+                if (!Auth::user()->can('manage-any-attendance-regularizations') && (int) $validated['employee_id'] !== (int) Auth::id()) {
+                    return redirect()->back()->with('error', __('You can only submit a regularization request for yourself.'));
                 }
 
                 $regularization->update($validated);
@@ -227,9 +243,21 @@ class AttendanceRegularizationController extends Controller
 
     public function destroy($regularizationId)
     {
-        $regularization = AttendanceRegularization::where('id', $regularizationId)
-            ->whereIn('created_by', getCompanyAndUsersId())
-            ->first();
+        if (!Auth::user()->can('delete-attendance-regularizations')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $query = AttendanceRegularization::where('id', $regularizationId)
+            ->whereIn('created_by', getCompanyAndUsersId());
+
+        if (!Auth::user()->can('manage-any-attendance-regularizations')) {
+            $query->where(function ($q) {
+                $q->where('created_by', Auth::id())
+                    ->orWhere('employee_id', Auth::id());
+            });
+        }
+
+        $regularization = $query->first();
 
         if ($regularization) {
             try {
@@ -255,12 +283,24 @@ class AttendanceRegularizationController extends Controller
             'manager_comments' => 'nullable|string',
         ]);
 
+        $permission = $validated['status'] === 'approved'
+            ? 'approve-attendance-regularizations'
+            : 'reject-attendance-regularizations';
+
+        if (!Auth::user()->can($permission)) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
         $regularization = AttendanceRegularization::where('id', $regularizationId)
             ->whereIn('created_by', getCompanyAndUsersId())
             ->first();
 
         if ($regularization) {
             try {
+                if ($regularization->status !== 'pending') {
+                    return redirect()->back()->with('error', __('This regularization request has already been processed.'));
+                }
+
                 $regularization->update([
                     'status' => $validated['status'],
                     'manager_comments' => $validated['manager_comments'],

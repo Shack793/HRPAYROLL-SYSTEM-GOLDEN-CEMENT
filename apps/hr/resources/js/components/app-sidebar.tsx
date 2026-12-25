@@ -113,6 +113,7 @@ export function AppSidebar() {
         if (hasPermission(permissions, 'manage-hr-documents') || auth.user?.type === 'employee') {
             items.push({ title: t('Resources'), href: route('hr.resources.index'), icon: FileText, group: t('Overview') });
         }
+        items.push({ title: t('Live Chat'), href: '/messages', icon: MessageSquare, group: t('Overview'), target: '_blank' });
         if (hasPermission(permissions, 'view-calendar') || hasPermission(permissions, 'manage-calendar')) {
             items.push({ title: t('Calendar'), href: route('calendar.index'), icon: CalendarDays, group: t('Overview') });
         }

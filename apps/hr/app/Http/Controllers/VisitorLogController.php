@@ -102,10 +102,25 @@ class VisitorLogController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    public function storeMyVisitor(Request $request)
     {
-        if (!Auth::user()->can('create-visitors')) {
+        if (!Auth::user()->can('manage-own-visitors')) {
             return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $request->merge(['host_user_id' => Auth::id()]);
+
+        return $this->store($request, true);
+    }
+
+    public function store(Request $request, bool $ownOnly = false)
+    {
+        if (!$ownOnly && !Auth::user()->can('create-visitors')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        if ($ownOnly) {
+            $request->merge(['host_user_id' => Auth::id()]);
         }
 
         $validator = Validator::make($request->all(), $this->rules());
