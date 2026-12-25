@@ -2,7 +2,7 @@
 
 import { Badge, Button, Card, cn, type ColumnDef, DataTable, date, dateTime, Dialog, EmptyState, Field, Input, Menu, NativeSelect, number, PageHeader, relative, Segmented, Sheet, Textarea, time, toNumber } from "@pms/ui";
 import {
-  CalendarCheck, Check, ChevronLeft, ChevronRight, CircleCheck, CircleX, Clock, Copy, DoorOpen, Ellipsis, ExternalLink, FileText, Flag, Fuel, LogOut, type LucideIcon,
+  CalendarCheck, Check, ChevronLeft, ChevronRight, CircleCheck, CircleX, Clock, Copy, DoorOpen, Download, Ellipsis, ExternalLink, FileText, Flag, Fuel, LogOut, type LucideIcon,
   MapPin, Navigation, Package, Pencil, Phone, Plus, Printer, Repeat, Route as RouteIcon, Scale, ShieldAlert, Truck, UserRound, Wrench,
 } from "lucide-react";
 import Link from "next/link";
@@ -22,11 +22,11 @@ import { appointmentJourney, appointmentState, chronologyIssues, durationText, p
 import { canAccessPage } from "@/lib/access";
 import { OperationsError } from "@/components/operations/workspace";
 import { DateRange, Toolbar, today } from "@/components/toolbar";
-import { api, url, useAction, useApi } from "@/lib/api";
+import { api, download, url, useAction, useApi } from "@/lib/api";
 import { arrival, type BulkBooking, clock, eventTone, type GoogleWay, googleMapsUrl, km, type LatLng, LOAD_STATUS, minutes, ROUTE_STATUS, type RouteOptions, TRIP_EVENT, type TripEvent, type TripLoad } from "@/lib/fleet";
 import { useCan, useMe } from "@/lib/me";
 import {
-  type Appointment, type AppointmentOptions, decimalInput, type Driver, isoFromLocal, localFromIso, OPS, PURPOSE, type Purpose, tonnesOf, TRUCK_KIND,
+  type Appointment, type AppointmentOptions, decimalInput, type Driver, isoFromLocal, localFromIso, OPS, PURPOSE, type Purpose, tonnesOf, TRUCK_KIND, type TruckChange,
   type Vehicle,
 } from "@/lib/operations";
 
@@ -37,6 +37,7 @@ function what(a: Appointment) {
     return `${a.itemCode ?? ""} ${a.expectedTonnes ? tonnesOf(a.expectedTonnes) : ""}${a.tripsPlanned > 1 ? ` × ${a.tripsPlanned} loads` : ""} from ${a.supplierName ?? ""}`.trim();
   }
   if (a.purpose === "FINISHED_PRODUCT_DELIVERY") return `${a.orderNo ?? ""} for ${a.customerName ?? ""}`;
+  if (a.purpose === "RAW_MATERIAL_DUMPING") return `${a.disposalNo ?? ""}: ${a.itemCode ?? ""} ${a.expectedTonnes ? tonnesOf(a.expectedTonnes) : ""} to ${a.destination ?? ""}`.trim();
   return a.destination ?? "";
 }
 
@@ -71,7 +72,9 @@ export default function Appointments() {
     { accessorKey: "apptNo", header: "Booking", cell: ({ row: { original: a } }) => <div><p className="font-mono text-[12.5px] font-medium text-ink">{a.apptNo}</p>
       <p className="text-[11.5px] text-faint">{PURPOSE[a.purpose]}{a.bulkNo ? <> · <Link href={`/operations/bulk/${a.bulkId}`} onClick={(e) => e.stopPropagation()} className="font-mono text-accent hover:underline">{a.bulkNo}</Link></> : null}</p></div> },
     { accessorKey: "departAt", header: "Leaves · back by", cell: ({ row: { original: a } }) => <div><p className="text-fg">{dateTime(a.departAt)}</p><p className="text-[11.5px] text-faint">{dateTime(a.returnBy)}</p></div> },
-    { accessorKey: "vehicleReg", header: "Truck", cell: ({ row: { original: a } }) => <span className="font-mono text-[13px] font-semibold text-ink">{a.vehicleReg}</span> },
+    { accessorKey: "vehicleReg", header: "Truck", cell: ({ row: { original: a } }) => <div><p className="font-mono text-[13px] font-semibold text-ink">{a.vehicleReg}</p>
+      {a.status === "SCHEDULED" && a.vehicleStatus !== "AVAILABLE" ? <p className="text-[11.5px] font-medium text-warn">{a.vehicleStatus === "ON_HOLD" ? "On hold" : "Not available"}: change the truck</p>
+        : a.truckChanges > 0 ? <p className="text-[11.5px] text-faint">Truck changed</p> : null}</div> },
     { accessorKey: "driverName", header: "Driver", cell: ({ row: { original: a } }) => <span className="text-fg">{a.driverName}</span> },
     // Sorts by the material (raw-material pickups start with it), the order or the destination.
     { id: "what", accessorFn: (a) => what(a).toLowerCase(), header: "What", cell: ({ row: { original: a } }) => <div><p className="text-muted">{what(a)}</p>
@@ -88,7 +91,10 @@ export default function Appointments() {
     <>
       <div className="mb-4 rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted">This page schedules company truck trips. <Link className="font-medium text-accent hover:underline" href="/procurement/delivery-appointments">Book and check incoming supplier deliveries →</Link></div>
       <PageHeader eyebrow="Plant operations" title="Truck appointments"
-        actions={can("APPOINTMENTS_MANAGE") ? <Button variant="primary" onClick={() => setBook("new")}><Plus />Book a truck</Button> : null} />
+        actions={<>
+          <Button disabled={!rangeOk || all} onClick={() => download(`${OPS}/appointments/export`, { from: from || undefined, to: to || undefined, status: status || undefined, purpose: purpose || undefined })}><Download />Excel</Button>
+          {can("APPOINTMENTS_MANAGE") ? <Button variant="primary" onClick={() => setBook("new")}><Plus />Book a truck</Button> : null}
+        </>} />
       <Toolbar>
         <DateRange from={from} to={to} onChange={(f, t) => { setFrom(f || null); setTo(t || null); }} />
         <NativeSelect value={purpose} onChange={(e) => setPurpose(e.target.value || null)} className="h-9 w-52" aria-label="Purpose">
@@ -219,8 +225,15 @@ function AppointmentSheet({ appointment: a, siblings, onNavigate, onClose, onCha
             <button type="button" className="gt-action" onClick={() => copy(a.apptNo, "Booking number")}><Copy />Booking number<Kbd>C</Kbd></button>
           </div>
 
+          {a.status === "SCHEDULED" && a.vehicleStatus !== "AVAILABLE" ? (
+            <p className="rounded-xl border border-warn/30 bg-warn-soft px-3 py-2 text-[13px] text-warn" role="status">
+              {a.vehicleReg} is {a.vehicleStatus === "ON_HOLD" ? "on hold" : a.vehicleStatus === "BROKEN_DOWN" ? "broken down" : a.vehicleStatus.toLowerCase().replace("_", " ")}
+              {a.holdReason ? `: ${a.holdReason.replace(/[.\s]+$/, "")}` : ""}. Use Replace truck so another truck takes this booking.
+            </p>
+          ) : null}
           {a.purpose === "RAW_MATERIAL_PICKUP" ? <Loads a={a} loads={pickupLoads} /> : null}
           {a.deliveredAt ? <Delivered a={a} /> : null}
+          {a.truckChanges > 0 ? <TruckChanges id={a.id} /> : null}
           {fleetEyes ? <TripRoute appointment={a} /> : null}
           <Papers a={a} orderHref={orderHref} bulkHref={bulkHref} />
           {a.note || a.finishedNote ? (
@@ -453,6 +466,23 @@ function Delivered({ a }: { a: Appointment }) {
   );
 }
 
+function TruckChanges({ id }: { id: string }) {
+  const list = useApi<TruckChange[]>(`${OPS}/appointments/${id}/truck-changes`);
+  return (
+    <section className="tk-card p-4 sm:p-5" aria-label="Truck changes">
+      <h3 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Truck changed</h3>
+      <ol className="grid gap-2.5">
+        {(list.data ?? []).map((c) => (
+          <li key={c.id} className="text-[13px]">
+            <p className="font-medium text-ink"><span className="font-mono">{c.fromReg}</span> ({c.fromDriver}) → <span className="font-mono">{c.toReg}</span> ({c.toDriver})</p>
+            <p className="text-muted">{c.reason} · {c.changedName}, {dateTime(c.changedAt)}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 /** The booking's papers and times; only what is known. */
 function Papers({ a, orderHref, bulkHref }: { a: Appointment; orderHref: string | null; bulkHref: string | null }) {
   const rows: [string, React.ReactNode][] = [
@@ -466,6 +496,10 @@ function Papers({ a, orderHref, bulkHref }: { a: Appointment; orderHref: string 
     ] as [string, React.ReactNode][] : a.purpose === "FINISHED_PRODUCT_DELIVERY" ? [
       ["Order", a.orderNo ? <Ref key="o" value={a.orderNo} what="Order number" href={orderHref} /> : null],
       ["Deliver to", a.placeName ?? a.destination],
+    ] as [string, React.ReactNode][] : a.purpose === "RAW_MATERIAL_DUMPING" ? [
+      ["Dumping", a.disposalNo ? <Ref key="p" value={a.disposalNo} what="Dumping number" /> : null],
+      ["Taking out", a.itemCode && a.expectedTonnes ? `${a.itemCode}, ${tonnesOf(a.expectedTonnes)}` : null],
+      ["Dump site", a.placeName ?? a.destination],
     ] as [string, React.ReactNode][] : [["Going to", a.placeName ?? a.destination]] as [string, React.ReactNode][]),
     ["Bulk booking", a.bulkNo ? <Ref key="k" value={a.bulkNo} what="Bulk booking number" href={bulkHref} /> : null],
     ["Scheduled departure", dateTime(a.departAt)],
@@ -494,7 +528,7 @@ function Papers({ a, orderHref, bulkHref }: { a: Appointment; orderHref: string 
 
 const EVENT_ICON: Record<string, LucideIcon> = {
   ROUTE_PROPOSED: RouteIcon, ROUTE_APPROVED: RouteIcon, ROUTE_REJECTED: RouteIcon, ROUTE_WITHDRAWN: RouteIcon, TRACKING_STARTED: MapPin,
-  OFF_ROUTE: ShieldAlert, LEFT_WITHOUT_ROUTE: ShieldAlert, BACK_ON_ROUTE: Navigation, LOADED: Package, DELIVERED: CircleCheck, ERRAND_DONE: CircleCheck,
+  OFF_ROUTE: ShieldAlert, LEFT_WITHOUT_ROUTE: ShieldAlert, TRUCK_CHANGED: Repeat, BACK_ON_ROUTE: Navigation, LOADED: Package, DELIVERED: CircleCheck, ERRAND_DONE: CircleCheck,
   TRIP_OUT: LogOut, TRIP_IN: Scale, FINISHED: Flag, FUEL: Fuel, BREAKDOWN: Wrench, NOTE: FileText,
 };
 const EVENT_TONE: Record<string, string> = { bad: "text-bad", good: "text-good", warn: "text-warn", neutral: "text-accent" };
@@ -629,7 +663,7 @@ function BookingDialog({ value, dischargeId, startBulk, onClose, onBooked, onBul
   const vehicles = useApi<Vehicle[]>(value ? `${OPS}/fleet/vehicles` : null);
   const drivers = useApi<Driver[]>(value ? `${OPS}/fleet/drivers` : null);
   const blank = { purpose: "RAW_MATERIAL_PICKUP" as Purpose, vehicleId: "", driverId: "", departAt: "", returnBy: "", supplierId: "", itemCode: "", expectedTonnes: "", pickupLocation: "", orderId: "", destination: "", note: "",
-    tripsPlanned: "1", placeId: "", dischargeId: "" };
+    tripsPlanned: "1", placeId: "", dischargeId: "", disposalId: "" };
   const [f, setF] = React.useState(blank);
   React.useEffect(() => {
     if (!value) return;
@@ -638,7 +672,7 @@ function BookingDialog({ value, dischargeId, startBulk, onClose, onBooked, onBul
       purpose: editing.purpose, vehicleId: editing.vehicleId, driverId: editing.driverId, departAt: localFromIso(editing.departAt), returnBy: localFromIso(editing.returnBy),
       supplierId: editing.supplierId ?? "", itemCode: editing.itemCode ?? "", expectedTonnes: editing.expectedTonnes ? String(toNumber(editing.expectedTonnes)) : "",
       pickupLocation: editing.pickupLocation ?? "", orderId: editing.orderId ?? "", destination: editing.destination ?? "", note: editing.note ?? "",
-      tripsPlanned: String(editing.tripsPlanned), placeId: editing.placeId ?? "", dischargeId: editing.dischargeId ?? "",
+      tripsPlanned: String(editing.tripsPlanned), placeId: editing.placeId ?? "", dischargeId: editing.dischargeId ?? "", disposalId: editing.disposalId ?? "",
     } : { ...blank, dischargeId: dischargeId ?? "" });
   }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
   // A discharge brings its supplier and material (once the choices are in).
@@ -658,10 +692,12 @@ function BookingDialog({ value, dischargeId, startBulk, onClose, onBooked, onBul
       purpose: f.purpose, vehicleId: f.vehicleId, driverId: f.driverId, departAt: isoFromLocal(f.departAt), returnBy: isoFromLocal(f.returnBy),
       supplierId: f.purpose === "RAW_MATERIAL_PICKUP" ? f.supplierId || null : null, itemCode: f.purpose === "RAW_MATERIAL_PICKUP" ? f.itemCode || null : null,
       expectedTonnes: f.purpose === "RAW_MATERIAL_PICKUP" ? f.expectedTonnes || null : null, pickupLocation: f.purpose === "RAW_MATERIAL_PICKUP" ? f.pickupLocation || null : null,
-      orderId: f.purpose === "FINISHED_PRODUCT_DELIVERY" ? f.orderId || null : null, destination: f.purpose === "RAW_MATERIAL_PICKUP" ? null : f.destination || null,
+      orderId: f.purpose === "FINISHED_PRODUCT_DELIVERY" ? f.orderId || null : null,
+      destination: f.purpose === "RAW_MATERIAL_PICKUP" || f.purpose === "RAW_MATERIAL_DUMPING" ? null : f.destination || null,
       note: f.note || null, version: editing?.version ?? null,
       tripsPlanned: f.purpose === "RAW_MATERIAL_PICKUP" ? Number(f.tripsPlanned) || 1 : 1, placeId: f.placeId || null,
       dischargeId: f.purpose === "RAW_MATERIAL_PICKUP" ? f.dischargeId || null : null,
+      disposalId: f.purpose === "RAW_MATERIAL_DUMPING" ? f.disposalId || null : null,
     },
   }), { success: (a) => editing ? `${a.apptNo} changed` : `${a.apptNo} booked`, invalidate, onSuccess: (a) => { onClose(); onBooked(a); } });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
@@ -669,7 +705,10 @@ function BookingDialog({ value, dischargeId, startBulk, onClose, onBooked, onBul
   const many = useBulkBooking({ active: !!value && !editing && bulk, dischargeId: f.dischargeId || dischargeId, purpose: f.purpose, onBooked: onBulkBooked, onClose });
   const ok = !!f.vehicleId && !!f.driverId && !!f.departAt && !!f.returnBy
     && (f.purpose !== "RAW_MATERIAL_PICKUP" || (!!f.supplierId && !!f.itemCode && toNumber(f.expectedTonnes) > 0 && Number(f.tripsPlanned) >= 1 && Number(f.tripsPlanned) <= 60))
-    && (f.purpose !== "FINISHED_PRODUCT_DELIVERY" || !!f.orderId) && (f.purpose !== "OTHER" || f.destination.trim().length > 2);
+    && (f.purpose !== "FINISHED_PRODUCT_DELIVERY" || !!f.orderId) && (f.purpose !== "OTHER" || f.destination.trim().length > 2)
+    && (f.purpose !== "RAW_MATERIAL_DUMPING" || !!f.disposalId);
+  const dumpings = options.data?.dumpings ?? [];
+  const dumping = dumpings.find((d) => d.id === f.disposalId);
   return (
     <Dialog open={!!value} onOpenChange={(o) => !o && onClose()} className={bulk ? "max-w-3xl" : "max-w-2xl"}
       title={editing ? `Change ${editing.apptNo}` : bulk ? "Book trucks in bulk" : "Book a truck"}
@@ -718,6 +757,15 @@ function BookingDialog({ value, dischargeId, startBulk, onClose, onBooked, onBul
           </Field>
           <Field label="Pickup place, in words (optional)"><Input value={f.pickupLocation} onChange={set("pickupLocation")} maxLength={200} /></Field>
         </> : null}
+        {f.purpose === "RAW_MATERIAL_DUMPING" ? (
+          <Field label="Signed dumping" className="sm:col-span-2" hint={dumping ? `${dumping.itemName}, ${tonnesOf(dumping.quantity)}, to ${dumping.dumpSite}: the tonnes come off stock when the truck leaves`
+            : editing ? undefined : dumpings.length ? "Signed by finance and the general manager, waiting for a truck" : "No signed dumping is waiting for a truck"}>
+            <NativeSelect value={f.disposalId} onChange={set("disposalId")} disabled={!!editing}>
+              <option value="">{editing ? editing.disposalNo : "Choose…"}</option>
+              {dumpings.map((d) => <option key={d.id} value={d.id}>{d.disposalNo} · {d.itemName} {tonnesOf(d.quantity)} · to {d.dumpSite}</option>)}
+            </NativeSelect>
+          </Field>
+        ) : null}
         {f.purpose === "FINISHED_PRODUCT_DELIVERY" ? <>
           <Field label="Confirmed order" className="sm:col-span-2">
             <NativeSelect value={f.orderId} onChange={(e) => { const o = options.data?.orders.find((x) => x.id === e.target.value); setF({ ...f, orderId: e.target.value, destination: o?.site_address ?? f.destination }); }}>
@@ -727,7 +775,7 @@ function BookingDialog({ value, dischargeId, startBulk, onClose, onBooked, onBul
           </Field>
           {order?.bulk ? <p className="text-[12.5px] text-muted sm:col-span-2">Bulk cement: book a tanker.</p> : null}
         </> : null}
-        {f.purpose !== "RAW_MATERIAL_PICKUP" ? <Field label={f.purpose === "OTHER" ? "Going to" : "Deliver to"} className="sm:col-span-2"><Input value={f.destination} onChange={set("destination")} maxLength={300} /></Field> : null}
+        {f.purpose === "OTHER" || f.purpose === "FINISHED_PRODUCT_DELIVERY" ? <Field label={f.purpose === "OTHER" ? "Going to" : "Deliver to"} className="sm:col-span-2"><Input value={f.destination} onChange={set("destination")} maxLength={300} /></Field> : null}
         {f.purpose !== "RAW_MATERIAL_PICKUP" ? <Field label="Place on the map (optional)" className="sm:col-span-2" hint="Its saved routes are offered to the driver">
           <NativeSelect value={f.placeId} onChange={set("placeId")}><option value="">None</option>{places.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</NativeSelect>
         </Field> : null}

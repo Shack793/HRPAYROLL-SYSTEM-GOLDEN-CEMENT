@@ -1,16 +1,21 @@
-// HSE endpoints: the dashboard, incidents, actions, hazards, permits to work, inspections, environment, training, legal register and files.
+// HSE endpoints: the dashboard and KPI tracker, incidents, actions, hazards, permits to work, inspections, environment, spills and its report, training, legal and document registers, and files.
 package com.pms.finance.hse.internal;
 
+import com.pms.finance.platform.error.BusinessRuleException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -37,13 +42,37 @@ class HseController {
     private final HseFiles files;
     private final HseDashboard dashboard;
 
-    HseController(Incidents incidents, Permits permits, Registers registers, Monitoring monitoring, HseFiles files, HseDashboard dashboard) {
+    private final DocumentRegister documents;
+    private final HseKpis kpis;
+    private final EmergencyContacts contacts;
+    private final HrDirectory directory;
+    private final Spills spills;
+    private final EnvironmentReport environment;
+
+    HseController(Incidents incidents, Permits permits, Registers registers, Monitoring monitoring, HseFiles files, HseDashboard dashboard,
+                  DocumentRegister documents, HseKpis kpis, EmergencyContacts contacts, HrDirectory directory, Spills spills,
+                  EnvironmentReport environment) {
+        this.spills = spills;
+        this.environment = environment;
+        this.documents = documents;
+        this.kpis = kpis;
+        this.contacts = contacts;
+        this.directory = directory;
         this.incidents = incidents;
         this.permits = permits;
         this.registers = registers;
         this.monitoring = monitoring;
         this.files = files;
         this.dashboard = dashboard;
+    }
+
+    record Investigator(String investigator) {
+    }
+
+    record Potential(String potential) {
+    }
+
+    record CommentInput(String body) {
     }
 
     record Note(String note) {
@@ -72,7 +101,7 @@ class HseController {
         out.put("staffKinds", Incidents.STAFF_KINDS);
         out.put("seriousKinds", Incidents.SERIOUS);
         out.put("injuryKinds", Incidents.INJURIES);
-        out.put("reportableKinds", Incidents.REPORTABLE);
+        out.put("authorities", Incidents.AUTHORITIES);
         out.put("departments", HseEscalation.DEPARTMENTS);
         out.put("potentials", Incidents.POTENTIALS);
         out.put("priorities", Incidents.PRIORITIES);
@@ -107,16 +136,32 @@ class HseController {
         return incidents.record(in);
     }
 
-    @PatchMapping("/incidents/{id}")
-    @PreAuthorize("hasAuthority('PERM_HSE_MANAGE')")
-    Incidents.IncidentView hseChange(@PathVariable UUID id, @RequestBody Incidents.IncidentInput in) {
-        return incidents.change(id, in);
-    }
-
+    @Operation(summary = "Start the investigation of a reported incident, naming who investigates (left out, the person starting it)")
     @PostMapping("/incidents/{id}/investigate")
     @PreAuthorize("hasAuthority('PERM_HSE_MANAGE')")
-    Incidents.IncidentView hseInvestigate(@PathVariable UUID id) {
-        return incidents.investigate(id);
+    Incidents.IncidentView hseInvestigate(@PathVariable UUID id, @RequestBody(required = false) Investigator in) {
+        return incidents.investigate(id, in == null ? null : in.investigator());
+    }
+
+    @Operation(summary = "Name who is investigating now")
+    @PostMapping("/incidents/{id}/investigator")
+    @PreAuthorize("hasAuthority('PERM_HSE_MANAGE')")
+    Incidents.IncidentView hseInvestigator(@PathVariable UUID id, @RequestBody Investigator in) {
+        return incidents.investigator(id, in == null ? null : in.investigator());
+    }
+
+    @Operation(summary = "Days lost (lost-time injury or fatality), and hours off work and monitoring until (restricted work case); a report itself is never edited")
+    @PostMapping("/incidents/{id}/case")
+    @PreAuthorize("hasAuthority('PERM_HSE_MANAGE')")
+    Incidents.IncidentView hseCase(@PathVariable UUID id, @RequestBody Incidents.CaseInput in) {
+        return incidents.caseDetails(id, in);
+    }
+
+    @Operation(summary = "Comment on an incident: the HSE team and the general manager; comments are never changed")
+    @PostMapping("/incidents/{id}/comments")
+    @ResponseStatus(HttpStatus.CREATED)
+    Incidents.Comment hseComment(@PathVariable UUID id, @RequestBody CommentInput in) {
+        return incidents.comment(id, in == null ? null : in.body());
     }
 
     @Operation(summary = "Stop the work at the scene until the controls are in place; HSE staff or the operations supervisor")
@@ -133,11 +178,18 @@ class HseController {
         return incidents.resumeWork(id, in == null ? null : in.note());
     }
 
-    @Operation(summary = "Record the statutory notice: which authority was told, when, and its reference")
-    @PostMapping("/incidents/{id}/authority")
+    @Operation(summary = "How bad it could have been (low, medium, high or major), as HSE assesses it; major makes it a serious incident")
+    @PostMapping("/incidents/{id}/potential")
     @PreAuthorize("hasAuthority('PERM_HSE_MANAGE')")
-    Incidents.IncidentView hseNotifyAuthority(@PathVariable UUID id, @RequestBody Incidents.AuthorityInput in) {
-        return incidents.notifyAuthority(id, in);
+    Incidents.IncidentView hsePotential(@PathVariable UUID id, @RequestBody Potential in) {
+        return incidents.potential(id, in == null ? null : in.potential());
+    }
+
+    @Operation(summary = "The general manager records a notice to an authority (DFI, Police, Labour office or GNFS) for a serious or fatal incident")
+    @PostMapping("/incidents/{id}/notices")
+    @ResponseStatus(HttpStatus.CREATED)
+    Incidents.Notice hseNotice(@PathVariable UUID id, @RequestBody Incidents.NoticeInput in) {
+        return incidents.notice(id, in);
     }
 
     @Operation(summary = "Lessons from incidents closed in the last year")
@@ -225,6 +277,7 @@ class HseController {
     Map<String, Object> hsePermit(@PathVariable UUID id) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("permit", permits.get(id));
+        out.put("steps", permits.steps(id));
         out.put("files", files.files(id));
         return out;
     }
@@ -291,9 +344,43 @@ class HseController {
         return monitoring.setLimit(parameter, in);
     }
 
+    @Operation(summary = "Readings in the last days, for one measure, or groundwater only (true) or everything but groundwater (false)")
     @GetMapping("/readings")
-    List<Monitoring.ReadingView> hseReadings(@RequestParam(required = false) String parameter, @RequestParam(required = false) Integer days) {
-        return monitoring.readings(parameter, days);
+    List<Monitoring.ReadingView> hseReadings(@RequestParam(required = false) String parameter, @RequestParam(required = false) Boolean groundwater,
+                                             @RequestParam(required = false) Integer days) {
+        return monitoring.readings(parameter, groundwater, days);
+    }
+
+    @Operation(summary = "The spillage register for a period (the last 90 days unless dates are given)")
+    @GetMapping("/spills")
+    List<Spills.SpillView> hseSpills(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                     @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return spills.list(from, to);
+    }
+
+    @Operation(summary = "Record a spill: what, where, how much, the clean-up, and whether it reached water or was reported to the EPA")
+    @PostMapping("/spills")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('PERM_HSE_MANAGE')")
+    Spills.SpillView hseRecordSpill(@RequestBody Spills.SpillInput in) {
+        return spills.record(in);
+    }
+
+    @Operation(summary = "The environment report for a period (this month unless dates are given), as Excel (xlsx) or a printable PDF (pdf)")
+    @GetMapping("/environment/report")
+    ResponseEntity<byte[]> hseEnvironmentReport(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                                @RequestParam(defaultValue = "xlsx") String format) {
+        if (format.equals("pdf")) {
+            return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"environment-report.pdf\"")
+                    .header(HttpHeaders.CACHE_CONTROL, "private, no-store").header("X-Content-Type-Options", "nosniff")
+                    .body(environment.pdf(from, to));
+        }
+        if (!format.equals("xlsx")) {
+            throw new BusinessRuleException("BAD_CHOICE", "Choose Excel (xlsx) or PDF (pdf).");
+        }
+        return environment.excel(from, to).response();
     }
 
     @PostMapping("/readings")
@@ -303,9 +390,37 @@ class HseController {
         return monitoring.addReading(in);
     }
 
+    @Operation(summary = "Staff hours worked from HR attendance for a date range (hours less breaks), by department; read-only")
+    @GetMapping("/staff-hours")
+    Map<String, Object> hseStaffHours(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        if (to.isBefore(from) || from.plusDays(400).isBefore(to)) {
+            throw new BusinessRuleException("BAD_DATE", "Choose a range of up to 400 days, the start before the end.");
+        }
+        List<HrDirectory.DepartmentHours> rows = directory.staffHours(from, to);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("from", from);
+        out.put("to", to);
+        out.put("total", rows.stream().map(HrDirectory.DepartmentHours::hours).reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add));
+        out.put("departments", rows);
+        return out;
+    }
+
+    @Operation(summary = "A training session with who attended and, for a toolbox talk, its tasks with their hazards and controls")
+    @GetMapping("/trainings/{id}")
+    Map<String, Object> hseTraining(@PathVariable UUID id) {
+        return monitoring.training(id);
+    }
+
+    @Operation(summary = "Training records by person: who was trained, when, how, on what and their department")
+    @GetMapping("/training-records")
+    List<Monitoring.TrainingRecord> hseTrainingRecords(@RequestParam(required = false) String q, @RequestParam(required = false) Integer days) {
+        return monitoring.records(q, days);
+    }
+
     @GetMapping("/trainings")
-    List<Monitoring.TrainingView> hseTrainings(@RequestParam(required = false) Integer days) {
-        return monitoring.trainings(days);
+    List<Monitoring.TrainingView> hseTrainings(@RequestParam(required = false) Integer days, @RequestParam(required = false) String department) {
+        return monitoring.trainings(days, department);
     }
 
     @PostMapping("/trainings")
@@ -316,8 +431,8 @@ class HseController {
     }
 
     @GetMapping("/standards")
-    List<Monitoring.StandardView> hseStandards() {
-        return monitoring.standards();
+    List<Monitoring.StandardView> hseStandards(@RequestParam(required = false) String department) {
+        return monitoring.standards(department);
     }
 
     @PostMapping("/standards")
@@ -349,6 +464,86 @@ class HseController {
     @PreAuthorize("hasAuthority('PERM_HSE_MANAGE')")
     Monitoring.HoursView hseSetHours(@RequestBody Monitoring.HoursInput in) {
         return monitoring.setHours(in);
+    }
+
+    @Operation(summary = "The document register: policies, procedures and plans with their review cycle and next review (status DUE: overdue, soon or never)")
+    @GetMapping("/documents")
+    List<DocumentRegister.DocumentView> hseDocuments(@RequestParam(required = false) String category, @RequestParam(required = false) String status,
+                                                     @RequestParam(defaultValue = "false") boolean all) {
+        return documents.list(category, status, all);
+    }
+
+    @Operation(summary = "The document register as an Excel sheet laid out like the paper register")
+    @GetMapping("/documents/export")
+    ResponseEntity<byte[]> hseDocumentsExcel() {
+        return documents.excel().response();
+    }
+
+    @GetMapping("/documents/{id}")
+    Map<String, Object> hseDocument(@PathVariable UUID id) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        DocumentRegister.DocumentDetail d = documents.detail(id);
+        out.put("document", d.document());
+        out.put("reviews", d.reviews());
+        out.put("files", files.files(id));
+        return out;
+    }
+
+    @PostMapping("/documents")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('PERM_HSE_MANAGE')")
+    DocumentRegister.DocumentView hseAddDocument(@RequestBody DocumentRegister.DocumentInput in) {
+        return documents.save(null, in);
+    }
+
+    @PutMapping("/documents/{id}")
+    @PreAuthorize("hasAuthority('PERM_HSE_MANAGE')")
+    DocumentRegister.DocumentView hseSaveDocument(@PathVariable UUID id, @RequestBody DocumentRegister.DocumentInput in) {
+        return documents.save(id, in);
+    }
+
+    @Operation(summary = "Record a review of a document: the date, the version it is now and what changed")
+    @PostMapping("/documents/{id}/reviews")
+    @PreAuthorize("hasAuthority('PERM_HSE_MANAGE')")
+    DocumentRegister.DocumentDetail hseReviewDocument(@PathVariable UUID id, @RequestBody DocumentRegister.ReviewInput in) {
+        return documents.review(id, in);
+    }
+
+    @Operation(summary = "The objectives and KPI tracker for a year: each month counted from incidents, inspections, actions, training and hours")
+    @GetMapping("/kpis")
+    HseKpis.KpiYear hseKpis(@RequestParam(required = false) Integer year) {
+        return kpis.year(year);
+    }
+
+    @GetMapping("/kpis/export")
+    ResponseEntity<byte[]> hseKpisExcel(@RequestParam(required = false) Integer year) {
+        return kpis.excel(year).response();
+    }
+
+    @Operation(summary = "Emergency contacts: the services and the plant's people to call")
+    @GetMapping("/contacts")
+    List<EmergencyContacts.ContactView> hseContacts() {
+        return contacts.list();
+    }
+
+    @PostMapping("/contacts")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('PERM_HSE_MANAGE')")
+    EmergencyContacts.ContactView hseAddContact(@RequestBody EmergencyContacts.ContactInput in) {
+        return contacts.save(null, in);
+    }
+
+    @PutMapping("/contacts/{id}")
+    @PreAuthorize("hasAuthority('PERM_HSE_MANAGE')")
+    EmergencyContacts.ContactView hseSaveContact(@PathVariable UUID id, @RequestBody EmergencyContacts.ContactInput in) {
+        return contacts.save(id, in);
+    }
+
+    @DeleteMapping("/contacts/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('PERM_HSE_MANAGE')")
+    void hseRemoveContact(@PathVariable UUID id) {
+        contacts.remove(id);
     }
 
     @GetMapping("/files")

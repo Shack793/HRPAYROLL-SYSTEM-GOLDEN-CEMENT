@@ -62,7 +62,7 @@ class QualityController {
         out.put("stages", Specs.STAGES);
         out.put("parameters", Specs.PARAMETERS.values());
         out.put("grades", specs.subjects("PRODUCT"));
-        out.put("materials", specs.subjects("MATERIAL"));
+        out.put("materials", specs.materialNames());
         out.put("settings", specs.settings());
         return out;
     }

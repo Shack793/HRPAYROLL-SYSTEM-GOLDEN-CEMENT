@@ -44,6 +44,7 @@ class StaffDirectory {
         OTHER_ROLES.put(Roles.QUALITY_MANAGER, "Laboratory");
         OTHER_ROLES.put(Roles.LAB_ANALYST, "Laboratory");
         OTHER_ROLES.put(Roles.GENERAL_MANAGER, "General manager");
+        OTHER_ROLES.put(Roles.CONTROL_ROOM, "Control room");
         OTHER_ROLES.put(Roles.PROCUREMENT_OFFICER, "Procurement");
         OTHER_ROLES.put(Roles.CORPORATE_AFFAIRS_HEAD, "Corporate affairs");
         OTHER_ROLES.put(Roles.CORPORATE_AFFAIRS_OFFICER, "Corporate affairs");

@@ -1,3 +1,4 @@
+// Public page behind the emailed link: confirming sends the registration to the sales manager.
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PublicShell, Steps } from "@/components/public-shell";
@@ -5,11 +6,10 @@ import { ConfirmRegistration } from "@/components/register-form";
 
 export const metadata: Metadata = { title: "Confirm your registration", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
-/** Public: the link e-mailed after registering. Nothing happens on opening it; the person presses Confirm. */
 export default async function ConfirmPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   return (
-    <PublicShell product="Distributor registration">
+    <PublicShell product="Customer registration">
       {/^[0-9a-f]{64}$/.test(token) ? <ConfirmRegistration token={token} /> : (
         <>
           <Steps at={2} />

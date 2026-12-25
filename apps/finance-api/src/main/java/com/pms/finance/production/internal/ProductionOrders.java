@@ -488,7 +488,7 @@ public class ProductionOrders {
         return qty;
     }
 
-    /** What the BOQ takes for {@code tonnes}: tonnes to three decimals, sacks in whole pieces. */
+    /** What the BOQ takes for {@code tonnes}: tonnes to three decimals, paper bags in whole pieces. */
     static BigDecimal consumption(String uom, BigDecimal tonnes, BigDecimal perTonne) {
         return tonnes.multiply(perTonne).setScale("TONNE".equals(uom) ? 3 : 0, RoundingMode.HALF_UP);
     }

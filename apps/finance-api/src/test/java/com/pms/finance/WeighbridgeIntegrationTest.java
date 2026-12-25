@@ -5,12 +5,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.pms.finance.customers.CustomersApi.CustomerView;
 import com.pms.finance.customers.internal.CustomerService;
 import com.pms.finance.fleet.internal.Appointments;
 import com.pms.finance.inventory.InventoryApi;
+import com.pms.finance.inventory.internal.WarehouseLoading;
 import com.pms.finance.platform.Ids;
 import com.pms.finance.platform.error.BusinessRuleException;
 import com.pms.finance.platform.error.ConflictException;
@@ -96,6 +98,7 @@ class WeighbridgeIntegrationTest {
     @Autowired Gate gate;
     @Autowired com.pms.finance.weighbridge.internal.Bridges bridges;
     @Autowired LoadingBay bay;
+    @Autowired WarehouseLoading warehouse;
     @Autowired Register register;
     @Autowired Appointments appointments;
     @Autowired InventoryApi inventory;
@@ -1872,6 +1875,66 @@ class WeighbridgeIntegrationTest {
     }
 
     /* ================================================================ helpers */
+
+    @Test
+    void theWarehouseMarksATruckLoadedWithAPhotoOfTheLoadedTruck() throws Exception {
+        CustomerView c = distributor();
+        String reg = reg("GP");
+        Sales.OrderView o = confirmedOrder(c, reg);
+        Sales.SlipView slip = loading.forOrder(o.id()).get(0);
+        as(GATE, () -> gate.admitCement(slip.token()));
+        scale(scaleNo(), reg, "DISPATCH", null, "15000", null);
+        String loaded = "/api/v1/operations/loading-bay/slips/" + slip.id() + "/loaded";
+        String photoPath = "/api/v1/operations/inventory/loading/slips/" + slip.id() + "/photo";
+
+        mvc.perform(post(loaded).with(packing()).contentType(org.springframework.http.MediaType.APPLICATION_JSON).content("{\"bags\":600}"))
+                .andExpect(status().is(422)).andExpect(jsonPath("$.code").value("PHOTO_REQUIRED"));
+        assertRule(() -> as(PACKING, () -> bay.confirm(slip.id(), new BigDecimal("600"), "data:image/jpeg;base64,"
+                + java.util.Base64.getEncoder().encodeToString("%PDF-1.4 not a photo".getBytes()))), "FILE_TYPE");
+        assertRule(() -> as(PACKING, () -> bay.confirm(slip.id(), new BigDecimal("600"), "https://example.com/truck.jpg")), "BAD_PHOTO");
+        assertThat(loading.get(slip.id()).status()).isEqualTo("WEIGHED_IN");
+        mvc.perform(get(photoPath).with(packing())).andExpect(status().isNotFound());
+
+        byte[] jpeg = jpeg();
+        String photo = "data:image/jpeg;base64," + java.util.Base64.getEncoder().encodeToString(jpeg);
+        mvc.perform(post(loaded).with(packing()).contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"bags\":600,\"photo\":\"" + photo + "\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("LOADED"));
+        byte[] shown = mvc.perform(get(photoPath).with(packing())).andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "image/jpeg"))
+                .andExpect(header().string("Content-Disposition", "inline; filename=\"loaded-" + slip.slipNo() + ".jpg\""))
+                .andExpect(header().string("Cache-Control", "private, no-store")).andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(shown).isEqualTo(jpeg);
+        mvc.perform(get(photoPath).with(portalUser(c))).andExpect(status().isForbidden());
+        assertThat(as(PACKING, () -> warehouse.board(today)).cement()).filteredOn(l -> l.slip().id().equals(slip.id())).singleElement()
+                .satisfies(l -> {
+                    assertThat(l.photoBy()).isEqualTo("Esi Mensah");
+                    assertThat(l.photoAt()).isNotNull();
+                });
+
+        assertThat(as(PACKING, () -> bay.confirm(slip.id(), new BigDecimal("599"), null)).bagsLoaded()).isEqualByComparingTo("599");
+        assertThat(jdbc.sql("SELECT count(*) FROM inventory.loading_photos WHERE slip_id = :s").param("s", slip.id()).query(Long.class).single())
+                .isEqualTo(1);
+        assertThatThrownBy(() -> jdbc.sql("DELETE FROM inventory.loading_photos WHERE slip_id = :s").param("s", slip.id()).update())
+                .hasMessageContaining("never changed or deleted");
+    }
+
+    private static byte[] jpeg() {
+        try (java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+            javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(8, 6, java.awt.image.BufferedImage.TYPE_INT_RGB), "jpg", out);
+            return out.toByteArray();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    private static org.springframework.test.web.servlet.request.RequestPostProcessor packing() {
+        return org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt()
+                .jwt(j -> j.subject("t-packing").claim("preferred_username", "t-packing").claim("name", "Esi Mensah")
+                        .claim("realm_access", Map.of("roles", List.of(Roles.FINISHED_GOODS_OFFICER))))
+                .authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("PERM_FINISHED_GOODS_MANAGE"));
+    }
 
     private TicketView scale(String no, String reg, String operation, String gross, String tare, String slipRef) {
         return as(SOFTWARE, () -> tickets.ingest(new ScaleTicket(no, null, reg, operation, gross == null ? null : new BigDecimal(gross),

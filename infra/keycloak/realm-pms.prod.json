@@ -420,6 +420,10 @@
       {
         "name": "general_manager",
         "description": "General manager: sees the whole plant and approves requisitions and purchase orders"
+      },
+      {
+        "name": "control_room",
+        "description": "Control room operator: enters the cement mill's DCS readings every hour"
       }
     ],
     "client": {
@@ -1036,7 +1040,8 @@
         "corporate_affairs_officer",
         "corporate_affairs_head",
         "procurement_officer",
-        "general_manager"
+        "general_manager",
+        "control_room"
       ]
     },
     {
@@ -1076,7 +1081,8 @@
         "corporate_affairs_officer",
         "corporate_affairs_head",
         "procurement_officer",
-        "general_manager"
+        "general_manager",
+        "control_room"
       ]
     }
   ],

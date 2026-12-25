@@ -147,6 +147,13 @@ public class ApprovalService implements ApprovalsApi {
         return get(id);
     }
 
+    @Override
+    @Transactional
+    public Ticket sign(UUID requestId, boolean approve, String note) {
+        RequestView r = decide(requestId, approve, note);
+        return new Ticket(r.id(), r.requestNo(), r.status(), r.requiredRole());
+    }
+
     /** A second signatory: the policy names a role besides the approver's that may sign. */
     private static boolean coSigner(CurrentUser user, RequestView r) {
         return r.approvalsRequired() > 1 && r.coSignerRole() != null && user.roles().contains(r.coSignerRole()) && !approver(user, r);
@@ -162,9 +169,13 @@ public class ApprovalService implements ApprovalsApi {
         return r.altRole() == null ? "a " + role : "the " + role + " or " + r.altRole().replace('_', ' ');
     }
 
-    /** Someone outside Finance (the general manager) sees only the requests they may sign. */
+    /**
+     * Finance sees every request. Anyone else sees only the ones they may sign, as approver, other approver or
+     * co-signer (the general manager on hold releases and stock changes), and the ones they asked for themselves.
+     */
     private static boolean visible(CurrentUser user, RequestView r) {
-        return user.has(Permission.FINANCE_VIEW) || r.altRole() != null && user.roles().contains(r.altRole());
+        return user.has(Permission.FINANCE_VIEW) || user.id().equals(r.requestedBy()) || approver(user, r)
+                || r.coSignerRole() != null && user.roles().contains(r.coSignerRole());
     }
 
     private static boolean canDecide(CurrentUser user, RequestView r, Set<UUID> signed) {

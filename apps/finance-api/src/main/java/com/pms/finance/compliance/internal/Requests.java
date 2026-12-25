@@ -32,19 +32,18 @@ import org.springframework.web.multipart.MultipartFile;
 @Transactional
 class Requests {
 
-    static final List<String> PILLARS = List.of("GOVERNMENT", "STAKEHOLDER", "COMMUNICATIONS", "SUSTAINABILITY", "POLICY");
     static final List<String> TRIGGERS = List.of("ALERT", "PLAN", "REQUEST", "ISSUE");
     static final List<String> EVIDENCE_KINDS = List.of("MINUTES", "PHOTO", "RECEIPT", "LETTER", "REPORT", "OTHER");
     private static final List<String> OPEN = List.of("AWAITING_APPROVAL", "RETURNED", "IN_PROGRESS", "EVIDENCE_NEEDED");
     private static final int MOST_EVIDENCE = 10;
 
     static final String SELECT = """
-            SELECT r.id, r.request_no, r.pillar, r.trigger, r.title, r.details, r.owner_id, r.owner_name, r.approver_id, r.approver_name, r.due_on,
+            SELECT r.id, r.request_no, r.pillar, p.label AS pillar_label, r.trigger, r.title, r.details, r.owner_id, r.owner_name, r.approver_id, r.approver_name, r.due_on,
                    r.status, (r.status IN ('AWAITING_APPROVAL','RETURNED','IN_PROGRESS','EVIDENCE_NEEDED') AND r.due_on < :today) AS overdue,
                    r.licence_id, l.name AS licence_name, r.return_reason, r.approved_at, r.approval_note, r.action_note, r.action_at, r.completed_at,
                    r.completed_name, r.cancel_reason, r.created_by, r.created_name, r.created_at,
-                   (SELECT count(*) FROM compliance.evidence e WHERE e.request_id = r.id)::int AS evidence
-            FROM compliance.requests r LEFT JOIN compliance.licences l ON l.id = r.licence_id
+                   (SELECT count(*) FROM compliance.evidence e WHERE e.request_id = r.id)::int AS evidence, r.done_on
+            FROM compliance.requests r JOIN compliance.pillars p ON p.pillar = r.pillar LEFT JOIN compliance.licences l ON l.id = r.licence_id
             """;
 
     private final JdbcClient jdbc;
@@ -63,14 +62,15 @@ class Requests {
         this.staff = staff;
     }
 
-    record ComplianceRequestInput(String pillar, String trigger, String title, String details, String ownerId, String approverId, LocalDate dueOn, UUID licenceId) {
+    record ComplianceRequestInput(String pillar, String trigger, String title, String details, String ownerId, String approverId, LocalDate dueOn, UUID licenceId,
+                                  LocalDate doneOn) {
     }
 
-    record ComplianceRequestView(UUID id, String requestNo, String pillar, String trigger, String title, String details, String ownerId, String ownerName,
+    record ComplianceRequestView(UUID id, String requestNo, String pillar, String pillarLabel, String trigger, String title, String details, String ownerId, String ownerName,
                        String approverId, String approverName, LocalDate dueOn, String status, boolean overdue, UUID licenceId, String licenceName,
                        String returnReason, OffsetDateTime approvedAt, String approvalNote, String actionNote, OffsetDateTime actionAt,
                        OffsetDateTime completedAt, String completedName, String cancelReason, String createdBy, String createdName,
-                       OffsetDateTime createdAt, int evidence) {
+                       OffsetDateTime createdAt, int evidence, LocalDate doneOn) {
     }
 
     record RequestEventView(String step, String note, String actorName, OffsetDateTime at) {
@@ -96,6 +96,9 @@ class Requests {
         CurrentUser me = access.user();
         Fields f = fields(in, me);
         UUID id = Ids.newId();
+        if (f.doneOn() != null) {
+            return logDone(id, f, me);
+        }
         jdbc.sql("""
                 INSERT INTO compliance.requests (id, request_no, pillar, trigger, title, details, owner_id, owner_name, approver_id, approver_name, due_on,
                     licence_id, created_by, created_name)
@@ -111,12 +114,43 @@ class Requests {
         return created;
     }
 
+    private ComplianceRequestView logDone(UUID id, Fields f, CurrentUser me) {
+        String note = "Done on " + f.doneOn().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        jdbc.sql("""
+                INSERT INTO compliance.requests (id, request_no, pillar, trigger, title, details, owner_id, owner_name, due_on, licence_id, done_on, status,
+                    action_note, action_at, created_by, created_name)
+                VALUES (:id, :no, :pillar, :trigger, :title, :details, :owner, :ownerName, :due, :licence, :done, 'EVIDENCE_NEEDED', :note, :at, :by, :name)
+                """).param("id", id).param("no", numbers.next("CAC", clock.today().getYear())).param("pillar", f.pillar()).param("trigger", f.trigger())
+                .param("title", f.title()).param("details", f.details()).param("owner", f.owner().id()).param("ownerName", f.owner().name())
+                .param("due", f.dueOn()).param("licence", f.licenceId()).param("done", f.doneOn()).param("note", note)
+                .param("at", f.doneOn().atStartOfDay(clock.zone()).toOffsetDateTime()).param("by", me.id()).param("name", me.label()).update();
+        event(id, "SUBMITTED", "Logged as already done", me);
+        event(id, "ACTION_DONE", note, me);
+        ComplianceRequestView created = get(id);
+        audit.record("compliance.request_logged_done", "compliance_request", id, null, Map.of("no", created.requestNo(), "pillar", f.pillar(),
+                "title", f.title(), "doneOn", f.doneOn().toString()));
+        return created;
+    }
+
+    @Transactional(readOnly = true)
+    List<ComplianceRequestView> dashboardItems(LocalDate from, LocalDate to) {
+        return jdbc.sql(SELECT + """
+                 WHERE r.status IN ('AWAITING_APPROVAL','RETURNED','IN_PROGRESS','EVIDENCE_NEEDED')
+                    OR (r.status = 'COMPLETED' AND r.completed_at >= :from AND r.completed_at < :to)
+                ORDER BY r.status = 'COMPLETED', r.due_on, r.created_at LIMIT 500
+                """).param("today", clock.today()).param("from", from.atStartOfDay(clock.zone()).toOffsetDateTime())
+                .param("to", to.plusDays(1).atStartOfDay(clock.zone()).toOffsetDateTime()).query(ComplianceRequestView.class).list();
+    }
+
     ComplianceRequestView change(UUID id, ComplianceRequestInput in) {
         ComplianceRequestView before = get(id);
         CurrentUser me = access.user();
         requireAuthorOrOwner(before, me);
         if (!before.status().equals("AWAITING_APPROVAL") && !before.status().equals("RETURNED")) {
             throw new BusinessRuleException("NOT_EDITABLE", before.requestNo() + " is " + label(before.status()) + " and can no longer be changed.");
+        }
+        if (in != null && in.doneOn() != null) {
+            throw new BusinessRuleException("NOT_EDITABLE", "Log something already done as a new item.");
         }
         Fields f = fields(in, me);
         if (f.approver().id().equals(before.createdBy())) {
@@ -152,9 +186,10 @@ class Requests {
         CurrentUser me = assignedApprover(before);
         String n = OperationsAccess.text(note, 500, "The note");
         int changed = jdbc.sql("""
-                UPDATE compliance.requests SET status = 'IN_PROGRESS', approved_at = :now, approval_note = :note, version = version + 1, updated_at = :now
+                UPDATE compliance.requests SET status = 'IN_PROGRESS', approved_at = :now, approval_note = :note, approver_id = :me, approver_name = :name,
+                    version = version + 1, updated_at = :now
                 WHERE id = :id AND status = 'AWAITING_APPROVAL'
-                """).param("now", clock.now()).param("note", n).param("id", id).update();
+                """).param("now", clock.now()).param("note", n).param("me", me.id()).param("name", me.label()).param("id", id).update();
         changed(changed, before);
         event(id, "APPROVED", n, me);
         audit.record("compliance.request_approved", "compliance_request", id, Map.of("status", before.status()), Map.of("status", "IN_PROGRESS",
@@ -189,7 +224,11 @@ class Requests {
         changed(changed, before);
         event(id, "ACTION_DONE", n, me);
         audit.record("compliance.action_done", "compliance_request", id, Map.of("status", before.status()), Map.of("status", "EVIDENCE_NEEDED", "note", n));
-        if (before.evidence() > 0) {
+        long sinceApproval = jdbc.sql("""
+                SELECT count(*) FROM compliance.evidence e JOIN compliance.requests r ON r.id = e.request_id
+                WHERE e.request_id = :id AND e.uploaded_at >= r.approved_at
+                """).param("id", id).query(Long.class).single();
+        if (sinceApproval > 0) {
             complete(id, me);
         }
         return get(id);
@@ -199,8 +238,8 @@ class Requests {
         ComplianceRequestView before = get(id);
         CurrentUser me = access.user();
         requireOwnerOrTeam(before, me);
-        if (!List.of("IN_PROGRESS", "EVIDENCE_NEEDED", "COMPLETED").contains(before.status())) {
-            throw new BusinessRuleException("NOT_IN_PROGRESS", "Evidence is filed once the request is approved.");
+        if (before.status().equals("CANCELLED")) {
+            throw new BusinessRuleException("NOT_OPEN", "Evidence can't be filed on a cancelled request.");
         }
         if (before.evidence() >= MOST_EVIDENCE) {
             throw new BusinessRuleException("TOO_MANY_FILES", "A request can have up to " + MOST_EVIDENCE + " evidence files.");
@@ -261,6 +300,11 @@ class Requests {
     }
 
     @Transactional(readOnly = true)
+    List<String> pillarCodes(boolean activeOnly) {
+        return jdbc.sql("SELECT pillar FROM compliance.pillars" + (activeOnly ? " WHERE active" : "") + " ORDER BY position").query(String.class).list();
+    }
+
+    @Transactional(readOnly = true)
     List<ComplianceRequestView> list(String filter, String pillar) {
         CurrentUser me = access.user();
         String f = filter == null || filter.isBlank() ? "OPEN" : Values.oneOf(filter,
@@ -268,17 +312,17 @@ class Requests {
         String where = switch (f) {
             case "OPEN" -> " WHERE r.status IN ('AWAITING_APPROVAL','RETURNED','IN_PROGRESS','EVIDENCE_NEEDED')";
             case "MINE" -> " WHERE r.status IN ('AWAITING_APPROVAL','RETURNED','IN_PROGRESS','EVIDENCE_NEEDED') AND (r.owner_id = :me OR r.created_by = :me)";
-            case "APPROVALS" -> " WHERE r.status = 'AWAITING_APPROVAL' AND r.approver_id = :me";
+            case "APPROVALS" -> " WHERE r.status = 'AWAITING_APPROVAL' AND (r.approver_id = :me OR (CAST(:head AS boolean) AND r.created_by <> :me))";
             case "OVERDUE" -> " WHERE r.status IN ('AWAITING_APPROVAL','RETURNED','IN_PROGRESS','EVIDENCE_NEEDED') AND r.due_on < :today";
             case "COMPLETED" -> " WHERE r.status = 'COMPLETED' AND r.completed_at >= :from";
             case "CANCELLED" -> " WHERE r.status = 'CANCELLED' AND r.cancelled_at >= :from";
             default -> " WHERE r.created_at >= :from";
         };
-        String p = pillar == null || pillar.isBlank() ? null : Values.oneOf(pillar, PILLARS, "Choose a pillar.");
+        String p = pillar == null || pillar.isBlank() ? null : Values.oneOf(pillar, pillarCodes(false), "Choose a pillar.");
         if (p != null) {
             where += " AND r.pillar = :pillar";
         }
-        return jdbc.sql(SELECT + where + " ORDER BY r.due_on, r.created_at LIMIT 500").param("me", me.id()).param("today", clock.today())
+        return jdbc.sql(SELECT + where + " ORDER BY r.due_on, r.created_at LIMIT 500").param("me", me.id()).param("head", head(me)).param("today", clock.today())
                 .param("from", clock.now().minusDays(400)).param("pillar", p).query(ComplianceRequestView.class).list();
     }
 
@@ -322,13 +366,17 @@ class Requests {
 
     private CurrentUser assignedApprover(ComplianceRequestView r) {
         CurrentUser me = access.decider(Permission.COMPLIANCE_APPROVE, r.createdBy(), "pillar approver");
-        if (!me.id().equals(r.approverId())) {
-            throw new BusinessRuleException("NOT_YOUR_APPROVAL", r.requestNo() + " waits for " + r.approverName() + "'s signature.");
-        }
         if (!r.status().equals("AWAITING_APPROVAL")) {
             throw new BusinessRuleException("WRONG_STATUS", r.requestNo() + " is " + label(r.status()) + ".");
         }
+        if (!me.id().equals(r.approverId()) && !head(me)) {
+            throw new BusinessRuleException("NOT_YOUR_APPROVAL", r.requestNo() + " waits for " + r.approverName() + "'s signature.");
+        }
         return me;
+    }
+
+    static boolean head(CurrentUser me) {
+        return me.has(Permission.COMPLIANCE_APPROVE) && me.has(Permission.COMPLIANCE_MANAGE);
     }
 
     private static void requireAuthorOrOwner(ComplianceRequestView r, CurrentUser me) {
@@ -363,13 +411,15 @@ class Requests {
                 .param("now", clock.now()).update();
     }
 
-    private record Fields(String pillar, String trigger, String title, String details, StaffChoice owner, StaffChoice approver, LocalDate dueOn, UUID licenceId) {
+    private record Fields(String pillar, String trigger, String title, String details, StaffChoice owner, StaffChoice approver, LocalDate dueOn, UUID licenceId,
+                          LocalDate doneOn) {
     }
 
     private Fields fields(ComplianceRequestInput in, CurrentUser me) {
-        ComplianceRequestInput d = in == null ? new ComplianceRequestInput(null, null, null, null, null, null, null, null) : in;
-        String pillar = Values.oneOf(d.pillar(), PILLARS, "Choose the pillar.");
-        String trigger = Values.oneOf(d.trigger(), TRIGGERS, "Say what triggered it: an alert, a plan, a request or an issue.");
+        ComplianceRequestInput d = in == null ? new ComplianceRequestInput(null, null, null, null, null, null, null, null, null) : in;
+        String pillar = Values.oneOf(d.pillar(), pillarCodes(true), "Choose a pillar in use.");
+        String trigger = d.trigger() == null || d.trigger().isBlank() ? "REQUEST"
+                : Values.oneOf(d.trigger(), TRIGGERS, "Say what triggered it: an alert, a plan, a request or an issue.");
         String title = OperationsAccess.requiredText(d.title(), 200, "Give the request a short title.");
         String details = OperationsAccess.requiredText(d.details(), 4000, "Describe what is needed.");
         if (title.length() < 3 || details.length() < 5) {
@@ -379,6 +429,15 @@ class Requests {
         StaffChoice owner = ownerId.equals(me.id()) && me.has(Permission.COMPLIANCE_MANAGE) ? new StaffChoice(me.id(), me.label())
                 : owners().stream().filter(p -> p.id().equals(ownerId)).findFirst()
                         .orElseThrow(() -> new BusinessRuleException("BAD_OWNER", "Choose an owner from the corporate affairs team."));
+        LocalDate today = clock.today();
+        UUID licence = d.licenceId();
+        if (licence != null && jdbc.sql("SELECT count(*) FROM compliance.licences WHERE id = :id AND active").param("id", licence).query(Long.class).single() == 0) {
+            throw new BusinessRuleException("NOT_FOUND", "That licence was not found.");
+        }
+        if (d.doneOn() != null) {
+            LocalDate done = Values.day(d.doneOn(), today.minusYears(1), today, "It was done in the last 12 months.");
+            return new Fields(pillar, trigger, title, details, owner, null, today, licence, done);
+        }
         String approverId = d.approverId() == null || d.approverId().isBlank()
                 ? jdbc.sql("SELECT approver_id FROM compliance.pillars WHERE pillar = :p").param("p", pillar).query(String.class).optional().orElse(null)
                 : d.approverId().strip();
@@ -390,13 +449,8 @@ class Requests {
         }
         StaffChoice approver = approvers().stream().filter(p -> p.id().equals(approverId)).findFirst()
                 .orElseThrow(() -> new BusinessRuleException("BAD_APPROVER", "Choose an approver: the head of corporate affairs or an executive."));
-        LocalDate today = clock.today();
         LocalDate due = Values.day(d.dueOn(), today, today.plusYears(2), "Choose a deadline from today to two years ahead.");
-        UUID licence = d.licenceId();
-        if (licence != null && jdbc.sql("SELECT count(*) FROM compliance.licences WHERE id = :id AND active").param("id", licence).query(Long.class).single() == 0) {
-            throw new BusinessRuleException("NOT_FOUND", "That licence was not found.");
-        }
-        return new Fields(pillar, trigger, title, details, owner, approver, due, licence);
+        return new Fields(pillar, trigger, title, details, owner, approver, due, licence, null);
     }
 
     private record Cached(java.time.Instant at, List<StaffChoice> people) {

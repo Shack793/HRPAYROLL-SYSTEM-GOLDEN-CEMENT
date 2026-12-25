@@ -21,20 +21,20 @@ export type Movement = {
 export type Adjustment = {
   id: string; adjNo: string; itemId: string; itemCode: string; itemName: string; uom: Uom; location: Location; quantity: string; reason: string;
   note: string; status: string; requestedBy: string; requestedName: string; requestedAt: string; decidedName: string | null;
-  decidedAt: string | null; decisionNote: string | null;
+  decidedAt: string | null; decisionNote: string | null; approvalId: string | null; signedBy: string | null; signedByMe: boolean;
 };
 
 export type CountLine = { itemId: string; itemCode: string; itemName: string; uom: Uom; systemQty: string; countedQty: string; variance: string };
 
 export type Count = {
   id: string; countNo: string; location: Location; status: string; note: string | null; countedBy: string; countedName: string; countedAt: string;
-  decidedName: string | null; decidedAt: string | null; decisionNote: string | null; lines: CountLine[];
+  decidedName: string | null; decidedAt: string | null; decisionNote: string | null; lines: CountLine[]; approvalId: string | null; signedBy: string | null; signedByMe: boolean;
 };
 
 export type StockLine = { code: string; name: string; uom: Uom; quantity: string };
 
 export type InventorySummary = {
-  items: Item[]; belowReorder: string[]; unrecordedOutput: string[]; pendingAdjustments: number; pendingCounts: number;
+  items: Item[]; belowReorder: string[]; unrecordedOutput: string[]; pendingAdjustments: number; pendingCounts: number; pendingDisposals: number;
   receivedToday: StockLine[]; dispatchedToday: StockLine[];
 };
 
@@ -278,6 +278,7 @@ export type Vehicle = {
   version: number; updatedAt: string; onTrip: string | null; nextBooking: string | null;
   openBreakdownId: string | null; openBreakdown: string | null; serviceDue: string | null;
   fuelType: "DIESEL" | "PETROL"; tankLitres: string | null; odometerKm: number | null; odometerAt: string | null; betweenLoads: string | null;
+  holdReason: string | null; heldAt: string | null; heldName: string | null; bookings: number;
 };
 
 export type Driver = {
@@ -294,7 +295,7 @@ export type FleetSummary = {
   expiring: { kind: "TRUCK" | "DRIVER"; id: string; label: string; document: string; expires: string }[];
 };
 
-export type Purpose = "RAW_MATERIAL_PICKUP" | "FINISHED_PRODUCT_DELIVERY" | "OTHER";
+export type Purpose = "RAW_MATERIAL_PICKUP" | "FINISHED_PRODUCT_DELIVERY" | "RAW_MATERIAL_DUMPING" | "OTHER";
 
 export type Appointment = {
   id: string; apptNo: string; purpose: Purpose; status: string; vehicleId: string; vehicleReg: string; fleetNo: string; vehicleKind: string;
@@ -311,7 +312,12 @@ export type Appointment = {
   bulkId: string | null; bulkNo: string | null;
   /** The load: bags on the delivery's slip (bagged cement only) and tonnes (the slip's, weighed if it has been; a pickup's expected tonnes × loads). */
   loadBags: number | null; loadTonnes: string | null;
+  disposalId: string | null; disposalNo: string | null; vehicleStatus: string; holdReason: string | null; truckChanges: number;
 };
+
+export type TruckChange = { id: string; fromReg: string; toReg: string; fromDriver: string; toDriver: string; reason: string; changedName: string; changedAt: string };
+
+export type DumpingJob = { id: string; disposalNo: string; itemCode: string; itemName: string; quantity: string; dumpSite: string; status: string; appointmentId: string | null };
 
 export type Candidate = { id: string; label: string; detail: string; kind: string | null; capacityT: string | null; fits: boolean; reason: string | null };
 
@@ -326,8 +332,11 @@ export type Breakdown = {
   tripCustomer: string | null; tripDestination: string | null; tripRef: string | null; reliefAppointmentId: string | null; reliefNo: string | null;
   reliefStatus: string | null; reliefReg: string | null; occurredAt: string; location: string; description: string; odometerKm: number | null;
   resolution: string | null; repairCost: string | null; returnedStatus: string | null; resolvedAt: string | null; resolvedName: string | null;
-  reportedName: string; createdAt: string; version: number; bookings: number;
+  reportedName: string; createdAt: string; version: number; kind: IncidentKind; photos: number; bookings: number;
 };
+
+export type IncidentKind = "BREAKDOWN" | "ACCIDENT" | "TYRE" | "OTHER";
+export const INCIDENT_KIND: Record<IncidentKind, string> = { BREAKDOWN: "Breakdown", ACCIDENT: "Accident", TYRE: "Tyre", OTHER: "Other incident" };
 
 export type BreakdownDetail = { breakdown: Breakdown; bookings: Appointment[] };
 
@@ -351,7 +360,7 @@ export type DeliverableOrder = {
 
 export type AppointmentOptions = {
   orders: DeliverableOrder[]; suppliers: Supplier[]; materials: { code: string; name: string }[];
-  places: import("@/lib/fleet").Place[]; discharges: import("@/lib/fleet").OpenDischarge[];
+  places: import("@/lib/fleet").Place[]; discharges: import("@/lib/fleet").OpenDischarge[]; dumpings: DumpingJob[];
 };
 
 export type BoqLine = { itemId: string; itemCode: string; itemName: string; itemKind: ItemKind; uom: Uom; qtyPerTonne: string; allowancePct: string };
@@ -398,7 +407,8 @@ export const LOCATION: Record<Location, string> = {
 export const ITEM_KIND: Record<ItemKind, string> = { RAW_MATERIAL: "Raw material", PACKAGING: "Packaging", FINISHED_GOOD: "Finished good", SPARE: "Spare part" };
 
 export const PURPOSE: Record<Purpose, string> = {
-  RAW_MATERIAL_PICKUP: "Raw-material pickup", FINISHED_PRODUCT_DELIVERY: "Delivery to a customer", OTHER: "Other trip",
+  RAW_MATERIAL_PICKUP: "Raw-material pickup", FINISHED_PRODUCT_DELIVERY: "Delivery to a customer", RAW_MATERIAL_DUMPING: "Raw-material dumping",
+  OTHER: "Other trip",
 };
 
 export const TRUCK_KIND: Record<Vehicle["kind"], string> = { TIPPER: "Tipper", FLATBED: "Flatbed", TANKER: "Bulk tanker" };
@@ -406,6 +416,7 @@ export const TRUCK_KIND: Record<Vehicle["kind"], string> = { TIPPER: "Tipper", F
 export const MOVEMENT_KIND: Record<string, string> = {
   OPENING: "Opening stock", RECEIPT: "Received", CORRECTION: "Weighbridge correction", ISSUE: "Issued to production", RETURN: "Returned",
   CONSUMPTION: "Used in production", LOSS: "Production loss", OUTPUT: "Made", DISPATCH: "Dispatched", ADJUSTMENT: "Adjustment", COUNT: "Stock count",
+  DISPOSAL: "Dumped",
 };
 
 export const REASON: Record<string, string> = {
@@ -430,7 +441,7 @@ const STATUS: Record<string, [string, Tone]> = {
 
   PENDING: ["Waiting for approval", "warn"], APPROVED: ["Approved", "good"],
 
-  AVAILABLE: ["Available", "good"], MAINTENANCE: ["In maintenance", "warn"], BROKEN_DOWN: ["Broken down", "bad"],
+  AVAILABLE: ["Available", "good"], MAINTENANCE: ["In maintenance", "warn"], BROKEN_DOWN: ["Broken down", "bad"], ON_HOLD: ["On hold", "warn"],
 };
 
 const BREAKDOWN: Record<string, [string, Tone]> = { OPEN: ["Open", "bad"], RESOLVED: ["Resolved", "good"] };

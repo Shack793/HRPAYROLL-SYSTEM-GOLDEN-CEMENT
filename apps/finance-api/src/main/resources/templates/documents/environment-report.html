@@ -1,0 +1,122 @@
+<!-- The environment report for a period: what was measured against its limits, groundwater, spills and waste taken off site. -->
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8" />
+<title th:text="${title} + ', ' + ${number}">Environment report</title>
+<style th:replace="~{documents/_parts :: styles}"></style>
+<style>
+  .summary td.k { width: 70%; }
+  .summary td.v { text-align: right; font-family: "Geist Mono", monospace; }
+  .empty { color: #9a8f7d; font-size: 8pt; padding: 6pt 0; }
+  .bad { color: #a51f14; font-weight: 600; }
+  .section { page-break-after: avoid; }
+</style>
+</head>
+<body>
+<img class="watermark" th:if="${company.watermark != null}" th:src="${company.watermark}" alt="" />
+<div class="footer">
+  <span class="who" th:text="${company.name}">Golden Cement Ghana Ltd.</span>
+  <span> · Health, safety and environment · Confidential</span>
+</div>
+<div th:replace="~{documents/_parts :: header(${title}, ${number})}"></div>
+
+<table class="boxes">
+  <tr>
+    <td style="padding-right: 7pt;">
+      <div class="box">
+        <div class="label">Measurements</div>
+        <table class="kv summary">
+          <tr th:each="s, i : ${summary}" th:if="${i.index < 4}"><td class="k" th:text="${s.item}">Item</td><td class="v" th:text="${s.value}">0</td></tr>
+        </table>
+      </div>
+    </td>
+    <td style="padding-left: 7pt;">
+      <div class="box">
+        <div class="label">Spills and waste</div>
+        <table class="kv summary">
+          <tr th:each="s, i : ${summary}" th:if="${i.index >= 4}"><td class="k" th:text="${s.item}">Item</td><td class="v" th:text="${s.value}">0</td></tr>
+        </table>
+      </div>
+    </td>
+  </tr>
+</table>
+
+<div class="section">Measures</div>
+<table class="lines">
+  <thead><tr><th>Measure</th><th>Kind</th><th class="num">Readings</th><th class="num">Lowest</th><th class="num">Highest</th><th class="num">Average</th><th class="num">Outside</th><th>Allowed</th></tr></thead>
+  <tbody>
+    <tr th:each="m : ${measures}">
+      <td><span th:text="${m.label}">Measure</span><span class="sub" th:text="${m.unit}">unit</span></td>
+      <td th:text="${m.kind}">Air</td>
+      <td class="num" th:text="${m.readings}">0</td>
+      <td class="num" th:text="${m.lowest}">—</td>
+      <td class="num" th:text="${m.highest}">—</td>
+      <td class="num" th:text="${m.average}">—</td>
+      <td class="num" th:classappend="${m.outside > 0} ? 'bad'" th:text="${m.outside}">0</td>
+      <td class="nowrap" th:text="${m.allowed}">No limit set</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="section">Readings outside the limits</div>
+<div class="empty" th:if="${#lists.isEmpty(outside)}">None in this period.</div>
+<table class="lines" th:unless="${#lists.isEmpty(outside)}">
+  <thead><tr><th>When</th><th>Measure</th><th>Where</th><th class="num">Value</th><th>Allowed</th></tr></thead>
+  <tbody>
+    <tr th:each="r : ${outside}">
+      <td class="nowrap" th:text="${r.when}">date</td>
+      <td th:text="${r.label}">Measure</td>
+      <td th:text="${r.point}">Point</td>
+      <td class="num bad nowrap" th:text="${r.value}">0</td>
+      <td class="nowrap" th:text="${r.allowed}">Allowed</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="section">Spills</div>
+<div class="empty" th:if="${#lists.isEmpty(spills)}">None in this period.</div>
+<table class="lines" th:unless="${#lists.isEmpty(spills)}">
+  <thead><tr><th>Spill</th><th>When</th><th>Where</th><th>What</th><th class="num">Amount</th><th style="width: 26%;">Clean-up</th><th>Water</th><th>EPA</th></tr></thead>
+  <tbody>
+    <tr th:each="s : ${spills}">
+      <td class="mono nowrap" th:text="${s.no}">SPL</td>
+      <td class="nowrap" th:text="${s.when}">date</td>
+      <td th:text="${s.where}">Where</td>
+      <td th:text="${s.what}">What</td>
+      <td class="num nowrap" th:text="${s.amount}">0</td>
+      <td th:text="${s.cleanup}">Clean-up</td>
+      <td th:classappend="${s.water == 'Yes'} ? 'bad'" th:text="${s.water}">No</td>
+      <td th:text="${s.epa}">No</td>
+    </tr>
+  </tbody>
+</table>
+<div class="note" th:if="${spillsMore > 0}" th:text="${spillsMore} + ' more spills are in the Excel report.'">more</div>
+
+<div class="section">Waste taken off site</div>
+<div class="empty" th:if="${#lists.isEmpty(loads)}">None in this period.</div>
+<table class="lines" th:unless="${#lists.isEmpty(loads)}">
+  <thead><tr><th>Load</th><th>Date</th><th>Waste</th><th>What</th><th>Truck</th><th>Taken to</th><th class="num">Net (kg)</th></tr></thead>
+  <tbody>
+    <tr th:each="l : ${loads}">
+      <td class="mono nowrap" th:text="${l.no}">WST</td>
+      <td class="nowrap" th:text="${l.date}">date</td>
+      <td th:text="${l.type}">Industrial</td>
+      <td th:text="${l.what}">What</td>
+      <td th:text="${l.truck}">Truck</td>
+      <td th:text="${l.to}">Destination</td>
+      <td class="num" th:text="${l.kg}">0</td>
+    </tr>
+  </tbody>
+</table>
+<div class="note" th:if="${loadsMore > 0}" th:text="${loadsMore} + ' more loads are in the Excel report.'">more</div>
+
+<div class="note" th:text="'Prepared ' + ${prepared} + '.'">Prepared</div>
+<table class="signatures">
+  <tr>
+    <td><div class="line"></div><div class="who">HSE officer: name, signature and date</div></td>
+    <td><div class="line"></div><div class="who">HSE manager: name, signature and date</div></td>
+  </tr>
+</table>
+</body>
+</html>

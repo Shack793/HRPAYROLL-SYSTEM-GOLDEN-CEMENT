@@ -46,9 +46,6 @@ class ComplianceController {
     record Reason(String reason) {
     }
 
-    record Approver(String approverId) {
-    }
-
     record Active(boolean active) {
     }
 
@@ -71,6 +68,7 @@ class ComplianceController {
         java.time.LocalDate[] cycle = dashboard.range(null);
         out.put("pillars", dashboard.pillars(cycle[0], cycle[1]));
         out.put("triggers", Requests.TRIGGERS);
+        out.put("departments", Licences.DEPARTMENTS);
         out.put("evidenceKinds", Requests.EVIDENCE_KINDS);
         out.put("stepPct", CorporateDashboard.STEP_PCT);
         out.put("owners", requests.owners());
@@ -146,16 +144,70 @@ class ComplianceController {
         return requests.cancel(id, in == null ? null : in.reason());
     }
 
-    @Operation(summary = "Set who signs requests for a pillar by default (the head of corporate affairs)")
-    @PutMapping("/pillars/{pillar}")
-    @PreAuthorize("hasAuthority('PERM_COMPLIANCE_MANAGE') and hasAuthority('PERM_COMPLIANCE_APPROVE')")
-    CorporateDashboard.PillarView complianceSetApprover(@PathVariable String pillar, @RequestBody Approver in) {
-        return dashboard.setApprover(pillar, in == null ? null : in.approverId());
+    @Operation(summary = "Every pillar, in use and retired, with its open requests and this quarter's progress")
+    @GetMapping("/pillars")
+    List<CorporateDashboard.PillarView> compliancePillars() {
+        return dashboard.allPillars();
     }
 
+    @Operation(summary = "Add a pillar: its name, description, weight and default approver (the head of corporate affairs)")
+    @PostMapping("/pillars")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('PERM_COMPLIANCE_MANAGE') and hasAuthority('PERM_COMPLIANCE_APPROVE')")
+    CorporateDashboard.PillarView complianceAddPillar(@RequestBody CorporateDashboard.PillarInput in) {
+        return dashboard.addPillar(in);
+    }
+
+    @Operation(summary = "Change a pillar's name, description, weight or default approver (the head of corporate affairs)")
+    @PutMapping("/pillars/{pillar}")
+    @PreAuthorize("hasAuthority('PERM_COMPLIANCE_MANAGE') and hasAuthority('PERM_COMPLIANCE_APPROVE')")
+    CorporateDashboard.PillarView complianceSavePillar(@PathVariable String pillar, @RequestBody CorporateDashboard.PillarInput in) {
+        return dashboard.savePillar(pillar, in);
+    }
+
+    @Operation(summary = "Retire a pillar with no open requests: it leaves the dashboard and new requests, and keeps its history")
+    @PostMapping("/pillars/{pillar}/retire")
+    @PreAuthorize("hasAuthority('PERM_COMPLIANCE_MANAGE') and hasAuthority('PERM_COMPLIANCE_APPROVE')")
+    CorporateDashboard.PillarView complianceRetirePillar(@PathVariable String pillar) {
+        return dashboard.retirePillar(pillar);
+    }
+
+    @Operation(summary = "Put a retired pillar back in use")
+    @PostMapping("/pillars/{pillar}/restore")
+    @PreAuthorize("hasAuthority('PERM_COMPLIANCE_MANAGE') and hasAuthority('PERM_COMPLIANCE_APPROVE')")
+    CorporateDashboard.PillarView complianceRestorePillar(@PathVariable String pillar) {
+        return dashboard.restorePillar(pillar);
+    }
+
+    @Operation(summary = "Licences, permits and insurance by department: IN_FORCE, EXPIRED, ACTIVE (both, the default), RETIRED or ALL")
     @GetMapping("/licences")
-    List<Licences.LicenceView> complianceLicences(@RequestParam(required = false) Boolean all) {
-        return licences.list(Boolean.TRUE.equals(all));
+    List<Licences.LicenceView> complianceLicences(@RequestParam(required = false) String department, @RequestParam(required = false) String view) {
+        return licences.list(department, view);
+    }
+
+    @Operation(summary = "A licence with its evidence for the current term, its legal documents and its past terms")
+    @GetMapping("/licences/{id}")
+    Map<String, Object> complianceLicence(@PathVariable UUID id) {
+        return licences.detail(id);
+    }
+
+    @Operation(summary = "Past licences: terms replaced by a renewal and licences no longer in use")
+    @GetMapping("/licence-history")
+    List<Licences.HistoryRow> complianceLicenceHistory(@RequestParam(required = false) String department) {
+        return licences.history(department);
+    }
+
+    @Operation(summary = "The licences, permits and insurance each department needs, with the authority and why each matters")
+    @GetMapping("/licence-types")
+    List<Licences.LicenceType> complianceLicenceTypes() {
+        return licences.types();
+    }
+
+    @Operation(summary = "Renew a licence: the current term goes into its history and the new reference and dates take over")
+    @PostMapping("/licences/{id}/renew")
+    @PreAuthorize("hasAuthority('PERM_COMPLIANCE_MANAGE')")
+    Licences.LicenceView complianceRenewLicence(@PathVariable UUID id, @RequestBody Licences.RenewInput in) {
+        return licences.renew(id, in);
     }
 
     @PostMapping("/licences")
@@ -169,6 +221,27 @@ class ComplianceController {
     @PreAuthorize("hasAuthority('PERM_COMPLIANCE_MANAGE')")
     Licences.LicenceView complianceChangeLicence(@PathVariable UUID id, @RequestBody Licences.LicenceInput in) {
         return licences.change(id, in);
+    }
+
+    @Operation(summary = "A licence's current evidence (photos or PDFs of the licence itself) and its legal documents")
+    @GetMapping("/licences/{id}/files")
+    List<Licences.LicenceFile> complianceLicenceFiles(@PathVariable UUID id) {
+        return licences.files(id);
+    }
+
+    @Operation(summary = "Attach evidence (the licence itself) or a legal document (kind EVIDENCE or LEGAL; up to 5 MB, 10 of each); files are never removed")
+    @PostMapping(path = "/licences/{id}/files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('PERM_COMPLIANCE_MANAGE')")
+    Licences.LicenceFile complianceAddLicenceFile(@PathVariable UUID id, @RequestPart("file") MultipartFile file,
+                                                  @RequestParam(required = false) String kind) {
+        return licences.addFile(id, file, kind);
+    }
+
+    @Operation(summary = "A licence file: a photo shows in the page, a PDF downloads")
+    @GetMapping("/licence-files/{fileId}")
+    ResponseEntity<byte[]> complianceLicenceFile(@PathVariable UUID fileId) {
+        return licences.file(fileId);
     }
 
     @PostMapping("/licences/{id}/active")

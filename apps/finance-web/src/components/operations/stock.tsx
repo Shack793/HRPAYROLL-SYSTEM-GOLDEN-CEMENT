@@ -17,6 +17,7 @@ export function AdjustmentCard({ a, onDecide }: { a: Adjustment; onDecide?: (v: 
       </div>
       <p className="text-[13px] text-fg">{a.note}</p>
       <p className="text-[12px] text-muted">Asked by {a.requestedName}, {relative(a.requestedAt)}{a.decidedAt ? ` · ${a.decidedName}${a.decisionNote ? `: ${a.decisionNote}` : ""}` : ""}</p>
+      {a.status === "PENDING" ? <p className="text-[12px] text-warn">Finance and the general manager both sign{a.signedBy ? `: signed by ${a.signedBy}` : ""}</p> : null}
       {onDecide ? <DecideButtons onPick={onDecide} /> : null}
     </article>
   );
@@ -26,7 +27,8 @@ export function CountSheet({ count, onClose }: { count: Count | null; onClose: (
   const can = useCan();
   const [decide, setDecide] = React.useState<"approve" | "decline" | null>(null);
   const act = useAction((x: { approve: boolean; note: string }) => api(`${OPS}/inventory/counts/${count!.id}/decide`, { body: { approve: x.approve, note: x.note || null } }),
-    { success: (_o, x) => x.approve ? "Count approved: the ledger now matches it" : "Count declined", invalidate: ["/api/v1/operations"], onSuccess: onClose });
+    { success: (o, x) => !x.approve ? "Count rejected" : (o as Count).status === "SUBMITTED" ? "Signed: finance signs next" : "Approved: the ledger now matches the count",
+      invalidate: ["/api/v1/operations"], onSuccess: onClose });
   return (
     <Sheet open={!!count} onOpenChange={(o) => !o && onClose()} title={count ? <span className="font-mono">{count.countNo}</span> : "Count"}
       subtitle={count ? `${LOCATION[count.location]} · counted by ${count.countedName}, ${dateTime(count.countedAt)}` : undefined}
@@ -47,7 +49,8 @@ export function CountSheet({ count, onClose }: { count: Count | null; onClose: (
             </table>
           </div>
           {count.decidedAt ? <p className="text-[12.5px] text-muted">{count.decidedName}, {dateTime(count.decidedAt)}{count.decisionNote ? `: ${count.decisionNote}` : ""}</p> : null}
-          {count.status === "SUBMITTED" && can("OPERATIONS_APPROVE") ? <DecideButtons size="md" onPick={setDecide} /> : null}
+          {count.status === "SUBMITTED" ? <p className="text-[12.5px] text-warn">Finance and the general manager both sign{count.signedBy ? `: signed by ${count.signedBy}` : ""}</p> : null}
+          {count.status === "SUBMITTED" && can("STOCK_APPROVE") && !count.signedByMe ? <DecideButtons size="md" onPick={setDecide} /> : null}
         </div>
       ) : null}
       <DecideDialog value={decide} onClose={() => setDecide(null)} what={count?.countNo ?? ""}

@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -34,6 +35,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class Breakdowns {
 
     static final Set<String> SERVICE_KINDS = Set.of("SERVICE", "REPAIR", "TYRES", "INSPECTION", "OTHER");
+    static final Set<String> INCIDENT_KINDS = Set.of("BREAKDOWN", "ACCIDENT", "TYRE", "OTHER");
+    private static final int MOST_PHOTOS = 3;
+    private static final int MOST_PHOTO_BYTES = 3_145_728;
     private static final Set<String> BACK_TO = Set.of("AVAILABLE", "MAINTENANCE", "RETIRED");
     private static final BigDecimal MOST_COST = new BigDecimal("100000000");
     private static final int MOST_KM = 5_000_000;
@@ -44,7 +48,8 @@ public class Breakdowns {
                    t.customer_name AS trip_customer, t.destination AS trip_destination, t.trip_ref,
                    b.relief_appointment_id, r.appt_no AS relief_no, r.status AS relief_status, rv.reg_no AS relief_reg,
                    b.occurred_at, b.location, b.description, b.odometer_km, b.resolution, b.repair_cost, b.returned_status,
-                   b.resolved_at, b.resolved_name, b.reported_name, b.created_at, b.version,
+                   b.resolved_at, b.resolved_name, b.reported_name, b.created_at, b.version, b.kind,
+                   (SELECT count(*) FROM fleet.incident_photos ph WHERE ph.breakdown_id = b.id) AS photos,
                    (SELECT count(*) FROM fleet.appointments x WHERE x.vehicle_id = b.vehicle_id AND x.status IN ('SCHEDULED','BETWEEN_TRIPS')) AS bookings
             FROM fleet.breakdowns b
             JOIN fleet.vehicles v ON v.id = b.vehicle_id
@@ -82,11 +87,52 @@ public class Breakdowns {
 
     @Transactional(readOnly = true)
     public List<BreakdownView> list(String status) {
+        return list(status, null, null, 200);
+    }
+
+    @Transactional(readOnly = true)
+    public List<BreakdownView> list(String status, LocalDate from, LocalDate to, int limit) {
+        if (from != null && to != null && (from.isAfter(to) || java.time.temporal.ChronoUnit.DAYS.between(from, to) > 366)) {
+            throw new BusinessRuleException("BAD_RANGE", "Choose a date range of up to a year, the start before the end.");
+        }
         String s = status == null || status.isBlank() || "ALL".equalsIgnoreCase(status.strip()) ? null : status.strip().toUpperCase(Locale.ROOT);
         return jdbc.sql(SELECT + """
-                 WHERE CAST(:status AS text) IS NULL OR b.status = :status
-                 ORDER BY b.status = 'RESOLVED', b.occurred_at DESC LIMIT 200""")
-                .param("status", s).query(BreakdownView.class).list();
+                 WHERE (CAST(:status AS text) IS NULL OR b.status = :status)
+                   AND (CAST(:from AS date) IS NULL OR (b.occurred_at AT TIME ZONE :zone)::date >= :from)
+                   AND (CAST(:to AS date) IS NULL OR (b.occurred_at AT TIME ZONE :zone)::date <= :to)
+                 ORDER BY b.status = 'RESOLVED', b.occurred_at DESC LIMIT :limit""")
+                .param("status", s).param("from", from).param("to", to).param("zone", clock.zone().getId()).param("limit", limit)
+                .query(BreakdownView.class).list();
+    }
+
+    @Transactional(readOnly = true)
+    public com.pms.finance.platform.Excel.Download excel(String status, LocalDate from, LocalDate to) {
+        LocalDate end = to == null ? clock.today() : to;
+        LocalDate start = from == null ? end.minusDays(89) : from;
+        List<List<Object>> rows = new java.util.ArrayList<>();
+        for (BreakdownView b : list(status, start, end, 100_000)) {
+            rows.add(java.util.Arrays.asList(b.breakdownNo(), kindLabel(b.kind()), b.occurredAt(), b.vehicleReg(), b.location(), b.description(), b.reportedName(),
+                    b.tripNo(), b.reliefNo(), "OPEN".equals(b.status()) ? "Open" : "Resolved", b.resolution(), b.repairCost(), b.resolvedAt(), b.photos()));
+        }
+        return com.pms.finance.platform.Excel.download("truck-incidents-" + start + "-to-" + end, "Truck incidents, " + start + " to " + end,
+                List.of("Number", "Kind", "When", "Truck", "Where", "What happened", "Reported by", "Trip", "Relief trip", "Status", "How it was dealt with",
+                        "Repair cost (GHS)", "Resolved", "Photos"), rows);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Appointments.Photo> photo(UUID id, int seq) {
+        return jdbc.sql("SELECT content_type, bytes FROM fleet.incident_photos WHERE breakdown_id = :id AND seq = :seq").param("id", id).param("seq", seq)
+                .query((rs, n) -> new Appointments.Photo("incident-" + seq + Appointments.photoExtension(rs.getString("content_type")),
+                        rs.getString("content_type"), rs.getBytes("bytes"))).optional();
+    }
+
+    static String kindLabel(String kind) {
+        return switch (kind == null ? "BREAKDOWN" : kind) {
+            case "ACCIDENT" -> "Accident";
+            case "TYRE" -> "Tyre";
+            case "OTHER" -> "Other incident";
+            default -> "Breakdown";
+        };
     }
 
     @Transactional(readOnly = true)
@@ -133,7 +179,16 @@ public class Breakdowns {
                     throw new BusinessRuleException("ALREADY_REPORTED", reg + " is already reported broken down on " + no + ".");
                 });
         ReportInput r = in == null ? new ReportInput(null, null, null, null, null, null) : in;
-        String place = OperationsAccess.requiredText(r.location(), 200, "Say where the truck broke down.");
+        String kind = r.kind() == null || r.kind().isBlank() ? "BREAKDOWN" : r.kind().strip().toUpperCase(Locale.ROOT);
+        if (!INCIDENT_KINDS.contains(kind)) {
+            throw new BusinessRuleException("BAD_KIND", "Choose breakdown, accident, tyre or other.");
+        }
+        List<String> sent = r.photos() == null ? List.of() : r.photos().stream().filter(p -> p != null && !p.isBlank()).toList();
+        if (sent.size() > MOST_PHOTOS) {
+            throw new BusinessRuleException("TOO_MANY_PHOTOS", "Send up to " + MOST_PHOTOS + " photos.");
+        }
+        List<Appointments.Photo> photos = sent.stream().map(p -> Appointments.photo(p, MOST_PHOTO_BYTES)).toList();
+        String place = OperationsAccess.requiredText(r.location(), 200, "Say where it happened.");
         String what = OperationsAccess.requiredText(r.description(), 1000, "Say what went wrong.");
         if (what.length() < 3) {
             throw new BusinessRuleException("DESCRIPTION_REQUIRED", "Say what went wrong.");
@@ -157,21 +212,35 @@ public class Breakdowns {
                 .param("v", vehicleId).query(UUID.class).optional().orElse(null);
         UUID id = Ids.newId();
         CurrentUser u = access.user();
+        boolean broke = "BREAKDOWN".equals(kind);
+        String no = numbers.next(broke ? "BRK" : "INC", clock.today().getYear());
         jdbc.sql("""
                 INSERT INTO fleet.breakdowns (id, breakdown_no, vehicle_id, appointment_id, occurred_at, location, description, odometer_km,
-                    reported_by, reported_name)
-                VALUES (:id, :no, :v, :trip, :at, :place, :what, :km, :by, :byName)
-                """).param("id", id).param("no", numbers.next("BRK", clock.today().getYear())).param("v", vehicleId).param("trip", trip)
+                    reported_by, reported_name, kind)
+                VALUES (:id, :no, :v, :trip, :at, :place, :what, :km, :by, :byName, :kind)
+                """).param("id", id).param("no", no).param("v", vehicleId).param("trip", trip)
                 .param("at", at).param("place", place).param("what", what).param("km", km).param("by", u.id()).param("byName", u.label())
-                .update();
-        jdbc.sql("UPDATE fleet.vehicles SET status = 'BROKEN_DOWN', version = version + 1, updated_at = now() WHERE id = :id")
-                .param("id", vehicleId).update();
+                .param("kind", kind).update();
+        for (int i = 0; i < photos.size(); i++) {
+            jdbc.sql("INSERT INTO fleet.incident_photos (id, breakdown_id, seq, content_type, bytes) VALUES (:pid, :b, :seq, :type, :bytes)")
+                    .param("pid", Ids.newId()).param("b", id).param("seq", i + 1).param("type", photos.get(i).contentType())
+                    .param("bytes", photos.get(i).bytes()).update();
+        }
+        String status = broke ? "BROKEN_DOWN" : "ON_HOLD";
+        String hold = broke ? null : (kindLabel(kind) + " " + no + ": " + what);
+        jdbc.sql("""
+                UPDATE fleet.vehicles SET status = :st, hold_reason = :hold, held_at = CASE WHEN :st = 'ON_HOLD' THEN now() END,
+                    held_by = CASE WHEN :st = 'ON_HOLD' THEN :by END, held_name = CASE WHEN :st = 'ON_HOLD' THEN :name END,
+                    version = version + 1, updated_at = now() WHERE id = :id
+                """).param("st", status).param("hold", hold == null ? null : hold.length() > 300 ? hold.substring(0, 297) + "..." : hold)
+                .param("by", u.id()).param("name", u.label()).param("id", vehicleId).update();
         BreakdownDetail detail = detail(id);
         if (trip != null) {
-            log.add(trip, "BREAKDOWN", at, r.lat(), r.lng(), reg + " broke down at " + place + ": " + what + " (" + detail.breakdown().breakdownNo() + ")");
+            log.add(trip, "BREAKDOWN", at, r.lat(), r.lng(), (broke ? reg + " broke down at " : kindLabel(kind) + " with " + reg + " at ") + place + ": " + what
+                    + " (" + no + (photos.isEmpty() ? "" : ", " + photos.size() + (photos.size() == 1 ? " photo" : " photos")) + ")");
         }
-        audit.record("fleet.breakdown_reported", "vehicle", vehicleId, Map.of("status", before),
-                Map.of("status", "BROKEN_DOWN", "breakdown", detail.breakdown().breakdownNo(), "location", place));
+        audit.record(broke ? "fleet.breakdown_reported" : "fleet.incident_reported", "vehicle", vehicleId, Map.of("status", before),
+                Map.of("status", status, "breakdown", no, "kind", kind, "location", place, "photos", photos.size()));
         return detail;
     }
 
@@ -233,8 +302,10 @@ public class Breakdowns {
                 WHERE id = :id
                 """).param("res", resolution).param("cost", cost).param("back", back).param("km", km).param("by", u.id())
                 .param("byName", u.label()).param("id", id).update();
-        jdbc.sql("UPDATE fleet.vehicles SET status = :back, version = version + 1, updated_at = now() WHERE id = :id AND status = 'BROKEN_DOWN'")
-                .param("back", back).param("id", b.vehicleId()).update();
+        jdbc.sql("""
+                UPDATE fleet.vehicles SET status = :back, hold_reason = NULL, held_at = NULL, held_by = NULL, held_name = NULL, version = version + 1,
+                    updated_at = now() WHERE id = :id AND status IN ('BROKEN_DOWN','ON_HOLD')
+                """).param("back", back).param("id", b.vehicleId()).update();
         insertService(b.vehicleId(), "REPAIR", today, km, workshop, cost, b.breakdownNo() + ": " + resolution, r.nextServiceDue(), id, u);
         audit.record("fleet.breakdown_resolved", "vehicle", b.vehicleId(), Map.of("status", "BROKEN_DOWN", "breakdown", b.breakdownNo()),
                 Map.of("status", back, "resolution", resolution));
@@ -315,10 +386,15 @@ public class Breakdowns {
     /* ================================================================ shapes */
 
     /** {@code lat}/{@code lng}: where the driver's phone was, when the driver reports it. */
-    public record ReportInput(OffsetDateTime occurredAt, String location, String description, Integer odometerKm, Double lat, Double lng) {
+    public record ReportInput(OffsetDateTime occurredAt, String location, String description, Integer odometerKm, Double lat, Double lng,
+                              String kind, List<String> photos) {
+
+        public ReportInput(OffsetDateTime occurredAt, String location, String description, Integer odometerKm, Double lat, Double lng) {
+            this(occurredAt, location, description, odometerKm, lat, lng, null, null);
+        }
 
         public ReportInput(OffsetDateTime occurredAt, String location, String description, Integer odometerKm) {
-            this(occurredAt, location, description, odometerKm, null, null);
+            this(occurredAt, location, description, odometerKm, null, null, null, null);
         }
     }
 
@@ -335,7 +411,7 @@ public class Breakdowns {
                                 String tripDestination, String tripRef, UUID reliefAppointmentId, String reliefNo, String reliefStatus,
                                 String reliefReg, OffsetDateTime occurredAt, String location, String description, Integer odometerKm,
                                 String resolution, BigDecimal repairCost, String returnedStatus, OffsetDateTime resolvedAt, String resolvedName,
-                                String reportedName, OffsetDateTime createdAt, int version, long bookings) {
+                                String reportedName, OffsetDateTime createdAt, int version, String kind, long photos, long bookings) {
     }
 
     public record BreakdownDetail(BreakdownView breakdown, List<AppointmentView> bookings) {

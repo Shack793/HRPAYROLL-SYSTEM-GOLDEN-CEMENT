@@ -302,7 +302,7 @@ export function BoqEditor({ value, onClose, items }: { value: { boq: Boq | null;
           <Button size="sm" variant="ghost" className="justify-self-start" onClick={() => setLines([...lines, { itemId: "", qtyPerTonne: "", allowancePct: "1" }])}><Plus />Add a material</Button>
         </div>
         <Figures rows={[["Raw materials per tonne", `${mass.toFixed(3)} t (0.900 to 1.100 expected)`],
-          ...(product?.uom === "BAG" && product.kgPerUnit ? [["Sacks per tonne, at least", String(Math.ceil(1000 / toNumber(product.kgPerUnit)))] as [string, string]] : [])]} />
+          ...(product?.uom === "BAG" && product.kgPerUnit ? [["Paper bags per tonne, at least", String(Math.ceil(1000 / toNumber(product.kgPerUnit)))] as [string, string]] : [])]} />
         <Field label="Note (optional)"><Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="Where the ratios come from" /></Field>
       </div>
     </Dialog>

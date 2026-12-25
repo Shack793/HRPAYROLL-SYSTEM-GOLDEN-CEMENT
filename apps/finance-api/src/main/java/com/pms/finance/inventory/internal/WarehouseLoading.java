@@ -122,14 +122,22 @@ public class WarehouseLoading {
         java.util.Set<UUID> printed = new java.util.HashSet<>(jdbc.sql("""
                 SELECT DISTINCT subject_id FROM documents.documents WHERE doc_type = :t AND subject_id IN (:ids)
                 """).param("t", SLIP_DOCUMENT).param("ids", ids).query(UUID.class).list());
+        Map<UUID, Object[]> photos = new HashMap<>();
+        jdbc.sql("""
+                SELECT DISTINCT ON (slip_id) slip_id, taken_at, taken_name FROM inventory.loading_photos
+                WHERE slip_id IN (:ids) ORDER BY slip_id, taken_at DESC, id DESC
+                """).param("ids", ids).query((rs, i) -> photos.put(rs.getObject("slip_id", UUID.class),
+                        new Object[] {rs.getObject("taken_at", OffsetDateTime.class), rs.getString("taken_name")})).list();
         List<CementLoad> out = new ArrayList<>();
         for (LoadingApi.Slip s : slips) {
             Object[] trip = s.vehicleReg() == null ? null : trips.get(s.orderId() + "|" + s.vehicleReg().toUpperCase(java.util.Locale.ROOT));
             Distribution to = where.get(s.orderId());
             String[] site = sites.get(s.id());
             if (to != null && site != null) to = to.toSite(site[0], site[1], site[2], site[3], site[4]);
+            Object[] photo = photos.get(s.id());
             out.add(new CementLoad(s, to, weighed.get(s.id()), trip == null ? null : (UUID) trip[0],
-                    trip == null ? null : (String) trip[1], printed.contains(s.id())));
+                    trip == null ? null : (String) trip[1], printed.contains(s.id()), photo == null ? null : (OffsetDateTime) photo[0],
+                    photo == null ? null : (String) photo[1]));
         }
         out.sort(Comparator.comparingInt((CementLoad c) -> CEMENT_ORDER.getOrDefault(c.slip().status(), 9))
                 .thenComparing(c -> c.slip().loadingPoint() == null ? Integer.MAX_VALUE : c.slip().loadingPoint())
@@ -290,7 +298,7 @@ public class WarehouseLoading {
      * truck's booking when it is one, and whether the slip has been printed (the driver's copy, checked by its QR code).
      */
     public record CementLoad(LoadingApi.Slip slip, Distribution distribution, Weighing weighing, UUID appointmentId, String apptNo,
-                             boolean slipPrinted) {
+                             boolean slipPrinted, OffsetDateTime photoAt, String photoBy) {
     }
 
     /** The order the truck loads for and where it goes: the distributor and its contacts, pickup or delivery, the site. */

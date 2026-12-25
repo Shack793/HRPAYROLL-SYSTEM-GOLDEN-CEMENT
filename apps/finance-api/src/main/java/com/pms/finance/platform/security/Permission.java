@@ -112,7 +112,12 @@ public enum Permission {
     PROCUREMENT_VIEW,
     PROCUREMENT_MANAGE,
     PROCUREMENT_APPROVE,
-    MANAGEMENT_VIEW;
+    MANAGEMENT_VIEW,
+    MILL_LOG_VIEW,
+    MILL_LOG_RECORD,
+    SAFETY_REPORT,
+    STOCK_APPROVE,
+    MATERIALS_MANAGE;
 
     public String authority() {
         return "PERM_" + name();

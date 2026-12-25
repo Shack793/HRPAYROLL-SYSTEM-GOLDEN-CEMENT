@@ -1,14 +1,16 @@
-// HSE dashboard: safety rates, open work, what needs attention, lessons learnt and the actions a department owns.
+// HSE dashboard: safety rates, open work, what needs attention, documents to review, emergency contacts, the monthly KPI tracker, lessons and department actions.
 "use client";
 
-import { Badge, Button, Card, date, dateTime, PageHeader, Skeleton } from "@pms/ui";
+import { Badge, Button, Card, date, dateTime, NativeSelect, PageHeader, Skeleton, toNumber } from "@pms/ui";
+import { Download } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { Tile } from "@/components/operations/bits";
 import { ActionMeta, DepartmentActions } from "@/components/operations/hse-actions";
+import { EmergencyContacts } from "@/components/operations/emergency-contacts";
 import { MiniTable, Section } from "@/components/toolbar";
-import { api, useAction, useApi } from "@/lib/api";
-import { type ActionView, barPercent, DEPARTMENT, HSE, INCIDENT_KIND, label, monthLabel, type Overview, type PermitView, PERMIT_KIND, plain, plural } from "@/lib/hse";
+import { api, download, useAction, useApi } from "@/lib/api";
+import { type ActionView, allowedText, barPercent, DEPARTMENT, type DocumentView, HSE, INCIDENT_KIND, type KpiYear, label, monthLabel, type Overview, PAPER, type PermitView, PERMIT_KIND, plain, plural } from "@/lib/hse";
 import { useCan, useMe } from "@/lib/me";
 import { ActionDecision, CheckDialog, invalidate, LessonList, PermitDecision, type PermitMode, sourceName } from "./parts";
 
@@ -16,6 +18,7 @@ export default function Dashboard() {
   const can = useCan();
   const me = useMe();
   const q = useApi<Overview>(`${HSE}/overview`, undefined, { refetchInterval: 60_000 });
+  const documents = useApi<DocumentView[]>(`${HSE}/documents`, { status: "DUE" });
   const [permit, setPermit] = React.useState<{ p: PermitView; mode: PermitMode } | null>(null);
   const [done, setDone] = React.useState<{ a: ActionView; mode: "done" | "cancel" } | null>(null);
   const [check, setCheck] = React.useState<ActionView | null>(null);
@@ -47,12 +50,16 @@ export default function Dashboard() {
             <Tile label="Overdue actions" value={o.actions.overdue} tone={o.actions.overdue > 0 ? "bad" : undefined} sub={`${o.actions.open} open, ${o.actions.escalated} escalated`} />
             <Tile label="Actions to check" value={o.actions.to_verify} tone={o.actions.to_verify > 0 ? "warn" : undefined} sub={`${o.actions.verified_30} checked in 30 days`} />
           </div>
-          <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+          <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
             <Tile label="Permits live now" value={o.permits.live} sub={`${o.permits.awaiting} waiting for approval`} />
             <Tile label="Inspections this month" value={o.inspections.this_month} sub={plural(o.inspections.failed_items, "failed item")} />
             <Tile label="High risks" value={o.risks.high} tone={o.risks.high > 0 ? "warn" : undefined} sub={`${plural(o.risks.reviews_due, "review")} due`} />
-            <Tile label="Over the limit (30 days)" value={o.environment.exceedances_30} tone={o.environment.exceedances_30 > 0 ? "bad" : undefined} sub={plural(o.environment.readings_30, "reading")} />
+            <Tile label="Outside the limits (30 days)" value={o.environment.exceedances_30} tone={o.environment.exceedances_30 > 0 ? "bad" : undefined} sub={plural(o.environment.readings_30, "reading")} />
             <Tile label="Last drill" value={o.training.last_drill ? date(o.training.last_drill) : "None recorded"} />
+            <Link href="/operations/hse/documents?status=DUE" className="block rounded-xl focus-visible:outline-2">
+              <Tile label="Documents to review" value={documents.data ? documents.data.length : "—"} tone={documents.data?.some((d) => d.status === "OVERDUE") ? "bad" : documents.data?.length ? "warn" : undefined}
+                sub={documents.data?.length ? `${documents.data.filter((d) => d.status === "OVERDUE").length} overdue` : "All up to date"} />
+            </Link>
           </div>
           <div className="grid gap-6">
             {owner ? <DepartmentActions title="Actions for your departments" /> : null}
@@ -105,6 +112,16 @@ export default function Dashboard() {
                 ]} />
               </Section>
             ) : null}
+            {o.papers?.length ? (
+              <Section title="Truck and driver papers">
+                <MiniTable rows={o.papers} cols={[
+                  { h: "Truck or driver", c: (p) => <span className={p.holderType === "VEHICLE" ? "font-mono" : undefined}>{p.holder}</span> },
+                  { h: "Paper", c: (p) => label(PAPER, p.paper) },
+                  { h: "Expires", c: (p) => date(p.until) },
+                  { h: "", c: (p) => p.daysLeft < 0 ? <Badge tone="bad">Expired</Badge> : <Badge tone="warn">{p.daysLeft === 0 ? "Today" : `${p.daysLeft} day${p.daysLeft === 1 ? "" : "s"} left`}</Badge> },
+                ]} />
+              </Section>
+            ) : null}
             {o.permitsToClose.length ? (
               <Section title="Permits to close">
                 <MiniTable rows={o.permitsToClose} cols={[
@@ -133,13 +150,13 @@ export default function Dashboard() {
               </Section>
             ) : null}
             {o.exceedances.length ? (
-              <Section title="Readings over the limit">
+              <Section title="Readings outside the limits">
                 <MiniTable rows={o.exceedances} cols={[
                   { h: "When", c: (e) => dateTime(e.measured_at) },
                   { h: "What", c: (e) => e.label },
                   { h: "Where", c: (e) => e.point },
                   { h: "Value", right: true, c: (e) => `${plain(e.value)} ${e.unit}` },
-                  { h: "Limit", right: true, c: (e) => `${plain(e.limit_value)} ${e.unit}` },
+                  { h: "Allowed", right: true, c: (e) => allowedText(e.limit_min, e.limit_value, e.unit) },
                 ]} />
               </Section>
             ) : null}
@@ -171,6 +188,8 @@ export default function Dashboard() {
                 ))}
               </Card>
             </Section>
+            <EmergencyContacts path={`${HSE}/contacts`} manage={manage} />
+            <KpiTracker />
           </div>
         </>
       )}
@@ -180,3 +199,29 @@ export default function Dashboard() {
     </>
   );
 }
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const figure = (v: string | null, percent: boolean) => (v === null ? "—" : `${toNumber(v).toLocaleString("en-GH", { maximumFractionDigits: 1 })}${percent ? "%" : ""}`);
+
+function KpiTracker() {
+  const now = new Date().getFullYear();
+  const [year, setYear] = React.useState(now);
+  const k = useApi<KpiYear>(`${HSE}/kpis`, { year }, { keepPrevious: true });
+  return (
+    <Section title="Objectives and KPI tracker" actions={<div className="flex items-center gap-2">
+      <NativeSelect value={String(year)} onChange={(e) => setYear(Number(e.target.value))} className="h-8 w-24" aria-label="Year">
+        {[now, now - 1, now - 2].map((y) => <option key={y} value={y}>{y}</option>)}
+      </NativeSelect>
+      <Button size="sm" onClick={() => download(`${HSE}/kpis/export`, { year })}><Download />Excel</Button>
+    </div>}>
+      {!k.data ? <Skeleton className="h-48" /> : (
+        <MiniTable rows={k.data.rows} pageSize={20} cols={[
+          { h: "KPI", c: (r) => <span className="whitespace-nowrap font-medium text-ink">{r.kpi}</span> },
+          ...MONTHS.map((m, i) => ({ h: m, right: true, c: (r: KpiYear["rows"][number]) => <span className="tabular text-muted">{figure(r.months[i], r.percent)}</span> })),
+          { h: "Total", right: true, c: (r) => <span className="tabular font-semibold text-ink">{figure(r.total, r.percent)}</span> },
+        ]} />
+      )}
+    </Section>
+  );
+}
+

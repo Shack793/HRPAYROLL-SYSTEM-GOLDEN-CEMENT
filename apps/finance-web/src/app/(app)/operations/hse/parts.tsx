@@ -8,11 +8,11 @@ import { ConfirmDialog } from "@/components/operations/bits";
 import { ActionMeta } from "@/components/operations/hse-actions";
 import { today } from "@/components/toolbar";
 import { FileDrop } from "@/components/file-drop";
-import { api, download, useAction, useApi } from "@/lib/api";
+import { api, ApiError, download, useAction, useApi } from "@/lib/api";
 import { EVIDENCE_RULES, fileSize } from "@/lib/files";
 import {
   type ActionSource, type ActionView, actionLabel, ACTION_SOURCE, DEPARTMENT, type FileSubject, type FileView, HSE, type HseOptions, INCIDENT_KIND, label,
-  type Lesson, MOST_FILES, type PermitView, PRIORITY, type Priority,
+  type Lesson, LOOKED_UP, MOST_FILES, NO_PERSON, PERSON_TYPE, PERSON_TYPES, type PermitView, type PersonHit, type PersonValue, PRIORITY, type Priority,
 } from "@/lib/hse";
 import { useMe } from "@/lib/me";
 import { addYears, tooShort } from "@/lib/operations";
@@ -273,4 +273,61 @@ export function PermitDecision({ permit, mode, onClose }: { permit: PermitView |
 
 export function sourceName(a: ActionView): string {
   return a.sourceNo ? `${ACTION_SOURCE[a.source]} ${a.sourceNo}` : ACTION_SOURCE[a.source];
+}
+
+export function PersonField({ label: legend, value, onChange }: { label: string; value: PersonValue; onChange: (v: PersonValue) => void }) {
+  const [q, setQ] = React.useState("");
+  const [term, setTerm] = React.useState("");
+  React.useEffect(() => {
+    const t = setTimeout(() => setTerm(q.trim()), 250);
+    return () => clearTimeout(t);
+  }, [q]);
+  const lookup = LOOKED_UP.includes(value.type);
+  const hits = useApi<PersonHit[]>(lookup && !value.ref && term.length >= 2 ? "/api/v1/hse/reports/people" : null, { type: value.type, q: term }, { keepPrevious: true });
+  const unavailable = hits.error instanceof ApiError && hits.error.problem.code === "HR_UNAVAILABLE";
+  const pick = (t: string) => { onChange({ ...NO_PERSON, type: t }); setQ(""); setTerm(""); };
+  return (
+    <fieldset className="grid gap-2 sm:col-span-2">
+      <legend className="mb-1 text-[13px] font-medium text-ink">{legend}</legend>
+      <div className="flex flex-wrap gap-x-5 gap-y-2">
+        {PERSON_TYPES.map((t) => (
+          <label key={t} className="flex items-center gap-2 text-[14px] text-ink">
+            <input type="radio" name="person-type" checked={value.type === t} onChange={() => pick(t)} />{PERSON_TYPE[t]}
+          </label>
+        ))}
+      </div>
+      {lookup && value.ref ? (
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-[14px]">
+          <span className="min-w-0 truncate"><span className="text-ink">{value.name}</span>{value.detail ? <span className="ml-2 text-[12.5px] text-muted">{value.detail}</span> : null}</span>
+          <Button size="sm" variant="ghost" onClick={() => pick(value.type)}>Change</Button>
+        </div>
+      ) : lookup && !unavailable ? (
+        <div className="grid gap-1.5">
+          <Input value={q} maxLength={60} onChange={(e) => setQ(e.target.value)} aria-label={`Search by name (${PERSON_TYPE[value.type].toLowerCase()})`}
+            placeholder={value.type === "CLIENT" ? "Type the customer's name or code" : value.type === "VISITOR" ? "Type the visitor's name (last 30 days)" : "Type a name or staff number"} />
+          {term.length >= 2 && hits.data ? (hits.data.length ? (
+            <ul className="grid max-h-48 overflow-y-auto rounded-lg border border-border">
+              {hits.data.map((h) => (
+                <li key={h.ref}>
+                  <button type="button" className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-[14px] hover:bg-surface-2"
+                    onClick={() => onChange({ ...NO_PERSON, type: value.type, ref: h.ref, name: h.name, detail: h.detail })}>
+                    <span className="text-ink">{h.name}</span><span className="text-[12.5px] text-muted">{h.detail}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-[12.5px] text-muted">No one found: check the spelling.</p>) : null}
+        </div>
+      ) : value.type ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {unavailable ? <p className="text-[12.5px] text-muted sm:col-span-2">{hits.error?.message}</p> : null}
+          <Field label="Name"><Input value={value.name} maxLength={120} onChange={(e) => onChange({ ...value, name: e.target.value })} /></Field>
+          <Field label="Phone (optional)"><Input inputMode="tel" value={value.phone} maxLength={40} onChange={(e) => onChange({ ...value, phone: e.target.value })} /></Field>
+          {value.type === "CONTRACTOR" ? (
+            <Field label="Company" className="sm:col-span-2"><Input value={value.company} maxLength={160} onChange={(e) => onChange({ ...value, company: e.target.value })} /></Field>
+          ) : null}
+        </div>
+      ) : null}
+    </fieldset>
+  );
 }

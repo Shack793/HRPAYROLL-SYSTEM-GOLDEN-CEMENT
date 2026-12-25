@@ -49,12 +49,10 @@ class LabDashboard {
                        (SELECT count(*) FROM quality.samples WHERE stage = 'DISPATCH' AND dispatch_kind = 'BULK' AND sampled_at >= :today
                           AND status <> 'CANCELLED') AS bulk,
                        (SELECT count(*) FROM quality.samples WHERE stage = 'DISPATCH' AND sampled_at >= :today AND status <> 'CANCELLED') AS reference,
-                       (SELECT count(*) FROM quality.results WHERE tested_at >= :today AND parameter IN ('SO3','LOI','IR','CHLORIDE','FREE_LIME','MGO',
-                          'CACO3','MOISTURE')) AS chemical,
-                       (SELECT count(*) FROM quality.results WHERE tested_at >= :today AND parameter IN ('STRENGTH_2D','STRENGTH_7D','STRENGTH_28D',
-                          'INITIAL_SET','SOUNDNESS')) AS physical,
+                       (SELECT count(*) FROM quality.results WHERE tested_at >= :today AND parameter IN (:chemical)) AS chemical,
+                       (SELECT count(*) FROM quality.results WHERE tested_at >= :today AND parameter IN (:physical)) AS physical,
                        (SELECT count(*) FROM quality.feedback WHERE status = 'OPEN') AS feedback
-                """).param("today", today).query().singleRow());
+                """).param("today", today).param("chemical", Specs.codes("CHEMICAL")).param("physical", Specs.codes("PHYSICAL")).query().singleRow());
         out.put("counts", jdbc.sql("""
                 SELECT (SELECT count(*) FROM quality.samples WHERE sampled_at >= :today AND status <> 'CANCELLED') AS samples_today,
                        (SELECT count(*) FROM quality.samples WHERE status = 'TESTING') AS testing,

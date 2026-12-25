@@ -1,3 +1,4 @@
+// New customers: applications from online registration or sales officers, with documents; the sales manager approves and the account opens.
 "use client";
 
 import { Badge, Button, Card, Dialog, EmptyState, Field, humanize, Input, NativeSelect, PageHeader, relative, Segmented, Sheet, Skeleton, Textarea, toast } from "@pms/ui";
@@ -11,7 +12,8 @@ import { shrinkImage } from "@/lib/shrink-image";
 import { useCan } from "@/lib/me";
 
 type App = {
-  id: string; app_no: string; business_name: string; tin: string | null; segment: string; account_type: string; contact_first: string; contact_last: string;
+  id: string; app_no: string; business_name: string; trade_name: string | null; tin: string | null; segment: string; category: string | null; tax_class: string | null;
+  account_type: string; contact_first: string; contact_last: string;
   email: string; phone: string; region: string | null; address: string | null; digital_address: string | null; officer_id: string | null; officer_name: string | null;
   source: "OFFICER" | "SELF";
   status: "DRAFT" | "SUBMITTED" | "APPROVED" | "REJECTED"; note: string | null; decided_name: string | null; decided_at: string | null; customer_id: string | null;
@@ -19,9 +21,13 @@ type App = {
 };
 const TONE = { DRAFT: "neutral", SUBMITTED: "warn", APPROVED: "good", REJECTED: "bad" } as const;
 const LABEL = { DRAFT: "Draft", SUBMITTED: "With the sales manager", APPROVED: "Approved", REJECTED: "Declined" };
-const DOCS: Record<string, string> = { REGISTRATION: "Business registration", TIN: "TIN certificate", GHANA_CARD: "Owner's Ghana Card", OTHER: "Other" };
+const DOCS: Record<string, string> = { REGISTRATION: "Business registration", AUTHORITY_LETTER: "Authority letter", TIN: "TIN certificate", GHANA_CARD: "Ghana Card", OTHER: "Other" };
+const CATEGORY: Record<string, string> = {
+  DISTRIBUTOR: "Distributor", WHOLESALER: "Wholesaler", RETAILER: "Retailer", CONSTRUCTION: "Construction firm", REAL_ESTATE: "Real estate developer",
+  FACTORY: "Factory", NGO: "NGO", GOVERNMENT: "Government agency",
+};
+const VAT: Record<string, string> = { STANDARD: "Standard-rated", EXEMPT: "Exempt", ZERO_RATED: "Zero-rated export" };
 
-/** New distributors: an officer prepares the application with documents; the sales manager approves and the account opens. */
 export default function Applications() {
   const can = useCan();
   const manager = can("SALES_APPROVE");
@@ -30,8 +36,8 @@ export default function Applications() {
   const list = useApi<App[]>("/api/v1/sales/applications", { status });
   return (
     <>
-      <PageHeader eyebrow="Sales" title="New distributors"
-        actions={can("SALES_ORDERS") ? <Button variant="primary" asChild><Link href="/sales/applications/new"><UserPlus />Register a distributor</Link></Button> : null} />
+      <PageHeader eyebrow="Sales" title="New customers"
+        actions={can("SALES_ORDERS") ? <Button variant="primary" asChild><Link href="/sales/applications/new"><UserPlus />Register a customer</Link></Button> : null} />
       <Segmented className="mb-4" value={status} onChange={setStatus} options={[
         { value: "SUBMITTED", label: "Waiting" }, { value: "DRAFT", label: "Drafts" }, { value: "APPROVED", label: "Approved" }, { value: "REJECTED", label: "Declined" }, { value: "ALL", label: "All" },
       ]} />
@@ -43,7 +49,7 @@ export default function Applications() {
             <button key={a.id} type="button" onClick={() => setOpen(a.id)} className="grid gap-2 rounded-xl border border-border bg-surface p-4 text-left shadow-card transition-colors hover:border-border-strong">
               <div className="flex items-start justify-between gap-2"><p className="font-semibold text-ink">{a.business_name}</p><span className="flex shrink-0 gap-1.5">{a.source === "SELF" ? <Badge tone="neutral">Self-registered</Badge> : null}<Badge tone={TONE[a.status]}>{LABEL[a.status]}</Badge></span></div>
               <p className="text-[12.5px] text-muted">{a.contact_first} {a.contact_last} · {a.phone}</p>
-              <p className="text-[12px] text-faint"><span className="font-mono">{a.app_no}</span> · {a.region ?? "—"} · {humanize(a.account_type)} · {a.files} document{a.files === 1 ? "" : "s"}</p>
+              <p className="text-[12px] text-faint"><span className="font-mono">{a.app_no}</span> · {CATEGORY[a.category ?? "DISTRIBUTOR"] ?? "Distributor"} · {a.region ?? "—"} · {humanize(a.account_type)} · {a.files} document{a.files === 1 ? "" : "s"}</p>
               <p className="text-[12px] text-faint">{a.officer_name ?? "Officer chosen on approval"} · {relative(a.updated_at)}</p>
             </button>
           ))}
@@ -87,7 +93,8 @@ function AppSheet({ id, onClose, manager }: { id: string | null; onClose: () => 
           {a.note ? <p className={`rounded-lg px-3 py-2 text-[13px] ${a.status === "REJECTED" ? "bg-bad-soft text-bad" : "bg-surface-2 text-fg"}`}>{a.decided_name}: {a.note}</p> : null}
           {a.status === "APPROVED" && a.customer_id ? <p className="rounded-lg bg-good-soft px-3 py-2 text-[13px] text-good">Account opened. <Link href={`/sales/distributors/${a.customer_id}`} className="font-semibold underline">Open the distributor</Link></p> : null}
           <dl className="grid gap-x-6 gap-y-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-2">
-            {([["Contact", `${a.contact_first} ${a.contact_last}`], ["Phone", a.phone], ["Email (portal sign-in)", a.email], ["TIN", a.tin ?? "—"], ["Pays", a.account_type === "ACCOUNT" ? "Credit account" : humanize(a.account_type)],
+            {([["Kind of customer", CATEGORY[a.category ?? "DISTRIBUTOR"] ?? "Distributor"], ["Trade name", a.trade_name ?? "—"], ["VAT treatment", VAT[a.tax_class ?? "STANDARD"] ?? "Standard-rated"],
+              ["Contact", `${a.contact_first} ${a.contact_last}`], ["Phone", a.phone], ["Email (portal sign-in)", a.email], ["TIN", a.tin ?? "—"], ["Pays", a.account_type === "ACCOUNT" ? "Credit account" : humanize(a.account_type)],
               ["Region", a.region ?? "—"], ["Address", a.address ?? "—"], ["Digital address", a.digital_address ?? "—"],
               ["Officer", a.officer_name ?? "Chosen when approved"], ["Came from", a.source === "SELF" ? "Registered online" : "Sales officer"]] as [string, string][]).map(([k, v]) => (
               <div key={k}><dt className="text-[12px] text-muted">{k}</dt><dd className="text-[13.5px] font-medium text-fg">{v}</dd></div>
@@ -136,7 +143,7 @@ function DecideDialog({ id, self, mode, onClose, onApproved }: { id: string | nu
       description={mode === "approve" ? (self ? "Opens the account on prepaid terms and invites the owner." : "Opens the account on the terms applied for and invites the owner.") : self ? "The applicant is emailed your reason." : "The officer sees your reason."}
       footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant={mode === "approve" ? "primary" : "danger"} disabled={(mode === "decline" && note.trim().length < 3) || (self && mode === "approve" && !officerId)} loading={go.isPending} onClick={() => go.mutate(undefined)}>{mode === "approve" ? "Approve" : "Decline"}</Button></>}>
       {self && mode === "approve" ? (
-        <Field label="Sales officer" hint="Looks after this distributor from now on">
+        <Field label="Sales officer" hint="Looks after this customer from now on">
           <NativeSelect value={officerId} onChange={(e) => setOfficerId(e.target.value)}>
             <option value="">Choose…</option>
             {(staff.data ?? []).filter((m) => m.enabled).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}

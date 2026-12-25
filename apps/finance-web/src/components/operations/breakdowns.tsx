@@ -1,15 +1,17 @@
+// Truck incidents (breakdowns, accidents, tyres and others, with photos), the trucks that take over, and getting a truck back into service.
 "use client";
 
 import { Button, cn, date, dateTime, Dialog, Field, Input, money, NativeSelect, Sheet, Textarea, toNumber } from "@pms/ui";
-import { AlertTriangle, History, PackagePlus, Plus, Truck, Wrench } from "lucide-react";
+import { AlertTriangle, History, PackagePlus, Plus, Truck, Wrench, X } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { OpsBadge } from "@/components/operations/bits";
 import { Facts, today } from "@/components/toolbar";
-import { api, useAction, useApi } from "@/lib/api";
+import { api, url, useAction, useApi } from "@/lib/api";
+import { shrinkPhoto } from "@/lib/fleet";
 import { useCan } from "@/lib/me";
 import {
-  type Appointment, type Breakdown, type BreakdownDetail, type Candidate, decimalInput, isoFromLocal, localFromIso, OPS, PURPOSE,
+  type Appointment, type Breakdown, type BreakdownDetail, type Candidate, decimalInput, INCIDENT_KIND, type IncidentKind, isoFromLocal, localFromIso, OPS, PURPOSE,
   type ReplacementOptions, SERVICE_KIND, type ServiceKind, tonnesOf, type TruckHistory, type Vehicle,
 } from "@/lib/operations";
 
@@ -24,24 +26,69 @@ function errand(a: { purpose: Appointment["purpose"] | null; orderNo?: string | 
 /* ------------------------------------------------------------------ reporting */
 
 /** The truck broke down: where, what went wrong, and (if it was out) its trip is linked for a relief truck. */
+export function EvidencePhotos({ value, onChange, className }: { value: string[]; onChange: (v: string[]) => void; className?: string }) {
+  const [error, setError] = React.useState<string | null>(null);
+  return (
+    <Field label="Photos (optional, up to 3)" hint="The damage, the scene, the police report" error={error ?? undefined} className={className}>
+      <div className="grid gap-2">
+        <Input type="file" accept="image/*" capture="environment" disabled={value.length >= 3} aria-label="Add a photo" onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (!file) return;
+          try {
+            setError(null);
+            onChange([...value, await shrinkPhoto(file)]);
+          } catch (x) {
+            setError(x instanceof Error ? x.message : "That file isn't a picture.");
+          }
+        }} />
+        {value.length ? (
+          <div className="flex flex-wrap gap-2">
+            {value.map((p, i) => (
+              <div key={i} className="relative">
+                <img src={p} alt={`Photo ${i + 1}`} className="size-20 rounded-lg border border-border object-cover" />
+                <button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => onChange(value.filter((_, j) => j !== i))}
+                  className="absolute -right-1.5 -top-1.5 grid size-6 place-items-center rounded-full border border-border bg-surface text-muted shadow-sm hover:text-fg"><X className="size-3.5" /></button>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </Field>
+  );
+}
+
+export function IncidentKindField({ value, onChange }: { value: IncidentKind; onChange: (v: IncidentKind) => void }) {
+  return (
+    <Field label="What happened" hint={value === "BREAKDOWN" ? "The truck stops until it is repaired" : "The truck goes on hold until the incident is resolved"}>
+      <NativeSelect value={value} onChange={(e) => onChange(e.target.value as IncidentKind)}>
+        {(Object.keys(INCIDENT_KIND) as IncidentKind[]).map((k) => <option key={k} value={k}>{INCIDENT_KIND[k]}</option>)}
+      </NativeSelect>
+    </Field>
+  );
+}
+
 export function ReportBreakdownDialog({ truck, onClose, onReported }: { truck: Vehicle | null; onClose: () => void; onReported: (d: BreakdownDetail) => void }) {
-  const blank = { location: "", description: "", occurredAt: "", odometerKm: "" };
+  const blank = { kind: "BREAKDOWN" as IncidentKind, location: "", description: "", occurredAt: "", odometerKm: "", photos: [] as string[] };
   const [f, setF] = React.useState(blank);
   React.useEffect(() => { if (truck) setF(blank); }, [truck]); // eslint-disable-line react-hooks/exhaustive-deps
   const report = useAction(() => api<BreakdownDetail>(`${OPS}/fleet/vehicles/${truck?.id}/breakdowns`, {
-    body: { location: f.location, description: f.description, occurredAt: isoFromLocal(f.occurredAt), odometerKm: f.odometerKm ? Number(f.odometerKm) : null },
-  }), { success: "Breakdown reported", invalidate, onSuccess: (d) => { onClose(); onReported(d); } });
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
+    body: { kind: f.kind, location: f.location, description: f.description, occurredAt: isoFromLocal(f.occurredAt), odometerKm: f.odometerKm ? Number(f.odometerKm) : null, photos: f.photos },
+  }), { success: "Incident reported", invalidate, onSuccess: (d) => { onClose(); onReported(d); } });
+  const set = (k: "location" | "description" | "occurredAt") => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
   return (
-    <Dialog open={!!truck} onOpenChange={(o) => !o && onClose()} title={truck ? `${truck.regNo} broke down` : "Report a breakdown"}
-      description="The truck stops taking bookings and can't leave until the breakdown is resolved."
-      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" loading={report.isPending} disabled={f.location.trim().length < 2 || f.description.trim().length < 3} onClick={() => report.mutate(undefined)}>Report breakdown</Button></>}>
-      {truck?.onTrip ? <p className="mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-warn/5 p-3 text-[13px] text-fg"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-warn" />It is out on {truck.onTrip}: next you can send a relief truck to take the load on.</p> : null}
+    <Dialog open={!!truck} onOpenChange={(o) => !o && onClose()} title={truck ? `${truck.regNo}: report an incident` : "Report an incident"}
+      description={f.kind === "BREAKDOWN" ? "The truck stops taking bookings and can't leave until the breakdown is resolved."
+        : "The truck goes on hold: it takes no bookings and can't leave until the incident is resolved."}
+      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" loading={report.isPending} disabled={f.location.trim().length < 2 || f.description.trim().length < 3} onClick={() => report.mutate(undefined)}>Report</Button></>}>
+      {truck?.onTrip ? <p className="mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-warn/5 p-3 text-[13px] text-fg"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-warn" />It is out on {truck.onTrip}: next you can send a relief truck to take over the trip.</p> : null}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Where" className="sm:col-span-2"><Input value={f.location} onChange={set("location")} maxLength={200} placeholder="Kasoa toll booth, the yard, …" /></Field>
-        <Field label="What went wrong" className="sm:col-span-2"><Textarea rows={3} value={f.description} onChange={set("description")} maxLength={1000} placeholder="Burst tyre, gearbox, overheating, …" /></Field>
+        <IncidentKindField value={f.kind} onChange={(kind) => setF({ ...f, kind })} />
+        <Field label="Where"><Input value={f.location} onChange={set("location")} maxLength={200} placeholder="Kasoa toll booth, the yard, …" /></Field>
+        <Field label="What went wrong" className="sm:col-span-2"><Textarea rows={3} value={f.description} onChange={set("description")} maxLength={1000} placeholder="Burst tyre, gearbox, a scrape at the gate, …" /></Field>
         <Field label="When" hint="Leave empty for now"><Input type="datetime-local" value={f.occurredAt} onChange={set("occurredAt")} /></Field>
         <Field label="Odometer (km, optional)"><Input inputMode="numeric" value={f.odometerKm} onChange={(e) => setF({ ...f, odometerKm: e.target.value.replace(/\D/g, "").slice(0, 7) })} className="text-right tabular" /></Field>
+        <EvidencePhotos className="sm:col-span-2" value={f.photos} onChange={(photos) => setF({ ...f, photos })} />
       </div>
     </Dialog>
   );
@@ -62,15 +109,24 @@ export function BreakdownSheet({ id, onClose }: { id: string | null; onClose: ()
   const dispatch = can("APPOINTMENTS_MANAGE");
   return (
     <>
-      <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} title={b ? <span className="font-mono">{b.breakdownNo}</span> : "Breakdown"}
+      <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} title={b ? <span className="font-mono">{b.breakdownNo}</span> : "Incident"}
         subtitle={b ? `${b.vehicleReg} · ${b.fleetNo}` : undefined} actions={b ? <OpsBadge status={b.status} context="breakdown" /> : null}>
         {b ? (
           <div className="grid gap-5">
             <Facts cols={2} items={[
-              ["Truck", <span key="t" className="font-mono">{b.vehicleReg}</span>], ["When", dateTime(b.occurredAt)],
+              ["Truck", <span key="t" className="font-mono">{b.vehicleReg}</span>], ["What happened", INCIDENT_KIND[b.kind] ?? b.kind], ["When", dateTime(b.occurredAt)],
               ["Where", b.location], ["Odometer", b.odometerKm != null ? `${b.odometerKm.toLocaleString()} km` : null],
             ]} />
             <p className="text-[13.5px] text-fg">{b.description}</p>
+            {b.photos > 0 ? (
+              <div className="flex flex-wrap gap-2" aria-label="Photos">
+                {Array.from({ length: b.photos }, (_, i) => (
+                  <a key={i} href={url(`${OPS}/fleet/breakdowns/${b.id}/photos/${i + 1}`)} target="_blank" rel="noopener" className="block">
+                    <img src={url(`${OPS}/fleet/breakdowns/${b.id}/photos/${i + 1}`)} alt={`Photo ${i + 1} of ${b.breakdownNo}`} className="size-24 rounded-lg border border-border object-cover" />
+                  </a>
+                ))}
+              </div>
+            ) : null}
             <p className="text-[12px] text-faint">Reported by {b.reportedName}, {dateTime(b.createdAt)}</p>
 
             {b.appointmentId ? (

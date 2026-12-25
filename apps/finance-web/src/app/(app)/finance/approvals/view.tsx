@@ -7,7 +7,7 @@ import {
   Badge, Button, Card, cn, dateTime, Dialog, EmptyState, Field, humanize, Input, money, NativeSelect, PageHeader, relative, Segmented,
   Skeleton, StatusBadge, Textarea, toNumber, Pagination, usePaged,
 } from "@pms/ui";
-import { ArrowRight, BookOpen, CalendarCheck, Check, ClipboardCheck, FileText, Fingerprint, HandCoins, Inbox, Landmark, LockOpen, PiggyBank, Receipt, RotateCcw, ScrollText, ShieldCheck, Tags, TrendingUp, Undo2, UserCog, UserPlus, X } from "lucide-react";
+import { ArrowRight, BookOpen, CalendarCheck, Check, ClipboardCheck, FileText, Fingerprint, HandCoins, Inbox, Landmark, LockOpen, PackageSearch, PiggyBank, Receipt, RotateCcw, ScrollText, ShieldCheck, Tags, TrendingUp, Undo2, UserCog, UserPlus, X } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
@@ -39,6 +39,9 @@ const TYPE: Record<string, { label: string; icon: React.ReactNode; href?: (r: Re
   DISTRIBUTOR_ACTIVATION: { label: "New distributor", icon: <UserPlus />, href: (r) => `/finance/customers/${r.subjectId}` },
   SPECIAL_PRICE: { label: "Special price", icon: <Tags />, href: (r, p) => `/sales/orders/${p.orderId ?? r.subjectId}` },
   SPECIAL_PRICE_BY_MANAGER: { label: "Special price", icon: <Tags />, href: (r, p) => `/sales/orders/${p.orderId ?? r.subjectId}` },
+  STOCK_ADJUSTMENT: { label: "Stock adjustment", icon: <PackageSearch />, href: () => "/operations/warehouse?tab=adjustments" },
+  STOCK_COUNT: { label: "Stock count", icon: <PackageSearch />, href: () => "/operations/warehouse?tab=counts" },
+  RAW_MATERIAL_DUMPING: { label: "Raw material dumping", icon: <PackageSearch />, href: () => "/operations/warehouse?tab=dumping" },
 };
 /** Server summaries carry plain amounts ("GHS 38400.00", "Refund 5000.00 to"); show them as money. */
 const pretty = (s?: string | null) => (s ?? "").replace(/(?:GHS\s?)?\b(\d{3,}\.\d{2})\b/g, (_, n: string) => money(n));
@@ -50,7 +53,7 @@ const signer = (role?: string | null, alt?: string | null) => {
   return alt ? `${name} or ${(ROLE[alt] ?? humanize(alt)).toLowerCase()}` : `${name} or above`;
 };
 /** Who may add a second signature besides the approvers. */
-const CO_SIGNER: Record<string, string> = { executive: "Executive", finance_manager: "Finance manager", sales_manager: "Sales manager", credit_controller: "Credit controller" };
+const CO_SIGNER: Record<string, string> = { executive: "Executive", finance_manager: "Finance manager", general_manager: "General manager", sales_manager: "Sales manager", credit_controller: "Credit controller" };
 
 export default function ApprovalsPage() {
   const can = useCan();

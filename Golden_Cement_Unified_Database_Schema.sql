@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict qiMHZYhfNfek4DVhCe54u9ZxHqVignvsd8SUV7Ec2gpzDnlwAh7cuGB4qDav3vB
+\restrict xZqVmx3V5lt4VlJQdgLDVJLl2p2S8kMGxxiJACUcC2iHp1mKiRQi7TFLyR3usAi
 
 -- Dumped from database version 16.15 (Homebrew)
 -- Dumped by pg_dump version 16.15 (Homebrew)
@@ -335,6 +335,30 @@ END $$;
 
 
 --
+-- Name: keep_licence_file(); Type: FUNCTION; Schema: compliance; Owner: -
+--
+
+CREATE FUNCTION compliance.keep_licence_file() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION 'Licence files are never changed or deleted' USING ERRCODE = 'P0001';
+END $$;
+
+
+--
+-- Name: keep_licence_term(); Type: FUNCTION; Schema: compliance; Owner: -
+--
+
+CREATE FUNCTION compliance.keep_licence_term() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION 'Licence history is never changed or deleted' USING ERRCODE = 'P0001';
+END $$;
+
+
+--
 -- Name: refuse_delete(); Type: FUNCTION; Schema: compliance; Owner: -
 --
 
@@ -374,6 +398,54 @@ CREATE FUNCTION fleet.refuse_delete() RETURNS trigger
     AS $$
 BEGIN
   RAISE EXCEPTION '% records are never deleted', replace(TG_TABLE_NAME, '_', ' ') USING ERRCODE = 'P0001';
+END $$;
+
+
+--
+-- Name: keep_document(); Type: FUNCTION; Schema: hse; Owner: -
+--
+
+CREATE FUNCTION hse.keep_document() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION 'Documents leave the register by being marked not in use' USING ERRCODE = 'P0001';
+END $$;
+
+
+--
+-- Name: keep_document_review(); Type: FUNCTION; Schema: hse; Owner: -
+--
+
+CREATE FUNCTION hse.keep_document_review() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION 'Document reviews are kept as recorded' USING ERRCODE = 'P0001';
+END $$;
+
+
+--
+-- Name: keep_incident_comment(); Type: FUNCTION; Schema: hse; Owner: -
+--
+
+CREATE FUNCTION hse.keep_incident_comment() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION 'Incident comments are never changed or deleted' USING ERRCODE = 'P0001';
+END $$;
+
+
+--
+-- Name: keep_incident_notice(); Type: FUNCTION; Schema: hse; Owner: -
+--
+
+CREATE FUNCTION hse.keep_incident_notice() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION 'Notices to the authorities are never changed or deleted' USING ERRCODE = 'P0001';
 END $$;
 
 
@@ -429,6 +501,18 @@ END $$;
 
 
 --
+-- Name: keep_disposal(); Type: FUNCTION; Schema: inventory; Owner: -
+--
+
+CREATE FUNCTION inventory.keep_disposal() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION 'Dumping requests are never deleted' USING ERRCODE = 'P0001';
+END $$;
+
+
+--
 -- Name: keep_forecast(); Type: FUNCTION; Schema: inventory; Owner: -
 --
 
@@ -437,6 +521,18 @@ CREATE FUNCTION inventory.keep_forecast() RETURNS trigger
     AS $$
 BEGIN
   RAISE EXCEPTION 'Forecasts are kept as they were made, so their accuracy can be measured' USING ERRCODE = 'P0001';
+END $$;
+
+
+--
+-- Name: keep_loading_photo(); Type: FUNCTION; Schema: inventory; Owner: -
+--
+
+CREATE FUNCTION inventory.keep_loading_photo() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION 'Photos of loaded trucks are never changed or deleted' USING ERRCODE = 'P0001';
 END $$;
 
 
@@ -720,6 +816,18 @@ END $$;
 
 
 --
+-- Name: mill_log_keep(); Type: FUNCTION; Schema: production; Owner: -
+--
+
+CREATE FUNCTION production.mill_log_keep() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION 'Mill log entries are never deleted' USING ERRCODE = 'P0001';
+END $$;
+
+
+--
 -- Name: refuse_change(); Type: FUNCTION; Schema: production; Owner: -
 --
 
@@ -750,10 +858,20 @@ END $$;
 CREATE FUNCTION receivables.lock_decided_correction() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
+DECLARE
+  open_keys text[] := ARRAY['document_id','return_status','return_received_quantity','return_received_by',
+                            'return_received_name','return_received_at','return_cost','return_entry_id'];
 BEGIN
   IF OLD.status IN ('APPROVED','REJECTED','CANCELLED','PAID') AND TG_TABLE_NAME <> 'refunds' THEN
-    IF NEW.status IS DISTINCT FROM OLD.status OR row_to_json(NEW)::jsonb - 'document_id' IS DISTINCT FROM row_to_json(OLD)::jsonb - 'document_id' THEN
+    IF NEW.status IS DISTINCT FROM OLD.status
+       OR row_to_json(NEW)::jsonb - open_keys IS DISTINCT FROM row_to_json(OLD)::jsonb - open_keys THEN
       RAISE EXCEPTION 'A decided % cannot be changed', replace(TG_TABLE_NAME, '_', ' ') USING ERRCODE = 'P0001';
+    END IF;
+    IF TG_TABLE_NAME = 'credit_notes' AND OLD.return_status = 'RECEIVED'
+       AND row_to_json(NEW)::jsonb - 'document_id' IS DISTINCT FROM row_to_json(OLD)::jsonb - 'document_id'
+       AND (NEW.return_status IS DISTINCT FROM OLD.return_status
+         OR NEW.return_received_quantity IS DISTINCT FROM OLD.return_received_quantity) THEN
+      RAISE EXCEPTION 'This return has already been received' USING ERRCODE = 'P0001';
     END IF;
   END IF;
   RETURN NEW;
@@ -820,6 +938,10 @@ BEGIN
   END IF;
   IF NEW.entered_at IS DISTINCT FROM OLD.entered_at OR NEW.vehicle_reg IS DISTINCT FROM OLD.vehicle_reg THEN
     RAISE EXCEPTION 'Gate pass %: the entry is not changed', OLD.pass_no USING ERRCODE = 'P0001';
+  END IF;
+  IF OLD.broke_down_at IS NOT NULL AND (NEW.broke_down_at IS DISTINCT FROM OLD.broke_down_at
+      OR NEW.breakdown_reason IS DISTINCT FROM OLD.breakdown_reason OR NEW.slip_id IS DISTINCT FROM OLD.slip_id) THEN
+    RAISE EXCEPTION 'Gate pass %: the breakdown is recorded and stays as written', OLD.pass_no USING ERRCODE = 'P0001';
   END IF;
   IF NEW.slip_id IS DISTINCT FROM OLD.slip_id
      AND NOT (OLD.status = 'ON_SITE' AND coalesce(current_setting('weighbridge.pass_follows_load', true), '') = 'on') THEN
@@ -1440,6 +1562,71 @@ CREATE TABLE compliance.evidence (
 
 
 --
+-- Name: licence_files; Type: TABLE; Schema: compliance; Owner: -
+--
+
+CREATE TABLE compliance.licence_files (
+    id uuid NOT NULL,
+    licence_id uuid NOT NULL,
+    file_name text NOT NULL,
+    content_type text NOT NULL,
+    size_bytes integer NOT NULL,
+    sha256 text NOT NULL,
+    data bytea NOT NULL,
+    uploaded_by text NOT NULL,
+    uploaded_name text NOT NULL,
+    uploaded_at timestamp with time zone DEFAULT now() NOT NULL,
+    kind text DEFAULT 'EVIDENCE'::text NOT NULL,
+    CONSTRAINT licence_files_content_type_check CHECK ((content_type = ANY (ARRAY['image/jpeg'::text, 'image/png'::text, 'image/webp'::text, 'application/pdf'::text]))),
+    CONSTRAINT licence_files_file_name_check CHECK (((length(file_name) >= 1) AND (length(file_name) <= 200))),
+    CONSTRAINT licence_files_kind_check CHECK ((kind = ANY (ARRAY['EVIDENCE'::text, 'LEGAL'::text]))),
+    CONSTRAINT licence_files_size_bytes_check CHECK (((size_bytes >= 1) AND (size_bytes <= 5242880)))
+);
+
+
+--
+-- Name: licence_terms; Type: TABLE; Schema: compliance; Owner: -
+--
+
+CREATE TABLE compliance.licence_terms (
+    id uuid NOT NULL,
+    licence_id uuid NOT NULL,
+    reference_no text,
+    issued_on date,
+    expires_on date,
+    renewed_at timestamp with time zone NOT NULL,
+    renewed_by text NOT NULL,
+    renewed_name text NOT NULL,
+    note text,
+    CONSTRAINT licence_terms_note_check CHECK (((note IS NULL) OR (length(note) <= 500))),
+    CONSTRAINT licence_terms_reference_no_check CHECK (((reference_no IS NULL) OR (length(reference_no) <= 80)))
+);
+
+
+--
+-- Name: licence_types; Type: TABLE; Schema: compliance; Owner: -
+--
+
+CREATE TABLE compliance.licence_types (
+    id uuid NOT NULL,
+    department text NOT NULL,
+    name text NOT NULL,
+    authority text NOT NULL,
+    purpose text,
+    supporting text,
+    law text,
+    "position" integer NOT NULL,
+    active boolean DEFAULT true NOT NULL,
+    CONSTRAINT licence_types_authority_check CHECK (((length(authority) >= 2) AND (length(authority) <= 160))),
+    CONSTRAINT licence_types_department_check CHECK ((department = ANY (ARRAY['HSE'::text, 'QUALITY'::text, 'PRODUCTION'::text, 'LOGISTICS'::text, 'HR'::text, 'FINANCE'::text, 'IT'::text, 'CORPORATE'::text, 'INSURANCE'::text]))),
+    CONSTRAINT licence_types_law_check CHECK (((law IS NULL) OR (length(law) <= 200))),
+    CONSTRAINT licence_types_name_check CHECK (((length(name) >= 2) AND (length(name) <= 160))),
+    CONSTRAINT licence_types_purpose_check CHECK (((purpose IS NULL) OR (length(purpose) <= 1000))),
+    CONSTRAINT licence_types_supporting_check CHECK (((supporting IS NULL) OR (length(supporting) <= 200)))
+);
+
+
+--
 -- Name: licences; Type: TABLE; Schema: compliance; Owner: -
 --
 
@@ -1459,8 +1646,13 @@ CREATE TABLE compliance.licences (
     updated_name text,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     version integer DEFAULT 0 NOT NULL,
+    department text,
+    type_id uuid,
+    about text,
+    CONSTRAINT licences_about_check CHECK (((about IS NULL) OR (length(about) <= 1000))),
     CONSTRAINT licences_authority_check CHECK (((length(authority) >= 2) AND (length(authority) <= 160))),
     CONSTRAINT licences_check CHECK (((expires_on IS NULL) OR (issued_on IS NULL) OR (expires_on >= issued_on))),
+    CONSTRAINT licences_department_check CHECK (((department IS NULL) OR (department = ANY (ARRAY['HSE'::text, 'QUALITY'::text, 'PRODUCTION'::text, 'LOGISTICS'::text, 'HR'::text, 'FINANCE'::text, 'IT'::text, 'CORPORATE'::text, 'INSURANCE'::text])))),
     CONSTRAINT licences_law_check CHECK ((length(law) <= 200)),
     CONSTRAINT licences_name_check CHECK (((length(name) >= 2) AND (length(name) <= 160))),
     CONSTRAINT licences_note_check CHECK ((length(note) <= 500)),
@@ -1484,8 +1676,12 @@ CREATE TABLE compliance.pillars (
     updated_by text,
     updated_name text,
     updated_at timestamp with time zone,
+    description text,
+    active boolean DEFAULT true NOT NULL,
     CONSTRAINT pillars_check CHECK (((approver_id IS NULL) = (approver_name IS NULL))),
-    CONSTRAINT pillars_pillar_check CHECK ((pillar = ANY (ARRAY['GOVERNMENT'::text, 'STAKEHOLDER'::text, 'COMMUNICATIONS'::text, 'SUSTAINABILITY'::text, 'POLICY'::text]))),
+    CONSTRAINT pillars_description_check CHECK (((description IS NULL) OR (length(description) <= 500))),
+    CONSTRAINT pillars_label_check CHECK (((length(label) >= 2) AND (length(label) <= 80))),
+    CONSTRAINT pillars_pillar_check CHECK ((pillar ~ '^[A-Z][A-Z0-9_]{1,39}$'::text)),
     CONSTRAINT pillars_weight_pct_check CHECK (((weight_pct >= 1) AND (weight_pct <= 100)))
 );
 
@@ -1503,8 +1699,8 @@ CREATE TABLE compliance.requests (
     details text NOT NULL,
     owner_id text NOT NULL,
     owner_name text NOT NULL,
-    approver_id text NOT NULL,
-    approver_name text NOT NULL,
+    approver_id text,
+    approver_name text,
     due_on date NOT NULL,
     status text DEFAULT 'AWAITING_APPROVAL'::text NOT NULL,
     licence_id uuid,
@@ -1525,16 +1721,51 @@ CREATE TABLE compliance.requests (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     version integer DEFAULT 0 NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT requests_check CHECK (((approver_id <> created_by) AND (approver_id <> owner_id))),
+    done_on date,
+    CONSTRAINT requests_approver_check CHECK ((((approver_id IS NULL) = (approver_name IS NULL)) AND ((approver_id IS NOT NULL) OR (done_on IS NOT NULL)))),
+    CONSTRAINT requests_check CHECK (((approver_id IS NULL) OR ((approver_id <> created_by) AND (approver_id <> owner_id)))),
     CONSTRAINT requests_check1 CHECK (((status <> 'RETURNED'::text) OR (return_reason IS NOT NULL))),
-    CONSTRAINT requests_check2 CHECK (((status <> ALL (ARRAY['IN_PROGRESS'::text, 'EVIDENCE_NEEDED'::text, 'COMPLETED'::text])) OR (approved_at IS NOT NULL))),
+    CONSTRAINT requests_check2 CHECK (((status <> ALL (ARRAY['IN_PROGRESS'::text, 'EVIDENCE_NEEDED'::text, 'COMPLETED'::text])) OR (approved_at IS NOT NULL) OR (done_on IS NOT NULL))),
     CONSTRAINT requests_check3 CHECK (((status <> ALL (ARRAY['EVIDENCE_NEEDED'::text, 'COMPLETED'::text])) OR ((action_note IS NOT NULL) AND (action_at IS NOT NULL)))),
     CONSTRAINT requests_check4 CHECK (((status <> 'COMPLETED'::text) OR ((completed_at IS NOT NULL) AND (completed_by IS NOT NULL)))),
     CONSTRAINT requests_check5 CHECK (((status <> 'CANCELLED'::text) OR ((cancel_reason IS NOT NULL) AND (cancelled_at IS NOT NULL)))),
     CONSTRAINT requests_details_check CHECK (((length(details) >= 5) AND (length(details) <= 4000))),
+    CONSTRAINT requests_done_check CHECK (((done_on IS NULL) OR (status = ANY (ARRAY['EVIDENCE_NEEDED'::text, 'COMPLETED'::text, 'CANCELLED'::text])))),
     CONSTRAINT requests_status_check CHECK ((status = ANY (ARRAY['AWAITING_APPROVAL'::text, 'RETURNED'::text, 'IN_PROGRESS'::text, 'EVIDENCE_NEEDED'::text, 'COMPLETED'::text, 'CANCELLED'::text]))),
     CONSTRAINT requests_title_check CHECK (((length(title) >= 3) AND (length(title) <= 200))),
     CONSTRAINT requests_trigger_check CHECK ((trigger = ANY (ARRAY['ALERT'::text, 'PLAN'::text, 'REQUEST'::text, 'ISSUE'::text])))
+);
+
+
+--
+-- Name: cogs_lines; Type: TABLE; Schema: costing; Owner: -
+--
+
+CREATE TABLE costing.cogs_lines (
+    id uuid NOT NULL,
+    kind text NOT NULL,
+    on_date date NOT NULL,
+    invoice_id uuid NOT NULL,
+    invoice_no text,
+    customer_id uuid NOT NULL,
+    credit_note_id uuid,
+    sku text NOT NULL,
+    tonnes numeric(14,3) NOT NULL,
+    quantity numeric(14,3),
+    uom text,
+    cost_per_tonne numeric(14,4) NOT NULL,
+    standard_cost_per_tonne numeric(14,2),
+    amount numeric(16,2) NOT NULL,
+    method text NOT NULL,
+    entry_id uuid,
+    reversed boolean DEFAULT false NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT cogs_lines_amount_check CHECK ((amount >= (0)::numeric)),
+    CONSTRAINT cogs_lines_check CHECK (((kind <> 'RETURN'::text) OR (credit_note_id IS NOT NULL))),
+    CONSTRAINT cogs_lines_cost_per_tonne_check CHECK ((cost_per_tonne >= (0)::numeric)),
+    CONSTRAINT cogs_lines_kind_check CHECK ((kind = ANY (ARRAY['SALE'::text, 'RETURN'::text]))),
+    CONSTRAINT cogs_lines_method_check CHECK ((method = ANY (ARRAY['WEIGHTED_AVERAGE'::text, 'STANDARD'::text, 'INVOICE'::text]))),
+    CONSTRAINT cogs_lines_tonnes_check CHECK ((tonnes > (0)::numeric))
 );
 
 
@@ -1743,12 +1974,24 @@ CREATE TABLE customers.customers (
     version integer DEFAULT 0 NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    category text NOT NULL,
+    trade_name text,
+    gps_address text,
+    tax_class text DEFAULT 'STANDARD'::text NOT NULL,
+    approval_request_id uuid,
+    submitted_by_name text,
+    submitted_at timestamp with time zone,
+    approved_by_name text,
+    approved_at timestamp with time zone,
     CONSTRAINT customers_account_type_check CHECK ((account_type = ANY (ARRAY['ACCOUNT'::text, 'CASH'::text, 'PREPAID'::text]))),
     CONSTRAINT customers_billing_policy_check CHECK ((billing_policy = ANY (ARRAY['PER_DELIVERY'::text, 'PER_ORDER'::text, 'ORDER_ELSE_DAILY'::text, 'DAILY'::text, 'WEEKLY'::text, 'MONTHLY'::text]))),
+    CONSTRAINT customers_category_check CHECK ((category = ANY (ARRAY['DISTRIBUTOR'::text, 'WHOLESALER'::text, 'RETAILER'::text, 'CONSTRUCTION'::text, 'REAL_ESTATE'::text, 'FACTORY'::text, 'NGO'::text, 'GOVERNMENT'::text, 'INDIVIDUAL'::text]))),
     CONSTRAINT customers_credit_limit_check CHECK ((credit_limit >= (0)::numeric)),
     CONSTRAINT customers_segment_check CHECK ((segment = ANY (ARRAY['DISTRIBUTOR'::text, 'RETAILER'::text, 'CONTRACTOR'::text, 'INSTITUTION'::text, 'WALK_IN'::text]))),
-    CONSTRAINT customers_status_check CHECK ((status = ANY (ARRAY['ACTIVE'::text, 'BLOCKED'::text, 'CLOSED'::text]))),
-    CONSTRAINT customers_terms_days_check CHECK (((terms_days >= 0) AND (terms_days <= 365)))
+    CONSTRAINT customers_status_check CHECK ((status = ANY (ARRAY['PENDING'::text, 'ACTIVE'::text, 'BLOCKED'::text, 'CLOSED'::text]))),
+    CONSTRAINT customers_tax_class_check CHECK ((tax_class = ANY (ARRAY['STANDARD'::text, 'EXEMPT'::text, 'ZERO_RATED'::text]))),
+    CONSTRAINT customers_terms_days_check CHECK (((terms_days >= 0) AND (terms_days <= 365))),
+    CONSTRAINT customers_wht_category_check CHECK (((NOT wht_agent) OR (category = ANY (ARRAY['CONSTRUCTION'::text, 'REAL_ESTATE'::text, 'FACTORY'::text, 'NGO'::text, 'GOVERNMENT'::text]))))
 );
 
 
@@ -1852,6 +2095,8 @@ CREATE TABLE fleet.appointments (
     delivery_note text,
     bulk_id uuid,
     bulk_no text,
+    disposal_id uuid,
+    disposal_no text,
     CONSTRAINT appointments_check CHECK ((return_by > depart_at)),
     CONSTRAINT appointments_check1 CHECK (((purpose <> 'RAW_MATERIAL_PICKUP'::text) OR ((supplier_name IS NOT NULL) AND (item_code IS NOT NULL) AND (expected_tonnes IS NOT NULL)))),
     CONSTRAINT appointments_check2 CHECK (((purpose <> 'FINISHED_PRODUCT_DELIVERY'::text) OR ((order_id IS NOT NULL) AND (order_no IS NOT NULL)))),
@@ -1859,9 +2104,10 @@ CREATE TABLE fleet.appointments (
     CONSTRAINT appointments_check4 CHECK (((status <> 'CANCELLED'::text) OR ((cancel_reason IS NOT NULL) AND (cancelled_at IS NOT NULL)))),
     CONSTRAINT appointments_check5 CHECK (((status <> ALL (ARRAY['DEPARTED'::text, 'RETURNED'::text, 'COMPLETED'::text])) OR (departed_at IS NOT NULL))),
     CONSTRAINT appointments_delivered CHECK (((delivered_at IS NULL) OR (received_by IS NOT NULL))),
+    CONSTRAINT appointments_dumping_check CHECK (((purpose <> 'RAW_MATERIAL_DUMPING'::text) OR ((disposal_id IS NOT NULL) AND (item_code IS NOT NULL) AND (expected_tonnes IS NOT NULL)))),
     CONSTRAINT appointments_expected_tonnes_check CHECK ((expected_tonnes > (0)::numeric)),
     CONSTRAINT appointments_multi_trip CHECK (((trips_planned = 1) OR (purpose = 'RAW_MATERIAL_PICKUP'::text))),
-    CONSTRAINT appointments_purpose_check CHECK ((purpose = ANY (ARRAY['RAW_MATERIAL_PICKUP'::text, 'FINISHED_PRODUCT_DELIVERY'::text, 'OTHER'::text]))),
+    CONSTRAINT appointments_purpose_check CHECK ((purpose = ANY (ARRAY['RAW_MATERIAL_PICKUP'::text, 'FINISHED_PRODUCT_DELIVERY'::text, 'RAW_MATERIAL_DUMPING'::text, 'OTHER'::text]))),
     CONSTRAINT appointments_replaced_at CHECK (((status <> 'REPLACED'::text) OR (replaced_at IS NOT NULL))),
     CONSTRAINT appointments_status_check CHECK ((status = ANY (ARRAY['SCHEDULED'::text, 'DEPARTED'::text, 'BETWEEN_TRIPS'::text, 'RETURNED'::text, 'COMPLETED'::text, 'CANCELLED'::text, 'REPLACED'::text]))),
     CONSTRAINT appointments_trips_done CHECK ((trips_done <= trips_planned)),
@@ -1896,8 +2142,10 @@ CREATE TABLE fleet.breakdowns (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     version integer DEFAULT 0 NOT NULL,
+    kind text DEFAULT 'BREAKDOWN'::text NOT NULL,
     CONSTRAINT breakdowns_check CHECK (((status <> 'RESOLVED'::text) OR ((resolution IS NOT NULL) AND (resolved_at IS NOT NULL) AND (returned_status IS NOT NULL)))),
     CONSTRAINT breakdowns_description_check CHECK (((length(description) >= 3) AND (length(description) <= 1000))),
+    CONSTRAINT breakdowns_kind_check CHECK ((kind = ANY (ARRAY['BREAKDOWN'::text, 'ACCIDENT'::text, 'TYRE'::text, 'OTHER'::text]))),
     CONSTRAINT breakdowns_location_check CHECK (((length(location) >= 2) AND (length(location) <= 200))),
     CONSTRAINT breakdowns_odometer_km_check CHECK ((odometer_km >= 0)),
     CONSTRAINT breakdowns_repair_cost_check CHECK ((repair_cost >= (0)::numeric)),
@@ -2081,6 +2329,23 @@ CREATE TABLE fleet.fuel_requests (
 
 
 --
+-- Name: incident_photos; Type: TABLE; Schema: fleet; Owner: -
+--
+
+CREATE TABLE fleet.incident_photos (
+    id uuid NOT NULL,
+    breakdown_id uuid NOT NULL,
+    seq smallint NOT NULL,
+    content_type text NOT NULL,
+    bytes bytea NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT incident_photos_bytes_check CHECK (((octet_length(bytes) >= 1) AND (octet_length(bytes) <= 3145728))),
+    CONSTRAINT incident_photos_content_type_check CHECK ((content_type = ANY (ARRAY['image/jpeg'::text, 'image/png'::text, 'image/webp'::text]))),
+    CONSTRAINT incident_photos_seq_check CHECK (((seq >= 1) AND (seq <= 3)))
+);
+
+
+--
 -- Name: places; Type: TABLE; Schema: fleet; Owner: -
 --
 
@@ -2222,7 +2487,7 @@ CREATE TABLE fleet.trip_events (
     actor_id text,
     actor_name text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT trip_events_kind_check CHECK ((kind = ANY (ARRAY['ROUTE_PROPOSED'::text, 'ROUTE_APPROVED'::text, 'ROUTE_REJECTED'::text, 'ROUTE_WITHDRAWN'::text, 'TRACKING_STARTED'::text, 'OFF_ROUTE'::text, 'BACK_ON_ROUTE'::text, 'LOADED'::text, 'DELIVERED'::text, 'ERRAND_DONE'::text, 'TRIP_OUT'::text, 'TRIP_IN'::text, 'FINISHED'::text, 'LEFT_WITHOUT_ROUTE'::text, 'FUEL'::text, 'BREAKDOWN'::text, 'NOTE'::text])))
+    CONSTRAINT trip_events_kind_check CHECK ((kind = ANY (ARRAY['ROUTE_PROPOSED'::text, 'ROUTE_APPROVED'::text, 'ROUTE_REJECTED'::text, 'ROUTE_WITHDRAWN'::text, 'TRACKING_STARTED'::text, 'OFF_ROUTE'::text, 'BACK_ON_ROUTE'::text, 'LOADED'::text, 'DELIVERED'::text, 'ERRAND_DONE'::text, 'TRIP_OUT'::text, 'TRIP_IN'::text, 'FINISHED'::text, 'LEFT_WITHOUT_ROUTE'::text, 'FUEL'::text, 'BREAKDOWN'::text, 'NOTE'::text, 'TRUCK_CHANGED'::text])))
 );
 
 
@@ -2282,6 +2547,27 @@ CREATE TABLE fleet.trip_tracking (
 
 
 --
+-- Name: truck_changes; Type: TABLE; Schema: fleet; Owner: -
+--
+
+CREATE TABLE fleet.truck_changes (
+    id uuid NOT NULL,
+    appointment_id uuid NOT NULL,
+    from_vehicle_id uuid NOT NULL,
+    to_vehicle_id uuid NOT NULL,
+    from_reg text NOT NULL,
+    to_reg text NOT NULL,
+    from_driver text NOT NULL,
+    to_driver text NOT NULL,
+    reason text NOT NULL,
+    changed_by text NOT NULL,
+    changed_name text NOT NULL,
+    changed_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT truck_changes_reason_check CHECK (((length(reason) >= 3) AND (length(reason) <= 300)))
+);
+
+
+--
 -- Name: vehicles; Type: TABLE; Schema: fleet; Owner: -
 --
 
@@ -2306,12 +2592,18 @@ CREATE TABLE fleet.vehicles (
     tank_litres numeric(6,1),
     odometer_km integer,
     odometer_at timestamp with time zone,
+    hold_reason text,
+    held_at timestamp with time zone,
+    held_by text,
+    held_name text,
     CONSTRAINT vehicles_capacity_t_check CHECK (((capacity_t > (0)::numeric) AND (capacity_t <= (100)::numeric))),
     CONSTRAINT vehicles_fuel_type_check CHECK ((fuel_type = ANY (ARRAY['DIESEL'::text, 'PETROL'::text]))),
+    CONSTRAINT vehicles_hold_check CHECK (((status <> 'ON_HOLD'::text) OR ((hold_reason IS NOT NULL) AND (held_at IS NOT NULL)))),
+    CONSTRAINT vehicles_hold_reason_check CHECK (((hold_reason IS NULL) OR ((length(hold_reason) >= 3) AND (length(hold_reason) <= 300)))),
     CONSTRAINT vehicles_kind_check CHECK ((kind = ANY (ARRAY['TIPPER'::text, 'FLATBED'::text, 'TANKER'::text]))),
     CONSTRAINT vehicles_odometer_km_check CHECK ((odometer_km >= 0)),
     CONSTRAINT vehicles_reg_no_check CHECK (((length(reg_no) >= 3) AND (length(reg_no) <= 20))),
-    CONSTRAINT vehicles_status_check CHECK ((status = ANY (ARRAY['AVAILABLE'::text, 'MAINTENANCE'::text, 'BROKEN_DOWN'::text, 'RETIRED'::text]))),
+    CONSTRAINT vehicles_status_check CHECK ((status = ANY (ARRAY['AVAILABLE'::text, 'MAINTENANCE'::text, 'BROKEN_DOWN'::text, 'ON_HOLD'::text, 'RETIRED'::text]))),
     CONSTRAINT vehicles_stored_tare_kg_check CHECK (((stored_tare_kg > (0)::numeric) AND (stored_tare_kg < (100000)::numeric))),
     CONSTRAINT vehicles_tank_litres_check CHECK (((tank_litres > (0)::numeric) AND (tank_litres <= (2000)::numeric)))
 );
@@ -2517,7 +2809,10 @@ CREATE TABLE hr.asset_assignments (
     assigned_by bigint NOT NULL,
     received_by bigint,
     created_at timestamp(0) without time zone,
-    updated_at timestamp(0) without time zone
+    updated_at timestamp(0) without time zone,
+    policy_snapshot text,
+    checklist_snapshot json,
+    checklist_acknowledgments json
 );
 
 
@@ -2627,7 +2922,9 @@ CREATE TABLE hr.asset_types (
     description text,
     created_by bigint NOT NULL,
     created_at timestamp(0) without time zone,
-    updated_at timestamp(0) without time zone
+    updated_at timestamp(0) without time zone,
+    policy_text text,
+    policy_checklist json
 );
 
 
@@ -3559,6 +3856,7 @@ CREATE TABLE hr.departments (
     created_by bigint NOT NULL,
     created_at timestamp(0) without time zone,
     updated_at timestamp(0) without time zone,
+    leave_approver_id bigint,
     CONSTRAINT departments_status_check CHECK (((status)::text = ANY ((ARRAY['active'::character varying, 'inactive'::character varying])::text[])))
 );
 
@@ -4050,6 +4348,7 @@ CREATE TABLE hr.employee_resources (
     created_by bigint NOT NULL,
     created_at timestamp(0) without time zone,
     updated_at timestamp(0) without time zone,
+    department_ids json,
     CONSTRAINT employee_resources_status_check CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'published'::character varying])::text[])))
 );
 
@@ -5189,6 +5488,42 @@ ALTER SEQUENCE hr.landing_page_settings_id_seq OWNED BY hr.landing_page_settings
 
 
 --
+-- Name: leave_application_approvals; Type: TABLE; Schema: hr; Owner: -
+--
+
+CREATE TABLE hr.leave_application_approvals (
+    id bigint NOT NULL,
+    leave_application_id bigint NOT NULL,
+    stage character varying(20) NOT NULL,
+    approver_id bigint,
+    status character varying(20) DEFAULT 'waiting'::character varying NOT NULL,
+    comments text,
+    decided_at timestamp(0) without time zone,
+    created_at timestamp(0) without time zone,
+    updated_at timestamp(0) without time zone
+);
+
+
+--
+-- Name: leave_application_approvals_id_seq; Type: SEQUENCE; Schema: hr; Owner: -
+--
+
+CREATE SEQUENCE hr.leave_application_approvals_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: leave_application_approvals_id_seq; Type: SEQUENCE OWNED BY; Schema: hr; Owner: -
+--
+
+ALTER SEQUENCE hr.leave_application_approvals_id_seq OWNED BY hr.leave_application_approvals.id;
+
+
+--
 -- Name: leave_applications; Type: TABLE; Schema: hr; Owner: -
 --
 
@@ -5210,6 +5545,8 @@ CREATE TABLE hr.leave_applications (
     created_at timestamp(0) without time zone,
     updated_at timestamp(0) without time zone,
     reliever_id bigint,
+    service_eligibility_overridden_by bigint,
+    service_eligibility_override_reason text,
     CONSTRAINT leave_applications_status_check CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'approved'::character varying, 'rejected'::character varying])::text[])))
 );
 
@@ -5327,6 +5664,8 @@ CREATE TABLE hr.leave_policies (
     created_by bigint NOT NULL,
     created_at timestamp(0) without time zone,
     updated_at timestamp(0) without time zone,
+    minimum_service_months smallint DEFAULT '12'::smallint NOT NULL,
+    prorate_entitlement boolean DEFAULT true NOT NULL,
     CONSTRAINT leave_policies_accrual_type_check CHECK (((accrual_type)::text = ANY ((ARRAY['monthly'::character varying, 'yearly'::character varying])::text[]))),
     CONSTRAINT leave_policies_status_check CHECK (((status)::text = ANY ((ARRAY['active'::character varying, 'inactive'::character varying])::text[])))
 );
@@ -5390,6 +5729,43 @@ ALTER SEQUENCE hr.leave_types_id_seq OWNED BY hr.leave_types.id;
 
 
 --
+-- Name: leave_workflow_settings; Type: TABLE; Schema: hr; Owner: -
+--
+
+CREATE TABLE hr.leave_workflow_settings (
+    id bigint NOT NULL,
+    company_id bigint NOT NULL,
+    hr_approver_ids json,
+    email_notifications_enabled boolean DEFAULT true NOT NULL,
+    sms_notifications_enabled boolean DEFAULT false NOT NULL,
+    twilio_account_sid character varying(255),
+    twilio_auth_token text,
+    twilio_from_number character varying(255),
+    created_at timestamp(0) without time zone,
+    updated_at timestamp(0) without time zone
+);
+
+
+--
+-- Name: leave_workflow_settings_id_seq; Type: SEQUENCE; Schema: hr; Owner: -
+--
+
+CREATE SEQUENCE hr.leave_workflow_settings_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: leave_workflow_settings_id_seq; Type: SEQUENCE OWNED BY; Schema: hr; Owner: -
+--
+
+ALTER SEQUENCE hr.leave_workflow_settings_id_seq OWNED BY hr.leave_workflow_settings.id;
+
+
+--
 -- Name: login_histories; Type: TABLE; Schema: hr; Owner: -
 --
 
@@ -5422,6 +5798,78 @@ CREATE SEQUENCE hr.login_histories_id_seq
 --
 
 ALTER SEQUENCE hr.login_histories_id_seq OWNED BY hr.login_histories.id;
+
+
+--
+-- Name: meal_menus; Type: TABLE; Schema: hr; Owner: -
+--
+
+CREATE TABLE hr.meal_menus (
+    id bigint NOT NULL,
+    name character varying(255) NOT NULL,
+    description text,
+    image_path character varying(255),
+    is_active boolean DEFAULT true NOT NULL,
+    created_by bigint NOT NULL,
+    created_by_user_id bigint,
+    created_at timestamp(0) without time zone,
+    updated_at timestamp(0) without time zone
+);
+
+
+--
+-- Name: meal_menus_id_seq; Type: SEQUENCE; Schema: hr; Owner: -
+--
+
+CREATE SEQUENCE hr.meal_menus_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: meal_menus_id_seq; Type: SEQUENCE OWNED BY; Schema: hr; Owner: -
+--
+
+ALTER SEQUENCE hr.meal_menus_id_seq OWNED BY hr.meal_menus.id;
+
+
+--
+-- Name: meal_selections; Type: TABLE; Schema: hr; Owner: -
+--
+
+CREATE TABLE hr.meal_selections (
+    id bigint NOT NULL,
+    employee_id bigint NOT NULL,
+    meal_menu_id bigint,
+    created_by bigint NOT NULL,
+    service_date date NOT NULL,
+    selection_type character varying(16) NOT NULL,
+    selected_at timestamp(0) without time zone NOT NULL,
+    created_at timestamp(0) without time zone,
+    updated_at timestamp(0) without time zone
+);
+
+
+--
+-- Name: meal_selections_id_seq; Type: SEQUENCE; Schema: hr; Owner: -
+--
+
+CREATE SEQUENCE hr.meal_selections_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: meal_selections_id_seq; Type: SEQUENCE OWNED BY; Schema: hr; Owner: -
+--
+
+ALTER SEQUENCE hr.meal_selections_id_seq OWNED BY hr.meal_selections.id;
 
 
 --
@@ -6056,7 +6504,15 @@ CREATE TABLE hr.payroll_entries (
     effective_paid_days numeric(5,2) DEFAULT '0'::numeric NOT NULL,
     break_allowance_hours numeric(5,2) DEFAULT '1'::numeric NOT NULL,
     break_overage_hours numeric(8,4) DEFAULT '0'::numeric NOT NULL,
-    break_deduction_amount numeric(10,2) DEFAULT '0'::numeric NOT NULL
+    break_deduction_amount numeric(10,2) DEFAULT '0'::numeric NOT NULL,
+    break_variance_minutes smallint DEFAULT '15'::smallint NOT NULL,
+    break_deductible_hours numeric(8,2) DEFAULT '0'::numeric NOT NULL,
+    taxable_income numeric(12,2) DEFAULT '0'::numeric NOT NULL,
+    income_tax_amount numeric(12,2) DEFAULT '0'::numeric NOT NULL,
+    income_tax_component_id bigint,
+    tax_band_period character varying(10),
+    tax_year smallint,
+    tax_band_breakdown json
 );
 
 
@@ -6457,6 +6913,11 @@ CREATE TABLE hr.salary_components (
     created_by bigint NOT NULL,
     created_at timestamp(0) without time zone,
     updated_at timestamp(0) without time zone,
+    is_graduated_tax boolean DEFAULT false NOT NULL,
+    is_income_tax boolean DEFAULT false NOT NULL,
+    tax_bands json,
+    tax_band_period character varying(10) DEFAULT 'monthly'::character varying NOT NULL,
+    tax_year smallint,
     CONSTRAINT salary_components_calculation_type_check CHECK (((calculation_type)::text = ANY ((ARRAY['fixed'::character varying, 'percentage'::character varying])::text[]))),
     CONSTRAINT salary_components_status_check CHECK (((status)::text = ANY ((ARRAY['active'::character varying, 'inactive'::character varying])::text[]))),
     CONSTRAINT salary_components_type_check CHECK (((type)::text = ANY ((ARRAY['earning'::character varying, 'deduction'::character varying])::text[])))
@@ -7308,6 +7769,79 @@ CREATE TABLE hse.actions (
 
 
 --
+-- Name: contacts; Type: TABLE; Schema: hse; Owner: -
+--
+
+CREATE TABLE hse.contacts (
+    id uuid NOT NULL,
+    service boolean NOT NULL,
+    role text NOT NULL,
+    person text,
+    phone text NOT NULL,
+    email text,
+    "position" smallint DEFAULT 0 NOT NULL,
+    updated_by text NOT NULL,
+    updated_name text NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT contacts_email_check CHECK (((email IS NULL) OR ((length(email) >= 5) AND (length(email) <= 160)))),
+    CONSTRAINT contacts_person_check CHECK (((person IS NULL) OR ((length(person) >= 2) AND (length(person) <= 120)))),
+    CONSTRAINT contacts_phone_check CHECK ((phone ~ '^\+?[0-9 ]{3,20}$'::text)),
+    CONSTRAINT contacts_position_check CHECK ((("position" >= 0) AND ("position" <= 999))),
+    CONSTRAINT contacts_role_check CHECK (((length(role) >= 2) AND (length(role) <= 120)))
+);
+
+
+--
+-- Name: document_reviews; Type: TABLE; Schema: hse; Owner: -
+--
+
+CREATE TABLE hse.document_reviews (
+    id uuid NOT NULL,
+    document_id uuid NOT NULL,
+    reviewed_on date NOT NULL,
+    version integer NOT NULL,
+    change text NOT NULL,
+    approved_by text,
+    recorded_by text NOT NULL,
+    recorded_name text NOT NULL,
+    recorded_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT document_reviews_approved_by_check CHECK (((approved_by IS NULL) OR ((length(approved_by) >= 2) AND (length(approved_by) <= 120)))),
+    CONSTRAINT document_reviews_change_check CHECK (((length(change) >= 2) AND (length(change) <= 500))),
+    CONSTRAINT document_reviews_version_check CHECK (((version >= 0) AND (version <= 999)))
+);
+
+
+--
+-- Name: documents; Type: TABLE; Schema: hse; Owner: -
+--
+
+CREATE TABLE hse.documents (
+    id uuid NOT NULL,
+    category text NOT NULL,
+    name text NOT NULL,
+    review_months smallint DEFAULT 12 NOT NULL,
+    also_when_needed boolean DEFAULT false NOT NULL,
+    responsible text NOT NULL,
+    version integer DEFAULT 0 NOT NULL,
+    last_reviewed_on date,
+    next_review_on date,
+    last_change text,
+    active boolean DEFAULT true NOT NULL,
+    created_by text NOT NULL,
+    created_name text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT documents_category_check CHECK ((category = ANY (ARRAY['POLICY'::text, 'PROCEDURE'::text, 'PLAN'::text, 'OTHER'::text]))),
+    CONSTRAINT documents_check CHECK (((last_reviewed_on IS NULL) = (next_review_on IS NULL))),
+    CONSTRAINT documents_last_change_check CHECK (((last_change IS NULL) OR (length(last_change) <= 500))),
+    CONSTRAINT documents_name_check CHECK (((length(name) >= 2) AND (length(name) <= 200))),
+    CONSTRAINT documents_responsible_check CHECK (((length(responsible) >= 2) AND (length(responsible) <= 120))),
+    CONSTRAINT documents_review_months_check CHECK (((review_months >= 1) AND (review_months <= 60))),
+    CONSTRAINT documents_version_check CHECK (((version >= 0) AND (version <= 999)))
+);
+
+
+--
 -- Name: env_limits; Type: TABLE; Schema: hse; Owner: -
 --
 
@@ -7321,9 +7855,14 @@ CREATE TABLE hse.env_limits (
     updated_by text,
     updated_name text,
     updated_at timestamp with time zone,
+    limit_min numeric(14,3),
+    medium text DEFAULT 'AIR'::text NOT NULL,
     CONSTRAINT env_limits_basis_check CHECK (((length(basis) >= 2) AND (length(basis) <= 300))),
+    CONSTRAINT env_limits_limit_min_check CHECK (((limit_min IS NULL) OR (limit_min >= (0)::numeric))),
     CONSTRAINT env_limits_limit_value_check CHECK ((limit_value > (0)::numeric)),
-    CONSTRAINT env_limits_parameter_check CHECK ((parameter = ANY (ARRAY['PM10'::text, 'PM2_5'::text, 'STACK_DUST'::text, 'NOISE_DAY'::text, 'NOISE_NIGHT'::text, 'WORKPLACE_NOISE'::text, 'WORKPLACE_DUST'::text])))
+    CONSTRAINT env_limits_medium_check CHECK ((medium = ANY (ARRAY['AIR'::text, 'NOISE'::text, 'WORKPLACE'::text, 'GROUNDWATER'::text]))),
+    CONSTRAINT env_limits_parameter_check CHECK ((parameter = ANY (ARRAY['PM10'::text, 'PM2_5'::text, 'STACK_DUST'::text, 'NOISE_DAY'::text, 'NOISE_NIGHT'::text, 'WORKPLACE_NOISE'::text, 'WORKPLACE_DUST'::text, 'GW_PH'::text, 'GW_CONDUCTIVITY'::text, 'GW_TDS'::text, 'GW_TURBIDITY'::text, 'GW_NITRATE'::text, 'GW_HARDNESS'::text]))),
+    CONSTRAINT env_limits_range_check CHECK (((limit_min IS NULL) OR (limit_value IS NULL) OR (limit_min < limit_value)))
 );
 
 
@@ -7338,11 +7877,12 @@ CREATE TABLE hse.env_readings (
     measured_at timestamp with time zone NOT NULL,
     value numeric(12,3) NOT NULL,
     limit_value numeric(10,3),
-    exceeded boolean GENERATED ALWAYS AS (((limit_value IS NOT NULL) AND (value > limit_value))) STORED,
     note text,
     recorded_by text NOT NULL,
     recorded_name text NOT NULL,
     recorded_at timestamp with time zone DEFAULT now() NOT NULL,
+    limit_min numeric(14,3),
+    exceeded boolean GENERATED ALWAYS AS ((((limit_value IS NOT NULL) AND (value > limit_value)) OR ((limit_min IS NOT NULL) AND (value < limit_min)))) STORED,
     CONSTRAINT env_readings_note_check CHECK ((length(note) <= 500)),
     CONSTRAINT env_readings_point_check CHECK (((length(point) >= 2) AND (length(point) <= 120))),
     CONSTRAINT env_readings_value_check CHECK (((value >= (0)::numeric) AND (value < (1000000)::numeric)))
@@ -7368,7 +7908,7 @@ CREATE TABLE hse.files (
     CONSTRAINT files_content_type_check CHECK ((content_type = ANY (ARRAY['application/pdf'::text, 'image/jpeg'::text, 'image/png'::text, 'image/webp'::text]))),
     CONSTRAINT files_file_name_check CHECK (((length(file_name) >= 1) AND (length(file_name) <= 120))),
     CONSTRAINT files_size_bytes_check CHECK (((size_bytes >= 1) AND (size_bytes <= 5242880))),
-    CONSTRAINT files_subject_type_check CHECK ((subject_type = ANY (ARRAY['INCIDENT'::text, 'PERMIT'::text, 'INSPECTION'::text, 'STANDARD'::text, 'ACTION'::text])))
+    CONSTRAINT files_subject_type_check CHECK ((subject_type = ANY (ARRAY['INCIDENT'::text, 'PERMIT'::text, 'INSPECTION'::text, 'STANDARD'::text, 'ACTION'::text, 'DOCUMENT'::text])))
 );
 
 
@@ -7386,6 +7926,41 @@ CREATE TABLE hse.hours (
     CONSTRAINT hours_contractor_hours_check CHECK (((contractor_hours >= (0)::numeric) AND (contractor_hours < (100000000)::numeric))),
     CONSTRAINT hours_employee_hours_check CHECK (((employee_hours >= (0)::numeric) AND (employee_hours < (100000000)::numeric))),
     CONSTRAINT hours_month_check CHECK ((EXTRACT(day FROM month) = (1)::numeric))
+);
+
+
+--
+-- Name: incident_comments; Type: TABLE; Schema: hse; Owner: -
+--
+
+CREATE TABLE hse.incident_comments (
+    id uuid NOT NULL,
+    incident_id uuid NOT NULL,
+    body text NOT NULL,
+    author_id text NOT NULL,
+    author_name text NOT NULL,
+    author_role text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT incident_comments_author_role_check CHECK (((length(author_role) >= 2) AND (length(author_role) <= 60))),
+    CONSTRAINT incident_comments_body_check CHECK (((length(body) >= 2) AND (length(body) <= 2000)))
+);
+
+
+--
+-- Name: incident_notices; Type: TABLE; Schema: hse; Owner: -
+--
+
+CREATE TABLE hse.incident_notices (
+    id uuid NOT NULL,
+    incident_id uuid NOT NULL,
+    authority text NOT NULL,
+    notified_on date NOT NULL,
+    reference text,
+    recorded_by text NOT NULL,
+    recorded_name text NOT NULL,
+    recorded_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT incident_notices_authority_check CHECK ((authority = ANY (ARRAY['DFI'::text, 'POLICE'::text, 'LABOUR_OFFICE'::text, 'GNFS'::text]))),
+    CONSTRAINT incident_notices_reference_check CHECK (((reference IS NULL) OR (length(reference) <= 80)))
 );
 
 
@@ -7435,6 +8010,20 @@ CREATE TABLE hse.incidents (
     authority_notified_on date,
     authority_ref text,
     lessons text,
+    kinds text[] NOT NULL,
+    investigator_name text,
+    hours_off numeric(6,1),
+    monitoring_until date,
+    head_review_by text,
+    head_review_name text,
+    head_review_at timestamp with time zone,
+    head_review_note text,
+    person_ref text,
+    person_phone text,
+    person_email text,
+    person_company text,
+    person_department text,
+    person_emergency text,
     CONSTRAINT incidents_area_check CHECK (((length(area) >= 2) AND (length(area) <= 120))),
     CONSTRAINT incidents_authority_check CHECK (((length(authority) >= 2) AND (length(authority) <= 120))),
     CONSTRAINT incidents_authority_date_check CHECK (((authority IS NULL) = (authority_notified_on IS NULL))),
@@ -7445,12 +8034,24 @@ CREATE TABLE hse.incidents (
     CONSTRAINT incidents_days_lost_check CHECK (((days_lost >= 0) AND (days_lost <= 1000))),
     CONSTRAINT incidents_department_check CHECK ((department = ANY (ARRAY['PRODUCTION'::text, 'LABORATORY'::text, 'MAINTENANCE'::text, 'WAREHOUSE'::text, 'WEIGHBRIDGE_GATE'::text, 'FLEET'::text, 'OFFICES'::text]))),
     CONSTRAINT incidents_description_check CHECK (((length(description) >= 5) AND (length(description) <= 2000))),
+    CONSTRAINT incidents_head_review_check CHECK (((head_review_at IS NULL) = (head_review_note IS NULL))),
+    CONSTRAINT incidents_head_review_note_check CHECK (((head_review_note IS NULL) OR ((length(head_review_note) >= 2) AND (length(head_review_note) <= 2000)))),
+    CONSTRAINT incidents_hours_off_check CHECK (((hours_off IS NULL) OR ((hours_off >= (0)::numeric) AND (hours_off <= (2000)::numeric)))),
     CONSTRAINT incidents_immediate_action_check CHECK ((length(immediate_action) <= 1000)),
-    CONSTRAINT incidents_kind_check CHECK ((kind = ANY (ARRAY['OBSERVATION'::text, 'NEAR_MISS'::text, 'FIRST_AID'::text, 'MEDICAL_TREATMENT'::text, 'RESTRICTED_WORK'::text, 'LOST_TIME'::text, 'FATALITY'::text, 'PROPERTY_DAMAGE'::text, 'FIRE'::text, 'ENVIRONMENTAL'::text, 'VEHICLE'::text, 'CHEMICAL_EXPOSURE'::text, 'UNSAFE_EQUIPMENT'::text, 'NON_COMPLIANCE'::text]))),
+    CONSTRAINT incidents_investigator_name_check CHECK (((investigator_name IS NULL) OR ((length(investigator_name) >= 2) AND (length(investigator_name) <= 120)))),
+    CONSTRAINT incidents_kind_check CHECK ((kind = ANY (ARRAY['OBSERVATION'::text, 'NEAR_MISS'::text, 'FIRST_AID'::text, 'MEDICAL_TREATMENT'::text, 'RESTRICTED_WORK'::text, 'LOST_TIME'::text, 'FATALITY'::text, 'PROPERTY_DAMAGE'::text, 'FIRE'::text, 'ENVIRONMENTAL'::text, 'VEHICLE'::text, 'CHEMICAL_EXPOSURE'::text, 'UNSAFE_EQUIPMENT'::text, 'NON_COMPLIANCE'::text, 'OTHER'::text]))),
+    CONSTRAINT incidents_kinds_check CHECK ((((cardinality(kinds) >= 1) AND (cardinality(kinds) <= 15)) AND (kind = ANY (kinds)) AND (kinds <@ ARRAY['OBSERVATION'::text, 'NEAR_MISS'::text, 'FIRST_AID'::text, 'MEDICAL_TREATMENT'::text, 'RESTRICTED_WORK'::text, 'LOST_TIME'::text, 'FATALITY'::text, 'PROPERTY_DAMAGE'::text, 'FIRE'::text, 'ENVIRONMENTAL'::text, 'VEHICLE'::text, 'CHEMICAL_EXPOSURE'::text, 'UNSAFE_EQUIPMENT'::text, 'NON_COMPLIANCE'::text, 'OTHER'::text]))),
     CONSTRAINT incidents_lessons_check CHECK ((length(lessons) <= 2000)),
+    CONSTRAINT incidents_person_company_check CHECK (((person_company IS NULL) OR (length(person_company) <= 160))),
+    CONSTRAINT incidents_person_department_check CHECK (((person_department IS NULL) OR (length(person_department) <= 120))),
+    CONSTRAINT incidents_person_email_check CHECK (((person_email IS NULL) OR (length(person_email) <= 160))),
+    CONSTRAINT incidents_person_emergency_check CHECK (((person_emergency IS NULL) OR (length(person_emergency) <= 200))),
     CONSTRAINT incidents_person_name_check CHECK ((length(person_name) <= 120)),
-    CONSTRAINT incidents_person_type_check CHECK ((person_type = ANY (ARRAY['EMPLOYEE'::text, 'CONTRACTOR'::text, 'VISITOR'::text, 'THIRD_PARTY'::text]))),
+    CONSTRAINT incidents_person_phone_check CHECK (((person_phone IS NULL) OR (length(person_phone) <= 40))),
+    CONSTRAINT incidents_person_ref_check CHECK (((person_ref IS NULL) OR (length(person_ref) <= 64))),
+    CONSTRAINT incidents_person_type_check CHECK ((person_type = ANY (ARRAY['EMPLOYEE'::text, 'CLIENT'::text, 'VISITOR'::text, 'CONTRACTOR'::text, 'OTHER'::text, 'THIRD_PARTY'::text]))),
     CONSTRAINT incidents_potential_check CHECK ((potential = ANY (ARRAY['LOW'::text, 'MEDIUM'::text, 'HIGH'::text, 'MAJOR'::text]))),
+    CONSTRAINT incidents_restricted_check CHECK ((((hours_off IS NULL) AND (monitoring_until IS NULL)) OR ('RESTRICTED_WORK'::text = ANY (kinds)))),
     CONSTRAINT incidents_resume_check CHECK (((work_resumed_at IS NULL) OR ((work_stopped_at IS NOT NULL) AND (work_resume_note IS NOT NULL)))),
     CONSTRAINT incidents_root_cause_check CHECK ((length(root_cause) <= 2000)),
     CONSTRAINT incidents_status_check CHECK ((status = ANY (ARRAY['REPORTED'::text, 'INVESTIGATING'::text, 'CLOSED'::text]))),
@@ -7480,7 +8081,7 @@ CREATE TABLE hse.inspections (
     CONSTRAINT inspections_check CHECK ((failed <= checked)),
     CONSTRAINT inspections_checked_check CHECK (((checked >= 1) AND (checked <= 50))),
     CONSTRAINT inspections_failed_check CHECK (((failed >= 0) AND (failed <= 50))),
-    CONSTRAINT inspections_kind_check CHECK ((kind = ANY (ARRAY['HOUSEKEEPING'::text, 'PPE'::text, 'FIRE_EQUIPMENT'::text, 'ELECTRICAL'::text, 'MOBILE_EQUIPMENT'::text, 'DUST_CONTROL'::text, 'FIRST_AID'::text, 'WORK_AT_HEIGHT'::text, 'GENERAL'::text, 'LABORATORY'::text, 'CONTRACTOR_WORK'::text]))),
+    CONSTRAINT inspections_kind_check CHECK ((kind = ANY (ARRAY['DAILY_SITE'::text, 'HOUSEKEEPING'::text, 'PPE'::text, 'FIRE_EQUIPMENT'::text, 'ELECTRICAL'::text, 'MOBILE_EQUIPMENT'::text, 'DUST_CONTROL'::text, 'FIRST_AID'::text, 'WORK_AT_HEIGHT'::text, 'GENERAL'::text, 'LABORATORY'::text, 'CONTRACTOR_WORK'::text]))),
     CONSTRAINT inspections_note_check CHECK ((length(note) <= 1000))
 );
 
@@ -7519,6 +8120,9 @@ CREATE TABLE hse.permits (
     cancelled_at timestamp with time zone,
     version integer DEFAULT 0 NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    steps text[] DEFAULT '{}'::text[] NOT NULL,
+    scope text DEFAULT 'OUR_STAFF'::text NOT NULL,
+    contractor text,
     CONSTRAINT permits_check CHECK (((valid_to > valid_from) AND (valid_to <= (valid_from + '24:00:00'::interval)))),
     CONSTRAINT permits_check1 CHECK (((kind <> 'ELECTRICAL_ISOLATION'::text) OR (isolation_points IS NOT NULL))),
     CONSTRAINT permits_check2 CHECK (((kind <> 'CONFINED_SPACE'::text) OR (status <> ALL (ARRAY['APPROVED'::text, 'CLOSED'::text])) OR (gas_test IS NOT NULL))),
@@ -7527,13 +8131,17 @@ CREATE TABLE hse.permits (
     CONSTRAINT permits_check5 CHECK (((status <> 'REJECTED'::text) OR (decision_note IS NOT NULL))),
     CONSTRAINT permits_check6 CHECK (((status <> 'CLOSED'::text) OR ((closed_at IS NOT NULL) AND (close_note IS NOT NULL)))),
     CONSTRAINT permits_check7 CHECK (((status <> 'CANCELLED'::text) OR ((cancel_reason IS NOT NULL) AND (cancelled_at IS NOT NULL)))),
+    CONSTRAINT permits_contractor_check CHECK (((contractor IS NULL) OR ((length(contractor) >= 2) AND (length(contractor) <= 160)))),
     CONSTRAINT permits_crew_check CHECK (((length(crew) >= 2) AND (length(crew) <= 300))),
     CONSTRAINT permits_gas_test_check CHECK ((length(gas_test) <= 300)),
     CONSTRAINT permits_isolation_points_check CHECK ((length(isolation_points) <= 500)),
     CONSTRAINT permits_kind_check CHECK ((kind = ANY (ARRAY['HOT_WORK'::text, 'CONFINED_SPACE'::text, 'WORK_AT_HEIGHT'::text, 'ELECTRICAL_ISOLATION'::text, 'EXCAVATION'::text, 'LIFTING'::text]))),
     CONSTRAINT permits_location_check CHECK (((length(location) >= 2) AND (length(location) <= 120))),
     CONSTRAINT permits_precautions_check CHECK (((length(precautions) >= 5) AND (length(precautions) <= 2000))),
+    CONSTRAINT permits_scope_check CHECK ((scope = ANY (ARRAY['OUR_STAFF'::text, 'EXTERNAL'::text]))),
+    CONSTRAINT permits_scope_contractor_check CHECK (((scope = 'EXTERNAL'::text) = (contractor IS NOT NULL))),
     CONSTRAINT permits_status_check CHECK ((status = ANY (ARRAY['REQUESTED'::text, 'APPROVED'::text, 'REJECTED'::text, 'CLOSED'::text, 'CANCELLED'::text]))),
+    CONSTRAINT permits_steps_check CHECK ((cardinality(steps) <= 30)),
     CONSTRAINT permits_work_check CHECK (((length(work) >= 5) AND (length(work) <= 1000)))
 );
 
@@ -7590,6 +8198,35 @@ CREATE TABLE hse.risks (
 
 
 --
+-- Name: spills; Type: TABLE; Schema: hse; Owner: -
+--
+
+CREATE TABLE hse.spills (
+    id uuid NOT NULL,
+    spill_no text NOT NULL,
+    occurred_at timestamp with time zone NOT NULL,
+    location text NOT NULL,
+    substance text NOT NULL,
+    quantity numeric(12,3),
+    unit text,
+    cause text,
+    cleanup text NOT NULL,
+    reached_water boolean DEFAULT false NOT NULL,
+    reported_to_epa boolean DEFAULT false NOT NULL,
+    recorded_by text NOT NULL,
+    recorded_name text NOT NULL,
+    recorded_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT spills_cause_check CHECK (((cause IS NULL) OR (length(cause) <= 1000))),
+    CONSTRAINT spills_check CHECK (((quantity IS NULL) = (unit IS NULL))),
+    CONSTRAINT spills_cleanup_check CHECK (((length(cleanup) >= 2) AND (length(cleanup) <= 1000))),
+    CONSTRAINT spills_location_check CHECK (((length(location) >= 2) AND (length(location) <= 120))),
+    CONSTRAINT spills_quantity_check CHECK (((quantity IS NULL) OR (quantity > (0)::numeric))),
+    CONSTRAINT spills_substance_check CHECK ((substance = ANY (ARRAY['CEMENT'::text, 'CLINKER'::text, 'DIESEL'::text, 'OIL'::text, 'CHEMICAL'::text, 'WASTE_WATER'::text, 'OTHER'::text]))),
+    CONSTRAINT spills_unit_check CHECK (((unit IS NULL) OR (unit = ANY (ARRAY['KG'::text, 'TONNE'::text, 'LITRE'::text]))))
+);
+
+
+--
 -- Name: standards; Type: TABLE; Schema: hse; Owner: -
 --
 
@@ -7612,8 +8249,10 @@ CREATE TABLE hse.standards (
     removed_by text,
     removed_name text,
     remove_reason text,
+    departments text[] DEFAULT '{}'::text[] NOT NULL,
     CONSTRAINT standards_authority_check CHECK (((length(authority) >= 2) AND (length(authority) <= 160))),
     CONSTRAINT standards_check CHECK (((next_review_on IS NULL) OR (reviewed_on IS NULL) OR (next_review_on >= reviewed_on))),
+    CONSTRAINT standards_departments_check CHECK ((departments <@ ARRAY['PRODUCTION'::text, 'LABORATORY'::text, 'MAINTENANCE'::text, 'WAREHOUSE'::text, 'WEIGHBRIDGE_GATE'::text, 'FLEET'::text, 'OFFICES'::text])),
     CONSTRAINT standards_how_we_comply_check CHECK ((length(how_we_comply) <= 1000)),
     CONSTRAINT standards_owner_name_check CHECK ((length(owner_name) <= 120)),
     CONSTRAINT standards_reference_check CHECK (((length(reference) >= 2) AND (length(reference) <= 80))),
@@ -7622,6 +8261,40 @@ CREATE TABLE hse.standards (
     CONSTRAINT standards_requirement_check CHECK (((length(requirement) >= 2) AND (length(requirement) <= 1000))),
     CONSTRAINT standards_status_check CHECK ((status = ANY (ARRAY['COMPLIANT'::text, 'PARTLY'::text, 'NOT_COMPLIANT'::text, 'NOT_ASSESSED'::text, 'WATCH'::text]))),
     CONSTRAINT standards_title_check CHECK (((length(title) >= 2) AND (length(title) <= 300)))
+);
+
+
+--
+-- Name: toolbox_tasks; Type: TABLE; Schema: hse; Owner: -
+--
+
+CREATE TABLE hse.toolbox_tasks (
+    id uuid NOT NULL,
+    training_id uuid NOT NULL,
+    seq smallint NOT NULL,
+    task text NOT NULL,
+    hazards text NOT NULL,
+    controls text NOT NULL,
+    CONSTRAINT toolbox_tasks_controls_check CHECK (((length(controls) >= 2) AND (length(controls) <= 500))),
+    CONSTRAINT toolbox_tasks_hazards_check CHECK (((length(hazards) >= 2) AND (length(hazards) <= 500))),
+    CONSTRAINT toolbox_tasks_seq_check CHECK (((seq >= 1) AND (seq <= 20))),
+    CONSTRAINT toolbox_tasks_task_check CHECK (((length(task) >= 2) AND (length(task) <= 200)))
+);
+
+
+--
+-- Name: training_attendees; Type: TABLE; Schema: hse; Owner: -
+--
+
+CREATE TABLE hse.training_attendees (
+    id uuid NOT NULL,
+    training_id uuid NOT NULL,
+    person_ref text,
+    name text NOT NULL,
+    department text,
+    CONSTRAINT training_attendees_department_check CHECK (((department IS NULL) OR (length(department) <= 120))),
+    CONSTRAINT training_attendees_name_check CHECK (((length(name) >= 2) AND (length(name) <= 120))),
+    CONSTRAINT training_attendees_person_ref_check CHECK (((person_ref IS NULL) OR (length(person_ref) <= 64)))
 );
 
 
@@ -7640,11 +8313,64 @@ CREATE TABLE hse.trainings (
     recorded_by text NOT NULL,
     recorded_name text NOT NULL,
     recorded_at timestamp with time zone DEFAULT now() NOT NULL,
+    departments text[] DEFAULT '{}'::text[] NOT NULL,
+    method text,
     CONSTRAINT trainings_attendees_check CHECK (((attendees >= 1) AND (attendees <= 2000))),
+    CONSTRAINT trainings_departments_check CHECK ((departments <@ ARRAY['PRODUCTION'::text, 'LABORATORY'::text, 'MAINTENANCE'::text, 'WAREHOUSE'::text, 'WEIGHBRIDGE_GATE'::text, 'FLEET'::text, 'OFFICES'::text])),
     CONSTRAINT trainings_facilitator_check CHECK (((length(facilitator) >= 2) AND (length(facilitator) <= 120))),
     CONSTRAINT trainings_kind_check CHECK ((kind = ANY (ARRAY['INDUCTION'::text, 'TOOLBOX_TALK'::text, 'FIRE_DRILL'::text, 'EVACUATION_DRILL'::text, 'FIRST_AID'::text, 'PPE'::text, 'CONFINED_SPACE'::text, 'WORK_AT_HEIGHT'::text, 'OTHER'::text]))),
+    CONSTRAINT trainings_method_check CHECK (((method IS NULL) OR (method = ANY (ARRAY['CLASSROOM'::text, 'PRACTICAL'::text, 'ON_THE_JOB'::text, 'BRIEFING'::text, 'ONLINE'::text])))),
     CONSTRAINT trainings_note_check CHECK ((length(note) <= 500)),
     CONSTRAINT trainings_topic_check CHECK (((length(topic) >= 2) AND (length(topic) <= 200)))
+);
+
+
+--
+-- Name: waste_loads; Type: TABLE; Schema: hse; Owner: -
+--
+
+CREATE TABLE hse.waste_loads (
+    id uuid NOT NULL,
+    load_no text NOT NULL,
+    waste_type text NOT NULL,
+    description text NOT NULL,
+    on_date date NOT NULL,
+    truck_owner text NOT NULL,
+    vehicle_id uuid,
+    vehicle_reg text NOT NULL,
+    contractor text,
+    driver_name text,
+    destination text NOT NULL,
+    status text NOT NULL,
+    tare_kg numeric(12,1),
+    gross_kg numeric(12,1),
+    net_kg numeric(12,1),
+    weighed_in_at timestamp with time zone,
+    weighed_in_name text,
+    weighed_out_at timestamp with time zone,
+    weighed_out_name text,
+    note text,
+    booked_by text NOT NULL,
+    booked_name text NOT NULL,
+    booked_at timestamp with time zone DEFAULT now() NOT NULL,
+    cancel_reason text,
+    CONSTRAINT waste_loads_cancel_reason_check CHECK (((cancel_reason IS NULL) OR (length(cancel_reason) <= 300))),
+    CONSTRAINT waste_loads_check CHECK (((truck_owner = 'COMPANY'::text) = (vehicle_id IS NOT NULL))),
+    CONSTRAINT waste_loads_check1 CHECK (((truck_owner = 'CONTRACTOR'::text) = (contractor IS NOT NULL))),
+    CONSTRAINT waste_loads_check2 CHECK (((status <> ALL (ARRAY['DONE'::text, 'RECORDED'::text])) OR (net_kg IS NOT NULL))),
+    CONSTRAINT waste_loads_check3 CHECK (((gross_kg IS NULL) OR (tare_kg IS NULL) OR (gross_kg > tare_kg))),
+    CONSTRAINT waste_loads_contractor_check CHECK (((contractor IS NULL) OR ((length(contractor) >= 2) AND (length(contractor) <= 160)))),
+    CONSTRAINT waste_loads_description_check CHECK (((length(description) >= 2) AND (length(description) <= 300))),
+    CONSTRAINT waste_loads_destination_check CHECK (((length(destination) >= 2) AND (length(destination) <= 160))),
+    CONSTRAINT waste_loads_driver_name_check CHECK (((driver_name IS NULL) OR (length(driver_name) <= 120))),
+    CONSTRAINT waste_loads_gross_kg_check CHECK (((gross_kg IS NULL) OR (gross_kg > (0)::numeric))),
+    CONSTRAINT waste_loads_net_kg_check CHECK (((net_kg IS NULL) OR (net_kg > (0)::numeric))),
+    CONSTRAINT waste_loads_note_check CHECK (((note IS NULL) OR (length(note) <= 500))),
+    CONSTRAINT waste_loads_status_check CHECK ((status = ANY (ARRAY['BOOKED'::text, 'WEIGHED_IN'::text, 'DONE'::text, 'RECORDED'::text, 'CANCELLED'::text]))),
+    CONSTRAINT waste_loads_tare_kg_check CHECK (((tare_kg IS NULL) OR (tare_kg > (0)::numeric))),
+    CONSTRAINT waste_loads_truck_owner_check CHECK ((truck_owner = ANY (ARRAY['COMPANY'::text, 'CONTRACTOR'::text]))),
+    CONSTRAINT waste_loads_vehicle_reg_check CHECK (((length(vehicle_reg) >= 2) AND (length(vehicle_reg) <= 20))),
+    CONSTRAINT waste_loads_waste_type_check CHECK ((waste_type = ANY (ARRAY['INDUSTRIAL'::text, 'OFFICE'::text])))
 );
 
 
@@ -7681,6 +8407,7 @@ CREATE TABLE inventory.adjustments (
     decided_name text,
     decided_at timestamp with time zone,
     decision_note text,
+    approval_id uuid,
     CONSTRAINT adjustments_check CHECK (((status = 'PENDING'::text) OR ((decided_by IS NOT NULL) AND (decided_at IS NOT NULL)))),
     CONSTRAINT adjustments_check1 CHECK (((decided_by IS NULL) OR (decided_by <> requested_by))),
     CONSTRAINT adjustments_location_check CHECK ((location = ANY (ARRAY['RAW_MATERIALS'::text, 'PRODUCTION'::text, 'FINISHED_GOODS'::text]))),
@@ -7734,10 +8461,53 @@ CREATE TABLE inventory.counts (
     decided_name text,
     decided_at timestamp with time zone,
     decision_note text,
+    approval_id uuid,
     CONSTRAINT counts_check CHECK (((status = 'SUBMITTED'::text) OR ((decided_by IS NOT NULL) AND (decided_at IS NOT NULL)))),
     CONSTRAINT counts_check1 CHECK (((decided_by IS NULL) OR (decided_by <> counted_by))),
     CONSTRAINT counts_location_check CHECK ((location = ANY (ARRAY['RAW_MATERIALS'::text, 'PRODUCTION'::text, 'FINISHED_GOODS'::text]))),
     CONSTRAINT counts_status_check CHECK ((status = ANY (ARRAY['SUBMITTED'::text, 'APPROVED'::text, 'REJECTED'::text])))
+);
+
+
+--
+-- Name: disposals; Type: TABLE; Schema: inventory; Owner: -
+--
+
+CREATE TABLE inventory.disposals (
+    id uuid NOT NULL,
+    disposal_no text NOT NULL,
+    item_id uuid NOT NULL,
+    quantity numeric(19,3) NOT NULL,
+    reason text NOT NULL,
+    note text NOT NULL,
+    dump_site text NOT NULL,
+    wanted_on date NOT NULL,
+    status text DEFAULT 'PENDING'::text NOT NULL,
+    approval_id uuid,
+    appointment_id uuid,
+    appointment_no text,
+    requested_by text NOT NULL,
+    requested_name text NOT NULL,
+    requested_at timestamp with time zone DEFAULT now() NOT NULL,
+    decided_by text,
+    decided_name text,
+    decided_at timestamp with time zone,
+    decision_note text,
+    dumped_at timestamp with time zone,
+    cancelled_by text,
+    cancelled_name text,
+    cancelled_at timestamp with time zone,
+    cancel_reason text,
+    CONSTRAINT disposals_check CHECK (((status = ANY (ARRAY['PENDING'::text, 'CANCELLED'::text])) OR ((decided_by IS NOT NULL) AND (decided_at IS NOT NULL)))),
+    CONSTRAINT disposals_check1 CHECK (((decided_by IS NULL) OR (decided_by <> requested_by))),
+    CONSTRAINT disposals_check2 CHECK (((status <> ALL (ARRAY['BOOKED'::text, 'DUMPED'::text])) OR (appointment_id IS NOT NULL))),
+    CONSTRAINT disposals_check3 CHECK (((status <> 'DUMPED'::text) OR (dumped_at IS NOT NULL))),
+    CONSTRAINT disposals_check4 CHECK (((status <> 'CANCELLED'::text) OR ((cancelled_at IS NOT NULL) AND (cancel_reason IS NOT NULL)))),
+    CONSTRAINT disposals_dump_site_check CHECK (((length(dump_site) >= 2) AND (length(dump_site) <= 200))),
+    CONSTRAINT disposals_note_check CHECK (((length(note) >= 3) AND (length(note) <= 500))),
+    CONSTRAINT disposals_quantity_check CHECK (((quantity > (0)::numeric) AND (quantity <= (100000)::numeric))),
+    CONSTRAINT disposals_reason_check CHECK ((reason = ANY (ARRAY['CONTAMINATED'::text, 'WET'::text, 'OFF_SPEC'::text, 'SWEEPINGS'::text, 'OTHER'::text]))),
+    CONSTRAINT disposals_status_check CHECK ((status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'BOOKED'::text, 'DUMPED'::text, 'REJECTED'::text, 'CANCELLED'::text])))
 );
 
 
@@ -7793,6 +8563,23 @@ CREATE TABLE inventory.items (
 
 
 --
+-- Name: loading_photos; Type: TABLE; Schema: inventory; Owner: -
+--
+
+CREATE TABLE inventory.loading_photos (
+    id uuid NOT NULL,
+    slip_id uuid NOT NULL,
+    content_type text NOT NULL,
+    bytes bytea NOT NULL,
+    taken_by text NOT NULL,
+    taken_name text NOT NULL,
+    taken_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT loading_photos_bytes_check CHECK (((octet_length(bytes) >= 1) AND (octet_length(bytes) <= 3145728))),
+    CONSTRAINT loading_photos_content_type_check CHECK ((content_type = ANY (ARRAY['image/jpeg'::text, 'image/png'::text, 'image/webp'::text])))
+);
+
+
+--
 -- Name: movements; Type: TABLE; Schema: inventory; Owner: -
 --
 
@@ -7821,9 +8608,11 @@ CASE kind
     WHEN 'LOSS'::text THEN ((quantity < (0)::numeric) AND (location = 'PRODUCTION'::text))
     WHEN 'OUTPUT'::text THEN ((quantity > (0)::numeric) AND (location = 'FINISHED_GOODS'::text))
     WHEN 'DISPATCH'::text THEN ((quantity < (0)::numeric) AND (location = 'FINISHED_GOODS'::text))
+    WHEN 'SALES_RETURN'::text THEN ((quantity > (0)::numeric) AND (location = 'FINISHED_GOODS'::text))
+    WHEN 'DISPOSAL'::text THEN ((quantity < (0)::numeric) AND (location = 'RAW_MATERIALS'::text))
     ELSE true
 END),
-    CONSTRAINT movements_kind_check CHECK ((kind = ANY (ARRAY['OPENING'::text, 'RECEIPT'::text, 'CORRECTION'::text, 'ISSUE'::text, 'RETURN'::text, 'CONSUMPTION'::text, 'LOSS'::text, 'OUTPUT'::text, 'DISPATCH'::text, 'ADJUSTMENT'::text, 'COUNT'::text]))),
+    CONSTRAINT movements_kind_check CHECK ((kind = ANY (ARRAY['OPENING'::text, 'RECEIPT'::text, 'CORRECTION'::text, 'ISSUE'::text, 'RETURN'::text, 'CONSUMPTION'::text, 'LOSS'::text, 'OUTPUT'::text, 'DISPATCH'::text, 'ADJUSTMENT'::text, 'COUNT'::text, 'SALES_RETURN'::text, 'DISPOSAL'::text]))),
     CONSTRAINT movements_location_check CHECK ((location = ANY (ARRAY['RAW_MATERIALS'::text, 'PRODUCTION'::text, 'FINISHED_GOODS'::text, 'STORES'::text]))),
     CONSTRAINT movements_quantity_check CHECK ((quantity <> (0)::numeric))
 );
@@ -8245,10 +9034,14 @@ CREATE TABLE payables.bills (
     void_reason text,
     voided_name text,
     voided_at timestamp with time zone,
+    relief_licence_no text,
+    waiting_for_trucks text,
+    waiting_since timestamp with time zone,
     CONSTRAINT bills_check CHECK ((total = (subtotal + tax_total))),
     CONSTRAINT bills_fx_rate_check CHECK ((fx_rate > (0)::numeric)),
     CONSTRAINT bills_match_status_check CHECK ((match_status = ANY (ARRAY['NOT_REQUIRED'::text, 'MATCHED'::text, 'VARIANCE'::text, 'NO_GRN'::text]))),
     CONSTRAINT bills_release_kind_check CHECK ((release_kind = ANY (ARRAY['CREDIT_NOTE'::text, 'PO_AMENDMENT'::text]))),
+    CONSTRAINT bills_relief_licence_no_check CHECK (((relief_licence_no IS NULL) OR ((length(relief_licence_no) >= 3) AND (length(relief_licence_no) <= 60)))),
     CONSTRAINT bills_settled_check CHECK (((paid_total + credited_total) <= total)),
     CONSTRAINT bills_status_check CHECK ((status = ANY (ARRAY['DRAFT'::text, 'ON_HOLD'::text, 'PENDING_APPROVAL'::text, 'POSTED'::text, 'PART_PAID'::text, 'PAID'::text, 'REJECTED'::text, 'VOID'::text]))),
     CONSTRAINT bills_total_check CHECK ((total > (0)::numeric))
@@ -8400,7 +9193,8 @@ CREATE TABLE payables.payment_runs (
     created_by text,
     created_name text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT payment_runs_status_check CHECK ((status = ANY (ARRAY['DRAFT'::text, 'PENDING_APPROVAL'::text, 'APPROVED'::text, 'PROCESSING'::text, 'COMPLETED'::text, 'REJECTED'::text])))
+    cancellation_reason text,
+    CONSTRAINT payment_runs_status_check CHECK ((status = ANY (ARRAY['DRAFT'::text, 'PENDING_APPROVAL'::text, 'APPROVED'::text, 'PROCESSING'::text, 'COMPLETED'::text, 'REJECTED'::text, 'CANCELLED'::text])))
 );
 
 
@@ -8466,8 +9260,10 @@ CREATE TABLE payables.suppliers (
     wht_exempt boolean DEFAULT false NOT NULL,
     wht_exempt_cert_no text,
     wht_exempt_expires_on date,
+    wht_rate_override numeric(5,2),
     CONSTRAINT suppliers_category_check CHECK ((category = ANY (ARRAY['RAW_MATERIAL'::text, 'ENERGY'::text, 'PACKAGING'::text, 'SERVICES'::text, 'LOGISTICS'::text, 'SPARES'::text, 'OTHER'::text]))),
     CONSTRAINT suppliers_status_check CHECK ((status = ANY (ARRAY['ACTIVE'::text, 'BLOCKED'::text, 'CLOSED'::text]))),
+    CONSTRAINT suppliers_wht_rate_override_check CHECK (((wht_rate_override IS NULL) OR ((wht_rate_override >= (0)::numeric) AND (wht_rate_override <= (30)::numeric)))),
     CONSTRAINT suppliers_wht_type_check CHECK ((wht_type = ANY (ARRAY['GOODS'::text, 'SERVICES'::text, 'WORKS'::text])))
 );
 
@@ -8718,6 +9514,31 @@ CREATE TABLE pricing.tax_components (
 
 
 --
+-- Name: wht_exemptions; Type: TABLE; Schema: pricing; Owner: -
+--
+
+CREATE TABLE pricing.wht_exemptions (
+    id uuid NOT NULL,
+    certificate_no text NOT NULL,
+    valid_from date NOT NULL,
+    valid_to date NOT NULL,
+    notes text,
+    file_name text,
+    content_type text,
+    size_bytes integer,
+    content bytea,
+    created_by text NOT NULL,
+    created_name text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    revoked_at timestamp with time zone,
+    revoked_name text,
+    revoke_reason text,
+    expiry_alerted date,
+    CONSTRAINT wht_exemptions_check CHECK ((valid_to >= valid_from))
+);
+
+
+--
 -- Name: budgets; Type: TABLE; Schema: procurement; Owner: -
 --
 
@@ -8748,6 +9569,50 @@ CREATE TABLE procurement.category_accounts (
     CONSTRAINT category_accounts_account_code_check CHECK ((account_code ~ '^[0-9]{3,8}$'::text)),
     CONSTRAINT category_accounts_category_check CHECK ((category = ANY (ARRAY['RAW_MATERIALS'::text, 'PACKAGING'::text, 'FUEL'::text, 'SPARES'::text, 'CONSUMABLES'::text, 'SERVICES'::text, 'LOGISTICS'::text, 'CAPEX'::text]))),
     CONSTRAINT category_accounts_supplier_cat_check CHECK ((supplier_cat = ANY (ARRAY['RAW_MATERIAL'::text, 'ENERGY'::text, 'PACKAGING'::text, 'SERVICES'::text, 'LOGISTICS'::text, 'SPARES'::text, 'OTHER'::text])))
+);
+
+
+--
+-- Name: delivery_appointments; Type: TABLE; Schema: procurement; Owner: -
+--
+
+CREATE TABLE procurement.delivery_appointments (
+    id uuid NOT NULL,
+    appointment_no text NOT NULL,
+    order_id uuid NOT NULL,
+    order_line_id uuid NOT NULL,
+    vehicle_reg text NOT NULL,
+    vehicle_key text GENERATED ALWAYS AS (upper(regexp_replace(vehicle_reg, '[\s-]'::text, ''::text, 'g'::text))) STORED,
+    driver_name text NOT NULL,
+    driver_phone text NOT NULL,
+    expected_quantity numeric(19,3) NOT NULL,
+    arrival_from timestamp with time zone NOT NULL,
+    arrival_to timestamp with time zone NOT NULL,
+    status text NOT NULL,
+    exception_reason text,
+    exception_requested_by text,
+    exception_approved_by text,
+    exception_approved_name text,
+    exception_approved_at timestamp with time zone,
+    cancellation_reason text,
+    gate_pass_id uuid,
+    ticket_id uuid,
+    received_quantity numeric(19,3),
+    created_by text NOT NULL,
+    created_name text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    arrived_at timestamp with time zone,
+    received_at timestamp with time zone,
+    departed_at timestamp with time zone,
+    refusal_reason text,
+    refused_at timestamp with time zone,
+    gate_counted_quantity numeric(19,3),
+    gate_counted_at timestamp with time zone,
+    gate_counted_name text,
+    CONSTRAINT delivery_appointments_check CHECK ((arrival_to > arrival_from)),
+    CONSTRAINT delivery_appointments_expected_quantity_check CHECK ((expected_quantity > (0)::numeric)),
+    CONSTRAINT delivery_appointments_gate_counted_quantity_check CHECK (((gate_counted_quantity IS NULL) OR (gate_counted_quantity > (0)::numeric))),
+    CONSTRAINT delivery_appointments_status_check CHECK ((status = ANY (ARRAY['SCHEDULED'::text, 'AWAITING_EXCEPTION'::text, 'ARRIVED'::text, 'RECEIVED'::text, 'COMPLETED'::text, 'CANCELLED'::text, 'VOIDED'::text, 'REFUSED'::text])))
 );
 
 
@@ -8819,6 +9684,9 @@ CREATE TABLE procurement.invoices (
     rejected_name text,
     rejected_at timestamp with time zone,
     reject_reason text,
+    superseded_at timestamp with time zone,
+    superseded_by text,
+    superseded_reason text,
     CONSTRAINT invoices_bill_check CHECK (((status = 'RECORDED'::text) = ((bill_id IS NOT NULL) AND (bill_no IS NOT NULL)))),
     CONSTRAINT invoices_computed_total_check CHECK ((computed_total >= (0)::numeric)),
     CONSTRAINT invoices_hold_check CHECK (((status <> 'ON_HOLD'::text) OR (hold_reasons IS NOT NULL))),
@@ -9045,6 +9913,7 @@ CREATE TABLE procurement.receipts (
     created_by text NOT NULL,
     created_name text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    delivery_appointment_id uuid,
     CONSTRAINT receipts_check CHECK (((kind = 'WEIGHBRIDGE'::text) = (ticket_id IS NOT NULL))),
     CONSTRAINT receipts_delivery_note_check CHECK ((length(delivery_note) <= 60)),
     CONSTRAINT receipts_kind_check CHECK ((kind = ANY (ARRAY['STORE'::text, 'SERVICE'::text, 'WEIGHBRIDGE'::text]))),
@@ -9199,6 +10068,85 @@ CREATE TABLE production.boqs (
 
 
 --
+-- Name: mill_logs; Type: TABLE; Schema: production; Owner: -
+--
+
+CREATE TABLE production.mill_logs (
+    id uuid NOT NULL,
+    log_date date NOT NULL,
+    hour smallint NOT NULL,
+    item_id uuid NOT NULL,
+    product text NOT NULL,
+    clinker_pct numeric(5,2) NOT NULL,
+    gypsum_pct numeric(5,2) NOT NULL,
+    limestone_pct numeric(5,2) NOT NULL,
+    additive_pct numeric(5,2) NOT NULL,
+    clinker_feed numeric(7,2) NOT NULL,
+    gypsum_feed numeric(7,2) NOT NULL,
+    limestone_feed numeric(7,2) NOT NULL,
+    additive_feed numeric(7,2) NOT NULL,
+    total_feed numeric(8,2) NOT NULL,
+    inlet_temp numeric(5,1) NOT NULL,
+    outlet_temp numeric(5,1) NOT NULL,
+    outlet_bearing_temp numeric(5,1) NOT NULL,
+    de_bearing_temp numeric(5,1) NOT NULL,
+    nde_bearing_temp numeric(5,1) NOT NULL,
+    separator_rpm numeric(7,1) NOT NULL,
+    vibration numeric(6,2) NOT NULL,
+    motor_current numeric(7,1) NOT NULL,
+    power_kw numeric(8,1) NOT NULL,
+    diff_pressure numeric(7,1) NOT NULL,
+    airflow numeric(9,0) NOT NULL,
+    blaine numeric(6,0) NOT NULL,
+    residue_45 numeric(5,2) NOT NULL,
+    cement_temp numeric(5,1) NOT NULL,
+    mill_output numeric(7,2) NOT NULL,
+    reject_rate numeric(7,2) NOT NULL,
+    bag_filter_dp numeric(6,1) NOT NULL,
+    observations text,
+    operator_initials text NOT NULL,
+    supervisor_initials text,
+    entered_by text NOT NULL,
+    entered_name text NOT NULL,
+    entered_at timestamp with time zone DEFAULT now() NOT NULL,
+    corrected_by text,
+    corrected_name text,
+    corrected_at timestamp with time zone,
+    correction_reason text,
+    CONSTRAINT mill_logs_additive_feed_check CHECK (((additive_feed >= (0)::numeric) AND (additive_feed <= (1000)::numeric))),
+    CONSTRAINT mill_logs_additive_pct_check CHECK (((additive_pct >= (0)::numeric) AND (additive_pct <= (100)::numeric))),
+    CONSTRAINT mill_logs_airflow_check CHECK (((airflow >= (0)::numeric) AND (airflow <= (2000000)::numeric))),
+    CONSTRAINT mill_logs_bag_filter_dp_check CHECK (((bag_filter_dp >= (0)::numeric) AND (bag_filter_dp <= (500)::numeric))),
+    CONSTRAINT mill_logs_blaine_check CHECK (((blaine >= (0)::numeric) AND (blaine <= (10000)::numeric))),
+    CONSTRAINT mill_logs_cement_temp_check CHECK (((cement_temp >= (0)::numeric) AND (cement_temp <= (300)::numeric))),
+    CONSTRAINT mill_logs_check CHECK (((corrected_at IS NULL) OR (correction_reason IS NOT NULL))),
+    CONSTRAINT mill_logs_clinker_feed_check CHECK (((clinker_feed >= (0)::numeric) AND (clinker_feed <= (1000)::numeric))),
+    CONSTRAINT mill_logs_clinker_pct_check CHECK (((clinker_pct >= (0)::numeric) AND (clinker_pct <= (100)::numeric))),
+    CONSTRAINT mill_logs_de_bearing_temp_check CHECK (((de_bearing_temp >= (0)::numeric) AND (de_bearing_temp <= (200)::numeric))),
+    CONSTRAINT mill_logs_diff_pressure_check CHECK (((diff_pressure >= (0)::numeric) AND (diff_pressure <= (1000)::numeric))),
+    CONSTRAINT mill_logs_gypsum_feed_check CHECK (((gypsum_feed >= (0)::numeric) AND (gypsum_feed <= (1000)::numeric))),
+    CONSTRAINT mill_logs_gypsum_pct_check CHECK (((gypsum_pct >= (0)::numeric) AND (gypsum_pct <= (100)::numeric))),
+    CONSTRAINT mill_logs_hour_check CHECK (((hour >= 0) AND (hour <= 23))),
+    CONSTRAINT mill_logs_inlet_temp_check CHECK (((inlet_temp >= (0)::numeric) AND (inlet_temp <= (400)::numeric))),
+    CONSTRAINT mill_logs_limestone_feed_check CHECK (((limestone_feed >= (0)::numeric) AND (limestone_feed <= (1000)::numeric))),
+    CONSTRAINT mill_logs_limestone_pct_check CHECK (((limestone_pct >= (0)::numeric) AND (limestone_pct <= (100)::numeric))),
+    CONSTRAINT mill_logs_mill_output_check CHECK (((mill_output >= (0)::numeric) AND (mill_output <= (1000)::numeric))),
+    CONSTRAINT mill_logs_motor_current_check CHECK (((motor_current >= (0)::numeric) AND (motor_current <= (10000)::numeric))),
+    CONSTRAINT mill_logs_nde_bearing_temp_check CHECK (((nde_bearing_temp >= (0)::numeric) AND (nde_bearing_temp <= (200)::numeric))),
+    CONSTRAINT mill_logs_operator_initials_check CHECK (((char_length(operator_initials) >= 1) AND (char_length(operator_initials) <= 6))),
+    CONSTRAINT mill_logs_outlet_bearing_temp_check CHECK (((outlet_bearing_temp >= (0)::numeric) AND (outlet_bearing_temp <= (200)::numeric))),
+    CONSTRAINT mill_logs_outlet_temp_check CHECK (((outlet_temp >= (0)::numeric) AND (outlet_temp <= (400)::numeric))),
+    CONSTRAINT mill_logs_power_kw_check CHECK (((power_kw >= (0)::numeric) AND (power_kw <= (50000)::numeric))),
+    CONSTRAINT mill_logs_reject_rate_check CHECK (((reject_rate >= (0)::numeric) AND (reject_rate <= (4000)::numeric))),
+    CONSTRAINT mill_logs_residue_45_check CHECK (((residue_45 >= (0)::numeric) AND (residue_45 <= (100)::numeric))),
+    CONSTRAINT mill_logs_separator_rpm_check CHECK (((separator_rpm >= (0)::numeric) AND (separator_rpm <= (5000)::numeric))),
+    CONSTRAINT mill_logs_supervisor_initials_check CHECK (((supervisor_initials IS NULL) OR ((char_length(supervisor_initials) >= 1) AND (char_length(supervisor_initials) <= 6)))),
+    CONSTRAINT mill_logs_total_feed_check CHECK (((total_feed >= (0)::numeric) AND (total_feed <= (4000)::numeric))),
+    CONSTRAINT mill_logs_vibration_check CHECK (((vibration >= (0)::numeric) AND (vibration <= (100)::numeric)))
+);
+
+
+--
 -- Name: order_demands; Type: TABLE; Schema: production; Owner: -
 --
 
@@ -9349,7 +10297,9 @@ CREATE TABLE quality.bag_checks (
     checked_by text NOT NULL,
     checked_name text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    drop_test text,
     CONSTRAINT bag_checks_check CHECK ((bags = cardinality(weights))),
+    CONSTRAINT bag_checks_drop_test_check CHECK ((drop_test = ANY (ARRAY['PASS'::text, 'FAIL'::text]))),
     CONSTRAINT bag_checks_note_check CHECK ((length(note) <= 500)),
     CONSTRAINT bag_checks_packer_check CHECK (((length(packer) >= 1) AND (length(packer) <= 60))),
     CONSTRAINT bag_checks_spout_check CHECK ((length(spout) <= 20)),
@@ -9424,7 +10374,7 @@ CREATE TABLE quality.results (
     corrections integer DEFAULT 0 NOT NULL,
     correction_note text,
     CONSTRAINT results_check CHECK (((corrections = 0) OR (correction_note IS NOT NULL))),
-    CONSTRAINT results_parameter_check CHECK ((parameter = ANY (ARRAY['BLAINE'::text, 'RESIDUE_45'::text, 'SO3'::text, 'MILL_TEMP'::text, 'LOI'::text, 'IR'::text, 'CHLORIDE'::text, 'FREE_LIME'::text, 'MGO'::text, 'STRENGTH_2D'::text, 'STRENGTH_7D'::text, 'STRENGTH_28D'::text, 'INITIAL_SET'::text, 'SOUNDNESS'::text, 'MOISTURE'::text, 'CACO3'::text]))),
+    CONSTRAINT results_parameter_check CHECK ((parameter = ANY (ARRAY['BLAINE'::text, 'RESIDUE_45'::text, 'SO3'::text, 'MILL_TEMP'::text, 'LOI'::text, 'IR'::text, 'CHLORIDE'::text, 'FREE_LIME'::text, 'MGO'::text, 'STRENGTH_2D'::text, 'STRENGTH_7D'::text, 'STRENGTH_28D'::text, 'INITIAL_SET'::text, 'SOUNDNESS'::text, 'MOISTURE'::text, 'CACO3'::text, 'SIO2'::text, 'FE2O3'::text, 'AL2O3'::text, 'CAO'::text, 'SIEVE'::text, 'METHYLENE_BLUE'::text, 'STRENGTH_1D'::text, 'FINAL_SET'::text]))),
     CONSTRAINT results_value_check CHECK (((value >= (0)::numeric) AND (value < (10000000)::numeric)))
 );
 
@@ -9525,7 +10475,7 @@ CREATE TABLE quality.specs (
     CONSTRAINT specs_check1 CHECK (((min_value IS NULL) OR (max_value IS NULL) OR (min_value <= max_value))),
     CONSTRAINT specs_check2 CHECK (((subject_kind = 'MATERIAL'::text) OR (NOT ('RAW_MATERIAL'::text = ANY (stages))))),
     CONSTRAINT specs_check3 CHECK (((subject_kind = 'PRODUCT'::text) OR (stages = ARRAY['RAW_MATERIAL'::text]))),
-    CONSTRAINT specs_parameter_check CHECK ((parameter = ANY (ARRAY['BLAINE'::text, 'RESIDUE_45'::text, 'SO3'::text, 'MILL_TEMP'::text, 'LOI'::text, 'IR'::text, 'CHLORIDE'::text, 'FREE_LIME'::text, 'MGO'::text, 'STRENGTH_2D'::text, 'STRENGTH_7D'::text, 'STRENGTH_28D'::text, 'INITIAL_SET'::text, 'SOUNDNESS'::text, 'MOISTURE'::text, 'CACO3'::text]))),
+    CONSTRAINT specs_parameter_check CHECK ((parameter = ANY (ARRAY['BLAINE'::text, 'RESIDUE_45'::text, 'SO3'::text, 'MILL_TEMP'::text, 'LOI'::text, 'IR'::text, 'CHLORIDE'::text, 'FREE_LIME'::text, 'MGO'::text, 'STRENGTH_2D'::text, 'STRENGTH_7D'::text, 'STRENGTH_28D'::text, 'INITIAL_SET'::text, 'SOUNDNESS'::text, 'MOISTURE'::text, 'CACO3'::text, 'SIO2'::text, 'FE2O3'::text, 'AL2O3'::text, 'CAO'::text, 'SIEVE'::text, 'METHYLENE_BLUE'::text, 'STRENGTH_1D'::text, 'FINAL_SET'::text]))),
     CONSTRAINT specs_stages_check CHECK (((cardinality(stages) >= 1) AND (stages <@ ARRAY['RAW_MATERIAL'::text, 'MILL'::text, 'SILO'::text, 'DISPATCH'::text]))),
     CONSTRAINT specs_subject_check CHECK (((length(subject) >= 2) AND (length(subject) <= 80))),
     CONSTRAINT specs_subject_kind_check CHECK ((subject_kind = ANY (ARRAY['PRODUCT'::text, 'MATERIAL'::text])))
@@ -9609,7 +10559,7 @@ CREATE TABLE receivables.auto_apply (
 CREATE TABLE receivables.credit_notes (
     id uuid NOT NULL,
     cn_no text,
-    invoice_id uuid NOT NULL,
+    invoice_id uuid,
     customer_id uuid NOT NULL,
     kind text NOT NULL,
     net_amount numeric(19,2) NOT NULL,
@@ -9629,10 +10579,75 @@ CREATE TABLE receivables.credit_notes (
     posted_entry_id uuid,
     document_id uuid,
     verify_token character(32),
+    to_account numeric(19,2) DEFAULT 0 NOT NULL,
+    return_sku text,
+    return_description text,
+    return_quantity numeric(19,3),
+    return_uom text,
+    return_tonnes numeric(19,3),
+    return_status text,
+    return_received_quantity numeric(19,3),
+    return_received_by text,
+    return_received_name text,
+    return_received_at timestamp with time zone,
+    return_cost numeric(19,2),
+    return_entry_id uuid,
+    rebate_id uuid,
     CONSTRAINT credit_notes_check CHECK ((total = (net_amount + tax_amount))),
-    CONSTRAINT credit_notes_kind_check CHECK ((kind = ANY (ARRAY['PARTIAL'::text, 'FULL'::text, 'VOID'::text]))),
+    CONSTRAINT credit_notes_invoice_check CHECK (((kind = 'REBATE'::text) OR (invoice_id IS NOT NULL))),
+    CONSTRAINT credit_notes_kind_check CHECK ((kind = ANY (ARRAY['PARTIAL'::text, 'FULL'::text, 'VOID'::text, 'RETURN'::text, 'REBATE'::text]))),
+    CONSTRAINT credit_notes_return_check CHECK (((kind <> 'RETURN'::text) OR ((return_sku IS NOT NULL) AND (return_quantity > (0)::numeric)))),
+    CONSTRAINT credit_notes_return_status_check CHECK ((return_status = ANY (ARRAY['AWAITING_STORE'::text, 'RECEIVED'::text]))),
     CONSTRAINT credit_notes_status_check CHECK ((status = ANY (ARRAY['REQUESTED'::text, 'APPROVED'::text, 'REJECTED'::text, 'CANCELLED'::text]))),
+    CONSTRAINT credit_notes_to_account_check CHECK ((to_account >= (0)::numeric)),
     CONSTRAINT credit_notes_total_check CHECK ((total > (0)::numeric))
+);
+
+
+--
+-- Name: rebate_agreements; Type: TABLE; Schema: receivables; Owner: -
+--
+
+CREATE TABLE receivables.rebate_agreements (
+    id uuid NOT NULL,
+    customer_id uuid NOT NULL,
+    period text NOT NULL,
+    valid_from date NOT NULL,
+    valid_to date,
+    tiers jsonb NOT NULL,
+    notes text,
+    created_by text NOT NULL,
+    created_name text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    ended_name text,
+    ended_at timestamp with time zone,
+    CONSTRAINT rebate_agreements_check CHECK (((valid_to IS NULL) OR (valid_to >= valid_from))),
+    CONSTRAINT rebate_agreements_period_check CHECK ((period = ANY (ARRAY['MONTH'::text, 'QUARTER'::text])))
+);
+
+
+--
+-- Name: rebates; Type: TABLE; Schema: receivables; Owner: -
+--
+
+CREATE TABLE receivables.rebates (
+    id uuid NOT NULL,
+    agreement_id uuid NOT NULL,
+    customer_id uuid NOT NULL,
+    period_start date NOT NULL,
+    period_end date NOT NULL,
+    tonnes numeric(19,3) NOT NULL,
+    tier_min numeric(19,3) NOT NULL,
+    rate numeric(19,2) NOT NULL,
+    net numeric(19,2) NOT NULL,
+    tax numeric(19,2) NOT NULL,
+    total numeric(19,2) NOT NULL,
+    tax_split jsonb DEFAULT '[]'::jsonb NOT NULL,
+    status text NOT NULL,
+    credit_note_id uuid,
+    worked_out_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT rebates_net_check CHECK ((net > (0)::numeric)),
+    CONSTRAINT rebates_status_check CHECK ((status = ANY (ARRAY['DUE'::text, 'REQUESTED'::text, 'CREDITED'::text, 'REJECTED'::text])))
 );
 
 
@@ -9776,7 +10791,7 @@ CREATE TABLE sales.application_files (
     content_type text NOT NULL,
     bytes bytea NOT NULL,
     uploaded_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT application_files_kind_check CHECK ((kind = ANY (ARRAY['REGISTRATION'::text, 'TIN'::text, 'GHANA_CARD'::text, 'OTHER'::text])))
+    CONSTRAINT application_files_kind_check CHECK ((kind = ANY (ARRAY['REGISTRATION'::text, 'TIN'::text, 'GHANA_CARD'::text, 'AUTHORITY_LETTER'::text, 'OTHER'::text])))
 );
 
 
@@ -9809,10 +10824,15 @@ CREATE TABLE sales.applications (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     source text DEFAULT 'OFFICER'::text NOT NULL,
+    category text DEFAULT 'DISTRIBUTOR'::text NOT NULL,
+    trade_name text,
+    tax_class text DEFAULT 'STANDARD'::text NOT NULL,
     CONSTRAINT applications_account_type_check CHECK ((account_type = ANY (ARRAY['ACCOUNT'::text, 'CASH'::text, 'PREPAID'::text]))),
+    CONSTRAINT applications_category_check CHECK ((category = ANY (ARRAY['DISTRIBUTOR'::text, 'WHOLESALER'::text, 'RETAILER'::text, 'CONSTRUCTION'::text, 'REAL_ESTATE'::text, 'FACTORY'::text, 'NGO'::text, 'GOVERNMENT'::text]))),
     CONSTRAINT applications_officer_check CHECK (((source = 'SELF'::text) OR (officer_id IS NOT NULL))),
     CONSTRAINT applications_source_check CHECK ((source = ANY (ARRAY['OFFICER'::text, 'SELF'::text]))),
-    CONSTRAINT applications_status_check CHECK ((status = ANY (ARRAY['DRAFT'::text, 'SUBMITTED'::text, 'APPROVED'::text, 'REJECTED'::text])))
+    CONSTRAINT applications_status_check CHECK ((status = ANY (ARRAY['DRAFT'::text, 'SUBMITTED'::text, 'APPROVED'::text, 'REJECTED'::text]))),
+    CONSTRAINT applications_tax_class_check CHECK ((tax_class = ANY (ARRAY['STANDARD'::text, 'EXEMPT'::text, 'ZERO_RATED'::text])))
 );
 
 
@@ -10062,6 +11082,23 @@ CREATE TABLE sales.loading_slips (
     left_at timestamp with time zone,
     loaded_by_name text,
     entered_at timestamp with time zone,
+    road_breakdown_at timestamp with time zone,
+    road_breakdown_note text,
+    road_breakdown_reg text,
+    road_breakdown_by text,
+    road_breakdown_name text,
+    load_index integer,
+    collect_on date,
+    collect_by timestamp with time zone,
+    expired_at timestamp with time zone,
+    company_truck boolean DEFAULT false NOT NULL,
+    driver_delivered_at timestamp with time zone,
+    driver_received_by text,
+    delivery_confirmed_at timestamp with time zone,
+    delivery_confirmed_by text,
+    delivery_auto_confirmed boolean DEFAULT false NOT NULL,
+    released_over_tolerance text,
+    site_id uuid,
     CONSTRAINT loading_slips_status_check CHECK ((status = ANY (ARRAY['ISSUED'::text, 'WEIGHED_IN'::text, 'LOADED'::text, 'HELD'::text, 'DISPATCHED'::text, 'CANCELLED'::text])))
 );
 
@@ -10123,8 +11160,36 @@ CREATE TABLE sales.order_lines (
     tonnes numeric(14,3) DEFAULT 0 NOT NULL,
     per_truck numeric(14,3),
     kind text DEFAULT 'PRODUCT'::text NOT NULL,
+    loads numeric(14,3)[],
     CONSTRAINT order_lines_kind_check CHECK ((kind = ANY (ARRAY['PRODUCT'::text, 'DELIVERY'::text]))),
+    CONSTRAINT order_lines_loads_positive CHECK (((loads IS NULL) OR (((cardinality(loads) >= 1) AND (cardinality(loads) <= 200)) AND ((0)::numeric < ALL (loads))))),
     CONSTRAINT order_lines_quantity_check CHECK ((quantity > (0)::numeric))
+);
+
+
+--
+-- Name: order_load_days; Type: TABLE; Schema: sales; Owner: -
+--
+
+CREATE TABLE sales.order_load_days (
+    order_id uuid NOT NULL,
+    sku text NOT NULL,
+    load_index integer NOT NULL,
+    collect_on date NOT NULL,
+    CONSTRAINT order_load_days_load_index_check CHECK ((load_index > 0))
+);
+
+
+--
+-- Name: order_load_sites; Type: TABLE; Schema: sales; Owner: -
+--
+
+CREATE TABLE sales.order_load_sites (
+    order_id uuid NOT NULL,
+    sku text NOT NULL,
+    load_index integer NOT NULL,
+    site_id uuid NOT NULL,
+    CONSTRAINT order_load_sites_load_index_check CHECK ((load_index > 0))
 );
 
 
@@ -10195,11 +11260,14 @@ CREATE TABLE sales.orders (
     amended_name text,
     wallet_confirmed_at timestamp with time zone,
     wallet_confirmed_name text,
+    special_price_id uuid,
+    transport_source text DEFAULT 'OWN'::text NOT NULL,
     CONSTRAINT orders_channel_check CHECK ((channel = ANY (ARRAY['PORTAL'::text, 'OFFICER'::text]))),
     CONSTRAINT orders_collection_check CHECK ((collection = ANY (ARRAY['PICKUP'::text, 'DELIVERY'::text]))),
     CONSTRAINT orders_payment_method_check CHECK ((payment_method = ANY (ARRAY['CREDIT'::text, 'WALLET'::text, 'BANK_TRANSFER'::text, 'MOMO'::text, 'CASH'::text]))),
     CONSTRAINT orders_review_status_check CHECK ((review_status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'DECLINED'::text]))),
-    CONSTRAINT orders_status_check CHECK ((status = ANY (ARRAY['DRAFT'::text, 'SUBMITTED'::text, 'RETURNED'::text, 'APPROVED'::text, 'CREDIT_HOLD'::text, 'CONFIRMED'::text, 'LOADING'::text, 'DISPATCHED'::text, 'DELIVERED'::text, 'CLOSED'::text, 'REJECTED'::text, 'CANCELLED'::text])))
+    CONSTRAINT orders_status_check CHECK ((status = ANY (ARRAY['DRAFT'::text, 'SUBMITTED'::text, 'RETURNED'::text, 'APPROVED'::text, 'CREDIT_HOLD'::text, 'CONFIRMED'::text, 'LOADING'::text, 'DISPATCHED'::text, 'DELIVERED'::text, 'CLOSED'::text, 'REJECTED'::text, 'CANCELLED'::text]))),
+    CONSTRAINT orders_transport_source_check CHECK ((transport_source = ANY (ARRAY['OWN'::text, 'COMPANY'::text])))
 );
 
 
@@ -10263,6 +11331,31 @@ CREATE TABLE sales.portal_preferences (
 
 
 --
+-- Name: price_requests; Type: TABLE; Schema: sales; Owner: -
+--
+
+CREATE TABLE sales.price_requests (
+    id uuid NOT NULL,
+    order_id uuid NOT NULL,
+    status text NOT NULL,
+    reason text NOT NULL,
+    lines jsonb NOT NULL,
+    net_before numeric(19,2) NOT NULL,
+    net_after numeric(19,2) NOT NULL,
+    discount numeric(19,2) NOT NULL,
+    approval_request_id uuid,
+    requested_by text NOT NULL,
+    requested_name text,
+    requested_at timestamp with time zone DEFAULT now() NOT NULL,
+    decided_name text,
+    decided_at timestamp with time zone,
+    decision_note text,
+    CONSTRAINT price_requests_discount_check CHECK ((discount > (0)::numeric)),
+    CONSTRAINT price_requests_status_check CHECK ((status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text, 'CANCELLED'::text])))
+);
+
+
+--
 -- Name: prospects; Type: TABLE; Schema: sales; Owner: -
 --
 
@@ -10297,7 +11390,7 @@ CREATE TABLE sales.registration_files (
     bytes bytea NOT NULL,
     uploaded_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT registration_files_bytes_check CHECK (((octet_length(bytes) >= 1) AND (octet_length(bytes) <= 5242880))),
-    CONSTRAINT registration_files_kind_check CHECK ((kind = ANY (ARRAY['REGISTRATION'::text, 'TIN'::text, 'GHANA_CARD'::text, 'OTHER'::text])))
+    CONSTRAINT registration_files_kind_check CHECK ((kind = ANY (ARRAY['REGISTRATION'::text, 'TIN'::text, 'GHANA_CARD'::text, 'AUTHORITY_LETTER'::text, 'OTHER'::text])))
 );
 
 
@@ -10808,6 +11901,11 @@ CREATE TABLE weighbridge.gate_passes (
     exited_by text,
     exited_name text,
     exit_ref text,
+    delivery_appointment_id uuid,
+    broke_down_at timestamp with time zone,
+    broke_down_by text,
+    broke_down_name text,
+    breakdown_reason text,
     CONSTRAINT gate_passes_check CHECK (((purpose <> 'CEMENT_DISPATCH'::text) OR (slip_id IS NOT NULL))),
     CONSTRAINT gate_passes_check1 CHECK (((status <> 'LEFT'::text) OR ((exited_at IS NOT NULL) AND (exited_by IS NOT NULL) AND (exited_at >= entered_at)))),
     CONSTRAINT gate_passes_purpose_check CHECK ((purpose = ANY (ARRAY['CEMENT_DISPATCH'::text, 'SUPPLIER_DELIVERY'::text, 'OTHER'::text]))),
@@ -11040,6 +12138,16 @@ CREATE TABLE weighbridge.tickets (
     tare_note text,
     gate_note text,
     bay_gross_kg numeric(12,1),
+    delivery_appointment_id uuid,
+    offloaded_at timestamp with time zone,
+    offloaded_by text,
+    offloaded_name text,
+    offload_bay text,
+    offload_note text,
+    refused_at timestamp with time zone,
+    refused_by text,
+    refused_name text,
+    refusal_reason text,
     CONSTRAINT tickets_bay_gross_kg_check CHECK (((bay_gross_kg > (0)::numeric) AND (bay_gross_kg <= (150000)::numeric))),
     CONSTRAINT tickets_bay_gross_over_tare CHECK (((bay_gross_kg IS NULL) OR (tare_kg IS NULL) OR (bay_gross_kg > tare_kg))),
     CONSTRAINT tickets_check CHECK (((gross_kg IS NULL) OR (tare_kg IS NULL) OR (gross_kg > tare_kg))),
@@ -11054,8 +12162,12 @@ CREATE TABLE weighbridge.tickets (
     CONSTRAINT tickets_gross_source_check CHECK ((gross_source = ANY (ARRAY['SCALE'::text, 'MANUAL'::text]))),
     CONSTRAINT tickets_manual_reviewed CHECK (((source <> 'MANUAL'::text) OR (review_status IS NOT NULL))),
     CONSTRAINT tickets_manual_weight CHECK (((source = 'SCALE'::text) OR (gross_kg IS NOT NULL) OR (tare_kg IS NOT NULL))),
+    CONSTRAINT tickets_offload_bay_check CHECK ((offload_bay = ANY (ARRAY['CLINKER'::text, 'GYPSUM'::text, 'LIMESTONE'::text, 'OTHER'::text]))),
+    CONSTRAINT tickets_offload_is_material_in CHECK (((operation = 'RECEIPT'::text) OR ((offloaded_at IS NULL) AND (refused_at IS NULL)))),
+    CONSTRAINT tickets_offloaded_or_refused CHECK (((offloaded_at IS NULL) OR (refused_at IS NULL))),
     CONSTRAINT tickets_operation_check CHECK ((operation = ANY (ARRAY['DISPATCH'::text, 'RECEIPT'::text]))),
-    CONSTRAINT tickets_outcome_check CHECK ((outcome = ANY (ARRAY['RECORDED'::text, 'UNMATCHED'::text, 'NOT_CLEARED'::text, 'WEIGHED_IN'::text, 'SALES_HOLD'::text, 'DISPATCHED'::text, 'RELOADED'::text, 'RECEIVED'::text]))),
+    CONSTRAINT tickets_outcome_check CHECK ((outcome = ANY (ARRAY['RECORDED'::text, 'UNMATCHED'::text, 'NOT_CLEARED'::text, 'WEIGHED_IN'::text, 'SALES_HOLD'::text, 'DISPATCHED'::text, 'RELOADED'::text, 'RECEIVED'::text, 'REFUSED'::text]))),
+    CONSTRAINT tickets_refusal_has_reason CHECK (((refused_at IS NULL) OR (refusal_reason IS NOT NULL))),
     CONSTRAINT tickets_review_status_check CHECK ((review_status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text]))),
     CONSTRAINT tickets_seal_nos_check CHECK ((char_length(seal_nos) <= 200)),
     CONSTRAINT tickets_second_client_ref_check CHECK ((char_length(second_client_ref) <= 100)),
@@ -11594,6 +12706,13 @@ ALTER TABLE ONLY hr.landing_page_settings ALTER COLUMN id SET DEFAULT nextval('h
 
 
 --
+-- Name: leave_application_approvals id; Type: DEFAULT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.leave_application_approvals ALTER COLUMN id SET DEFAULT nextval('hr.leave_application_approvals_id_seq'::regclass);
+
+
+--
 -- Name: leave_applications id; Type: DEFAULT; Schema: hr; Owner: -
 --
 
@@ -11629,10 +12748,31 @@ ALTER TABLE ONLY hr.leave_types ALTER COLUMN id SET DEFAULT nextval('hr.leave_ty
 
 
 --
+-- Name: leave_workflow_settings id; Type: DEFAULT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.leave_workflow_settings ALTER COLUMN id SET DEFAULT nextval('hr.leave_workflow_settings_id_seq'::regclass);
+
+
+--
 -- Name: login_histories id; Type: DEFAULT; Schema: hr; Owner: -
 --
 
 ALTER TABLE ONLY hr.login_histories ALTER COLUMN id SET DEFAULT nextval('hr.login_histories_id_seq'::regclass);
+
+
+--
+-- Name: meal_menus id; Type: DEFAULT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.meal_menus ALTER COLUMN id SET DEFAULT nextval('hr.meal_menus_id_seq'::regclass);
+
+
+--
+-- Name: meal_selections id; Type: DEFAULT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.meal_selections ALTER COLUMN id SET DEFAULT nextval('hr.meal_selections_id_seq'::regclass);
 
 
 --
@@ -12280,6 +13420,38 @@ ALTER TABLE ONLY compliance.evidence
 
 
 --
+-- Name: licence_files licence_files_pkey; Type: CONSTRAINT; Schema: compliance; Owner: -
+--
+
+ALTER TABLE ONLY compliance.licence_files
+    ADD CONSTRAINT licence_files_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: licence_terms licence_terms_pkey; Type: CONSTRAINT; Schema: compliance; Owner: -
+--
+
+ALTER TABLE ONLY compliance.licence_terms
+    ADD CONSTRAINT licence_terms_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: licence_types licence_types_department_name_key; Type: CONSTRAINT; Schema: compliance; Owner: -
+--
+
+ALTER TABLE ONLY compliance.licence_types
+    ADD CONSTRAINT licence_types_department_name_key UNIQUE (department, name);
+
+
+--
+-- Name: licence_types licence_types_pkey; Type: CONSTRAINT; Schema: compliance; Owner: -
+--
+
+ALTER TABLE ONLY compliance.licence_types
+    ADD CONSTRAINT licence_types_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: licences licences_name_key; Type: CONSTRAINT; Schema: compliance; Owner: -
 --
 
@@ -12317,6 +13489,14 @@ ALTER TABLE ONLY compliance.requests
 
 ALTER TABLE ONLY compliance.requests
     ADD CONSTRAINT requests_request_no_key UNIQUE (request_no);
+
+
+--
+-- Name: cogs_lines cogs_lines_pkey; Type: CONSTRAINT; Schema: costing; Owner: -
+--
+
+ALTER TABLE ONLY costing.cogs_lines
+    ADD CONSTRAINT cogs_lines_pkey PRIMARY KEY (id);
 
 
 --
@@ -12568,6 +13748,22 @@ ALTER TABLE ONLY fleet.fuel_requests
 
 
 --
+-- Name: incident_photos incident_photos_breakdown_id_seq_key; Type: CONSTRAINT; Schema: fleet; Owner: -
+--
+
+ALTER TABLE ONLY fleet.incident_photos
+    ADD CONSTRAINT incident_photos_breakdown_id_seq_key UNIQUE (breakdown_id, seq);
+
+
+--
+-- Name: incident_photos incident_photos_pkey; Type: CONSTRAINT; Schema: fleet; Owner: -
+--
+
+ALTER TABLE ONLY fleet.incident_photos
+    ADD CONSTRAINT incident_photos_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: places places_pkey; Type: CONSTRAINT; Schema: fleet; Owner: -
 --
 
@@ -12629,6 +13825,14 @@ ALTER TABLE ONLY fleet.trip_routes
 
 ALTER TABLE ONLY fleet.trip_tracking
     ADD CONSTRAINT trip_tracking_pkey PRIMARY KEY (appointment_id);
+
+
+--
+-- Name: truck_changes truck_changes_pkey; Type: CONSTRAINT; Schema: fleet; Owner: -
+--
+
+ALTER TABLE ONLY fleet.truck_changes
+    ADD CONSTRAINT truck_changes_pkey PRIMARY KEY (id);
 
 
 --
@@ -13368,6 +14572,22 @@ ALTER TABLE ONLY hr.landing_page_settings
 
 
 --
+-- Name: leave_application_approvals leave_app_approval_stage_approver_unique; Type: CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.leave_application_approvals
+    ADD CONSTRAINT leave_app_approval_stage_approver_unique UNIQUE (leave_application_id, stage, approver_id);
+
+
+--
+-- Name: leave_application_approvals leave_application_approvals_pkey; Type: CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.leave_application_approvals
+    ADD CONSTRAINT leave_application_approvals_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: leave_applications leave_applications_pkey; Type: CONSTRAINT; Schema: hr; Owner: -
 --
 
@@ -13416,11 +14636,51 @@ ALTER TABLE ONLY hr.leave_types
 
 
 --
+-- Name: leave_workflow_settings leave_workflow_settings_company_id_unique; Type: CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.leave_workflow_settings
+    ADD CONSTRAINT leave_workflow_settings_company_id_unique UNIQUE (company_id);
+
+
+--
+-- Name: leave_workflow_settings leave_workflow_settings_pkey; Type: CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.leave_workflow_settings
+    ADD CONSTRAINT leave_workflow_settings_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: login_histories login_histories_pkey; Type: CONSTRAINT; Schema: hr; Owner: -
 --
 
 ALTER TABLE ONLY hr.login_histories
     ADD CONSTRAINT login_histories_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: meal_menus meal_menus_pkey; Type: CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.meal_menus
+    ADD CONSTRAINT meal_menus_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: meal_selections meal_selections_employee_id_service_date_unique; Type: CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.meal_selections
+    ADD CONSTRAINT meal_selections_employee_id_service_date_unique UNIQUE (employee_id, service_date);
+
+
+--
+-- Name: meal_selections meal_selections_pkey; Type: CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.meal_selections
+    ADD CONSTRAINT meal_selections_pkey PRIMARY KEY (id);
 
 
 --
@@ -13936,6 +15196,30 @@ ALTER TABLE ONLY hse.actions
 
 
 --
+-- Name: contacts contacts_pkey; Type: CONSTRAINT; Schema: hse; Owner: -
+--
+
+ALTER TABLE ONLY hse.contacts
+    ADD CONSTRAINT contacts_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: document_reviews document_reviews_pkey; Type: CONSTRAINT; Schema: hse; Owner: -
+--
+
+ALTER TABLE ONLY hse.document_reviews
+    ADD CONSTRAINT document_reviews_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: documents documents_pkey; Type: CONSTRAINT; Schema: hse; Owner: -
+--
+
+ALTER TABLE ONLY hse.documents
+    ADD CONSTRAINT documents_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: env_limits env_limits_pkey; Type: CONSTRAINT; Schema: hse; Owner: -
 --
 
@@ -13965,6 +15249,30 @@ ALTER TABLE ONLY hse.files
 
 ALTER TABLE ONLY hse.hours
     ADD CONSTRAINT hours_pkey PRIMARY KEY (month);
+
+
+--
+-- Name: incident_comments incident_comments_pkey; Type: CONSTRAINT; Schema: hse; Owner: -
+--
+
+ALTER TABLE ONLY hse.incident_comments
+    ADD CONSTRAINT incident_comments_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: incident_notices incident_notices_incident_id_authority_key; Type: CONSTRAINT; Schema: hse; Owner: -
+--
+
+ALTER TABLE ONLY hse.incident_notices
+    ADD CONSTRAINT incident_notices_incident_id_authority_key UNIQUE (incident_id, authority);
+
+
+--
+-- Name: incident_notices incident_notices_pkey; Type: CONSTRAINT; Schema: hse; Owner: -
+--
+
+ALTER TABLE ONLY hse.incident_notices
+    ADD CONSTRAINT incident_notices_pkey PRIMARY KEY (id);
 
 
 --
@@ -14032,6 +15340,22 @@ ALTER TABLE ONLY hse.risks
 
 
 --
+-- Name: spills spills_pkey; Type: CONSTRAINT; Schema: hse; Owner: -
+--
+
+ALTER TABLE ONLY hse.spills
+    ADD CONSTRAINT spills_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: spills spills_spill_no_key; Type: CONSTRAINT; Schema: hse; Owner: -
+--
+
+ALTER TABLE ONLY hse.spills
+    ADD CONSTRAINT spills_spill_no_key UNIQUE (spill_no);
+
+
+--
 -- Name: standards standards_pkey; Type: CONSTRAINT; Schema: hse; Owner: -
 --
 
@@ -14040,11 +15364,59 @@ ALTER TABLE ONLY hse.standards
 
 
 --
+-- Name: toolbox_tasks toolbox_tasks_pkey; Type: CONSTRAINT; Schema: hse; Owner: -
+--
+
+ALTER TABLE ONLY hse.toolbox_tasks
+    ADD CONSTRAINT toolbox_tasks_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: toolbox_tasks toolbox_tasks_training_id_seq_key; Type: CONSTRAINT; Schema: hse; Owner: -
+--
+
+ALTER TABLE ONLY hse.toolbox_tasks
+    ADD CONSTRAINT toolbox_tasks_training_id_seq_key UNIQUE (training_id, seq);
+
+
+--
+-- Name: training_attendees training_attendees_pkey; Type: CONSTRAINT; Schema: hse; Owner: -
+--
+
+ALTER TABLE ONLY hse.training_attendees
+    ADD CONSTRAINT training_attendees_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: training_attendees training_attendees_training_id_name_key; Type: CONSTRAINT; Schema: hse; Owner: -
+--
+
+ALTER TABLE ONLY hse.training_attendees
+    ADD CONSTRAINT training_attendees_training_id_name_key UNIQUE (training_id, name);
+
+
+--
 -- Name: trainings trainings_pkey; Type: CONSTRAINT; Schema: hse; Owner: -
 --
 
 ALTER TABLE ONLY hse.trainings
     ADD CONSTRAINT trainings_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: waste_loads waste_loads_load_no_key; Type: CONSTRAINT; Schema: hse; Owner: -
+--
+
+ALTER TABLE ONLY hse.waste_loads
+    ADD CONSTRAINT waste_loads_load_no_key UNIQUE (load_no);
+
+
+--
+-- Name: waste_loads waste_loads_pkey; Type: CONSTRAINT; Schema: hse; Owner: -
+--
+
+ALTER TABLE ONLY hse.waste_loads
+    ADD CONSTRAINT waste_loads_pkey PRIMARY KEY (id);
 
 
 --
@@ -14104,6 +15476,22 @@ ALTER TABLE ONLY inventory.counts
 
 
 --
+-- Name: disposals disposals_disposal_no_key; Type: CONSTRAINT; Schema: inventory; Owner: -
+--
+
+ALTER TABLE ONLY inventory.disposals
+    ADD CONSTRAINT disposals_disposal_no_key UNIQUE (disposal_no);
+
+
+--
+-- Name: disposals disposals_pkey; Type: CONSTRAINT; Schema: inventory; Owner: -
+--
+
+ALTER TABLE ONLY inventory.disposals
+    ADD CONSTRAINT disposals_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: forecast_snapshots forecast_snapshots_pkey; Type: CONSTRAINT; Schema: inventory; Owner: -
 --
 
@@ -14133,6 +15521,14 @@ ALTER TABLE ONLY inventory.items
 
 ALTER TABLE ONLY inventory.items
     ADD CONSTRAINT items_sku_key UNIQUE (sku);
+
+
+--
+-- Name: loading_photos loading_photos_pkey; Type: CONSTRAINT; Schema: inventory; Owner: -
+--
+
+ALTER TABLE ONLY inventory.loading_photos
+    ADD CONSTRAINT loading_photos_pkey PRIMARY KEY (id);
 
 
 --
@@ -14592,6 +15988,14 @@ ALTER TABLE ONLY pricing.tax_components
 
 
 --
+-- Name: wht_exemptions wht_exemptions_pkey; Type: CONSTRAINT; Schema: pricing; Owner: -
+--
+
+ALTER TABLE ONLY pricing.wht_exemptions
+    ADD CONSTRAINT wht_exemptions_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: budgets budgets_pkey; Type: CONSTRAINT; Schema: procurement; Owner: -
 --
 
@@ -14605,6 +16009,38 @@ ALTER TABLE ONLY procurement.budgets
 
 ALTER TABLE ONLY procurement.category_accounts
     ADD CONSTRAINT category_accounts_pkey PRIMARY KEY (category);
+
+
+--
+-- Name: delivery_appointments delivery_appointments_appointment_no_key; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.delivery_appointments
+    ADD CONSTRAINT delivery_appointments_appointment_no_key UNIQUE (appointment_no);
+
+
+--
+-- Name: delivery_appointments delivery_appointments_gate_pass_id_key; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.delivery_appointments
+    ADD CONSTRAINT delivery_appointments_gate_pass_id_key UNIQUE (gate_pass_id);
+
+
+--
+-- Name: delivery_appointments delivery_appointments_pkey; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.delivery_appointments
+    ADD CONSTRAINT delivery_appointments_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: delivery_appointments delivery_appointments_ticket_id_key; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.delivery_appointments
+    ADD CONSTRAINT delivery_appointments_ticket_id_key UNIQUE (ticket_id);
 
 
 --
@@ -14816,6 +16252,22 @@ ALTER TABLE ONLY production.boqs
 
 
 --
+-- Name: mill_logs mill_logs_log_date_hour_key; Type: CONSTRAINT; Schema: production; Owner: -
+--
+
+ALTER TABLE ONLY production.mill_logs
+    ADD CONSTRAINT mill_logs_log_date_hour_key UNIQUE (log_date, hour);
+
+
+--
+-- Name: mill_logs mill_logs_pkey; Type: CONSTRAINT; Schema: production; Owner: -
+--
+
+ALTER TABLE ONLY production.mill_logs
+    ADD CONSTRAINT mill_logs_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: order_demands order_demands_pkey; Type: CONSTRAINT; Schema: production; Owner: -
 --
 
@@ -15013,6 +16465,30 @@ ALTER TABLE ONLY receivables.credit_notes
 
 ALTER TABLE ONLY receivables.credit_notes
     ADD CONSTRAINT credit_notes_verify_token_key UNIQUE (verify_token);
+
+
+--
+-- Name: rebate_agreements rebate_agreements_pkey; Type: CONSTRAINT; Schema: receivables; Owner: -
+--
+
+ALTER TABLE ONLY receivables.rebate_agreements
+    ADD CONSTRAINT rebate_agreements_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: rebates rebates_agreement_id_period_start_key; Type: CONSTRAINT; Schema: receivables; Owner: -
+--
+
+ALTER TABLE ONLY receivables.rebates
+    ADD CONSTRAINT rebates_agreement_id_period_start_key UNIQUE (agreement_id, period_start);
+
+
+--
+-- Name: rebates rebates_pkey; Type: CONSTRAINT; Schema: receivables; Owner: -
+--
+
+ALTER TABLE ONLY receivables.rebates
+    ADD CONSTRAINT rebates_pkey PRIMARY KEY (id);
 
 
 --
@@ -15280,6 +16756,22 @@ ALTER TABLE ONLY sales.order_lines
 
 
 --
+-- Name: order_load_days order_load_days_pkey; Type: CONSTRAINT; Schema: sales; Owner: -
+--
+
+ALTER TABLE ONLY sales.order_load_days
+    ADD CONSTRAINT order_load_days_pkey PRIMARY KEY (order_id, sku, load_index);
+
+
+--
+-- Name: order_load_sites order_load_sites_pkey; Type: CONSTRAINT; Schema: sales; Owner: -
+--
+
+ALTER TABLE ONLY sales.order_load_sites
+    ADD CONSTRAINT order_load_sites_pkey PRIMARY KEY (order_id, sku, load_index);
+
+
+--
 -- Name: order_trucks order_trucks_order_id_truck_id_key; Type: CONSTRAINT; Schema: sales; Owner: -
 --
 
@@ -15341,6 +16833,14 @@ ALTER TABLE ONLY sales.payment_notices
 
 ALTER TABLE ONLY sales.portal_preferences
     ADD CONSTRAINT portal_preferences_pkey PRIMARY KEY (user_id);
+
+
+--
+-- Name: price_requests price_requests_pkey; Type: CONSTRAINT; Schema: sales; Owner: -
+--
+
+ALTER TABLE ONLY sales.price_requests
+    ADD CONSTRAINT price_requests_pkey PRIMARY KEY (id);
 
 
 --
@@ -15637,6 +17137,14 @@ ALTER TABLE ONLY supply.loads
 
 ALTER TABLE ONLY wallets.alerts
     ADD CONSTRAINT alerts_pkey PRIMARY KEY (customer_id, alert_date);
+
+
+--
+-- Name: gate_passes gate_passes_delivery_appointment_id_key; Type: CONSTRAINT; Schema: weighbridge; Owner: -
+--
+
+ALTER TABLE ONLY weighbridge.gate_passes
+    ADD CONSTRAINT gate_passes_delivery_appointment_id_key UNIQUE (delivery_appointment_id);
 
 
 --
@@ -15948,6 +17456,55 @@ CREATE INDEX ix_compliance_requests_open ON compliance.requests USING btree (sta
 
 
 --
+-- Name: ix_licence_files; Type: INDEX; Schema: compliance; Owner: -
+--
+
+CREATE INDEX ix_licence_files ON compliance.licence_files USING btree (licence_id, uploaded_at);
+
+
+--
+-- Name: ix_licence_terms; Type: INDEX; Schema: compliance; Owner: -
+--
+
+CREATE INDEX ix_licence_terms ON compliance.licence_terms USING btree (licence_id, renewed_at);
+
+
+--
+-- Name: ix_licences_department; Type: INDEX; Schema: compliance; Owner: -
+--
+
+CREATE INDEX ix_licences_department ON compliance.licences USING btree (department);
+
+
+--
+-- Name: ux_compliance_pillars_label; Type: INDEX; Schema: compliance; Owner: -
+--
+
+CREATE UNIQUE INDEX ux_compliance_pillars_label ON compliance.pillars USING btree (lower(label));
+
+
+--
+-- Name: ix_cogs_lines_date; Type: INDEX; Schema: costing; Owner: -
+--
+
+CREATE INDEX ix_cogs_lines_date ON costing.cogs_lines USING btree (on_date);
+
+
+--
+-- Name: ix_cogs_lines_invoice; Type: INDEX; Schema: costing; Owner: -
+--
+
+CREATE INDEX ix_cogs_lines_invoice ON costing.cogs_lines USING btree (invoice_id);
+
+
+--
+-- Name: ix_cogs_lines_sku; Type: INDEX; Schema: costing; Owner: -
+--
+
+CREATE INDEX ix_cogs_lines_sku ON costing.cogs_lines USING btree (sku) WHERE (NOT reversed);
+
+
+--
 -- Name: ix_inputs_period; Type: INDEX; Schema: costing; Owner: -
 --
 
@@ -15994,6 +17551,13 @@ CREATE INDEX ix_contacts_customer ON customers.contacts USING btree (customer_id
 --
 
 CREATE INDEX ix_customers_name ON customers.customers USING btree (lower(name));
+
+
+--
+-- Name: ix_customers_pending; Type: INDEX; Schema: customers; Owner: -
+--
+
+CREATE INDEX ix_customers_pending ON customers.customers USING btree (status) WHERE (status = 'PENDING'::text);
 
 
 --
@@ -16158,6 +17722,13 @@ CREATE INDEX ix_trip_routes_waiting ON fleet.trip_routes USING btree (proposed_a
 
 
 --
+-- Name: ix_truck_changes_appointment; Type: INDEX; Schema: fleet; Owner: -
+--
+
+CREATE INDEX ix_truck_changes_appointment ON fleet.truck_changes USING btree (appointment_id, changed_at);
+
+
+--
 -- Name: ux_appointment_trips_open; Type: INDEX; Schema: fleet; Owner: -
 --
 
@@ -16312,6 +17883,20 @@ CREATE INDEX keycloak_sessions_sid_index ON hr.keycloak_sessions USING btree (si
 
 
 --
+-- Name: meal_menus_created_by_is_active_index; Type: INDEX; Schema: hr; Owner: -
+--
+
+CREATE INDEX meal_menus_created_by_is_active_index ON hr.meal_menus USING btree (created_by, is_active);
+
+
+--
+-- Name: meal_selections_created_by_service_date_index; Type: INDEX; Schema: hr; Owner: -
+--
+
+CREATE INDEX meal_selections_created_by_service_date_index ON hr.meal_selections USING btree (created_by, service_date);
+
+
+--
 -- Name: media_model_type_model_id_index; Type: INDEX; Schema: hr; Owner: -
 --
 
@@ -16417,6 +18002,13 @@ CREATE INDEX ix_hse_actions_source ON hse.actions USING btree (source_id);
 
 
 --
+-- Name: ix_hse_document_reviews; Type: INDEX; Schema: hse; Owner: -
+--
+
+CREATE INDEX ix_hse_document_reviews ON hse.document_reviews USING btree (document_id, reviewed_on DESC);
+
+
+--
 -- Name: ix_hse_env_readings; Type: INDEX; Schema: hse; Owner: -
 --
 
@@ -16480,10 +18072,59 @@ CREATE INDEX ix_hse_trainings_on ON hse.trainings USING btree (held_on DESC);
 
 
 --
+-- Name: ix_incident_comments; Type: INDEX; Schema: hse; Owner: -
+--
+
+CREATE INDEX ix_incident_comments ON hse.incident_comments USING btree (incident_id, created_at);
+
+
+--
+-- Name: ix_spills_occurred; Type: INDEX; Schema: hse; Owner: -
+--
+
+CREATE INDEX ix_spills_occurred ON hse.spills USING btree (occurred_at DESC);
+
+
+--
+-- Name: ix_training_attendees_training; Type: INDEX; Schema: hse; Owner: -
+--
+
+CREATE INDEX ix_training_attendees_training ON hse.training_attendees USING btree (training_id);
+
+
+--
+-- Name: ix_waste_loads_date; Type: INDEX; Schema: hse; Owner: -
+--
+
+CREATE INDEX ix_waste_loads_date ON hse.waste_loads USING btree (on_date DESC);
+
+
+--
+-- Name: ux_hse_documents_name; Type: INDEX; Schema: hse; Owner: -
+--
+
+CREATE UNIQUE INDEX ux_hse_documents_name ON hse.documents USING btree (lower(name));
+
+
+--
 -- Name: ux_hse_standards_reference; Type: INDEX; Schema: hse; Owner: -
 --
 
 CREATE UNIQUE INDEX ux_hse_standards_reference ON hse.standards USING btree (lower(reference)) WHERE (removed_at IS NULL);
+
+
+--
+-- Name: ix_disposals_requested; Type: INDEX; Schema: inventory; Owner: -
+--
+
+CREATE INDEX ix_disposals_requested ON inventory.disposals USING btree (requested_at DESC);
+
+
+--
+-- Name: ix_loading_photos_slip; Type: INDEX; Schema: inventory; Owner: -
+--
+
+CREATE INDEX ix_loading_photos_slip ON inventory.loading_photos USING btree (slip_id, taken_at DESC);
 
 
 --
@@ -16498,6 +18139,13 @@ CREATE INDEX ix_movements_item ON inventory.movements USING btree (item_id, loca
 --
 
 CREATE INDEX ix_movements_occurred ON inventory.movements USING btree (occurred_at DESC);
+
+
+--
+-- Name: ux_disposals_appointment; Type: INDEX; Schema: inventory; Owner: -
+--
+
+CREATE UNIQUE INDEX ux_disposals_appointment ON inventory.disposals USING btree (appointment_id) WHERE (appointment_id IS NOT NULL);
 
 
 --
@@ -16711,6 +18359,13 @@ CREATE INDEX ix_price_items_lookup ON pricing.price_list_items USING btree (sku,
 
 
 --
+-- Name: ix_wht_exemptions_valid; Type: INDEX; Schema: pricing; Owner: -
+--
+
+CREATE INDEX ix_wht_exemptions_valid ON pricing.wht_exemptions USING btree (valid_from, valid_to) WHERE (revoked_at IS NULL);
+
+
+--
 -- Name: ix_procurement_files_subject; Type: INDEX; Schema: procurement; Owner: -
 --
 
@@ -16774,10 +18429,31 @@ CREATE INDEX ix_procurement_requisitions_status ON procurement.requisitions USIN
 
 
 --
+-- Name: ix_supplier_arrival_day; Type: INDEX; Schema: procurement; Owner: -
+--
+
+CREATE INDEX ix_supplier_arrival_day ON procurement.delivery_appointments USING btree (arrival_from, status);
+
+
+--
+-- Name: ix_supplier_arrival_vehicle; Type: INDEX; Schema: procurement; Owner: -
+--
+
+CREATE INDEX ix_supplier_arrival_vehicle ON procurement.delivery_appointments USING btree (vehicle_key, status);
+
+
+--
+-- Name: ux_procurement_active_delivery_appointment; Type: INDEX; Schema: procurement; Owner: -
+--
+
+CREATE UNIQUE INDEX ux_procurement_active_delivery_appointment ON procurement.receipts USING btree (delivery_appointment_id) WHERE ((delivery_appointment_id IS NOT NULL) AND (voided_at IS NULL));
+
+
+--
 -- Name: ux_procurement_invoices_supplier_no; Type: INDEX; Schema: procurement; Owner: -
 --
 
-CREATE UNIQUE INDEX ux_procurement_invoices_supplier_no ON procurement.invoices USING btree (supplier_id, lower(invoice_no)) WHERE (status <> 'REJECTED'::text);
+CREATE UNIQUE INDEX ux_procurement_invoices_supplier_no ON procurement.invoices USING btree (supplier_id, lower(invoice_no)) WHERE ((status <> 'REJECTED'::text) AND (superseded_at IS NULL));
 
 
 --
@@ -16942,6 +18618,27 @@ CREATE INDEX ix_cn_status ON receivables.credit_notes USING btree (status);
 
 
 --
+-- Name: ix_credit_notes_awaiting_store; Type: INDEX; Schema: receivables; Owner: -
+--
+
+CREATE INDEX ix_credit_notes_awaiting_store ON receivables.credit_notes USING btree (decided_at) WHERE (return_status = 'AWAITING_STORE'::text);
+
+
+--
+-- Name: ix_rebate_agreements_customer; Type: INDEX; Schema: receivables; Owner: -
+--
+
+CREATE INDEX ix_rebate_agreements_customer ON receivables.rebate_agreements USING btree (customer_id);
+
+
+--
+-- Name: ix_rebates_status; Type: INDEX; Schema: receivables; Owner: -
+--
+
+CREATE INDEX ix_rebates_status ON receivables.rebates USING btree (status, period_end DESC);
+
+
+--
 -- Name: ix_receipts_customer; Type: INDEX; Schema: receivables; Owner: -
 --
 
@@ -17068,6 +18765,13 @@ CREATE INDEX ix_payment_notices_raised_by ON sales.payment_notices USING btree (
 
 
 --
+-- Name: ix_price_requests_order; Type: INDEX; Schema: sales; Owner: -
+--
+
+CREATE INDEX ix_price_requests_order ON sales.price_requests USING btree (order_id, requested_at DESC);
+
+
+--
 -- Name: ix_prospects_owner; Type: INDEX; Schema: sales; Owner: -
 --
 
@@ -17152,6 +18856,13 @@ CREATE INDEX ix_retailer_request_customer ON sales.retailer_billing_requests USI
 
 
 --
+-- Name: ix_sales_applications_tin; Type: INDEX; Schema: sales; Owner: -
+--
+
+CREATE INDEX ix_sales_applications_tin ON sales.applications USING btree (upper(tin)) WHERE (status = ANY (ARRAY['DRAFT'::text, 'SUBMITTED'::text]));
+
+
+--
 -- Name: ix_slips_status; Type: INDEX; Schema: sales; Owner: -
 --
 
@@ -17170,6 +18881,34 @@ CREATE INDEX ix_stock_moves_customer ON sales.stock_moves USING btree (customer_
 --
 
 CREATE INDEX ix_stock_moves_product ON sales.stock_moves USING btree (customer_id, sku, seq DESC);
+
+
+--
+-- Name: loading_slips_awaiting_confirmation; Type: INDEX; Schema: sales; Owner: -
+--
+
+CREATE INDEX loading_slips_awaiting_confirmation ON sales.loading_slips USING btree (dispatched_at) WHERE (company_truck AND (status = 'DISPATCHED'::text) AND (delivery_confirmed_at IS NULL));
+
+
+--
+-- Name: loading_slips_day; Type: INDEX; Schema: sales; Owner: -
+--
+
+CREATE INDEX loading_slips_day ON sales.loading_slips USING btree (collect_on);
+
+
+--
+-- Name: loading_slips_due; Type: INDEX; Schema: sales; Owner: -
+--
+
+CREATE INDEX loading_slips_due ON sales.loading_slips USING btree (collect_by) WHERE ((status = 'ISSUED'::text) AND (expired_at IS NULL));
+
+
+--
+-- Name: order_load_days_day; Type: INDEX; Schema: sales; Owner: -
+--
+
+CREATE INDEX order_load_days_day ON sales.order_load_days USING btree (collect_on);
 
 
 --
@@ -17205,6 +18944,13 @@ CREATE UNIQUE INDEX uq_verified_notice_reference ON sales.payment_notices USING 
 --
 
 CREATE UNIQUE INDEX ux_distributor_users_primary ON sales.distributor_users USING btree (customer_id) WHERE (primary_owner AND (deleted_at IS NULL));
+
+
+--
+-- Name: ux_price_requests_pending; Type: INDEX; Schema: sales; Owner: -
+--
+
+CREATE UNIQUE INDEX ux_price_requests_pending ON sales.price_requests USING btree (order_id) WHERE (status = 'PENDING'::text);
 
 
 --
@@ -17299,6 +19045,13 @@ CREATE INDEX ix_scale_tickets_visit ON weighbridge.scale_tickets USING btree (ti
 
 
 --
+-- Name: ix_tickets_to_offload; Type: INDEX; Schema: weighbridge; Owner: -
+--
+
+CREATE INDEX ix_tickets_to_offload ON weighbridge.tickets USING btree (weighed_at) WHERE ((operation = 'RECEIPT'::text) AND (voided_at IS NULL) AND (gross_kg IS NOT NULL) AND (offloaded_at IS NULL) AND (refused_at IS NULL));
+
+
+--
 -- Name: ix_wb_latest_import; Type: INDEX; Schema: weighbridge; Owner: -
 --
 
@@ -17386,7 +19139,7 @@ CREATE UNIQUE INDEX ux_gate_on_site ON weighbridge.gate_passes USING btree (vehi
 -- Name: ux_gate_slip; Type: INDEX; Schema: weighbridge; Owner: -
 --
 
-CREATE UNIQUE INDEX ux_gate_slip ON weighbridge.gate_passes USING btree (slip_id) WHERE (slip_id IS NOT NULL);
+CREATE UNIQUE INDEX ux_gate_slip ON weighbridge.gate_passes USING btree (slip_id) WHERE ((slip_id IS NOT NULL) AND (broke_down_at IS NULL));
 
 
 --
@@ -17450,6 +19203,20 @@ CREATE TRIGGER events_keep BEFORE DELETE ON compliance.events FOR EACH ROW EXECU
 --
 
 CREATE TRIGGER evidence_keep BEFORE DELETE ON compliance.evidence FOR EACH ROW EXECUTE FUNCTION compliance.refuse_delete();
+
+
+--
+-- Name: licence_files licence_files_keep; Type: TRIGGER; Schema: compliance; Owner: -
+--
+
+CREATE TRIGGER licence_files_keep BEFORE DELETE OR UPDATE ON compliance.licence_files FOR EACH ROW EXECUTE FUNCTION compliance.keep_licence_file();
+
+
+--
+-- Name: licence_terms licence_terms_keep; Type: TRIGGER; Schema: compliance; Owner: -
+--
+
+CREATE TRIGGER licence_terms_keep BEFORE DELETE OR UPDATE ON compliance.licence_terms FOR EACH ROW EXECUTE FUNCTION compliance.keep_licence_term();
 
 
 --
@@ -17537,6 +19304,13 @@ CREATE TRIGGER fuel_requests_keep BEFORE DELETE ON fleet.fuel_requests FOR EACH 
 
 
 --
+-- Name: incident_photos incident_photos_keep; Type: TRIGGER; Schema: fleet; Owner: -
+--
+
+CREATE TRIGGER incident_photos_keep BEFORE DELETE ON fleet.incident_photos FOR EACH ROW EXECUTE FUNCTION fleet.refuse_delete();
+
+
+--
 -- Name: places places_keep; Type: TRIGGER; Schema: fleet; Owner: -
 --
 
@@ -17572,6 +19346,13 @@ CREATE TRIGGER trip_routes_keep BEFORE DELETE ON fleet.trip_routes FOR EACH ROW 
 
 
 --
+-- Name: truck_changes truck_changes_keep; Type: TRIGGER; Schema: fleet; Owner: -
+--
+
+CREATE TRIGGER truck_changes_keep BEFORE DELETE ON fleet.truck_changes FOR EACH ROW EXECUTE FUNCTION fleet.refuse_delete();
+
+
+--
 -- Name: vehicles vehicles_keep; Type: TRIGGER; Schema: fleet; Owner: -
 --
 
@@ -17586,6 +19367,20 @@ CREATE TRIGGER actions_keep BEFORE DELETE ON hse.actions FOR EACH ROW EXECUTE FU
 
 
 --
+-- Name: document_reviews document_reviews_keep; Type: TRIGGER; Schema: hse; Owner: -
+--
+
+CREATE TRIGGER document_reviews_keep BEFORE DELETE OR UPDATE ON hse.document_reviews FOR EACH ROW EXECUTE FUNCTION hse.keep_document_review();
+
+
+--
+-- Name: documents documents_keep; Type: TRIGGER; Schema: hse; Owner: -
+--
+
+CREATE TRIGGER documents_keep BEFORE DELETE ON hse.documents FOR EACH ROW EXECUTE FUNCTION hse.keep_document();
+
+
+--
 -- Name: env_readings env_readings_keep; Type: TRIGGER; Schema: hse; Owner: -
 --
 
@@ -17597,6 +19392,20 @@ CREATE TRIGGER env_readings_keep BEFORE DELETE ON hse.env_readings FOR EACH ROW 
 --
 
 CREATE TRIGGER files_keep BEFORE DELETE ON hse.files FOR EACH ROW EXECUTE FUNCTION hse.refuse_delete();
+
+
+--
+-- Name: incident_comments incident_comments_keep; Type: TRIGGER; Schema: hse; Owner: -
+--
+
+CREATE TRIGGER incident_comments_keep BEFORE DELETE OR UPDATE ON hse.incident_comments FOR EACH ROW EXECUTE FUNCTION hse.keep_incident_comment();
+
+
+--
+-- Name: incident_notices incident_notices_keep; Type: TRIGGER; Schema: hse; Owner: -
+--
+
+CREATE TRIGGER incident_notices_keep BEFORE DELETE OR UPDATE ON hse.incident_notices FOR EACH ROW EXECUTE FUNCTION hse.keep_incident_notice();
 
 
 --
@@ -17670,10 +19479,24 @@ CREATE TRIGGER counts_lock BEFORE DELETE OR UPDATE ON inventory.counts FOR EACH 
 
 
 --
+-- Name: disposals disposals_keep; Type: TRIGGER; Schema: inventory; Owner: -
+--
+
+CREATE TRIGGER disposals_keep BEFORE DELETE ON inventory.disposals FOR EACH ROW EXECUTE FUNCTION inventory.keep_disposal();
+
+
+--
 -- Name: forecast_snapshots forecast_snapshots_keep; Type: TRIGGER; Schema: inventory; Owner: -
 --
 
 CREATE TRIGGER forecast_snapshots_keep BEFORE DELETE OR UPDATE ON inventory.forecast_snapshots FOR EACH ROW EXECUTE FUNCTION inventory.keep_forecast();
+
+
+--
+-- Name: loading_photos loading_photos_keep; Type: TRIGGER; Schema: inventory; Owner: -
+--
+
+CREATE TRIGGER loading_photos_keep BEFORE DELETE OR UPDATE ON inventory.loading_photos FOR EACH ROW EXECUTE FUNCTION inventory.keep_loading_photo();
 
 
 --
@@ -17810,6 +19633,13 @@ CREATE TRIGGER category_accounts_keep BEFORE DELETE ON procurement.category_acco
 
 
 --
+-- Name: delivery_appointments delivery_appointments_keep; Type: TRIGGER; Schema: procurement; Owner: -
+--
+
+CREATE TRIGGER delivery_appointments_keep BEFORE DELETE ON procurement.delivery_appointments FOR EACH ROW EXECUTE FUNCTION procurement.refuse_delete();
+
+
+--
 -- Name: files files_keep; Type: TRIGGER; Schema: procurement; Owner: -
 --
 
@@ -17933,6 +19763,13 @@ CREATE TRIGGER demands_keep BEFORE DELETE OR UPDATE ON production.order_demands 
 --
 
 CREATE TRIGGER materials_keep BEFORE DELETE ON production.order_materials FOR EACH ROW EXECUTE FUNCTION production.refuse_change();
+
+
+--
+-- Name: mill_logs mill_logs_keep; Type: TRIGGER; Schema: production; Owner: -
+--
+
+CREATE TRIGGER mill_logs_keep BEFORE DELETE ON production.mill_logs FOR EACH ROW EXECUTE FUNCTION production.mill_log_keep();
 
 
 --
@@ -18307,6 +20144,30 @@ ALTER TABLE ONLY compliance.evidence
 
 
 --
+-- Name: licence_files licence_files_licence_id_fkey; Type: FK CONSTRAINT; Schema: compliance; Owner: -
+--
+
+ALTER TABLE ONLY compliance.licence_files
+    ADD CONSTRAINT licence_files_licence_id_fkey FOREIGN KEY (licence_id) REFERENCES compliance.licences(id);
+
+
+--
+-- Name: licence_terms licence_terms_licence_id_fkey; Type: FK CONSTRAINT; Schema: compliance; Owner: -
+--
+
+ALTER TABLE ONLY compliance.licence_terms
+    ADD CONSTRAINT licence_terms_licence_id_fkey FOREIGN KEY (licence_id) REFERENCES compliance.licences(id);
+
+
+--
+-- Name: licences licences_type_id_fkey; Type: FK CONSTRAINT; Schema: compliance; Owner: -
+--
+
+ALTER TABLE ONLY compliance.licences
+    ADD CONSTRAINT licences_type_id_fkey FOREIGN KEY (type_id) REFERENCES compliance.licence_types(id);
+
+
+--
 -- Name: requests requests_licence_id_fkey; Type: FK CONSTRAINT; Schema: compliance; Owner: -
 --
 
@@ -18531,6 +20392,14 @@ ALTER TABLE ONLY fleet.fuel_requests
 
 
 --
+-- Name: incident_photos incident_photos_breakdown_id_fkey; Type: FK CONSTRAINT; Schema: fleet; Owner: -
+--
+
+ALTER TABLE ONLY fleet.incident_photos
+    ADD CONSTRAINT incident_photos_breakdown_id_fkey FOREIGN KEY (breakdown_id) REFERENCES fleet.breakdowns(id);
+
+
+--
 -- Name: positions positions_appointment_id_fkey; Type: FK CONSTRAINT; Schema: fleet; Owner: -
 --
 
@@ -18616,6 +20485,30 @@ ALTER TABLE ONLY fleet.trip_routes
 
 ALTER TABLE ONLY fleet.trip_tracking
     ADD CONSTRAINT trip_tracking_appointment_id_fkey FOREIGN KEY (appointment_id) REFERENCES fleet.appointments(id);
+
+
+--
+-- Name: truck_changes truck_changes_appointment_id_fkey; Type: FK CONSTRAINT; Schema: fleet; Owner: -
+--
+
+ALTER TABLE ONLY fleet.truck_changes
+    ADD CONSTRAINT truck_changes_appointment_id_fkey FOREIGN KEY (appointment_id) REFERENCES fleet.appointments(id);
+
+
+--
+-- Name: truck_changes truck_changes_from_vehicle_id_fkey; Type: FK CONSTRAINT; Schema: fleet; Owner: -
+--
+
+ALTER TABLE ONLY fleet.truck_changes
+    ADD CONSTRAINT truck_changes_from_vehicle_id_fkey FOREIGN KEY (from_vehicle_id) REFERENCES fleet.vehicles(id);
+
+
+--
+-- Name: truck_changes truck_changes_to_vehicle_id_fkey; Type: FK CONSTRAINT; Schema: fleet; Owner: -
+--
+
+ALTER TABLE ONLY fleet.truck_changes
+    ADD CONSTRAINT truck_changes_to_vehicle_id_fkey FOREIGN KEY (to_vehicle_id) REFERENCES fleet.vehicles(id);
 
 
 --
@@ -19176,6 +21069,14 @@ ALTER TABLE ONLY hr.departments
 
 ALTER TABLE ONLY hr.departments
     ADD CONSTRAINT departments_created_by_foreign FOREIGN KEY (created_by) REFERENCES hr.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: departments departments_leave_approver_id_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.departments
+    ADD CONSTRAINT departments_leave_approver_id_foreign FOREIGN KEY (leave_approver_id) REFERENCES hr.users(id) ON DELETE SET NULL;
 
 
 --
@@ -19883,6 +21784,22 @@ ALTER TABLE ONLY hr.joining_letter_templates
 
 
 --
+-- Name: leave_application_approvals leave_application_approvals_approver_id_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.leave_application_approvals
+    ADD CONSTRAINT leave_application_approvals_approver_id_foreign FOREIGN KEY (approver_id) REFERENCES hr.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: leave_application_approvals leave_application_approvals_leave_application_id_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.leave_application_approvals
+    ADD CONSTRAINT leave_application_approvals_leave_application_id_foreign FOREIGN KEY (leave_application_id) REFERENCES hr.leave_applications(id) ON DELETE CASCADE;
+
+
+--
 -- Name: leave_applications leave_applications_approved_by_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
 --
 
@@ -19928,6 +21845,14 @@ ALTER TABLE ONLY hr.leave_applications
 
 ALTER TABLE ONLY hr.leave_applications
     ADD CONSTRAINT leave_applications_reliever_id_foreign FOREIGN KEY (reliever_id) REFERENCES hr.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: leave_applications leave_applications_service_eligibility_overridden_by_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.leave_applications
+    ADD CONSTRAINT leave_applications_service_eligibility_overridden_by_foreign FOREIGN KEY (service_eligibility_overridden_by) REFERENCES hr.users(id) ON DELETE SET NULL;
 
 
 --
@@ -20003,6 +21928,14 @@ ALTER TABLE ONLY hr.leave_types
 
 
 --
+-- Name: leave_workflow_settings leave_workflow_settings_company_id_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.leave_workflow_settings
+    ADD CONSTRAINT leave_workflow_settings_company_id_foreign FOREIGN KEY (company_id) REFERENCES hr.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: login_histories login_histories_created_by_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
 --
 
@@ -20016,6 +21949,46 @@ ALTER TABLE ONLY hr.login_histories
 
 ALTER TABLE ONLY hr.login_histories
     ADD CONSTRAINT login_histories_user_id_foreign FOREIGN KEY (user_id) REFERENCES hr.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: meal_menus meal_menus_created_by_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.meal_menus
+    ADD CONSTRAINT meal_menus_created_by_foreign FOREIGN KEY (created_by) REFERENCES hr.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: meal_menus meal_menus_created_by_user_id_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.meal_menus
+    ADD CONSTRAINT meal_menus_created_by_user_id_foreign FOREIGN KEY (created_by_user_id) REFERENCES hr.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: meal_selections meal_selections_created_by_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.meal_selections
+    ADD CONSTRAINT meal_selections_created_by_foreign FOREIGN KEY (created_by) REFERENCES hr.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: meal_selections meal_selections_employee_id_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.meal_selections
+    ADD CONSTRAINT meal_selections_employee_id_foreign FOREIGN KEY (employee_id) REFERENCES hr.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: meal_selections meal_selections_meal_menu_id_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.meal_selections
+    ADD CONSTRAINT meal_selections_meal_menu_id_foreign FOREIGN KEY (meal_menu_id) REFERENCES hr.meal_menus(id) ON DELETE SET NULL;
 
 
 --
@@ -20723,11 +22696,59 @@ ALTER TABLE ONLY hr.webhooks
 
 
 --
+-- Name: document_reviews document_reviews_document_id_fkey; Type: FK CONSTRAINT; Schema: hse; Owner: -
+--
+
+ALTER TABLE ONLY hse.document_reviews
+    ADD CONSTRAINT document_reviews_document_id_fkey FOREIGN KEY (document_id) REFERENCES hse.documents(id);
+
+
+--
 -- Name: env_readings env_readings_parameter_fkey; Type: FK CONSTRAINT; Schema: hse; Owner: -
 --
 
 ALTER TABLE ONLY hse.env_readings
     ADD CONSTRAINT env_readings_parameter_fkey FOREIGN KEY (parameter) REFERENCES hse.env_limits(parameter);
+
+
+--
+-- Name: incident_comments incident_comments_incident_id_fkey; Type: FK CONSTRAINT; Schema: hse; Owner: -
+--
+
+ALTER TABLE ONLY hse.incident_comments
+    ADD CONSTRAINT incident_comments_incident_id_fkey FOREIGN KEY (incident_id) REFERENCES hse.incidents(id);
+
+
+--
+-- Name: incident_notices incident_notices_incident_id_fkey; Type: FK CONSTRAINT; Schema: hse; Owner: -
+--
+
+ALTER TABLE ONLY hse.incident_notices
+    ADD CONSTRAINT incident_notices_incident_id_fkey FOREIGN KEY (incident_id) REFERENCES hse.incidents(id);
+
+
+--
+-- Name: toolbox_tasks toolbox_tasks_training_id_fkey; Type: FK CONSTRAINT; Schema: hse; Owner: -
+--
+
+ALTER TABLE ONLY hse.toolbox_tasks
+    ADD CONSTRAINT toolbox_tasks_training_id_fkey FOREIGN KEY (training_id) REFERENCES hse.trainings(id);
+
+
+--
+-- Name: training_attendees training_attendees_training_id_fkey; Type: FK CONSTRAINT; Schema: hse; Owner: -
+--
+
+ALTER TABLE ONLY hse.training_attendees
+    ADD CONSTRAINT training_attendees_training_id_fkey FOREIGN KEY (training_id) REFERENCES hse.trainings(id);
+
+
+--
+-- Name: waste_loads waste_loads_vehicle_id_fkey; Type: FK CONSTRAINT; Schema: hse; Owner: -
+--
+
+ALTER TABLE ONLY hse.waste_loads
+    ADD CONSTRAINT waste_loads_vehicle_id_fkey FOREIGN KEY (vehicle_id) REFERENCES fleet.vehicles(id);
 
 
 --
@@ -20763,11 +22784,27 @@ ALTER TABLE ONLY inventory.count_lines
 
 
 --
+-- Name: disposals disposals_item_id_fkey; Type: FK CONSTRAINT; Schema: inventory; Owner: -
+--
+
+ALTER TABLE ONLY inventory.disposals
+    ADD CONSTRAINT disposals_item_id_fkey FOREIGN KEY (item_id) REFERENCES inventory.items(id);
+
+
+--
 -- Name: forecast_snapshots forecast_snapshots_item_id_fkey; Type: FK CONSTRAINT; Schema: inventory; Owner: -
 --
 
 ALTER TABLE ONLY inventory.forecast_snapshots
     ADD CONSTRAINT forecast_snapshots_item_id_fkey FOREIGN KEY (item_id) REFERENCES inventory.items(id);
+
+
+--
+-- Name: loading_photos loading_photos_slip_id_fkey; Type: FK CONSTRAINT; Schema: inventory; Owner: -
+--
+
+ALTER TABLE ONLY inventory.loading_photos
+    ADD CONSTRAINT loading_photos_slip_id_fkey FOREIGN KEY (slip_id) REFERENCES sales.loading_slips(id);
 
 
 --
@@ -21019,6 +23056,22 @@ ALTER TABLE ONLY pricing.tax_components
 
 
 --
+-- Name: delivery_appointments delivery_appointments_order_id_fkey; Type: FK CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.delivery_appointments
+    ADD CONSTRAINT delivery_appointments_order_id_fkey FOREIGN KEY (order_id) REFERENCES procurement.orders(id);
+
+
+--
+-- Name: delivery_appointments delivery_appointments_order_line_id_fkey; Type: FK CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.delivery_appointments
+    ADD CONSTRAINT delivery_appointments_order_line_id_fkey FOREIGN KEY (order_line_id) REFERENCES procurement.order_lines(id);
+
+
+--
 -- Name: invoice_lines invoice_lines_invoice_id_fkey; Type: FK CONSTRAINT; Schema: procurement; Owner: -
 --
 
@@ -21171,6 +23224,14 @@ ALTER TABLE ONLY procurement.receipt_lines
 
 
 --
+-- Name: receipts receipts_delivery_appointment_id_fkey; Type: FK CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.receipts
+    ADD CONSTRAINT receipts_delivery_appointment_id_fkey FOREIGN KEY (delivery_appointment_id) REFERENCES procurement.delivery_appointments(id);
+
+
+--
 -- Name: receipts receipts_order_id_fkey; Type: FK CONSTRAINT; Schema: procurement; Owner: -
 --
 
@@ -21216,6 +23277,14 @@ ALTER TABLE ONLY production.boq_lines
 
 ALTER TABLE ONLY production.boq_lines
     ADD CONSTRAINT boq_lines_item_id_fkey FOREIGN KEY (item_id) REFERENCES inventory.items(id);
+
+
+--
+-- Name: mill_logs mill_logs_item_id_fkey; Type: FK CONSTRAINT; Schema: production; Owner: -
+--
+
+ALTER TABLE ONLY production.mill_logs
+    ADD CONSTRAINT mill_logs_item_id_fkey FOREIGN KEY (item_id) REFERENCES inventory.items(id);
 
 
 --
@@ -21344,6 +23413,38 @@ ALTER TABLE ONLY receivables.credit_notes
 
 ALTER TABLE ONLY receivables.credit_notes
     ADD CONSTRAINT credit_notes_invoice_id_fkey FOREIGN KEY (invoice_id) REFERENCES billing.invoices(id);
+
+
+--
+-- Name: rebate_agreements rebate_agreements_customer_id_fkey; Type: FK CONSTRAINT; Schema: receivables; Owner: -
+--
+
+ALTER TABLE ONLY receivables.rebate_agreements
+    ADD CONSTRAINT rebate_agreements_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES customers.customers(id);
+
+
+--
+-- Name: rebates rebates_agreement_id_fkey; Type: FK CONSTRAINT; Schema: receivables; Owner: -
+--
+
+ALTER TABLE ONLY receivables.rebates
+    ADD CONSTRAINT rebates_agreement_id_fkey FOREIGN KEY (agreement_id) REFERENCES receivables.rebate_agreements(id);
+
+
+--
+-- Name: rebates rebates_credit_note_id_fkey; Type: FK CONSTRAINT; Schema: receivables; Owner: -
+--
+
+ALTER TABLE ONLY receivables.rebates
+    ADD CONSTRAINT rebates_credit_note_id_fkey FOREIGN KEY (credit_note_id) REFERENCES receivables.credit_notes(id);
+
+
+--
+-- Name: rebates rebates_customer_id_fkey; Type: FK CONSTRAINT; Schema: receivables; Owner: -
+--
+
+ALTER TABLE ONLY receivables.rebates
+    ADD CONSTRAINT rebates_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES customers.customers(id);
 
 
 --
@@ -21491,6 +23592,14 @@ ALTER TABLE ONLY sales.loading_slips
 
 
 --
+-- Name: loading_slips loading_slips_site_id_fkey; Type: FK CONSTRAINT; Schema: sales; Owner: -
+--
+
+ALTER TABLE ONLY sales.loading_slips
+    ADD CONSTRAINT loading_slips_site_id_fkey FOREIGN KEY (site_id) REFERENCES sales.delivery_sites(id);
+
+
+--
 -- Name: loading_slips loading_slips_truck_id_fkey; Type: FK CONSTRAINT; Schema: sales; Owner: -
 --
 
@@ -21512,6 +23621,30 @@ ALTER TABLE ONLY sales.order_events
 
 ALTER TABLE ONLY sales.order_lines
     ADD CONSTRAINT order_lines_order_id_fkey FOREIGN KEY (order_id) REFERENCES sales.orders(id) ON DELETE CASCADE;
+
+
+--
+-- Name: order_load_days order_load_days_order_id_fkey; Type: FK CONSTRAINT; Schema: sales; Owner: -
+--
+
+ALTER TABLE ONLY sales.order_load_days
+    ADD CONSTRAINT order_load_days_order_id_fkey FOREIGN KEY (order_id) REFERENCES sales.orders(id) ON DELETE CASCADE;
+
+
+--
+-- Name: order_load_sites order_load_sites_order_id_fkey; Type: FK CONSTRAINT; Schema: sales; Owner: -
+--
+
+ALTER TABLE ONLY sales.order_load_sites
+    ADD CONSTRAINT order_load_sites_order_id_fkey FOREIGN KEY (order_id) REFERENCES sales.orders(id) ON DELETE CASCADE;
+
+
+--
+-- Name: order_load_sites order_load_sites_site_id_fkey; Type: FK CONSTRAINT; Schema: sales; Owner: -
+--
+
+ALTER TABLE ONLY sales.order_load_sites
+    ADD CONSTRAINT order_load_sites_site_id_fkey FOREIGN KEY (site_id) REFERENCES sales.delivery_sites(id);
 
 
 --
@@ -21555,6 +23688,14 @@ ALTER TABLE ONLY sales.orders
 
 
 --
+-- Name: orders orders_special_price_id_fkey; Type: FK CONSTRAINT; Schema: sales; Owner: -
+--
+
+ALTER TABLE ONLY sales.orders
+    ADD CONSTRAINT orders_special_price_id_fkey FOREIGN KEY (special_price_id) REFERENCES sales.price_requests(id);
+
+
+--
 -- Name: payment_notice_files payment_notice_files_notice_id_fkey; Type: FK CONSTRAINT; Schema: sales; Owner: -
 --
 
@@ -21584,6 +23725,14 @@ ALTER TABLE ONLY sales.payment_notices
 
 ALTER TABLE ONLY sales.portal_preferences
     ADD CONSTRAINT portal_preferences_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES customers.customers(id);
+
+
+--
+-- Name: price_requests price_requests_order_id_fkey; Type: FK CONSTRAINT; Schema: sales; Owner: -
+--
+
+ALTER TABLE ONLY sales.price_requests
+    ADD CONSTRAINT price_requests_order_id_fkey FOREIGN KEY (order_id) REFERENCES sales.orders(id);
 
 
 --
@@ -21811,6 +23960,14 @@ ALTER TABLE ONLY wallets.alerts
 
 
 --
+-- Name: gate_passes gate_passes_delivery_appointment_id_fkey; Type: FK CONSTRAINT; Schema: weighbridge; Owner: -
+--
+
+ALTER TABLE ONLY weighbridge.gate_passes
+    ADD CONSTRAINT gate_passes_delivery_appointment_id_fkey FOREIGN KEY (delivery_appointment_id) REFERENCES procurement.delivery_appointments(id);
+
+
+--
 -- Name: gate_passes gate_passes_slip_id_fkey; Type: FK CONSTRAINT; Schema: weighbridge; Owner: -
 --
 
@@ -21875,6 +24032,14 @@ ALTER TABLE ONLY weighbridge.tickets
 
 
 --
+-- Name: tickets tickets_delivery_appointment_id_fkey; Type: FK CONSTRAINT; Schema: weighbridge; Owner: -
+--
+
+ALTER TABLE ONLY weighbridge.tickets
+    ADD CONSTRAINT tickets_delivery_appointment_id_fkey FOREIGN KEY (delivery_appointment_id) REFERENCES procurement.delivery_appointments(id);
+
+
+--
 -- Name: tickets tickets_gate_pass_id_fkey; Type: FK CONSTRAINT; Schema: weighbridge; Owner: -
 --
 
@@ -21918,5 +24083,5 @@ ALTER TABLE ONLY weighbridge.tickets
 -- PostgreSQL database dump complete
 --
 
-\unrestrict qiMHZYhfNfek4DVhCe54u9ZxHqVignvsd8SUV7Ec2gpzDnlwAh7cuGB4qDav3vB
+\unrestrict xZqVmx3V5lt4VlJQdgLDVJLl2p2S8kMGxxiJACUcC2iHp1mKiRQi7TFLyR3usAi
 

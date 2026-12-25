@@ -18,7 +18,7 @@ public final class RoleGrants {
             WALLETS_MANAGE, COLLECTIONS_WORK, PERIOD_CLOSE, REPORTS_VIEW, EXPORTS, AUDIT_VIEW,
             COMMAND_CENTRE, COSTING_EDIT, BUDGETS_EDIT, EXECUTIVE_VIEW, EXECUTIVE_MANAGE, SALES_VIEW, MARGINS_VIEW);
 
-    private static final Map<String, Set<Permission>> GRANTS = Map.ofEntries(
+    private static final Map<String, Set<Permission>> BASE = Map.ofEntries(
             Map.entry(Roles.FINANCE_OFFICER, EnumSet.of(
                     FINANCE_VIEW, CUSTOMERS_EDIT, BILLING_RUN, INVOICE_ISSUE, DEBIT_NOTE_CREATE, PROFORMA_CREATE,
                     RECEIPTS_RECORD, ALLOCATE, CREDIT_NOTE_REQUEST, WRITE_OFF_REQUEST, REFUND_REQUEST, WALLETS_MANAGE,
@@ -39,7 +39,7 @@ public final class RoleGrants {
             Map.entry(Roles.CUSTOMER, EnumSet.of(PORTAL_SELF, PORTAL_ACCOUNT)),
             Map.entry(Roles.RETAILER, EnumSet.of(PORTAL_SELF)),
             Map.entry(Roles.SYSTEM_ADMIN, EnumSet.of(FINANCE_VIEW, COMMAND_CENTRE, SETTINGS_EDIT, APPROVAL_POLICIES_EDIT, LEDGER_ADMIN, AUDIT_VIEW, STAFF_MANAGE,
-                    SUPPLIERS_MANAGE)),
+                    SUPPLIERS_MANAGE, MATERIALS_MANAGE)),
             // HR administrators manage every sign-in and its roles, but open no finance data of their own.
             Map.entry(Roles.HR_ADMIN, EnumSet.of(STAFF_MANAGE)),
             Map.entry(Roles.SALES_MANAGER, EnumSet.of(FINANCE_VIEW, SALES_VIEW, SALES_ORDERS, SALES_APPROVE, REPORTS_VIEW, REBATES_MANAGE, MARGINS_VIEW)),
@@ -49,25 +49,38 @@ public final class RoleGrants {
             // The weighbridge operator also runs the gate: trucks in on their slip, out once dispatched and their documents checked.
             Map.entry(Roles.WEIGHBRIDGE_OPERATOR, EnumSet.of(OPERATIONS_VIEW, WEIGHBRIDGE_RECORD, WEIGHBRIDGE_VIEW, GATE_RECORD, WEIGHBRIDGE_GATE)),
             Map.entry(Roles.RAW_MATERIAL_OFFICER, EnumSet.of(OPERATIONS_VIEW, RAW_MATERIALS_MANAGE, SUPPLY_MANAGE)),
-            Map.entry(Roles.FINISHED_GOODS_OFFICER, EnumSet.of(OPERATIONS_VIEW, FINISHED_GOODS_MANAGE, BOQ_EDIT)),
+            Map.entry(Roles.FINISHED_GOODS_OFFICER, EnumSet.of(OPERATIONS_VIEW, FINISHED_GOODS_MANAGE, BOQ_EDIT, MILL_LOG_VIEW)),
             Map.entry(Roles.OPERATIONS_SUPERVISOR, EnumSet.of(OPERATIONS_VIEW, OPERATIONS_OVERSIGHT, OPERATIONS_APPROVE, FLEET_APPROVE, FLEET_TRACK,
-                    HSE_VIEW, QUALITY_VIEW)),
-            Map.entry(Roles.OPERATIONS_VIEWER, EnumSet.of(OPERATIONS_VIEW, OPERATIONS_OVERSIGHT, FLEET_TRACK, HSE_VIEW, QUALITY_VIEW)),
+                    HSE_VIEW, QUALITY_VIEW, MILL_LOG_VIEW, MATERIALS_MANAGE)),
+            Map.entry(Roles.OPERATIONS_VIEWER, EnumSet.of(OPERATIONS_VIEW, OPERATIONS_OVERSIGHT, FLEET_TRACK, HSE_VIEW, QUALITY_VIEW, MILL_LOG_VIEW)),
             Map.entry(Roles.WEIGHBRIDGE_SUPERVISOR, EnumSet.of(OPERATIONS_VIEW, OPERATIONS_OVERSIGHT, OPERATIONS_APPROVE, WEIGHBRIDGE_VIEW, WEIGHBRIDGE_APPROVE)),
             Map.entry(Roles.WAREHOUSE_OFFICER, EnumSet.of(OPERATIONS_VIEW, RAW_MATERIALS_MANAGE, WEIGHBRIDGE_VIEW, WAREHOUSE_RECEIVE)),
             // A driver sees only their own trips; the plant sign-in opens nothing else.
             Map.entry(Roles.DRIVER, EnumSet.of(OPERATIONS_VIEW, DRIVER_APP)),
             Map.entry(Roles.HSE_OFFICER, EnumSet.of(OPERATIONS_VIEW, HSE_VIEW, HSE_MANAGE)),
             Map.entry(Roles.HSE_MANAGER, EnumSet.of(OPERATIONS_VIEW, HSE_VIEW, HSE_MANAGE, HSE_APPROVE)),
-            Map.entry(Roles.LAB_ANALYST, EnumSet.of(OPERATIONS_VIEW, QUALITY_VIEW, QUALITY_RECORD)),
-            Map.entry(Roles.QUALITY_MANAGER, EnumSet.of(OPERATIONS_VIEW, QUALITY_VIEW, QUALITY_RECORD, QUALITY_APPROVE)),
+            Map.entry(Roles.LAB_ANALYST, EnumSet.of(OPERATIONS_VIEW, QUALITY_VIEW, QUALITY_RECORD, MILL_LOG_VIEW)),
+            Map.entry(Roles.QUALITY_MANAGER, EnumSet.of(OPERATIONS_VIEW, QUALITY_VIEW, QUALITY_RECORD, QUALITY_APPROVE, MILL_LOG_VIEW)),
             Map.entry(Roles.PROCUREMENT_OFFICER, EnumSet.of(OPERATIONS_VIEW, PROCUREMENT_VIEW, PROCUREMENT_MANAGE)),
             Map.entry(Roles.GENERAL_MANAGER, EnumSet.of(OPERATIONS_VIEW, OPERATIONS_OVERSIGHT, HSE_VIEW, QUALITY_VIEW, FLEET_TRACK, PROCUREMENT_VIEW,
-                    PROCUREMENT_APPROVE, MANAGEMENT_VIEW, MARGINS_VIEW, CREDIT_APPROVE)),
+                    PROCUREMENT_APPROVE, MANAGEMENT_VIEW, MARGINS_VIEW, CREDIT_APPROVE, MILL_LOG_VIEW, STOCK_APPROVE, COMPLIANCE_VIEW)),
+            Map.entry(Roles.CONTROL_ROOM, EnumSet.of(OPERATIONS_VIEW, MILL_LOG_VIEW, MILL_LOG_RECORD)),
             Map.entry(Roles.CORPORATE_AFFAIRS_OFFICER, EnumSet.of(COMPLIANCE_VIEW, COMPLIANCE_MANAGE)),
             Map.entry(Roles.CORPORATE_AFFAIRS_HEAD, EnumSet.of(COMPLIANCE_VIEW, COMPLIANCE_MANAGE, COMPLIANCE_APPROVE)));
 
+    private static final Map<String, Set<Permission>> GRANTS = everyoneReports(BASE);
+
     private RoleGrants() {
+    }
+
+    private static Map<String, Set<Permission>> everyoneReports(Map<String, Set<Permission>> base) {
+        Map<String, Set<Permission>> out = new java.util.HashMap<>(base);
+        for (String role : Roles.ALL) {
+            if (!Roles.isPortal(role)) {
+                out.put(role, union(base.getOrDefault(role, EnumSet.noneOf(Permission.class)), EnumSet.of(SAFETY_REPORT)));
+            }
+        }
+        return Map.copyOf(out);
     }
 
     public static Set<Permission> permissionsFor(Set<String> roles) {

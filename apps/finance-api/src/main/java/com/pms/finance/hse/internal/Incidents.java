@@ -11,6 +11,8 @@ import com.pms.finance.platform.error.BusinessRuleException;
 import com.pms.finance.platform.error.NotFoundException;
 import com.pms.finance.platform.security.CurrentUser;
 import com.pms.finance.platform.security.Permission;
+import com.pms.finance.platform.security.Roles;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -28,15 +30,18 @@ import org.springframework.transaction.annotation.Transactional;
 class Incidents {
 
     static final List<String> KINDS = List.of("OBSERVATION", "NEAR_MISS", "FIRST_AID", "MEDICAL_TREATMENT", "RESTRICTED_WORK", "LOST_TIME",
-            "FATALITY", "PROPERTY_DAMAGE", "FIRE", "ENVIRONMENTAL", "VEHICLE", "CHEMICAL_EXPOSURE", "UNSAFE_EQUIPMENT", "NON_COMPLIANCE");
-    static final List<String> STAFF_KINDS = List.of("OBSERVATION", "NEAR_MISS", "FIRST_AID", "PROPERTY_DAMAGE", "FIRE", "ENVIRONMENTAL", "VEHICLE",
-            "CHEMICAL_EXPOSURE", "UNSAFE_EQUIPMENT", "NON_COMPLIANCE");
+            "FATALITY", "PROPERTY_DAMAGE", "FIRE", "ENVIRONMENTAL", "VEHICLE", "CHEMICAL_EXPOSURE", "UNSAFE_EQUIPMENT", "NON_COMPLIANCE", "OTHER");
+    static final List<String> STAFF_KINDS = List.of("OBSERVATION", "NEAR_MISS", "FIRST_AID", "FATALITY", "PROPERTY_DAMAGE", "FIRE", "ENVIRONMENTAL",
+            "VEHICLE", "CHEMICAL_EXPOSURE", "UNSAFE_EQUIPMENT", "NON_COMPLIANCE", "OTHER");
+    static final List<String> SEVERITY = List.of("FATALITY", "LOST_TIME", "RESTRICTED_WORK", "MEDICAL_TREATMENT", "CHEMICAL_EXPOSURE", "FIRE",
+            "ENVIRONMENTAL", "VEHICLE", "PROPERTY_DAMAGE", "FIRST_AID", "UNSAFE_EQUIPMENT", "NEAR_MISS", "NON_COMPLIANCE", "OBSERVATION", "OTHER");
     static final List<String> INJURIES = List.of("FIRST_AID", "MEDICAL_TREATMENT", "RESTRICTED_WORK", "LOST_TIME", "FATALITY");
     static final List<String> SERIOUS = List.of("MEDICAL_TREATMENT", "RESTRICTED_WORK", "LOST_TIME", "FATALITY", "PROPERTY_DAMAGE", "FIRE",
             "ENVIRONMENTAL", "VEHICLE", "CHEMICAL_EXPOSURE");
-    static final List<String> REPORTABLE = List.of("LOST_TIME", "FATALITY");
+    static final List<String> AUTHORITIES = List.of("DFI", "POLICE", "LABOUR_OFFICE", "GNFS");
+    static final int EXTERNAL_CLASS = 5;
     static final List<String> POTENTIALS = List.of("LOW", "MEDIUM", "HIGH", "MAJOR");
-    static final List<String> PEOPLE = List.of("EMPLOYEE", "CONTRACTOR", "VISITOR", "THIRD_PARTY");
+    static final List<String> PEOPLE = List.of("EMPLOYEE", "CLIENT", "VISITOR", "CONTRACTOR", "OTHER");
     static final List<String> SOURCES = List.of("INCIDENT", "INSPECTION", "RISK", "OTHER");
     static final List<String> PRIORITIES = List.of("HIGH", "MEDIUM", "LOW");
     private static final int MOST_STAFF_REPORTS_A_DAY = 20;
@@ -46,11 +51,20 @@ class Incidents {
                    i.days_lost, i.root_cause, i.status, i.from_staff, i.reported_by, i.reported_name, i.reported_at, i.reviewed_name,
                    i.reviewed_at, i.closed_name, i.closed_at, i.close_note, i.department, i.danger_now, i.potential, i.escalated_at,
                    i.work_stopped_at, i.work_stopped_name, i.work_stop_note, i.work_resumed_at, i.work_resumed_name, i.work_resume_note,
-                   i.authority, i.authority_notified_on, i.authority_ref, i.lessons,
+                   i.authority, i.authority_notified_on, i.authority_ref, i.lessons, array_to_string(i.kinds, ',') AS kinds, i.investigator_name,
+                   i.hours_off, i.monitoring_until, (SELECT count(*) FROM hse.incident_comments c WHERE c.incident_id = i.id)::int AS comments,
+                   cl.level AS class_level, (SELECT count(*) FROM hse.incident_notices n WHERE n.incident_id = i.id)::int AS notices,
+                   i.head_review_name, i.head_review_at, i.head_review_note, i.person_phone, i.person_email, i.person_company, i.person_department,
+                   i.person_emergency,
                    (SELECT count(*) FROM hse.actions a WHERE a.source_id = i.id AND a.status = 'OPEN')::int AS open_actions,
                    (SELECT count(*) FROM hse.actions a WHERE a.source_id = i.id AND a.status = 'DONE')::int AS unverified_actions,
                    (SELECT count(*) FROM hse.files f WHERE f.subject_id = i.id)::int AS files
             FROM hse.incidents i
+            CROSS JOIN LATERAL (SELECT CASE WHEN 'FATALITY' = ANY (i.kinds) OR i.potential = 'MAJOR' THEN 5
+                                            WHEN 'LOST_TIME' = ANY (i.kinds) THEN 4
+                                            WHEN i.kinds && ARRAY['MEDICAL_TREATMENT','RESTRICTED_WORK','CHEMICAL_EXPOSURE'] THEN 3
+                                            WHEN i.kinds && ARRAY['FIRST_AID','PROPERTY_DAMAGE','VEHICLE','FIRE','ENVIRONMENTAL'] THEN 2
+                                            ELSE 1 END AS level) cl
             """;
 
     private static final String ACTIONS = """
@@ -67,25 +81,32 @@ class Incidents {
     private final OperationsAccess access;
     private final FinanceClock clock;
     private final HseEscalation escalation;
+    private final HrDirectory directory;
 
-    Incidents(JdbcClient jdbc, NumberSeries numbers, AuditService audit, OperationsAccess access, FinanceClock clock, HseEscalation escalation) {
+    Incidents(JdbcClient jdbc, NumberSeries numbers, AuditService audit, OperationsAccess access, FinanceClock clock, HseEscalation escalation,
+              HrDirectory directory) {
         this.jdbc = jdbc;
         this.numbers = numbers;
         this.audit = audit;
         this.access = access;
         this.clock = clock;
         this.escalation = escalation;
+        this.directory = directory;
     }
 
     record IncidentInput(String kind, OffsetDateTime occurredAt, String area, String description, String immediateAction, String personName,
                          String personType, Integer daysLost, String rootCause, String department, Boolean dangerNow, String potential,
-                         Boolean workStopped) {
+                         Boolean workStopped, List<String> kinds, BigDecimal hoursOff, LocalDate monitoringUntil, String personRef, String personPhone,
+                         String personCompany) {
+    }
+
+    record CaseInput(Integer daysLost, BigDecimal hoursOff, LocalDate monitoringUntil) {
+    }
+
+    record Comment(UUID id, String body, String authorName, String authorRole, OffsetDateTime createdAt) {
     }
 
     record CloseInput(String note, String rootCause, String lessons) {
-    }
-
-    record AuthorityInput(String authority, LocalDate notifiedOn, String reference) {
     }
 
     record VerifyInput(Boolean effective, String note, LocalDate dueOn) {
@@ -97,7 +118,16 @@ class Incidents {
                         OffsetDateTime closedAt, String closeNote, String department, boolean dangerNow, String potential, OffsetDateTime escalatedAt,
                         OffsetDateTime workStoppedAt, String workStoppedName, String workStopNote, OffsetDateTime workResumedAt,
                         String workResumedName, String workResumeNote, String authority, LocalDate authorityNotifiedOn, String authorityRef,
-                        String lessons, int openActions, int unverifiedActions, int files) {
+                        String lessons, int openActions, int unverifiedActions, int files, List<String> kinds, String investigatorName,
+                        BigDecimal hoursOff, LocalDate monitoringUntil, int comments, int classLevel, int notices, String headReviewName,
+                        OffsetDateTime headReviewAt, String headReviewNote, String personPhone, String personEmail, String personCompany,
+                        String personDepartment, String personEmergency) {
+    }
+
+    record NoticeInput(String authority, LocalDate notifiedOn, String reference) {
+    }
+
+    record Notice(UUID id, String authority, LocalDate notifiedOn, String reference, String recordedName, OffsetDateTime recordedAt) {
     }
 
     record ActionInput(String source, UUID sourceId, String title, String ownerName, LocalDate dueOn, String priority, String department) {
@@ -115,33 +145,35 @@ class Incidents {
     IncidentView report(IncidentInput in) {
         CurrentUser me = access.user();
         IncidentInput d = in == null ? empty() : in;
-        String kind = Values.oneOf(d.kind(), STAFF_KINDS, "Choose what happened.");
+        List<String> kinds = kinds(d, STAFF_KINDS);
         long today = jdbc.sql("SELECT count(*) FROM hse.incidents WHERE reported_by = :me AND reported_at >= :from")
                 .param("me", me.id()).param("from", clock.today().atStartOfDay(clock.zone()).toOffsetDateTime()).query(Long.class).single();
         if (today >= MOST_STAFF_REPORTS_A_DAY) {
             throw new BusinessRuleException("TOO_MANY_REPORTS", "You have sent " + MOST_STAFF_REPORTS_A_DAY + " reports today. Speak to the HSE office directly.");
         }
-        return insert(kind, d, 30, me, !me.has(Permission.HSE_MANAGE));
+        return insert(kinds, d, 30, me, !me.has(Permission.HSE_MANAGE));
     }
 
     IncidentView record(IncidentInput in) {
         CurrentUser me = access.user();
         IncidentInput d = in == null ? empty() : in;
-        String kind = Values.oneOf(d.kind(), KINDS, "Choose the kind of incident.");
-        return insert(kind, d, 365, me, false);
+        return insert(kinds(d, KINDS), d, 365, me, false);
     }
 
-    private IncidentView insert(String kind, IncidentInput d, int mostDaysAgo, CurrentUser me, boolean fromStaff) {
-        Fields f = fields(kind, d, mostDaysAgo, !fromStaff);
+    private IncidentView insert(List<String> kinds, IncidentInput d, int mostDaysAgo, CurrentUser me, boolean fromStaff) {
+        String kind = kinds.getFirst();
+        Fields f = fields(kinds, d, mostDaysAgo, !fromStaff);
         UUID id = Ids.newId();
         OffsetDateTime now = clock.now();
         boolean stopped = Boolean.TRUE.equals(d.workStopped());
         jdbc.sql("""
                 INSERT INTO hse.incidents (id, incident_no, kind, occurred_at, area, description, immediate_action, person_name, person_type,
                     days_lost, root_cause, from_staff, reported_by, reported_name, reported_at, reviewed_by, reviewed_name, reviewed_at,
-                    department, danger_now, potential, work_stopped_at, work_stopped_by, work_stopped_name, work_stop_note)
+                    department, danger_now, potential, work_stopped_at, work_stopped_by, work_stopped_name, work_stop_note, kinds, hours_off,
+                    monitoring_until, person_ref, person_phone, person_email, person_company, person_department, person_emergency)
                 VALUES (:id, :no, :kind, :at, :area, :description, :action, :person, :personType, :days, :cause, :fromStaff, :by, :name, :now,
-                    :reviewedBy, :reviewedName, :reviewedAt, :department, :danger, :potential, :stoppedAt, :stoppedBy, :stoppedName, :stopNote)
+                    :reviewedBy, :reviewedName, :reviewedAt, :department, :danger, :potential, :stoppedAt, :stoppedBy, :stoppedName, :stopNote,
+                    :kinds, :hoursOff, :monitoringUntil, :personRef, :personPhone, :personEmail, :personCompany, :personDepartment, :personEmergency)
                 """).param("id", id).param("no", numbers.next("INC", clock.today().getYear())).param("kind", kind).param("at", f.occurredAt())
                 .param("area", f.area()).param("description", f.description()).param("action", f.immediateAction()).param("person", f.personName())
                 .param("personType", f.personType()).param("days", f.daysLost()).param("cause", f.rootCause()).param("fromStaff", fromStaff)
@@ -149,56 +181,125 @@ class Incidents {
                 .param("reviewedName", fromStaff ? null : me.label()).param("reviewedAt", fromStaff ? null : now).param("department", f.department())
                 .param("danger", f.dangerNow() || stopped).param("potential", f.potential()).param("stoppedAt", stopped ? now : null)
                 .param("stoppedBy", stopped ? me.id() : null).param("stoppedName", stopped ? me.label() : null)
-                .param("stopNote", stopped ? "Stopped when it was reported" : null).update();
+                .param("stopNote", stopped ? "Stopped when it was reported" : null).param("kinds", kinds.toArray(String[]::new))
+                .param("hoursOff", f.hoursOff()).param("monitoringUntil", f.monitoringUntil()).param("personRef", f.contact().ref())
+                .param("personPhone", f.contact().phone()).param("personEmail", f.contact().email()).param("personCompany", f.contact().company())
+                .param("personDepartment", f.contact().department()).param("personEmergency", f.contact().emergency()).update();
         IncidentView created = get(id);
         audit.record(fromStaff ? "hse.concern_reported" : "hse.incident_recorded", "hse_incident", id, null,
-                Map.of("no", created.incidentNo(), "kind", kind, "area", f.area(), "dangerNow", created.dangerNow(), "workStopped", stopped));
+                Map.of("no", created.incidentNo(), "kinds", String.join(",", kinds), "area", f.area(), "dangerNow", created.dangerNow(), "workStopped", stopped));
         escalation.incident(created);
+        escalation.askReview(created);
         return get(id);
     }
 
-    IncidentView change(UUID id, IncidentInput in) {
+    IncidentView investigate(UUID id, String investigator) {
+        IncidentView before = get(id);
+        CurrentUser me = access.user();
+        String who = investigator == null || investigator.isBlank() ? me.label() : investigatorName(investigator);
+        int changed = jdbc.sql("""
+                UPDATE hse.incidents SET status = 'INVESTIGATING', reviewed_by = coalesce(reviewed_by, :me), reviewed_name = coalesce(reviewed_name, :meName),
+                    reviewed_at = coalesce(reviewed_at, :now), investigator_name = :who, version = version + 1, updated_at = :now
+                WHERE id = :id AND status = 'REPORTED'
+                """).param("me", me.id()).param("meName", me.label()).param("now", clock.now()).param("who", who).param("id", id).update();
+        if (changed == 0) {
+            throw new BusinessRuleException("NOT_REPORTED", before.incidentNo() + " is already " + before.status().toLowerCase() + ".");
+        }
+        audit.record("hse.investigation_started", "hse_incident", id, Map.of("status", before.status()),
+                Map.of("status", "INVESTIGATING", "investigator", who));
+        return get(id);
+    }
+
+    IncidentView investigator(UUID id, String investigator) {
+        IncidentView before = get(id);
+        if (!"INVESTIGATING".equals(before.status())) {
+            throw new BusinessRuleException("NOT_INVESTIGATING", before.incidentNo() + " is not being investigated.");
+        }
+        String who = investigatorName(investigator);
+        jdbc.sql("UPDATE hse.incidents SET investigator_name = :who, version = version + 1, updated_at = :now WHERE id = :id")
+                .param("who", who).param("now", clock.now()).param("id", id).update();
+        audit.record("hse.investigator_changed", "hse_incident", id, before.investigatorName() == null ? Map.of() : Map.of("investigator", before.investigatorName()),
+                Map.of("investigator", who));
+        return get(id);
+    }
+
+    IncidentView caseDetails(UUID id, CaseInput in) {
         IncidentView before = get(id);
         if ("CLOSED".equals(before.status())) {
             throw new BusinessRuleException("CLOSED", before.incidentNo() + " is closed.");
         }
-        IncidentInput d = in == null ? empty() : in;
-        String kind = Values.oneOf(d.kind(), KINDS, "Choose the kind of incident.");
-        Fields f = fields(kind, d, 365, true);
-        CurrentUser me = access.user();
-        int changed = jdbc.sql("""
-                UPDATE hse.incidents SET kind = :kind, occurred_at = :at, area = :area, description = :description, immediate_action = :action,
-                    person_name = :person, person_type = :personType, days_lost = :days, root_cause = :cause, department = :department,
-                    danger_now = :danger, potential = :potential,
-                    reviewed_by = coalesce(reviewed_by, :me), reviewed_name = coalesce(reviewed_name, :meName), reviewed_at = coalesce(reviewed_at, :now),
-                    version = version + 1, updated_at = :now
-                WHERE id = :id AND status <> 'CLOSED'
-                """).param("kind", kind).param("at", f.occurredAt()).param("area", f.area()).param("description", f.description())
-                .param("action", f.immediateAction()).param("person", f.personName()).param("personType", f.personType()).param("days", f.daysLost())
-                .param("cause", f.rootCause()).param("department", f.department()).param("danger", f.dangerNow()).param("potential", f.potential())
-                .param("me", me.id()).param("meName", me.label()).param("now", clock.now()).param("id", id).update();
-        if (changed == 0) {
-            throw new BusinessRuleException("CLOSED", before.incidentNo() + " is closed.");
+        CaseInput d = in == null ? new CaseInput(null, null, null) : in;
+        boolean days = before.kind().equals("LOST_TIME") || before.kind().equals("FATALITY");
+        boolean restricted = before.kinds().contains("RESTRICTED_WORK");
+        if (!days && !restricted) {
+            throw new BusinessRuleException("NO_CASE_DETAILS", before.incidentNo() + " has no days lost or restricted work to record.");
         }
+        int lost = days ? Values.whole(d.daysLost() == null ? before.daysLost() : d.daysLost(), 0, 1000, "Days lost run from 0 to 1,000.") : 0;
+        LocalDate happened = before.occurredAt().atZoneSameInstant(clock.zone()).toLocalDate();
+        BigDecimal hours = restricted ? hoursOff(d.hoursOff()) : null;
+        LocalDate until = restricted ? monitoringUntil(d.monitoringUntil(), happened) : null;
+        jdbc.sql("""
+                UPDATE hse.incidents SET days_lost = :days, hours_off = :hours, monitoring_until = :until, version = version + 1, updated_at = :now
+                WHERE id = :id AND status <> 'CLOSED'
+                """).param("days", lost).param("hours", hours).param("until", until).param("now", clock.now()).param("id", id).update();
         IncidentView after = get(id);
-        audit.record("hse.incident_changed", "hse_incident", id, before, after);
-        escalation.incident(after);
-        return get(id);
+        audit.record("hse.case_details", "hse_incident", id,
+                Map.of("daysLost", before.daysLost(), "hoursOff", String.valueOf(before.hoursOff()), "monitoringUntil", String.valueOf(before.monitoringUntil())),
+                Map.of("daysLost", after.daysLost(), "hoursOff", String.valueOf(after.hoursOff()), "monitoringUntil", String.valueOf(after.monitoringUntil())));
+        return after;
     }
 
-    IncidentView investigate(UUID id) {
-        IncidentView before = get(id);
+    @Transactional(readOnly = true)
+    List<Comment> comments(UUID id) {
+        return jdbc.sql("""
+                SELECT id, body, author_name, author_role, created_at FROM hse.incident_comments WHERE incident_id = :id ORDER BY created_at, id
+                """).param("id", id).query(Comment.class).list();
+    }
+
+    Comment comment(UUID id, String body) {
         CurrentUser me = access.user();
-        int changed = jdbc.sql("""
-                UPDATE hse.incidents SET status = 'INVESTIGATING', reviewed_by = coalesce(reviewed_by, :me), reviewed_name = coalesce(reviewed_name, :meName),
-                    reviewed_at = coalesce(reviewed_at, :now), version = version + 1, updated_at = :now
-                WHERE id = :id AND status = 'REPORTED'
-                """).param("me", me.id()).param("meName", me.label()).param("now", clock.now()).param("id", id).update();
-        if (changed == 0) {
-            throw new BusinessRuleException("NOT_REPORTED", before.incidentNo() + " is already " + before.status().toLowerCase() + ".");
+        IncidentView incident = get(id);
+        String role = commenterRole(me);
+        if (role == null && heads(me, incident.department())) {
+            role = "Department head";
         }
-        audit.record("hse.investigation_started", "hse_incident", id, Map.of("status", before.status()), Map.of("status", "INVESTIGATING"));
-        return get(id);
+        if (role == null) {
+            throw new BusinessRuleException("FORBIDDEN", "Only the HSE team, the department head and the general manager comment on incidents.");
+        }
+        String text = OperationsAccess.requiredText(body, 2000, "Write the comment.");
+        if (text.length() < 2) {
+            throw new BusinessRuleException("REQUIRED", "Write the comment.");
+        }
+        UUID commentId = Ids.newId();
+        jdbc.sql("""
+                INSERT INTO hse.incident_comments (id, incident_id, body, author_id, author_name, author_role, created_at)
+                VALUES (:cid, :id, :body, :me, :name, :role, :now)
+                """).param("cid", commentId).param("id", id).param("body", text).param("me", me.id()).param("name", me.label())
+                .param("role", role).param("now", clock.now()).update();
+        audit.record("hse.incident_comment", "hse_incident", id, null, Map.of("no", incident.incidentNo(), "role", role));
+        return jdbc.sql("SELECT id, body, author_name, author_role, created_at FROM hse.incident_comments WHERE id = :cid")
+                .param("cid", commentId).query(Comment.class).single();
+    }
+
+    static String commenterRole(CurrentUser me) {
+        if (me.has(Permission.HSE_APPROVE)) {
+            return "HSE manager";
+        }
+        if (me.has(Permission.HSE_MANAGE)) {
+            return "HSE officer";
+        }
+        if (me.hasRole(Roles.GENERAL_MANAGER)) {
+            return "General manager";
+        }
+        return null;
+    }
+
+    private static String investigatorName(String name) {
+        String who = OperationsAccess.requiredText(name, 120, "Name the person investigating.");
+        if (who.length() < 2) {
+            throw new BusinessRuleException("REQUIRED", "Name the person investigating.");
+        }
+        return who;
     }
 
     IncidentView stopWork(UUID id, String note) {
@@ -244,24 +345,113 @@ class Incidents {
         return get(id);
     }
 
-    IncidentView notifyAuthority(UUID id, AuthorityInput in) {
+    IncidentView potential(UUID id, String potential) {
         IncidentView before = get(id);
         if ("CLOSED".equals(before.status())) {
             throw new BusinessRuleException("CLOSED", before.incidentNo() + " is closed.");
         }
-        AuthorityInput d = in == null ? new AuthorityInput(null, null, null) : in;
-        String authority = OperationsAccess.requiredText(d.authority(), 120, "Name the authority that was told, for example the Factories Inspectorate.");
-        if (authority.length() < 2) {
-            throw new BusinessRuleException("REQUIRED", "Name the authority that was told.");
+        String p = Values.oneOf(potential, POTENTIALS, "Choose how bad it could have been: low, medium, high or major.");
+        jdbc.sql("UPDATE hse.incidents SET potential = :p, version = version + 1, updated_at = :now WHERE id = :id AND status <> 'CLOSED'")
+                .param("p", p).param("now", clock.now()).param("id", id).update();
+        IncidentView after = get(id);
+        audit.record("hse.potential_assessed", "hse_incident", id, before.potential() == null ? Map.of() : Map.of("potential", before.potential()),
+                Map.of("potential", p, "class", after.classLevel()));
+        escalation.incident(after);
+        return get(id);
+    }
+
+    @Transactional(readOnly = true)
+    List<Notice> notices(UUID id) {
+        return jdbc.sql("""
+                SELECT id, authority, notified_on, reference, recorded_name, recorded_at FROM hse.incident_notices WHERE incident_id = :id
+                ORDER BY notified_on, recorded_at
+                """).param("id", id).query(Notice.class).list();
+    }
+
+    Notice notice(UUID id, NoticeInput in) {
+        CurrentUser me = access.user();
+        if (!me.hasRole(Roles.GENERAL_MANAGER)) {
+            throw new BusinessRuleException("FORBIDDEN", "Only the general manager records notices to the authorities.");
         }
+        IncidentView before = get(id);
+        if (before.classLevel() != EXTERNAL_CLASS) {
+            throw new BusinessRuleException("NOT_EXTERNAL", before.incidentNo() + " is handled inside the company: only serious or fatal incidents go"
+                    + " to the authorities.");
+        }
+        NoticeInput d = in == null ? new NoticeInput(null, null, null) : in;
+        String authority = Values.oneOf(d.authority(), AUTHORITIES, "Choose the authority: DFI, Police, Labour office or GNFS.");
         LocalDate happened = before.occurredAt().atZoneSameInstant(clock.zone()).toLocalDate();
         LocalDate on = Values.day(d.notifiedOn(), happened, clock.today(), "Choose the day it was reported, from the day it happened to today.");
         String reference = OperationsAccess.text(d.reference(), 80, "The reference");
+        if (jdbc.sql("SELECT count(*) FROM hse.incident_notices WHERE incident_id = :id AND authority = :a").param("id", id).param("a", authority)
+                .query(Long.class).single() > 0) {
+            throw new BusinessRuleException("ALREADY_NOTIFIED", "The notice to this authority is already recorded.");
+        }
+        UUID noticeId = Ids.newId();
         jdbc.sql("""
-                UPDATE hse.incidents SET authority = :authority, authority_notified_on = :on, authority_ref = :ref, version = version + 1, updated_at = :now
-                WHERE id = :id AND status <> 'CLOSED'
-                """).param("authority", authority).param("on", on).param("ref", reference).param("now", clock.now()).param("id", id).update();
+                INSERT INTO hse.incident_notices (id, incident_id, authority, notified_on, reference, recorded_by, recorded_name, recorded_at)
+                VALUES (:nid, :id, :authority, :on, :reference, :me, :name, :now)
+                """).param("nid", noticeId).param("id", id).param("authority", authority).param("on", on).param("reference", reference)
+                .param("me", me.id()).param("name", me.label()).param("now", clock.now()).update();
         audit.record("hse.authority_notified", "hse_incident", id, null, Map.of("no", before.incidentNo(), "authority", authority, "on", on));
+        return notices(id).stream().filter(n -> n.id().equals(noticeId)).findFirst().orElseThrow();
+    }
+
+    static List<String> headRoles(String department) {
+        if ("LABORATORY".equals(department)) {
+            return List.of(Roles.QUALITY_MANAGER);
+        }
+        return "OFFICES".equals(department) ? List.of(Roles.HSE_MANAGER) : List.of(Roles.OPERATIONS_SUPERVISOR);
+    }
+
+    static boolean heads(CurrentUser me, String department) {
+        return department != null && headRoles(department).stream().anyMatch(me::hasRole);
+    }
+
+    @Transactional(readOnly = true)
+    List<IncidentView> forMyReview() {
+        CurrentUser me = access.user();
+        List<String> mine = HseEscalation.DEPARTMENTS.stream().filter(d -> heads(me, d)).toList();
+        if (mine.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql(SELECT + """
+                 WHERE i.department IN (:mine) AND i.reported_at >= :from AND (i.head_review_at IS NULL OR i.status <> 'CLOSED')
+                 ORDER BY i.head_review_at IS NULL DESC, i.reported_at DESC LIMIT 200
+                """).param("mine", mine).param("from", clock.now().minusDays(180)).query(IncidentView.class).list();
+    }
+
+    @Transactional(readOnly = true)
+    Map<String, Object> forReview(UUID id) {
+        IncidentView i = get(id);
+        if (!heads(access.user(), i.department())) {
+            throw NotFoundException.of("Incident", id);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("incident", i);
+        out.put("comments", comments(id));
+        return out;
+    }
+
+    IncidentView submitReview(UUID id, String note) {
+        IncidentView before = get(id);
+        CurrentUser me = access.user();
+        if (!heads(me, before.department())) {
+            throw new BusinessRuleException("FORBIDDEN", "Only the head of " + before.department().toLowerCase().replace('_', ' ') + " reviews this report.");
+        }
+        if (before.headReviewAt() != null) {
+            throw new BusinessRuleException("ALREADY_REVIEWED", before.incidentNo() + " was reviewed by " + before.headReviewName() + ".");
+        }
+        String text = OperationsAccess.requiredText(note, 2000, "Write your review.");
+        if (text.length() < 2) {
+            throw new BusinessRuleException("REQUIRED", "Write your review.");
+        }
+        jdbc.sql("""
+                UPDATE hse.incidents SET head_review_by = :me, head_review_name = :name, head_review_at = :now, head_review_note = :note,
+                    version = version + 1, updated_at = :now
+                WHERE id = :id AND head_review_at IS NULL
+                """).param("me", me.id()).param("name", me.label()).param("now", clock.now()).param("note", text).param("id", id).update();
+        audit.record("hse.head_reviewed", "hse_incident", id, null, Map.of("no", before.incidentNo(), "department", before.department()));
         return get(id);
     }
 
@@ -296,8 +486,9 @@ class Incidents {
         if (stopped(before)) {
             throw new BusinessRuleException("WORK_STOPPED", "Work is still stopped. The HSE manager lets it restart before the incident is closed.");
         }
-        if (REPORTABLE.contains(before.kind()) && before.authority() == null) {
-            throw new BusinessRuleException("AUTHORITY_REQUIRED", "Record when the authority was told (the statutory notice) before closing it.");
+        if (before.classLevel() == EXTERNAL_CLASS && before.notices() == 0 && before.authority() == null) {
+            throw new BusinessRuleException("AUTHORITY_REQUIRED", "The general manager records the notice to the authorities (DFI, Police, Labour office"
+                    + " or GNFS) before it closes.");
         }
         CurrentUser me = access.user();
         OffsetDateTime now = clock.now();
@@ -330,6 +521,8 @@ class Incidents {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("incident", get(id));
         out.put("actions", actionsFor(id));
+        out.put("comments", comments(id));
+        out.put("notices", notices(id));
         return out;
     }
 
@@ -347,7 +540,7 @@ class Incidents {
         }
         String k = kind == null || kind.isBlank() ? null : Values.oneOf(kind, KINDS, "Choose a kind of incident.");
         if (k != null) {
-            where.append(" AND i.kind = :kind");
+            where.append(" AND :kind = ANY (i.kinds)");
         }
         int window = days == null ? 365 : Values.whole(days, 1, 3650, "Choose up to ten years.");
         var q = jdbc.sql(SELECT + where + " ORDER BY i.occurred_at DESC LIMIT 500")
@@ -552,7 +745,7 @@ class Incidents {
     }
 
     private static IncidentInput empty() {
-        return new IncidentInput(null, null, null, null, null, null, null, null, null, null, null, null, null);
+        return new IncidentInput(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     private String sourceNo(String source, UUID sourceId) {
@@ -569,10 +762,32 @@ class Incidents {
     }
 
     private record Fields(OffsetDateTime occurredAt, String area, String description, String immediateAction, String personName, String personType,
-                          int daysLost, String rootCause, String department, boolean dangerNow, String potential) {
+                          int daysLost, String rootCause, String department, boolean dangerNow, String potential, BigDecimal hoursOff,
+                          LocalDate monitoringUntil, HrDirectory.Person contact) {
     }
 
-    private Fields fields(String kind, IncidentInput d, int mostDaysAgo, boolean hse) {
+    static List<String> kinds(IncidentInput d, List<String> allowed) {
+        List<String> sent = d.kinds() != null && !d.kinds().isEmpty() ? d.kinds() : d.kind() == null ? List.of() : List.of(d.kind());
+        java.util.Set<String> chosen = new java.util.HashSet<>();
+        for (String k : sent) {
+            chosen.add(Values.oneOf(k, allowed, "Choose what happened from the list."));
+        }
+        if (chosen.isEmpty()) {
+            throw new BusinessRuleException("REQUIRED", "Choose what happened.");
+        }
+        return SEVERITY.stream().filter(chosen::contains).toList();
+    }
+
+    private static BigDecimal hoursOff(BigDecimal hours) {
+        return hours == null ? null : Values.decimal(hours, BigDecimal.ZERO, new BigDecimal("2000"), 1, "Hours off work run from 0 to 2,000.");
+    }
+
+    private LocalDate monitoringUntil(LocalDate until, LocalDate happened) {
+        return until == null ? null : Values.day(until, happened, clock.today().plusDays(365), "Monitoring runs from the day it happened to a year from today.");
+    }
+
+    private Fields fields(List<String> kinds, IncidentInput d, int mostDaysAgo, boolean hse) {
+        String kind = kinds.getFirst();
         OffsetDateTime now = clock.now();
         OffsetDateTime at = Values.moment(d.occurredAt(), now.minusDays(mostDaysAgo), now.plusMinutes(10),
                 "Say when it happened (within the last " + mostDaysAgo + " days).");
@@ -582,16 +797,40 @@ class Incidents {
             throw new BusinessRuleException("REQUIRED", "Say where it happened and describe what happened.");
         }
         String action = OperationsAccess.text(d.immediateAction(), 1000, "What was done straight away");
-        boolean someone = INJURIES.contains(kind) || kind.equals("CHEMICAL_EXPOSURE");
-        String person = someone ? OperationsAccess.requiredText(d.personName(), 120, "Name the person who was hurt or exposed.")
+        boolean someone = kinds.stream().anyMatch(k -> INJURIES.contains(k) || k.equals("CHEMICAL_EXPOSURE"));
+        boolean picked = d.personRef() != null && !d.personRef().isBlank();
+        String typed = someone && !picked ? OperationsAccess.requiredText(d.personName(), 120, "Name the person who was hurt or exposed.")
                 : OperationsAccess.text(d.personName(), 120, "The name");
         String personType = someone || d.personType() != null && !d.personType().isBlank()
-                ? Values.oneOf(d.personType(), PEOPLE, "Say whether the person is an employee, a contractor, a visitor or someone else.") : null;
+                ? Values.oneOf(d.personType(), PEOPLE, "Say whether the person is an employee, a client, a visitor, a contractor or someone else.") : null;
+        HrDirectory.Person contact = contact(personType, d);
+        String person = contact.name() != null ? contact.name() : typed;
         int days = kind.equals("LOST_TIME") || kind.equals("FATALITY")
                 ? Values.whole(d.daysLost() == null ? 0 : d.daysLost(), 0, 1000, "Days lost run from 0 to 1,000.") : 0;
         String cause = OperationsAccess.text(d.rootCause(), 2000, "The root cause");
-        String department = Values.optionalOneOf(d.department(), HseEscalation.DEPARTMENTS, "Choose the department or part of the plant.");
+        String department = Values.oneOf(d.department(), HseEscalation.DEPARTMENTS, "Choose the department or part of the plant.");
         String potential = hse ? Values.optionalOneOf(d.potential(), POTENTIALS, "Choose how bad it could have been: low, medium, high or major.") : null;
-        return new Fields(at, area, description, action, person, personType, days, cause, department, Boolean.TRUE.equals(d.dangerNow()), potential);
+        boolean restricted = kinds.contains("RESTRICTED_WORK");
+        BigDecimal hours = restricted ? hoursOff(d.hoursOff()) : null;
+        LocalDate until = restricted ? monitoringUntil(d.monitoringUntil(), at.atZoneSameInstant(clock.zone()).toLocalDate()) : null;
+        return new Fields(at, area, description, action, person, personType, days, cause, department, Boolean.TRUE.equals(d.dangerNow()), potential,
+                hours, until, contact);
+    }
+
+    private HrDirectory.Person contact(String personType, IncidentInput d) {
+        String ref = d.personRef() == null || d.personRef().isBlank() ? null : d.personRef().strip();
+        if (personType != null && ref != null && HrDirectory.LOOKED_UP.contains(personType)) {
+            HrDirectory.Person p = directory.person(personType, ref)
+                    .orElseThrow(() -> new BusinessRuleException("BAD_PERSON", "That person was not found. Search again or type their name."));
+            return new HrDirectory.Person(ref, shorten(p.name(), 120), shorten(p.phone(), 40), shorten(p.email(), 160), shorten(p.company(), 160),
+                    shorten(p.department(), 120), shorten(p.emergency(), 200));
+        }
+        String phone = OperationsAccess.text(d.personPhone(), 40, "The phone number");
+        String company = OperationsAccess.text(d.personCompany(), 160, "The company");
+        return new HrDirectory.Person(null, null, personType == null ? null : phone, null, personType == null ? null : company, null, null);
+    }
+
+    private static String shorten(String value, int max) {
+        return value == null || value.isBlank() ? null : value.strip().length() <= max ? value.strip() : value.strip().substring(0, max);
     }
 }

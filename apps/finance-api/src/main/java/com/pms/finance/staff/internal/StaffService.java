@@ -84,6 +84,7 @@ public class StaffService {
             Map.entry(Roles.QUALITY_MANAGER, new String[] {"Quality manager", "Sets the specifications, accepts or rejects raw materials and releases or holds cement for dispatch."}),
             Map.entry(Roles.PROCUREMENT_OFFICER, new String[] {"Procurement officer", "Buys for the plant: quotes, purchase orders, suppliers and deliveries."}),
             Map.entry(Roles.GENERAL_MANAGER, new String[] {"General manager", "Sees the whole plant and approves requisitions and purchase orders."}),
+            Map.entry(Roles.CONTROL_ROOM, new String[] {"Control room operator", "Enters the cement mill's readings from the DCS every hour."}),
             Map.entry(Roles.CORPORATE_AFFAIRS_OFFICER, new String[] {"Corporate affairs officer", "Logs corporate affairs requests, carries out the actions, files the evidence and keeps the licences."}),
             Map.entry(Roles.CORPORATE_AFFAIRS_HEAD, new String[] {"Head of corporate affairs", "Approves or returns corporate affairs requests (never their own) and follows progress by pillar."}),
             Map.entry(Roles.HR_ADMIN, new String[] {"HR administrator", "Runs HR & Payroll: employees, payroll, leave and HR settings."}),

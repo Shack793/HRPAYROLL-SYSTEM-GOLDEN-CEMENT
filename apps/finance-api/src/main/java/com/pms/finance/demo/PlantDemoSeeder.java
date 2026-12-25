@@ -54,7 +54,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Development only: the plant side of the demo, once the sales demo has finished. The raw materials,
- * sacks and cements as stock items with their go-live opening stock; an approved bill of quantities
+ * paper bags and cements as stock items with their go-live opening stock; an approved bill of quantities
  * for each cement; the company trucks and drivers; a week of supplier deliveries over the
  * weighbridge; today's raw-material pickups at each step and a delivery booking; production runs
  * (closed, running, planned, and one waiting for the supervisor's loss decision); and a held ticket,
@@ -173,7 +173,8 @@ public class PlantDemoSeeder {
             item("CLINKER", "Clinker", "RAW_MATERIAL", "2000");
             item("LIMESTONE", "Limestone", "RAW_MATERIAL", "500");
             item("GYPSUM", "Gypsum", "RAW_MATERIAL", "200");
-            item("SACK-50KG", "Paper sack, 50 kg", "PACKAGING", "50000");
+            bag("PAPER-BAG-32.5R", "Paper bag, 32.5R", "50000");
+            bag("PAPER-BAG-42.5R", "Paper bag, 42.5R", "30000");
             spare("SP-BEARING-6310", "Bearing 6310, mill drive", "PIECE", "4", true);
             spare("SP-HYD-OIL", "Hydraulic oil", "LITRE", "200", false);
             spare("SP-BELT-EP400", "Conveyor belt EP400", "METRE", "30", true);
@@ -199,6 +200,11 @@ public class PlantDemoSeeder {
         items.put(code, ledger.saveItem(null, new ItemInput(code, name, kind, null, null, null, new BigDecimal(reorderLevel), true)).id());
     }
 
+    private void bag(String code, String name, String reorderLevel) {
+        UUID id = ledger.item(code).map(InventoryApi.Item::id).orElse(null);
+        items.put(code, ledger.saveItem(id, new ItemInput(code, name, "PACKAGING", null, null, null, new BigDecimal(reorderLevel), true)).id());
+    }
+
     /** Go-live a week ago: the stock take, topped up to the target where dispatches already took finished goods. */
     private void openingStock() {
         OffsetDateTime goLive = at(clock.today().minusDays(7), 6, 0);
@@ -206,7 +212,8 @@ public class PlantDemoSeeder {
             opening("CLINKER", RAW_MATERIALS, "6500", goLive);
             opening("LIMESTONE", RAW_MATERIALS, "1800", goLive);
             opening("GYPSUM", RAW_MATERIALS, "420", goLive);
-            opening("SACK-50KG", RAW_MATERIALS, "180000", goLive);
+            opening("PAPER-BAG-32.5R", RAW_MATERIALS, "110000", goLive);
+            opening("PAPER-BAG-42.5R", RAW_MATERIALS, "70000", goLive);
             opening("SP-BEARING-6310", InventoryApi.STORES, "9", goLive);
             opening("SP-HYD-OIL", InventoryApi.STORES, "640", goLive);
             opening("SP-BELT-EP400", InventoryApi.STORES, "18", goLive);
@@ -231,12 +238,17 @@ public class PlantDemoSeeder {
     }
 
     private void packaging() {
-        UUID sacks = items.get("SACK-50KG");
+        UUID bags32 = items.get("PAPER-BAG-32.5R");
+        UUID bags42 = items.get("PAPER-BAG-42.5R");
         String supplier = jdbc.sql("SELECT name FROM payables.suppliers WHERE status = 'ACTIVE' AND category = 'PACKAGING' ORDER BY code LIMIT 1")
                 .query(String.class).optional().orElse(null);
-        if (sacks != null && supplier != null) {
-            as(RAW, () -> ledger.receivePackaging(new PackagingReceipt(Ids.newId(), sacks, new BigDecimal("100000"), supplier, "PSG-DN-55120",
-                    "Two containers of 50 kg sacks")));
+        if (bags32 != null && bags42 != null && supplier != null) {
+            as(RAW, () -> {
+                ledger.receivePackaging(new PackagingReceipt(Ids.newId(), bags32, new BigDecimal("60000"), supplier, "PSG-DN-55120",
+                        "One container of 32.5R paper bags"));
+                ledger.receivePackaging(new PackagingReceipt(Ids.newId(), bags42, new BigDecimal("40000"), supplier, "PSG-DN-55121",
+                        "One container of 42.5R paper bags"));
+            });
         }
     }
 
@@ -244,9 +256,9 @@ public class PlantDemoSeeder {
 
     private void billsOfQuantities() {
         bill(BAG_42, "Mix ratios from the DCS recipe for CEM II/A-L 42.5R",
-                line("CLINKER", "0.735", "1.0"), line("LIMESTONE", "0.200", "1.0"), line("GYPSUM", "0.065", "1.0"), line("SACK-50KG", "20", "1.5"));
+                line("CLINKER", "0.735", "1.0"), line("LIMESTONE", "0.200", "1.0"), line("GYPSUM", "0.065", "1.0"), line("PAPER-BAG-42.5R", "20", "1.5"));
         bill(BAG_32, "Mix ratios from the DCS recipe for CEM II/B-L 32.5R",
-                line("CLINKER", "0.650", "1.0"), line("LIMESTONE", "0.300", "1.0"), line("GYPSUM", "0.050", "1.0"), line("SACK-50KG", "20", "1.5"));
+                line("CLINKER", "0.650", "1.0"), line("LIMESTONE", "0.300", "1.0"), line("GYPSUM", "0.050", "1.0"), line("PAPER-BAG-32.5R", "20", "1.5"));
         bill(BULK_52, "Mix ratios from the DCS recipe for CEM I 52.5N",
                 line("CLINKER", "0.950", "1.0"), line("GYPSUM", "0.050", "1.0"));
     }
@@ -460,7 +472,7 @@ public class PlantDemoSeeder {
         if (items.containsKey(BAG_32)) {
             as(FINISHED, () -> boqs.submit(boqs.draft(new BoqInput(BAG_32, "Less clinker after the October strength results",
                     List.of(line("CLINKER", "0.640", "1.0"), line("LIMESTONE", "0.310", "1.0"), line("GYPSUM", "0.050", "1.0"),
-                            line("SACK-50KG", "20", "1.5")))).id()));
+                            line("PAPER-BAG-32.5R", "20", "1.5")))).id()));
         }
     }
 

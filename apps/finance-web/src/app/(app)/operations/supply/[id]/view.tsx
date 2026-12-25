@@ -53,7 +53,7 @@ export default function DischargePage() {
         </div>} />
       <StatusSteps status={d.status} />
       {d.status === "ON_HOLD" ? <p className="mb-4 rounded-lg border border-warn/30 bg-warn/5 px-3 py-2 text-[13px] text-warn">
-        On hold{d.heldName ? ` by ${d.heldName}` : ""}{d.heldAt ? `, ${dateTime(d.heldAt)}` : ""}{d.holdReason ? `: ${d.holdReason}` : ""}. No truck goes out for it until it resumes; loads already on the road still count.</p> : null}
+        On hold{d.heldName ? ` by ${d.heldName}` : ""}{d.heldAt ? `, ${dateTime(d.heldAt)}` : ""}{d.holdReason ? `: ${d.holdReason.replace(/[.\s]+$/, "")}` : ""}. No truck goes out for it until it resumes; loads already on the road still count.</p> : null}
       <div className="mb-5 grid gap-5 xl:grid-cols-[1fr_380px]">
         <Card className="grid gap-4 p-5">
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">

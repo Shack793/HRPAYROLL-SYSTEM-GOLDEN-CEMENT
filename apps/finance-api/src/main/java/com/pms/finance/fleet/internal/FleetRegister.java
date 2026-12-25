@@ -55,7 +55,9 @@ public class FleetRegister {
                    (SELECT s.next_due_on FROM fleet.service_records s WHERE s.vehicle_id = v.id
                      ORDER BY s.done_on DESC, s.created_at DESC LIMIT 1) AS service_due,
                    v.fuel_type, v.tank_litres, v.odometer_km, v.odometer_at,
-                   (SELECT a.appt_no FROM fleet.appointments a WHERE a.vehicle_id = v.id AND a.status = 'BETWEEN_TRIPS' LIMIT 1) AS between_loads
+                   (SELECT a.appt_no FROM fleet.appointments a WHERE a.vehicle_id = v.id AND a.status = 'BETWEEN_TRIPS' LIMIT 1) AS between_loads,
+                   v.hold_reason, v.held_at, v.held_name,
+                   (SELECT count(*) FROM fleet.appointments a WHERE a.vehicle_id = v.id AND a.status = 'SCHEDULED') AS bookings
             FROM fleet.vehicles v
             """;
 
@@ -85,6 +87,49 @@ public class FleetRegister {
     }
 
     /* ================================================================ trucks */
+
+    public VehicleView hold(UUID id, String reason) {
+        String why = OperationsAccess.requiredText(reason, 300, "Say why the truck is on hold.");
+        if (why.length() < 3) {
+            throw new BusinessRuleException("REQUIRED", "Say why the truck is on hold.");
+        }
+        VehicleView v = lockVehicle(id);
+        if (!Set.of("AVAILABLE", "MAINTENANCE").contains(v.status())) {
+            throw new BusinessRuleException("NOT_AVAILABLE", v.regNo() + " is " + v.status().toLowerCase(Locale.ROOT).replace('_', ' ') + ": it can't be put on hold.");
+        }
+        CurrentUser u = CurrentUserProvider.current();
+        jdbc.sql("""
+                UPDATE fleet.vehicles SET status = 'ON_HOLD', hold_reason = :why, held_at = now(), held_by = :by, held_name = :name,
+                    version = version + 1, updated_at = now() WHERE id = :id
+                """).param("why", why).param("by", u.id()).param("name", u.label()).param("id", id).update();
+        VehicleView after = vehicle(id);
+        audit.record("fleet.truck_held", "vehicle", id, Map.of("status", v.status()), Map.of("status", "ON_HOLD", "reason", why));
+        return after;
+    }
+
+    public VehicleView release(UUID id) {
+        VehicleView v = lockVehicle(id);
+        if (!"ON_HOLD".equals(v.status())) {
+            throw new BusinessRuleException("NOT_ON_HOLD", v.regNo() + " is not on hold.");
+        }
+        if (v.openBreakdown() != null) {
+            throw new BusinessRuleException("INCIDENT_OPEN", v.regNo() + " is held for incident " + v.openBreakdown() + ": resolve the incident, which puts it back.");
+        }
+        jdbc.sql("""
+                UPDATE fleet.vehicles SET status = 'AVAILABLE', hold_reason = NULL, held_at = NULL, held_by = NULL, held_name = NULL,
+                    version = version + 1, updated_at = now() WHERE id = :id
+                """).param("id", id).update();
+        VehicleView after = vehicle(id);
+        audit.record("fleet.truck_released", "vehicle", id, Map.of("status", "ON_HOLD", "reason", String.valueOf(v.holdReason())),
+                Map.of("status", "AVAILABLE"));
+        return after;
+    }
+
+    private VehicleView lockVehicle(UUID id) {
+        jdbc.sql("SELECT id FROM fleet.vehicles WHERE id = :id FOR UPDATE").param("id", id).query(UUID.class).optional()
+                .orElseThrow(() -> NotFoundException.of("Truck", id));
+        return vehicle(id);
+    }
 
     @Transactional(readOnly = true)
     public List<VehicleView> vehicles() {
@@ -127,9 +172,14 @@ public class FleetRegister {
             throw new BusinessRuleException("BAD_ODOMETER", "Enter the odometer reading in kilometres.");
         }
         String status = in.status() == null ? "AVAILABLE" : upper(in.status());
+        boolean held = id != null && "ON_HOLD".equals(vehicle(id).status());
+        if (held != "ON_HOLD".equals(status)) {
+            throw new BusinessRuleException("ON_HOLD", held ? "This truck is on hold: put it back in service with Back in service."
+                    : "Put a truck on hold with Put on hold, saying why.");
+        }
         // Broken down is set by reporting a breakdown and ends by resolving it, never by editing the truck.
         boolean keepsBreakdown = "BROKEN_DOWN".equals(status) && id != null && "BROKEN_DOWN".equals(vehicle(id).status());
-        if (!STATUSES.contains(status) && !keepsBreakdown) {
+        if (!STATUSES.contains(status) && !keepsBreakdown && !held) {
             throw new BusinessRuleException("BAD_STATUS", "BROKEN_DOWN".equals(status)
                     ? "Report the breakdown from the truck instead: it records what happened and moves its bookings."
                     : "Choose available, in maintenance or retired.");
@@ -511,7 +561,8 @@ public class FleetRegister {
                               LocalDate roadworthyUntil, LocalDate insuranceUntil, BigDecimal storedTareKg, OffsetDateTime storedTareAt,
                               String notes, int version, OffsetDateTime updatedAt, String onTrip, OffsetDateTime nextBooking,
                               UUID openBreakdownId, String openBreakdown, LocalDate serviceDue, String fuelType, BigDecimal tankLitres,
-                              Integer odometerKm, OffsetDateTime odometerAt, String betweenLoads) {
+                              Integer odometerKm, OffsetDateTime odometerAt, String betweenLoads, String holdReason, OffsetDateTime heldAt,
+                              String heldName, long bookings) {
     }
 
     public record VehicleInput(String regNo, String kind, String makeModel, BigDecimal capacityT, String status, LocalDate roadworthyUntil,

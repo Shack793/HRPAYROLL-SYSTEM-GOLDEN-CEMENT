@@ -128,11 +128,11 @@ public class DriverApp {
         return appointments.errandDone(id, note, lat, lng);
     }
 
-    /** The truck the driver is out with broke down: reported from the roadside, with where the phone is. */
+    /** Something happened to the truck of the driver's trip (a breakdown, an accident, a tyre or other), with photos and where the phone is. */
     public Breakdowns.BreakdownDetail breakdown(UUID id, Breakdowns.ReportInput in) {
         AppointmentView a = mine(id);
-        if (!OUT.contains(a.status())) {
-            throw new BusinessRuleException("NOT_OUT", "Report a breakdown while you are out with the truck; otherwise tell the appointments office.");
+        if (!OUT.contains(a.status()) && !"SCHEDULED".equals(a.status())) {
+            throw new BusinessRuleException("NOT_OUT", a.apptNo() + " is " + Appointments.label(a.status()) + ": tell the appointments office what happened.");
         }
         return breakdowns.report(a.vehicleId(), in);
     }

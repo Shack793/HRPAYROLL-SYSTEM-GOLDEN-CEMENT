@@ -7,6 +7,7 @@ import * as React from "react";
 import { ConfirmDialog, Tile } from "@/components/operations/bits";
 import { DepartmentActions } from "@/components/operations/hse-actions";
 import { AcknowledgeFeedback } from "@/components/operations/lab-feedback";
+import { MillReadings } from "@/components/operations/mill-readings";
 import { MiniTable, Section } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { type Feedback, LAB, label, type Overview, percentOf, plural, rangeText, type Receipt, SILO_DECISION, type Silo, STAGE, trim } from "@/lib/lab";
@@ -74,6 +75,7 @@ export default function Dashboard() {
             <Tile label="Silos on hold" value={held} tone={held ? "bad" : undefined} />
           </div>
           <div className="grid gap-6">
+            {can("MILL_LOG_VIEW") ? <MillReadings /> : null}
             {o.receipts.length ? (
               <Section title="Deliveries to test">
                 <MiniTable rows={o.receipts} cols={[

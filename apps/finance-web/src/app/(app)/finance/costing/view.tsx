@@ -143,7 +143,7 @@ function ProductionDialog({ open, onClose }: { open: boolean; onClose: () => voi
     { type: "MATERIAL", description: "Clinker", quantity: "", uom: "TONNE", amount: "" },
     { type: "MATERIAL", description: "Gypsum", quantity: "", uom: "TONNE", amount: "" },
     { type: "ENERGY", description: "Electricity, grinding", quantity: "", uom: "KWH", amount: "" },
-    { type: "PACKAGING", description: "Paper sacks", quantity: "", uom: "EACH", amount: "" },
+    { type: "PACKAGING", description: "Paper bags", quantity: "", uom: "EACH", amount: "" },
   ]);
   const total = rows.reduce((s, r) => s + toNumber(r.amount), 0);
   const set = (i: number, k: keyof InputRow, v: string) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, [k]: v } : r)));

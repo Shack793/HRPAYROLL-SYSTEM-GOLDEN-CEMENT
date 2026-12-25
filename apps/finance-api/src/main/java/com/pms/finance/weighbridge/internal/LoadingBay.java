@@ -1,6 +1,7 @@
 package com.pms.finance.weighbridge.internal;
 
 import com.pms.finance.platform.Amounts;
+import com.pms.finance.inventory.LoadingPhotosApi;
 import com.pms.finance.operations.OperationsAccess;
 import com.pms.finance.platform.FinanceClock;
 import com.pms.finance.platform.audit.AuditService;
@@ -40,14 +41,17 @@ public class LoadingBay {
     private final AuditService audit;
     private final FinanceClock clock;
     private final OperationsAccess access;
+    private final LoadingPhotosApi photos;
 
-    LoadingBay(JdbcClient jdbc, LoadingApi loading, SettingsService settings, AuditService audit, FinanceClock clock, OperationsAccess access) {
+    LoadingBay(JdbcClient jdbc, LoadingApi loading, SettingsService settings, AuditService audit, FinanceClock clock, OperationsAccess access,
+               LoadingPhotosApi photos) {
         this.jdbc = jdbc;
         this.loading = loading;
         this.settings = settings;
         this.audit = audit;
         this.clock = clock;
         this.access = access;
+        this.photos = photos;
     }
 
     @Transactional(readOnly = true)
@@ -145,6 +149,12 @@ public class LoadingBay {
      * for the exit bridge. Without it, once the gate has let it in and sales still clears it; the gate bills it as it leaves.
      * Marked again with another count, the count is corrected.
      */
+    public LoadingApi.Slip confirm(UUID slipId, BigDecimal bags, String photo) {
+        LoadingApi.Slip s = loading.slip(slipId).orElseThrow(() -> NotFoundException.of("Loading slip", slipId));
+        photos.keep(slipId, photo, !"LOADED".equals(s.status()));
+        return confirm(slipId, bags);
+    }
+
     public LoadingApi.Slip confirm(UUID slipId, BigDecimal bags) {
         requireBay("mark a truck loaded");
         LoadingApi.Slip s = loading.slip(slipId).orElseThrow(() -> NotFoundException.of("Loading slip", slipId));

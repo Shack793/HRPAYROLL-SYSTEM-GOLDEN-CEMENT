@@ -77,7 +77,7 @@ export const TRIP_EVENT: Record<string, string> = {
   ROUTE_PROPOSED: "Route chosen", ROUTE_APPROVED: "Route approved", ROUTE_REJECTED: "Route sent back", ROUTE_WITHDRAWN: "Route replaced",
   TRACKING_STARTED: "Location shared", OFF_ROUTE: "Off the route", BACK_ON_ROUTE: "Back on the route", LOADED: "Loaded",
   DELIVERED: "Delivered", ERRAND_DONE: "Errand done", TRIP_OUT: "Left the plant", TRIP_IN: "Back over the weighbridge", FINISHED: "Finished",
-  LEFT_WITHOUT_ROUTE: "Left without an approved route", FUEL: "Fuel", BREAKDOWN: "Broke down", NOTE: "Note",
+  LEFT_WITHOUT_ROUTE: "Left without an approved route", FUEL: "Fuel", BREAKDOWN: "Incident", NOTE: "Note", TRUCK_CHANGED: "Truck changed",
 };
 
 export function eventTone(kind: string): Tone {
@@ -252,7 +252,7 @@ export type Weighing = {
 
 export type BulkDetail = { bulk: BulkBooking; bookings: Appointment[]; weighings: Weighing[] };
 
-export const BULK_KIND: Record<Purpose, string> = { RAW_MATERIAL_PICKUP: "Raw material", FINISHED_PRODUCT_DELIVERY: "Finished product", OTHER: "Other" };
+export const BULK_KIND: Record<Purpose, string> = { RAW_MATERIAL_PICKUP: "Raw material", FINISHED_PRODUCT_DELIVERY: "Finished product", RAW_MATERIAL_DUMPING: "Dumping", OTHER: "Other" };
 
 /** What a bulk booking's trucks are on: the vessel (or wherever its discharge comes from), or the order and its customer. */
 export function bulkJob(b: BulkBooking): string {

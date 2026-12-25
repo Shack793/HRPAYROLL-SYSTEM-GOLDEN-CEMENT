@@ -1,5 +1,6 @@
 package com.pms.finance.inventory.internal;
 
+import com.pms.finance.platform.error.NotFoundException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.LocalDate;
@@ -23,9 +24,11 @@ import org.springframework.web.bind.annotation.RestController;
 class WarehouseLoadingController {
 
     private final WarehouseLoading loading;
+    private final LoadingPhotos photos;
 
-    WarehouseLoadingController(WarehouseLoading loading) {
+    WarehouseLoadingController(WarehouseLoading loading, LoadingPhotos photos) {
         this.loading = loading;
+        this.photos = photos;
     }
 
     @Operation(summary = "The day's loading: cement (finished goods officer) and raw material loads (raw materials officer); oversight sees both")
@@ -42,5 +45,15 @@ class WarehouseLoadingController {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + s.filename() + "\"")
                 .header(HttpHeaders.CACHE_CONTROL, "no-store").body(s.pdf());
+    }
+
+    @Operation(summary = "The photo of the loaded truck, taken by the warehouse when it marked the truck loaded (the latest)")
+    @GetMapping("/slips/{id}/photo")
+    @PreAuthorize("hasAnyAuthority('PERM_FINISHED_GOODS_MANAGE', 'PERM_OPERATIONS_OVERSIGHT')")
+    ResponseEntity<byte[]> photo(@PathVariable UUID id) {
+        LoadingPhotos.Photo p = photos.latest(id).orElseThrow(() -> NotFoundException.of("Photo of the loaded truck", id));
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(p.contentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + p.filename() + "\"")
+                .header(HttpHeaders.CACHE_CONTROL, "private, no-store").header("X-Content-Type-Options", "nosniff").body(p.bytes());
     }
 }

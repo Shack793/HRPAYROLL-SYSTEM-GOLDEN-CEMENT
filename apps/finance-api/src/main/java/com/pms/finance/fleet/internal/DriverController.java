@@ -87,7 +87,7 @@ class DriverController {
         return app.errandDone(id, in == null ? null : in.note(), in == null ? null : in.lat(), in == null ? null : in.lng());
     }
 
-    @Operation(summary = "The truck broke down on this trip")
+    @Operation(summary = "Report an incident with this trip's truck (breakdown, accident, tyre or other) with up to 3 photos")
     @PostMapping("/trips/{id}/breakdown")
     @ResponseStatus(HttpStatus.CREATED)
     Breakdowns.BreakdownDetail breakdown(@PathVariable UUID id, @RequestBody Breakdowns.ReportInput in) {

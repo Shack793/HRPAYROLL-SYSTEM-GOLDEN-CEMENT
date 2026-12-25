@@ -31,6 +31,10 @@ class Specs {
     }
 
     static final Map<String, Parameter> PARAMETERS = parameters();
+
+    static List<String> codes(String kind) {
+        return PARAMETERS.values().stream().filter(p -> p.kind().equals(kind)).map(Parameter::code).toList();
+    }
     static final List<String> STAGES = List.of("RAW_MATERIAL", "MILL", "SILO", "DISPATCH");
     private static final BigDecimal MOST = new BigDecimal("9999999.999");
 
@@ -70,6 +74,16 @@ class Specs {
     List<SpecView> list(boolean all) {
         return jdbc.sql(SELECT + (all ? "" : " WHERE active") + " ORDER BY subject_kind DESC, subject, parameter").query(SpecRow.class).list()
                 .stream().map(Specs::view).toList();
+    }
+
+    @Transactional(readOnly = true)
+    List<String> materialNames() {
+        return jdbc.sql("""
+                SELECT DISTINCT ON (lower(name)) name FROM (
+                  SELECT subject AS name FROM quality.specs WHERE active AND subject_kind = 'MATERIAL'
+                  UNION SELECT name FROM inventory.items WHERE kind = 'RAW_MATERIAL' AND active
+                ) x ORDER BY lower(name), name
+                """).query(String.class).list();
     }
 
     @Transactional(readOnly = true)
@@ -199,12 +213,20 @@ class Specs {
                 new Parameter("CHLORIDE", "Chloride", "%", "CHEMICAL", null),
                 new Parameter("FREE_LIME", "Free lime", "%", "CHEMICAL", null),
                 new Parameter("MGO", "MgO", "%", "CHEMICAL", null),
+                new Parameter("SIO2", "SiO₂", "%", "CHEMICAL", null),
+                new Parameter("FE2O3", "Fe₂O₃", "%", "CHEMICAL", null),
+                new Parameter("AL2O3", "Al₂O₃", "%", "CHEMICAL", null),
+                new Parameter("CAO", "CaO", "%", "CHEMICAL", null),
                 new Parameter("CACO3", "CaCO₃ content", "%", "CHEMICAL", null),
                 new Parameter("MOISTURE", "Moisture", "%", "CHEMICAL", null),
+                new Parameter("METHYLENE_BLUE", "Methylene blue value", "g/kg", "CHEMICAL", null),
+                new Parameter("SIEVE", "Sieve analysis, retained", "%", "PHYSICAL", null),
+                new Parameter("STRENGTH_1D", "Compressive strength, 1 day", "MPa", "PHYSICAL", 1),
                 new Parameter("STRENGTH_2D", "Compressive strength, 2 days", "MPa", "PHYSICAL", 2),
                 new Parameter("STRENGTH_7D", "Compressive strength, 7 days", "MPa", "PHYSICAL", 7),
                 new Parameter("STRENGTH_28D", "Compressive strength, 28 days", "MPa", "PHYSICAL", 28),
                 new Parameter("INITIAL_SET", "Initial setting time", "min", "PHYSICAL", null),
+                new Parameter("FINAL_SET", "Final setting time", "min", "PHYSICAL", null),
                 new Parameter("SOUNDNESS", "Soundness (Le Chatelier)", "mm", "PHYSICAL", null))) {
             m.put(p.code(), p);
         }

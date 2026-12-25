@@ -20,7 +20,7 @@ export type SlipWeighing = {
 /** A cement truck on its loading slip; {@code slipPrinted}: the driver's copy has been printed (the one its QR code checks). */
 export type CementLoad = {
   slip: LoadingSlip; distribution: Distribution | null; weighing: SlipWeighing | null; appointmentId: string | null; apptNo: string | null;
-  slipPrinted: boolean;
+  slipPrinted: boolean; photoAt: string | null; photoBy: string | null;
 };
 
 /** A product the day's trucks take, against the finished goods store; {@code isShort} when the store holds less than is still to load. */

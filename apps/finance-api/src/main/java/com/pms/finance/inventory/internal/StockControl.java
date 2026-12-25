@@ -1,5 +1,9 @@
+// Stock corrections outside the normal flow (adjustments and counts, which finance and the general manager both sign), and spare parts issued from the stores.
 package com.pms.finance.inventory.internal;
 
+import com.pms.finance.approvals.ActionTypes;
+import com.pms.finance.approvals.ApprovalHandler;
+import com.pms.finance.approvals.ApprovalsApi;
 import com.pms.finance.platform.Amounts;
 import com.pms.finance.inventory.InventoryApi;
 import com.pms.finance.inventory.InventoryApi.Item;
@@ -16,6 +20,7 @@ import com.pms.finance.platform.security.Permission;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -25,11 +30,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Corrections to stock outside the normal flow: adjustments (spillage, moisture, damage, found, opening
- * stock) and physical counts. The raw-material officer raises them for the warehouse and production, the
- * finished-goods officer for the finished goods; the operations supervisor decides, never on their own.
- */
 @Service
 @Transactional
 public class StockControl {
@@ -43,14 +43,17 @@ public class StockControl {
     private final AuditService audit;
     private final FinanceClock clock;
     private final OperationsAccess access;
+    private final ApprovalsApi approvals;
 
-    public StockControl(JdbcClient jdbc, StockLedger ledger, NumberSeries numbers, AuditService audit, FinanceClock clock, OperationsAccess access) {
+    public StockControl(JdbcClient jdbc, StockLedger ledger, NumberSeries numbers, AuditService audit, FinanceClock clock, OperationsAccess access,
+                        ApprovalsApi approvals) {
         this.jdbc = jdbc;
         this.ledger = ledger;
         this.numbers = numbers;
         this.audit = audit;
         this.clock = clock;
         this.access = access;
+        this.approvals = approvals;
     }
 
     /* ================================================================ adjustments */
@@ -58,7 +61,7 @@ public class StockControl {
     @Transactional(readOnly = true)
     public List<AdjustmentView> adjustments(String status) {
         return jdbc.sql(ADJ_SELECT + " WHERE (CAST(:s AS text) IS NULL OR a.status = :s) ORDER BY (a.status = 'PENDING') DESC, a.requested_at DESC LIMIT 300")
-                .param("s", status(status)).query(AdjustmentView.class).list();
+                .param("s", status(status)).param("me", access.user().id()).query(AdjustmentView.class).list();
     }
 
     public AdjustmentView requestAdjustment(AdjustmentInput in) {
@@ -93,35 +96,83 @@ public class StockControl {
                 .param("qty", qty).param("reason", reason).param("note", note).param("by", u.id()).param("byName", u.label()).update();
         AdjustmentView created = adjustment(id);
         audit.record("inventory.adjustment_requested", "stock_adjustment", id, null, created);
-        return created;
+        return sendAdjustment(created);
+    }
+
+    AdjustmentView sendAdjustment(AdjustmentView created) {
+        UUID id = created.id();
+        Item item = ledger.item(created.itemId()).orElseThrow();
+        String location = created.location();
+        BigDecimal qty = created.quantity();
+        String reason = created.reason();
+        String note = created.note();
+        BigDecimal onHand = ledger.balance(item.id(), location);
+        String what = item.name() + " in " + place(location);
+        String unit = " " + StockLedger.unit(item);
+        ApprovalsApi.Ticket ticket = approvals.submit(new ApprovalsApi.Submission(ActionTypes.STOCK_ADJUSTMENT, "stock_adjustment", id, created.adjNo(),
+                null, created.adjNo() + ": " + (qty.signum() > 0 ? "add " : "take off ") + Amounts.quantityText(qty.abs()) + unit + " of " + what
+                        + " (" + reason.toLowerCase(Locale.ROOT) + "). " + note,
+                Map.of("itemId", item.id().toString(), "location", location, "quantity", qty.toPlainString(), "reason", reason),
+                Map.of(what, Amounts.quantityText(onHand) + unit), Map.of(what, Amounts.quantityText(onHand.add(qty)) + unit)));
+        jdbc.sql("UPDATE inventory.adjustments SET approval_id = :a WHERE id = :id").param("a", ticket.id()).param("id", id).update();
+        return adjustment(id);
     }
 
     public AdjustmentView decideAdjustment(UUID id, boolean approve, String note) {
-        AdjustmentView a = lockAdjustment(id);
+        access.require(Permission.STOCK_APPROVE, "sign stock adjustments");
+        AdjustmentView a = adjustment(id);
         if (!"PENDING".equals(a.status())) {
             throw new BusinessRuleException("DECIDED", a.adjNo() + " was already " + a.status().toLowerCase(Locale.ROOT) + ".");
         }
-        CurrentUser u = access.approver(a.requestedBy());
-        String why = OperationsAccess.text(note, 500, "The note");
-        if (!approve && why == null) {
-            throw new BusinessRuleException("NOTE_REQUIRED", "Say why the adjustment is declined.");
+        if (a.approvalId() == null) {
+            throw new BusinessRuleException("NOT_SENT", a.adjNo() + " hasn't reached finance and the general manager yet. Try again in a minute.");
         }
-        if (approve) {
-            ledger.post(new Posting("OPENING".equals(a.reason()) ? "OPENING" : "ADJUSTMENT", "ADJUSTMENT", id, a.adjNo(), clock.now(),
-                    a.reason().toLowerCase(Locale.ROOT) + ": " + a.note(), List.of(new Posting.Line(a.itemId(), a.location(), a.quantity()))));
-        }
-        jdbc.sql("""
-                UPDATE inventory.adjustments SET status = :st, decided_by = :by, decided_name = :name, decided_at = now(), decision_note = :note
-                WHERE id = :id
-                """).param("st", approve ? "APPROVED" : "REJECTED").param("by", u.id()).param("name", u.label()).param("note", why).param("id", id)
-                .update();
-        AdjustmentView after = adjustment(id);
-        audit.record(approve ? "inventory.adjustment_approved" : "inventory.adjustment_rejected", "stock_adjustment", id, a, after);
-        return after;
+        approvals.sign(a.approvalId(), approve, note);
+        return adjustment(id);
     }
 
-    private AdjustmentView adjustment(UUID id) {
-        return jdbc.sql(ADJ_SELECT + " WHERE a.id = :id").param("id", id).query(AdjustmentView.class).optional()
+    void adjustmentApproved(ApprovalHandler.Decision d) {
+        AdjustmentView a = lockAdjustment(d.subjectId());
+        if (!"PENDING".equals(a.status())) {
+            throw new BusinessRuleException("DECIDED", a.adjNo() + " was already " + a.status().toLowerCase(Locale.ROOT) + ".");
+        }
+        BigDecimal onHand = ledger.balance(a.itemId(), a.location());
+        if (a.quantity().signum() < 0 && onHand.add(a.quantity()).signum() < 0) {
+            throw new BusinessRuleException("NOT_ENOUGH", "Only " + Amounts.quantityText(onHand) + " of " + a.itemName() + " is there now, less than "
+                    + a.adjNo() + " takes off. Reject it and ask for a new adjustment.");
+        }
+        ledger.post(new Posting("OPENING".equals(a.reason()) ? "OPENING" : "ADJUSTMENT", "ADJUSTMENT", a.id(), a.adjNo(), clock.now(),
+                a.reason().toLowerCase(Locale.ROOT) + ": " + a.note(), List.of(new Posting.Line(a.itemId(), a.location(), a.quantity()))));
+        decided("inventory.adjustments", a.id(), "APPROVED", d, a.requestedBy());
+        audit.record("inventory.adjustment_approved", "stock_adjustment", a.id(), a, adjustment(a.id()));
+    }
+
+    void adjustmentClosed(ApprovalHandler.Decision d) {
+        AdjustmentView a = lockAdjustment(d.subjectId());
+        if (!"PENDING".equals(a.status())) {
+            return;
+        }
+        decided("inventory.adjustments", a.id(), "REJECTED", d, a.requestedBy());
+        audit.record("inventory.adjustment_rejected", "stock_adjustment", a.id(), a, adjustment(a.id()));
+    }
+
+    private void decided(String table, UUID id, String status, ApprovalHandler.Decision d, String requestedBy) {
+        String by = d.decidedBy().id().equals(requestedBy) ? "system" : d.decidedBy().id();
+        String note = d.note() != null && !d.note().isBlank() ? d.note() : "CANCELLED".equals(d.outcome()) ? "Withdrawn" : null;
+        jdbc.sql("UPDATE " + table + " SET status = :st, decided_by = :by, decided_name = :name, decided_at = now(), decision_note = :note WHERE id = :id")
+                .param("st", status).param("by", by).param("name", d.decidedBy().label()).param("note", note).param("id", id).update();
+    }
+
+    static String place(String location) {
+        return switch (location) {
+            case InventoryApi.FINISHED_GOODS -> "the finished goods store";
+            case InventoryApi.PRODUCTION -> "production";
+            default -> "the raw materials store";
+        };
+    }
+
+    AdjustmentView adjustment(UUID id) {
+        return jdbc.sql(ADJ_SELECT + " WHERE a.id = :id").param("id", id).param("me", access.user().id()).query(AdjustmentView.class).optional()
                 .orElseThrow(() -> NotFoundException.of("Adjustment", id));
     }
 
@@ -133,7 +184,9 @@ public class StockControl {
 
     private static final String ADJ_SELECT = """
             SELECT a.id, a.adj_no, a.item_id, i.code AS item_code, i.name AS item_name, i.uom, a.location, a.quantity, a.reason, a.note,
-                   a.status, a.requested_by, a.requested_name, a.requested_at, a.decided_name, a.decided_at, a.decision_note
+                   a.status, a.requested_by, a.requested_name, a.requested_at, a.decided_name, a.decided_at, a.decision_note, a.approval_id,
+                   (SELECT string_agg(s.signer_name, ', ' ORDER BY s.signed_at) FROM approvals.signatures s WHERE s.request_id = a.approval_id) AS signed_by,
+                   EXISTS (SELECT 1 FROM approvals.signatures s WHERE s.request_id = a.approval_id AND s.signer_id = :me) AS signed_by_me
             FROM inventory.adjustments a JOIN inventory.items i ON i.id = a.item_id
             """;
 
@@ -142,12 +195,12 @@ public class StockControl {
     @Transactional(readOnly = true)
     public List<CountView> counts(String status) {
         return jdbc.sql(COUNT_SELECT + " WHERE (CAST(:s AS text) IS NULL OR c.status = :s) ORDER BY (c.status = 'SUBMITTED') DESC, c.counted_at DESC LIMIT 200")
-                .param("s", status(status)).query(CountHead.class).list().stream().map(this::withLines).toList();
+                .param("s", status(status)).param("me", access.user().id()).query(CountHead.class).list().stream().map(this::withLines).toList();
     }
 
     @Transactional(readOnly = true)
     public CountView count(UUID id) {
-        return withLines(jdbc.sql(COUNT_SELECT + " WHERE c.id = :id").param("id", id).query(CountHead.class).optional()
+        return withLines(jdbc.sql(COUNT_SELECT + " WHERE c.id = :id").param("id", id).param("me", access.user().id()).query(CountHead.class).optional()
                 .orElseThrow(() -> NotFoundException.of("Stock count", id)));
     }
 
@@ -184,35 +237,71 @@ public class StockControl {
         }
         CountView created = count(id);
         audit.record("inventory.count_submitted", "stock_count", id, null, created);
-        return created;
+        return sendCount(created);
+    }
+
+    CountView sendCount(CountView created) {
+        UUID id = created.id();
+        String location = created.location();
+        List<CountLineView> off = created.lines().stream().filter(l -> l.variance().signum() != 0).toList();
+        if (off.isEmpty()) {
+            jdbc.sql("UPDATE inventory.counts SET status = 'APPROVED', decided_by = 'system', decided_name = 'No differences', decided_at = now(), "
+                    + "decision_note = 'Everything counted matches the ledger: nothing to adjust.' WHERE id = :id").param("id", id).update();
+            return count(id);
+        }
+        Map<String, Object> before = new LinkedHashMap<>();
+        Map<String, Object> after = new LinkedHashMap<>();
+        for (CountLineView l : off) {
+            String unit = " " + StockLedger.unit(ledger.item(l.itemId()).orElseThrow());
+            before.put(l.itemName(), Amounts.quantityText(l.systemQty()) + unit);
+            after.put(l.itemName(), Amounts.quantityText(l.countedQty()) + unit);
+        }
+        ApprovalsApi.Ticket ticket = approvals.submit(new ApprovalsApi.Submission(ActionTypes.STOCK_COUNT, "stock_count", id, created.countNo(), null,
+                created.countNo() + ": " + off.size() + (off.size() == 1 ? " material differs" : " materials differ") + " from the ledger in "
+                        + place(location) + (created.note() != null ? ". " + created.note() : ""),
+                Map.of("location", location, "differences", off.size()), before, after));
+        jdbc.sql("UPDATE inventory.counts SET approval_id = :a WHERE id = :id").param("a", ticket.id()).param("id", id).update();
+        return count(id);
     }
 
     public CountView decideCount(UUID id, boolean approve, String note) {
-        jdbc.sql("SELECT id FROM inventory.counts WHERE id = :id FOR UPDATE").param("id", id).query(UUID.class).optional()
-                .orElseThrow(() -> NotFoundException.of("Stock count", id));
+        access.require(Permission.STOCK_APPROVE, "sign stock counts");
         CountView c = count(id);
         if (!"SUBMITTED".equals(c.status())) {
             throw new BusinessRuleException("DECIDED", c.countNo() + " was already " + c.status().toLowerCase(Locale.ROOT) + ".");
         }
-        CurrentUser u = access.approver(c.countedBy());
-        String why = OperationsAccess.text(note, 500, "The note");
-        if (!approve && why == null) {
-            throw new BusinessRuleException("NOTE_REQUIRED", "Say why the count is declined.");
+        if (c.approvalId() == null) {
+            throw new BusinessRuleException("NOT_SENT", c.countNo() + " hasn't reached finance and the general manager yet. Try again in a minute.");
         }
-        if (approve) {
-            List<Posting.Line> lines = c.lines().stream().filter(l -> l.variance().signum() != 0)
-                    .map(l -> new Posting.Line(l.itemId(), c.location(), l.variance())).toList();
-            ledger.post(new Posting("COUNT", "COUNT", id, c.countNo(), clock.now(), "Stock count " + c.countNo(), lines));
+        approvals.sign(c.approvalId(), approve, note);
+        return count(id);
+    }
+
+    void countApproved(ApprovalHandler.Decision d) {
+        CountView c = lockCount(d.subjectId());
+        if (!"SUBMITTED".equals(c.status())) {
+            throw new BusinessRuleException("DECIDED", c.countNo() + " was already " + c.status().toLowerCase(Locale.ROOT) + ".");
         }
-        jdbc.sql("""
-                UPDATE inventory.counts SET status = :st, decided_by = :by, decided_name = :name, decided_at = now(), decision_note = :note
-                WHERE id = :id
-                """).param("st", approve ? "APPROVED" : "REJECTED").param("by", u.id()).param("name", u.label()).param("note", why).param("id", id)
-                .update();
-        CountView after = count(id);
-        audit.record(approve ? "inventory.count_approved" : "inventory.count_rejected", "stock_count", id, Map.of("status", "SUBMITTED"),
-                Map.of("status", after.status()));
-        return after;
+        List<Posting.Line> lines = c.lines().stream().filter(l -> l.variance().signum() != 0)
+                .map(l -> new Posting.Line(l.itemId(), c.location(), l.variance())).toList();
+        ledger.post(new Posting("COUNT", "COUNT", c.id(), c.countNo(), clock.now(), "Stock count " + c.countNo(), lines));
+        decided("inventory.counts", c.id(), "APPROVED", d, c.countedBy());
+        audit.record("inventory.count_approved", "stock_count", c.id(), Map.of("status", "SUBMITTED"), Map.of("status", "APPROVED"));
+    }
+
+    void countClosed(ApprovalHandler.Decision d) {
+        CountView c = lockCount(d.subjectId());
+        if (!"SUBMITTED".equals(c.status())) {
+            return;
+        }
+        decided("inventory.counts", c.id(), "REJECTED", d, c.countedBy());
+        audit.record("inventory.count_rejected", "stock_count", c.id(), Map.of("status", "SUBMITTED"), Map.of("status", "REJECTED"));
+    }
+
+    private CountView lockCount(UUID id) {
+        jdbc.sql("SELECT id FROM inventory.counts WHERE id = :id FOR UPDATE").param("id", id).query(UUID.class).optional()
+                .orElseThrow(() -> NotFoundException.of("Stock count", id));
+        return count(id);
     }
 
     private CountView withLines(CountHead h) {
@@ -221,12 +310,14 @@ public class StockControl {
                 FROM inventory.count_lines l JOIN inventory.items i ON i.id = l.item_id WHERE l.count_id = :c ORDER BY i.name
                 """).param("c", h.id()).query(CountLineView.class).list();
         return new CountView(h.id(), h.countNo(), h.location(), h.status(), h.note(), h.countedBy(), h.countedName(), h.countedAt(),
-                h.decidedName(), h.decidedAt(), h.decisionNote(), lines);
+                h.decidedName(), h.decidedAt(), h.decisionNote(), lines, h.approvalId(), h.signedBy(), h.signedByMe());
     }
 
     private static final String COUNT_SELECT = """
             SELECT c.id, c.count_no, c.location, c.status, c.note, c.counted_by, c.counted_name, c.counted_at, c.decided_name, c.decided_at,
-                   c.decision_note
+                   c.decision_note, c.approval_id,
+                   (SELECT string_agg(s.signer_name, ', ' ORDER BY s.signed_at) FROM approvals.signatures s WHERE s.request_id = c.approval_id) AS signed_by,
+                   EXISTS (SELECT 1 FROM approvals.signatures s WHERE s.request_id = c.approval_id AND s.signer_id = :me) AS signed_by_me
             FROM inventory.counts c
             """;
 
@@ -308,7 +399,8 @@ public class StockControl {
 
     public record AdjustmentView(UUID id, String adjNo, UUID itemId, String itemCode, String itemName, String uom, String location,
                                  BigDecimal quantity, String reason, String note, String status, String requestedBy, String requestedName,
-                                 OffsetDateTime requestedAt, String decidedName, OffsetDateTime decidedAt, String decisionNote) {
+                                 OffsetDateTime requestedAt, String decidedName, OffsetDateTime decidedAt, String decisionNote, UUID approvalId,
+                                 String signedBy, boolean signedByMe) {
     }
 
     public record CountInput(String location, String note, List<CountLine> lines) {
@@ -318,7 +410,8 @@ public class StockControl {
     }
 
     record CountHead(UUID id, String countNo, String location, String status, String note, String countedBy, String countedName,
-                     OffsetDateTime countedAt, String decidedName, OffsetDateTime decidedAt, String decisionNote) {
+                     OffsetDateTime countedAt, String decidedName, OffsetDateTime decidedAt, String decisionNote, UUID approvalId, String signedBy,
+                     boolean signedByMe) {
     }
 
     public record CountLineView(UUID itemId, String itemCode, String itemName, String uom, BigDecimal systemQty, BigDecimal countedQty,
@@ -327,6 +420,6 @@ public class StockControl {
 
     public record CountView(UUID id, String countNo, String location, String status, String note, String countedBy, String countedName,
                             OffsetDateTime countedAt, String decidedName, OffsetDateTime decidedAt, String decisionNote,
-                            List<CountLineView> lines) {
+                            List<CountLineView> lines, UUID approvalId, String signedBy, boolean signedByMe) {
     }
 }

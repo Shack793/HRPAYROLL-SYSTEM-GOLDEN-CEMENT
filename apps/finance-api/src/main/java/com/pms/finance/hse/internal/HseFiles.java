@@ -30,7 +30,8 @@ class HseFiles {
             "PERMIT", "SELECT count(*) FROM hse.permits WHERE id = :id",
             "INSPECTION", "SELECT count(*) FROM hse.inspections WHERE id = :id",
             "STANDARD", "SELECT count(*) FROM hse.standards WHERE id = :id AND removed_at IS NULL",
-            "ACTION", "SELECT count(*) FROM hse.actions WHERE id = :id");
+            "ACTION", "SELECT count(*) FROM hse.actions WHERE id = :id",
+            "DOCUMENT", "SELECT count(*) FROM hse.documents WHERE id = :id");
 
     private final JdbcClient jdbc;
     private final AuditService audit;

@@ -24,6 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 class Permits {
 
     static final List<String> KINDS = List.of("HOT_WORK", "CONFINED_SPACE", "WORK_AT_HEIGHT", "ELECTRICAL_ISOLATION", "EXCAVATION", "LIFTING");
+    static final List<String> SCOPES = List.of("OUR_STAFF", "EXTERNAL");
+    static final int MOST_STEPS = 30;
 
     private static final String SELECT = """
             SELECT p.id, p.permit_no, p.kind, p.location, p.work, p.crew, p.precautions, p.isolation_points, p.gas_test, p.valid_from, p.valid_to,
@@ -33,7 +35,7 @@ class Permits {
                         WHEN :now <= p.valid_to THEN 'LIVE'
                         ELSE 'EXPIRED' END AS state,
                    p.requested_by, p.requested_name, p.requested_at, p.decided_name, p.decided_at, p.decision_note, p.closed_name, p.closed_at,
-                   p.close_note, p.cancel_reason,
+                   p.close_note, p.cancel_reason, p.scope, p.contractor, cardinality(p.steps) AS step_count,
                    (SELECT count(*) FROM hse.files f WHERE f.subject_id = p.id)::int AS files
             FROM hse.permits p
             """;
@@ -53,7 +55,7 @@ class Permits {
     }
 
     record PermitInput(String kind, String location, String work, String crew, String precautions, String isolationPoints, String gasTest,
-                       OffsetDateTime validFrom, OffsetDateTime validTo) {
+                       OffsetDateTime validFrom, OffsetDateTime validTo, List<String> steps, String scope, String contractor) {
     }
 
     record PermitDecisionInput(String note, String gasTest) {
@@ -62,11 +64,12 @@ class Permits {
     record PermitView(UUID id, String permitNo, String kind, String location, String work, String crew, String precautions, String isolationPoints,
                       String gasTest, OffsetDateTime validFrom, OffsetDateTime validTo, String status, String state, String requestedBy,
                       String requestedName, OffsetDateTime requestedAt, String decidedName, OffsetDateTime decidedAt, String decisionNote,
-                      String closedName, OffsetDateTime closedAt, String closeNote, String cancelReason, int files) {
+                      String closedName, OffsetDateTime closedAt, String closeNote, String cancelReason, int files, String scope, String contractor,
+                      int stepCount) {
     }
 
     PermitView request(PermitInput in) {
-        PermitInput d = in == null ? new PermitInput(null, null, null, null, null, null, null, null, null) : in;
+        PermitInput d = in == null ? new PermitInput(null, null, null, null, null, null, null, null, null, null, null, null) : in;
         String kind = Values.oneOf(d.kind(), KINDS, "Choose the kind of permit.");
         String location = OperationsAccess.requiredText(d.location(), 120, "Say where the work is.");
         String work = OperationsAccess.requiredText(d.work(), 1000, "Describe the work.");
@@ -80,6 +83,15 @@ class Permits {
             throw new BusinessRuleException("REQUIRED", "List the isolation points and lock numbers.");
         }
         String gas = OperationsAccess.text(d.gasTest(), 300, "The gas test");
+        List<String> steps = steps(d.steps());
+        String scope = d.scope() == null || d.scope().isBlank() ? "OUR_STAFF" : Values.oneOf(d.scope(), SCOPES, "Say whether our staff or an external contractor does the work.");
+        String contractor = null;
+        if (scope.equals("EXTERNAL")) {
+            contractor = OperationsAccess.requiredText(d.contractor(), 160, "Name the external contractor.");
+            if (contractor.length() < 2) {
+                throw new BusinessRuleException("REQUIRED", "Name the external contractor.");
+            }
+        }
         OffsetDateTime now = clock.now();
         OffsetDateTime from = Values.moment(d.validFrom(), now.minusHours(1), now.plusDays(14), "The permit starts within the next 14 days.");
         OffsetDateTime to = Values.moment(d.validTo(), from.plusMinutes(15), from.plusHours(24), "A permit lasts from 15 minutes up to 24 hours.");
@@ -87,13 +99,16 @@ class Permits {
         UUID id = Ids.newId();
         jdbc.sql("""
                 INSERT INTO hse.permits (id, permit_no, kind, location, work, crew, precautions, isolation_points, gas_test, valid_from, valid_to,
-                    requested_by, requested_name, requested_at)
-                VALUES (:id, :no, :kind, :location, :work, :crew, :precautions, :isolation, :gas, :from, :to, :by, :name, :now)
+                    requested_by, requested_name, requested_at, steps, scope, contractor)
+                VALUES (:id, :no, :kind, :location, :work, :crew, :precautions, :isolation, :gas, :from, :to, :by, :name, :now, :steps, :scope,
+                    :contractor)
                 """).param("id", id).param("no", numbers.next("PTW", clock.today().getYear())).param("kind", kind).param("location", location)
                 .param("work", work).param("crew", crew).param("precautions", precautions).param("isolation", isolation).param("gas", gas)
-                .param("from", from).param("to", to).param("by", me.id()).param("name", me.label()).param("now", now).update();
+                .param("from", from).param("to", to).param("by", me.id()).param("name", me.label()).param("now", now)
+                .param("steps", steps.toArray(String[]::new)).param("scope", scope).param("contractor", contractor).update();
         PermitView created = get(id);
-        audit.record("hse.permit_requested", "hse_permit", id, null, Map.of("no", created.permitNo(), "kind", kind, "location", location));
+        audit.record("hse.permit_requested", "hse_permit", id, null, Map.of("no", created.permitNo(), "kind", kind, "location", location, "scope", scope,
+                "steps", steps.size()));
         return created;
     }
 
@@ -106,6 +121,10 @@ class Permits {
         }
         String gas = OperationsAccess.text(in == null ? null : in.gasTest(), 300, "The gas test");
         String gasTest = gas != null ? gas : before.gasTest();
+        if (before.scope().equals("EXTERNAL") && before.files() == 0) {
+            throw new BusinessRuleException("DOCUMENTS_REQUIRED", "Attach the documents " + before.contractor()
+                    + " presented (for example their method statement, insurance or certificates) before approving.");
+        }
         if (before.kind().equals("CONFINED_SPACE") && gasTest == null) {
             throw new BusinessRuleException("GAS_TEST_REQUIRED", "Record the gas test (oxygen, flammable and toxic gas readings) before approving entry.");
         }
@@ -188,6 +207,26 @@ class Permits {
         };
         return jdbc.sql(SELECT + where + " ORDER BY p.status = 'REQUESTED' DESC, p.valid_from DESC LIMIT 500")
                 .param("now", clock.now()).param("from", clock.now().minusDays(365)).param("status", s).query(PermitView.class).list();
+    }
+
+    @Transactional(readOnly = true)
+    List<String> steps(UUID id) {
+        return jdbc.sql("SELECT steps FROM hse.permits WHERE id = :id").param("id", id)
+                .query((rs, i) -> List.of((String[]) rs.getArray("steps").getArray())).optional().orElse(List.of());
+    }
+
+    static List<String> steps(List<String> sent) {
+        if (sent == null) {
+            return List.of();
+        }
+        List<String> out = sent.stream().filter(x -> x != null && !x.isBlank()).map(x -> x.strip().replaceAll("\\s+", " ")).toList();
+        if (out.size() > MOST_STEPS) {
+            throw new BusinessRuleException("TOO_MANY_STEPS", "A method statement has up to " + MOST_STEPS + " steps.");
+        }
+        for (String step : out) {
+            OperationsAccess.text(step, 300, "Each step");
+        }
+        return out;
     }
 
     private static void requireStatus(PermitView p, String status) {

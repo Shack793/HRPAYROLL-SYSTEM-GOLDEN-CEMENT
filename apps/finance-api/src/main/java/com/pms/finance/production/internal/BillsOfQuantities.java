@@ -199,7 +199,7 @@ public class BillsOfQuantities {
             BigDecimal bagsPerTonne = new BigDecimal("1000").divide(product.kgPerUnit(), 3, RoundingMode.CEILING);
             if (sacks.compareTo(bagsPerTonne) < 0) {
                 throw new BusinessRuleException("SACKS", "One tonne of " + product.name() + " fills " + Amounts.quantityText(bagsPerTonne)
-                        + " bags: list at least that many sacks per tonne.");
+                        + " bags: list at least that many paper bags per tonne.");
             }
         }
         return out;

@@ -1,10 +1,11 @@
+// The warehouse: receiving, loading, stock, movements, adjustments and counts (signed by finance and the general manager), dumping and materials.
 "use client";
 
 import {
   Badge, Button, Card, CardHeader, type ColumnDef, DataTable, dateTime, Dialog, EmptyState, Field, Input, NativeSelect, PageHeader, relative,
   Segmented, Skeleton, Textarea, toNumber,
 } from "@pms/ui";
-import { ClipboardList, PackagePlus, Pencil, Plus, SlidersHorizontal, Truck, Warehouse as WarehouseIcon } from "lucide-react";
+import { ClipboardList, Download, PackagePlus, Pencil, Plus, SlidersHorizontal, Truck, Warehouse as WarehouseIcon } from "lucide-react";
 import { SalesReturns } from "@/components/operations/sales-returns";
 import Link from "next/link";
 import { parseAsInteger, parseAsString, useQueryState } from "nuqs";
@@ -16,8 +17,10 @@ import { ConfirmDialog, DecideDialog, OpsBadge, Tile } from "@/components/operat
 import { OutcomeBadge, TicketSheet } from "@/components/operations/ticket-sheet";
 import { today } from "@/components/toolbar";
 import { AdjustmentCard, CountSheet } from "@/components/operations/stock";
+import { DumpingTab } from "@/components/operations/dumping";
+import { Materials } from "@/components/operations/materials";
 import { DateRange, MiniTable, Toolbar } from "@/components/toolbar";
-import { api, newKey, type Paged, useAction, useApi } from "@/lib/api";
+import { api, download, newKey, type Paged, useAction, useApi } from "@/lib/api";
 import { BULK_KIND, BULK_STATUS, type BulkBooking, bulkJob } from "@/lib/fleet";
 import { useCan } from "@/lib/me";
 import { truckMatches } from "@/lib/warehouse";
@@ -40,10 +43,10 @@ function balanceAt(i: Item, location: Location) {
   return location === "RAW_MATERIALS" ? i.inWarehouse : location === "PRODUCTION" ? i.inProduction : i.inStore;
 }
 
-/** The stock ledger: raw materials and sacks in the store, material on the mill floor, cement made and waiting to go. */
+/** The stock ledger: raw materials and paper bags in the store, material on the mill floor, cement made and waiting to go. */
 export default function Warehouse() {
   const can = useCan();
-  // Each officer works their own store: raw materials and sacks, or finished cement. Oversight sees both.
+  // Each officer works their own store: raw materials and paper bags, or finished cement. Oversight sees both.
   const all = can("OPERATIONS_OVERSIGHT");
   const raw = can("RAW_MATERIALS_MANAGE") || all;
   const fg = can("FINISHED_GOODS_MANAGE") || all;
@@ -54,6 +57,7 @@ export default function Warehouse() {
     // Returns: undamaged cement a customer brought back, approved as a credit note, waiting to go back into stock.
     ...(fg ? [{ value: "returns", label: "Returns" }] : []),
     ...STORE_TABS,
+    ...(raw || can("STOCK_APPROVE") ? [{ value: "dumping", label: "Dumping" }] : []),
     ...(raw ? [{ value: "stores", label: "Stores" }] : []),
     ...(all ? [{ value: "materials", label: "Materials" }] : []),
   ];
@@ -66,7 +70,7 @@ export default function Warehouse() {
   const bridge = useApi<WeighbridgeSummary>(raw ? `${OPS}/weighbridge/summary` : null, undefined, { refetchInterval: 30_000 });
   const handles = can("RAW_MATERIALS_MANAGE") || can("FINISHED_GOODS_MANAGE");
   const s = summary.data;
-  const waiting = (s?.pendingAdjustments ?? 0) + (s?.pendingCounts ?? 0);
+  const waiting = (s?.pendingAdjustments ?? 0) + (s?.pendingCounts ?? 0) + (s?.pendingDisposals ?? 0);
   const fgItems = (s?.items ?? []).filter((i) => i.kind === "FINISHED_GOOD");
   return (
     <>
@@ -85,12 +89,12 @@ export default function Warehouse() {
           {fgItems.map((i) => <Tile key={i.id} label={i.name.replace(/^Cement /, "")} value={qty(i.inStore, i.uom)} tone={toNumber(i.inStore) < 0 ? "bad" : undefined} />).slice(0, 2)}
           <Tile label="Dispatched today" value={s?.dispatchedToday.length ?? "—"} />
         </>}
-        <Tile label="Waiting for the supervisor" value={s ? waiting : "—"} tone={waiting ? "warn" : undefined} />
+        <Tile label="Waiting for finance and the GM" value={s ? waiting : "—"} tone={waiting ? "warn" : undefined} />
       </div>
       <BulkInProgress raw={raw} fg={fg} />
       <div className="mb-4 max-w-full overflow-x-auto"><Segmented value={tab} onChange={(v) => setTab(v === first ? null : v)} options={tabs} /></div>
       {tab === "receiving" ? <Receiving /> : tab === "loading" ? <WarehouseLoading raw={raw} fg={fg} /> : tab === "returns" ? <SalesReturns /> : tab === "stock" ? <Stock summary={s} raw={raw} fg={fg} /> : tab === "movements" ? <Movements items={s?.items ?? []} fallback={raw && !fg ? "RAW_MATERIALS" : fg && !raw ? "FINISHED_GOODS" : ""} />
-        : tab === "adjustments" ? <Adjustments /> : tab === "counts" ? <Counts /> : tab === "stores" ? <Stores /> : <Materials />}
+        : tab === "adjustments" ? <Adjustments /> : tab === "counts" ? <Counts /> : tab === "dumping" ? <DumpingTab items={s?.items ?? []} /> : tab === "stores" ? <Stores /> : <Materials />}
       <PackagingDialog open={dialog === "packaging"} onClose={() => setDialog(null)} items={s?.items ?? []} />
       <AdjustmentDialog open={dialog === "adjustment"} onClose={() => setDialog(null)} items={s?.items ?? []} />
       <CountDialog open={dialog === "count"} onClose={() => setDialog(null)} items={s?.items ?? []} />
@@ -263,6 +267,9 @@ function Movements({ items, fallback }: { items: Item[]; fallback: string }) {
           <option value="">Every movement</option>{Object.entries(MOVEMENT_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </NativeSelect>
         <DateRange from={from} to={to} onChange={(f, t) => { setFrom(f || null); setTo(t || null); reset(); }} />
+        <Button className="ml-auto" onClick={() => download(`${OPS}/inventory/movements/export`, {
+          itemId: itemId || undefined, location: location || undefined, kind: kind || undefined, from: from || undefined, to: to || undefined,
+        })}><Download />Excel</Button>
       </Toolbar>
       <Card>
         <DataTable columns={cols} data={list.data?.items} loading={list.isLoading} getRowId={(m) => String(m.id)} dense
@@ -281,7 +288,7 @@ function Adjustments() {
   const list = useApi<Adjustment[]>(`${OPS}/inventory/adjustments`, { status: status === "ALL" ? undefined : status });
   const [decide, setDecide] = React.useState<{ a: Adjustment; v: "approve" | "decline" } | null>(null);
   const act = useAction((x: { id: string; approve: boolean; note: string }) => api(`${OPS}/inventory/adjustments/${x.id}/decide`, { body: { approve: x.approve, note: x.note || null } }),
-    { success: (_o, x) => x.approve ? "Adjustment approved: stock updated" : "Adjustment declined", invalidate });
+    { success: (o, x) => !x.approve ? "Adjustment rejected" : (o as Adjustment).status === "PENDING" ? "Signed: finance signs next" : "Approved: stock updated", invalidate });
   return (
     <>
       <Segmented className="mb-4" value={status} onChange={(v) => setStatus(v === "PENDING" ? null : v)} options={[
@@ -289,7 +296,7 @@ function Adjustments() {
       ]} />
       {!list.data ? <Skeleton className="h-40" /> : !list.data.length ? <Card><EmptyState icon={<SlidersHorizontal />} title="No adjustments here" /></Card> : (
         <div className="grid gap-3 lg:grid-cols-2">
-          {list.data.map((a) => <AdjustmentCard key={a.id} a={a} onDecide={can("OPERATIONS_APPROVE") && a.status === "PENDING" ? (v) => setDecide({ a, v }) : undefined} />)}
+          {list.data.map((a) => <AdjustmentCard key={a.id} a={a} onDecide={can("STOCK_APPROVE") && a.status === "PENDING" && !a.signedByMe ? (v) => setDecide({ a, v }) : undefined} />)}
         </div>
       )}
       <DecideDialog value={decide?.v ?? null} onClose={() => setDecide(null)} what={decide?.a.adjNo ?? ""}
@@ -332,73 +339,6 @@ function Counts() {
       )}
       <CountSheet count={open} onClose={() => setOpen(null)} />
     </>
-  );
-}
-
-/* ------------------------------------------------------------------ materials */
-
-function Materials() {
-  const can = useCan();
-  const items = useApi<Item[]>(`${OPS}/inventory/items`);
-  const [edit, setEdit] = React.useState<Item | "new" | null>(null);
-  const cols = React.useMemo<ColumnDef<Item, unknown>[]>(() => [
-    { accessorKey: "name", header: "Material", cell: ({ row: { original: i } }) => <div><p className="font-medium text-ink">{i.name}</p><p className="font-mono text-[11.5px] text-faint">{i.code}</p></div> },
-    { accessorKey: "kind", header: "Kind", cell: ({ row: { original: i } }) => <span className="text-muted">{ITEM_KIND[i.kind]}</span> },
-    { accessorKey: "uom", header: "Unit", cell: ({ row: { original: i } }) => <span className="text-muted">{i.uom === "BAG" ? `Bags of ${toNumber(i.kgPerUnit)} kg` : UNIT[i.uom]}</span> },
-    { accessorKey: "sku", header: "Sold as", cell: ({ row: { original: i } }) => <span className="font-mono text-[12px] text-muted">{i.sku ?? "—"}</span> },
-    { accessorKey: "reorderLevel", header: "Reorder level", meta: { align: "right" }, cell: ({ row: { original: i } }) => <span className="tabular">{i.reorderLevel ? qty(i.reorderLevel, i.uom) : "—"}</span> },
-    { accessorKey: "active", header: "", cell: ({ row: { original: i } }) => <div className="flex items-center justify-end gap-2">{i.active ? null : <Badge>Not in use</Badge>}
-      {can("OPERATIONS_APPROVE") ? <Button size="icon-sm" variant="ghost" aria-label={`Edit ${i.name}`} onClick={(e) => { e.stopPropagation(); setEdit(i); }}><Pencil /></Button> : null}</div> },
-  ], [can]);
-  return (
-    <>
-      {can("OPERATIONS_APPROVE") ? <div className="mb-4 flex justify-end"><Button onClick={() => setEdit("new")}><Plus />Add a material</Button></div> : null}
-      <Card><DataTable columns={cols} data={items.data?.filter((i) => i.kind !== "SPARE")} loading={items.isLoading} getRowId={(i) => i.id} paginate={false} /></Card>
-      <ItemDialog value={edit} onClose={() => setEdit(null)} />
-    </>
-  );
-}
-
-function ItemDialog({ value, onClose }: { value: Item | "new" | null; onClose: () => void }) {
-  const editing = value && value !== "new" ? value : null;
-  const blank = { code: "", name: "", kind: "RAW_MATERIAL" as ItemKind, uom: "BAG", sku: "", kgPerUnit: "50", reorderLevel: "", active: true };
-  const [f, setF] = React.useState(blank);
-  React.useEffect(() => {
-    if (!value) return;
-    setF(editing ? { code: editing.code, name: editing.name, kind: editing.kind, uom: editing.uom, sku: editing.sku ?? "", kgPerUnit: editing.kgPerUnit ? String(toNumber(editing.kgPerUnit)) : "50",
-      reorderLevel: editing.reorderLevel ? String(toNumber(editing.reorderLevel)) : "", active: editing.active } : blank);
-  }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
-  const fg = f.kind === "FINISHED_GOOD";
-  const save = useAction(() => api(editing ? `${OPS}/inventory/items/${editing.id}` : `${OPS}/inventory/items`, {
-    method: editing ? "PATCH" : "POST",
-    body: { code: f.code, name: f.name, kind: f.kind, uom: fg ? f.uom : null, sku: fg ? f.sku : null, kgPerUnit: fg && f.uom === "BAG" ? f.kgPerUnit : null,
-      reorderLevel: f.reorderLevel || null, active: f.active },
-  }), { success: editing ? "Material saved" : "Material added", invalidate, onSuccess: onClose });
-  return (
-    <Dialog open={!!value} onOpenChange={(o) => !o && onClose()} title={editing ? `Edit ${editing.name}` : "Add a material"}
-      description="Code, kind and unit can't change once the material has stock movements."
-      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" loading={save.isPending} disabled={!f.code.trim() || !f.name.trim() || (fg && !f.sku.trim())} onClick={() => save.mutate(undefined)}>Save</Button></>}>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Code" hint="Capital letters, digits, dots or dashes"><Input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} maxLength={40} className="font-mono" /></Field>
-        <Field label="Name"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={120} /></Field>
-        <Field label="Kind">
-          <NativeSelect value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as ItemKind })}>
-            {Object.entries(ITEM_KIND).filter(([k]) => k !== "SPARE").map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </NativeSelect>
-        </Field>
-        <Field label="Reorder level" hint={fg ? "In bags or tonnes" : f.kind === "PACKAGING" ? "In pieces" : "In tonnes"}><Input inputMode="decimal" value={f.reorderLevel} onChange={(e) => setF({ ...f, reorderLevel: decimalInput(e.target.value) })} className="text-right tabular" /></Field>
-        {fg ? <>
-          <Field label="Product code it is sold as"><Input value={f.sku} onChange={(e) => setF({ ...f, sku: e.target.value.toUpperCase() })} maxLength={40} className="font-mono" /></Field>
-          <Field label="Sold in">
-            <NativeSelect value={f.uom} onChange={(e) => setF({ ...f, uom: e.target.value })}><option value="BAG">Bags</option><option value="TONNE">Tonnes (bulk)</option></NativeSelect>
-          </Field>
-          {f.uom === "BAG" ? <Field label="Bag weight (kg)"><Input inputMode="decimal" value={f.kgPerUnit} onChange={(e) => setF({ ...f, kgPerUnit: decimalInput(e.target.value) })} className="text-right tabular" /></Field> : null}
-        </> : null}
-        <Field label="In use">
-          <NativeSelect value={f.active ? "yes" : "no"} onChange={(e) => setF({ ...f, active: e.target.value === "yes" })}><option value="yes">Yes</option><option value="no">No</option></NativeSelect>
-        </Field>
-      </div>
-    </Dialog>
   );
 }
 
@@ -511,7 +451,7 @@ function PackagingDialog({ open, onClose, items }: { open: boolean; onClose: () 
     { success: "Packaging received into the store", invalidate });
   const ok = !!item && toNumber(f.quantity) > 0 && f.supplierName.trim().length >= 2;
   return (
-    <ConfirmDialog open={open} onClose={onClose} title="Receive packaging" description="Sacks and other packaging counted in. Raw materials come in over the weighbridge."
+    <ConfirmDialog open={open} onClose={onClose} title="Receive packaging" description="Paper bags and other packaging counted in. Raw materials come in over the weighbridge."
       figures={[["Material", item?.name], ["Quantity", f.quantity ? qty(f.quantity, "PIECE") : "—"], ["In the store after", item && f.quantity ? qty(toNumber(item.inWarehouse) + toNumber(f.quantity), "PIECE") : "—"]]}
       action="Receive" disabled={!ok} onConfirm={() => save.mutateAsync(undefined)}>
       <div className="grid gap-4 sm:grid-cols-2">

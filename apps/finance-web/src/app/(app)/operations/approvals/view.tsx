@@ -7,6 +7,7 @@ import { DecideButtons, DecideDialog, OpsBadge, Tile } from "@/components/operat
 import { BoqSheet, BoqEditor, OrderSheet } from "@/components/operations/production";
 import { AdjustmentCard, CountSheet } from "@/components/operations/stock";
 import { api, useAction, useApi } from "@/lib/api";
+import { useCan } from "@/lib/me";
 import {
   type Adjustment, type Boq, type Count, type Item, LOCATION, OPS, type ProductionOrder, REASON, signedQty, tonnesOf,
 } from "@/lib/operations";
@@ -18,6 +19,7 @@ const invalidate = ["/api/v1/operations"];
  * weights are reviewed under Manual records, To review.
  */
 export default function OperationsApprovals() {
+  const can = useCan();
   const adjustments = useApi<Adjustment[]>(`${OPS}/inventory/adjustments`, { status: "PENDING" }, { refetchInterval: 30_000 });
   const counts = useApi<Count[]>(`${OPS}/inventory/counts`, { status: "SUBMITTED" }, { refetchInterval: 30_000 });
   const losses = useApi<ProductionOrder[]>(`${OPS}/production/orders`, { status: "CLOSING" }, { refetchInterval: 30_000 });
@@ -30,7 +32,7 @@ export default function OperationsApprovals() {
   const [edit, setEdit] = React.useState<{ boq: Boq | null; asNew: boolean } | null>(null);
   const [adj, setAdj] = React.useState<{ a: Adjustment; v: "approve" | "decline" } | null>(null);
   const decideAdj = useAction((x: { id: string; approve: boolean; note: string }) => api(`${OPS}/inventory/adjustments/${x.id}/decide`, { body: { approve: x.approve, note: x.note || null } }),
-    { success: (_o, x) => x.approve ? "Adjustment approved: stock updated" : "Adjustment declined", invalidate });
+    { success: (o, x) => !x.approve ? "Adjustment declined" : (o as Adjustment).status === "PENDING" ? "Signed: finance signs next" : "Approved: stock updated", invalidate });
   const loading = [adjustments, counts, losses, boqs].some((q) => !q.data);
   const total = (adjustments.data?.length ?? 0) + (counts.data?.length ?? 0) + (losses.data?.length ?? 0) + submitted.length;
 
@@ -49,7 +51,7 @@ export default function OperationsApprovals() {
         <div className="grid gap-5 xl:grid-cols-2">
           {adjustments.data?.length ? (
             <Queue title="Stock adjustments">
-              <li className="grid gap-3 p-4">{adjustments.data.map((a) => <AdjustmentCard key={a.id} a={a} onDecide={(v) => setAdj({ a, v })} />)}</li>
+              <li className="grid gap-3 p-4">{adjustments.data.map((a) => <AdjustmentCard key={a.id} a={a} onDecide={can("STOCK_APPROVE") && !a.signedByMe ? (v) => setAdj({ a, v }) : undefined} />)}</li>
             </Queue>
           ) : null}
           {counts.data?.length ? (

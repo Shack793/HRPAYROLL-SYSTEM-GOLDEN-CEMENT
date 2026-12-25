@@ -110,20 +110,30 @@ describe("role-scoped workspace access", () => {
     expect(canAccessPage(driver, "/profile")).toBe(true);
   });
   it("sends the HSE, laboratory and corporate affairs roles to their own work and keeps them out of each other's", () => {
-    const hse = viewer(["OPERATIONS_VIEW", "HSE_VIEW", "HSE_MANAGE"], ["hse_officer"]);
+    const hse = viewer(["OPERATIONS_VIEW", "HSE_VIEW", "HSE_MANAGE", "SAFETY_REPORT"], ["hse_officer"]);
     expect(homeFor(hse)).toBe("/operations/hse");
-    for (const path of ["/operations/hse", "/operations/hse/permits", "/operations/hse/report", "/messages", "/profile"]) expect([path, canAccessPage(hse, path)]).toEqual([path, true]);
+    for (const path of ["/operations/hse", "/operations/hse/permits", "/operations/hse/report", "/operations/hse/waste", "/messages", "/profile"]) expect([path, canAccessPage(hse, path)]).toEqual([path, true]);
     for (const path of ["/operations/lab", "/corporate", "/operations/supply", "/finance/suppliers"]) expect([path, canAccessPage(hse, path)]).toEqual([path, false]);
-    const lab = viewer(["OPERATIONS_VIEW", "QUALITY_VIEW", "QUALITY_RECORD", "QUALITY_APPROVE"], ["quality_manager"]);
+    const lab = viewer(["OPERATIONS_VIEW", "QUALITY_VIEW", "QUALITY_RECORD", "QUALITY_APPROVE", "SAFETY_REPORT"], ["quality_manager"]);
     expect(homeFor(lab)).toBe("/operations/lab");
     expect(canAccessPage(lab, "/operations/lab/specifications")).toBe(true);
     expect(canAccessPage(lab, "/operations/hse")).toBe(false);
     expect(canAccessPage(lab, "/operations/hse/report")).toBe(true);
-    const corporate = viewer(["COMPLIANCE_VIEW", "COMPLIANCE_MANAGE"], ["corporate_affairs_officer"]);
+    expect(canAccessPage(lab, "/operations/hse/waste")).toBe(false);
+    const logistics = viewer(["OPERATIONS_VIEW", "APPOINTMENTS_MANAGE", "SAFETY_REPORT"], ["appointment_officer"]);
+    const scale = viewer(["OPERATIONS_VIEW", "WEIGHBRIDGE_RECORD", "SAFETY_REPORT"], ["weighbridge_operator"]);
+    for (const who of [logistics, scale]) {
+      expect(canAccessPage(who, "/operations/hse/waste")).toBe(true);
+      expect(canAccessPage(who, "/operations/hse")).toBe(false);
+      expect(canAccessPage(who, "/operations/hse/environment")).toBe(false);
+    }
+    const corporate = viewer(["COMPLIANCE_VIEW", "COMPLIANCE_MANAGE", "SAFETY_REPORT"], ["corporate_affairs_officer"]);
     expect(isStaff(corporate.permissions)).toBe(true);
     expect(homeFor(corporate)).toBe("/corporate");
     for (const path of ["/corporate", "/corporate/requests/abc", "/corporate/licences", "/messages", "/profile"]) expect([path, canAccessPage(corporate, path)]).toEqual([path, true]);
-    for (const path of ["/operations/hse/report", "/operations", "/finance"]) expect([path, canAccessPage(corporate, path)]).toEqual([path, false]);
+    expect(canAccessPage(corporate, "/operations/hse/report")).toBe(true);
+    for (const path of ["/operations", "/finance"]) expect([path, canAccessPage(corporate, path)]).toEqual([path, false]);
+    expect(canAccessPage(viewer(["COMPLIANCE_VIEW", "COMPLIANCE_MANAGE"], ["corporate_affairs_officer"]), "/operations/hse/report")).toBe(false);
     const admin = viewer(["FINANCE_VIEW", "COMMAND_CENTRE", "SETTINGS_EDIT", "STAFF_MANAGE", "SUPPLIERS_MANAGE"], ["system_admin", "operations_supervisor"]);
     expect(canAccessPage(admin, "/finance")).toBe(true);
     expect(canAccessPage(admin, "/finance/suppliers")).toBe(true);
@@ -137,6 +147,9 @@ describe("role-scoped workspace access", () => {
     const manager = viewer(["OPERATIONS_VIEW", "OPERATIONS_OVERSIGHT", "PROCUREMENT_VIEW", "PROCUREMENT_APPROVE", "MANAGEMENT_VIEW"], ["general_manager"]);
     expect(homeFor(manager)).toBe("/management");
     expect(canAccessPage(manager, "/procurement/orders")).toBe(true);
+    const gm = viewer(["OPERATIONS_VIEW", "OPERATIONS_OVERSIGHT", "MANAGEMENT_VIEW", "COMPLIANCE_VIEW"], ["general_manager"]);
+    expect(homeFor(gm)).toBe("/management");
+    expect(canAccessPage(gm, "/corporate/licences")).toBe(true);
     const staff = viewer(["OPERATIONS_VIEW"], ["hse_officer"]);
     expect(canAccessPage(staff, "/procurement/requisitions")).toBe(true);
     for (const path of ["/procurement", "/procurement/quotes", "/procurement/orders", "/procurement/receiving", "/procurement/invoices", "/management"]) expect([path, canAccessPage(staff, path)]).toEqual([path, false]);
@@ -149,6 +162,17 @@ describe("role-scoped workspace access", () => {
     const officer = viewer(["FINANCE_VIEW", "PAYABLES_EDIT", "PAYMENT_RUN"], ["finance_officer"]);
     for (const path of ["/procurement/requisitions", "/procurement/invoices"]) expect([path, canAccessPage(officer, path)]).toEqual([path, true]);
     for (const path of ["/procurement", "/procurement/quotes", "/procurement/orders", "/procurement/receiving", "/procurement/suppliers"]) expect([path, canAccessPage(officer, path)]).toEqual([path, false]);
+  });
+  it("sends the control room to the mill log and lets the plant's readers open it", () => {
+    const room = viewer(["OPERATIONS_VIEW", "MILL_LOG_VIEW", "MILL_LOG_RECORD", "SAFETY_REPORT"], ["control_room"]);
+    expect(isStaff(room.permissions)).toBe(true);
+    expect(homeFor(room)).toBe("/operations/mill-log");
+    for (const path of ["/operations/mill-log", "/operations/hse/report", "/messages", "/profile"]) expect([path, canAccessPage(room, path)]).toEqual([path, true]);
+    for (const path of ["/operations", "/operations/production", "/operations/warehouse", "/operations/lab", "/finance"]) expect([path, canAccessPage(room, path)]).toEqual([path, false]);
+    for (const reader of [viewer(["OPERATIONS_VIEW", "QUALITY_VIEW", "MILL_LOG_VIEW"], ["lab_analyst"]), viewer(["OPERATIONS_VIEW", "MANAGEMENT_VIEW", "MILL_LOG_VIEW"], ["general_manager"])]) {
+      expect(canAccessPage(reader, "/operations/mill-log")).toBe(true);
+    }
+    expect(canAccessPage(viewer(["OPERATIONS_VIEW", "GATE_RECORD"], ["gate_officer"]), "/operations/mill-log")).toBe(false);
   });
   it("adds up the pages of a sign-in that holds roles from several modules", () => {
     const multiRole = viewer([

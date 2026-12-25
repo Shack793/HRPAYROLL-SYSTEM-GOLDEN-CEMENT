@@ -3,6 +3,10 @@ import type { Tone } from "@pms/ui";
 
 export const LAB = "/api/v1/quality";
 export const FEEDBACK = "/api/v1/quality/feedback";
+export const MILL_TESTS = "/api/v1/quality/mill-tests";
+
+export type MillResult = { parameter: string; label: string; unit: string; value: string; minValue: string | null; maxValue: string | null; inSpec: boolean | null };
+export type MillTest = { sampleId: string; sampleNo: string; subject: string; point: string | null; sampledAt: string; status: string; results: MillResult[] };
 
 type Label = [string, Tone];
 
@@ -66,7 +70,8 @@ export type Feedback = {
 
 export type Bag = {
   id: string; checkNo: string; packer: string; spout: string | null; subject: string; checkedAt: string; bags: number; meanKg: string; minKg: string; maxKg: string;
-  sdKg: string | null; nominalKg: string; toleranceKg: string; underTolerance: number; passed: boolean; note: string | null; checkedName: string | null; createdAt: string;
+  sdKg: string | null; nominalKg: string; toleranceKg: string; underTolerance: number; dropTest: "PASS" | "FAIL" | null; passed: boolean; note: string | null;
+  checkedName: string | null; createdAt: string;
 };
 
 export type Silo = {

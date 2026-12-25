@@ -223,7 +223,7 @@ public class DemoDataSeeder {
                     List.of(new LedgerAdminService.ManualLine("1010", new BigDecimal("18500000.00"), null, null, null, null, "Operating account"),
                             new LedgerAdminService.ManualLine("1011", new BigDecimal("72400000.00"), null, null, null, null, "USD account, USD 6.35m"),
                             new LedgerAdminService.ManualLine("1200", new BigDecimal("4650000.00"), null, null, null, null, "Clinker and gypsum on hand"),
-                            new LedgerAdminService.ManualLine("1210", new BigDecimal("690000.00"), null, null, null, null, "Sacks on hand"),
+                            new LedgerAdminService.ManualLine("1210", new BigDecimal("690000.00"), null, null, null, null, "Paper bags on hand"),
                             new LedgerAdminService.ManualLine("1220", new BigDecimal("3350000.00"), null, null, null, null, "Cement in silos and warehouse"),
                             new LedgerAdminService.ManualLine("3000", null, new BigDecimal("99590000.00"), null, null, null, "Stated capital"))));
             as(MANAGER, day.atTime(10, 0), () -> approvals.decide(mj.approvalRequestId(), true, "Agreed to the opening trial balance"));
@@ -298,7 +298,7 @@ public class DemoDataSeeder {
         as(MANAGER, start.atTime(9, 0), () -> {
             sup.put("clinker", (UUID) payables.saveSupplier(null, new PayablesService.SupplierInput("Clinker Imports FZE (demo)", null, "RAW_MATERIAL", "USD", 45, "GOODS", false, "trade@clinker.example", null, "Jebel Ali, UAE", "Correspondent bank", "AE00 0000 0000 0001", null, "1200", false, null)).get("id"));
             sup.put("gypsum", (UUID) payables.saveSupplier(null, new PayablesService.SupplierInput("Gypsum Supply Company (demo)", "C0012345678", "RAW_MATERIAL", "GHS", 30, "GOODS", true, "sales@gypsum.example", "+233 20 000 0201", "Tema, Ghana", "Local bank", "xxxx-2201", null, "1200", true, null)).get("id"));
-            sup.put("sacks", (UUID) payables.saveSupplier(null, new PayablesService.SupplierInput("Paper Sacks Ghana (demo)", "C0023456789", "PACKAGING", "GHS", 30, "GOODS", true, "orders@sacks.example", "+233 20 000 0202", "Accra, Ghana", "Local bank", "xxxx-2202", null, "1210", true, null)).get("id"));
+            sup.put("sacks", (UUID) payables.saveSupplier(null, new PayablesService.SupplierInput("Paper Bags Ghana (demo)", "C0023456789", "PACKAGING", "GHS", 30, "GOODS", true, "orders@sacks.example", "+233 20 000 0202", "Accra, Ghana", "Local bank", "xxxx-2202", null, "1210", true, null)).get("id"));
             sup.put("power", (UUID) payables.saveSupplier(null, new PayablesService.SupplierInput("Grid Power Distributor (demo)", "C0034567890", "ENERGY", "GHS", 21, "EXEMPT", true, "billing@power.example", "+233 20 000 0203", "Accra, Ghana", "Local bank", "xxxx-2203", null, "5200", true, null, true, "GRA/WHT/EX/2026/0412", start.plusYears(1))).get("id"));
             sup.put("haulage", (UUID) payables.saveSupplier(null, new PayablesService.SupplierInput("Tema Haulage Services (demo)", "C0045678901", "LOGISTICS", "GHS", 30, "SERVICES", true, "ops@haulage.example", "+233 20 000 0204", "Tema, Ghana", null, null, "+233 24 000 0204", "6400", true, null)).get("id"));
             return null;
@@ -324,7 +324,7 @@ public class DemoDataSeeder {
                         day, "USD", "RAW", List.of(new PayablesApi.GoodsReceived.ReceivedLine("CLINKER", "Clinker, bulk vessel", new BigDecimal("8000"), "TONNE", new BigDecimal("56.40")))));
                 payables.receiveGoods(new PayablesApi.GoodsReceived("GRN-SCK-" + period, "PO-SCK-" + period, (String) jdbc.sql(
                         "SELECT code FROM payables.suppliers WHERE id = :id").param("id", sup.get("sacks")).query(String.class).single(),
-                        day, "GHS", "PACKAGING", List.of(new PayablesApi.GoodsReceived.ReceivedLine("SACK-50", "Paper sacks, 50 kg", new BigDecimal("330000"), "EACH", new BigDecimal("2.10")))));
+                        day, "GHS", "PACKAGING", List.of(new PayablesApi.GoodsReceived.ReceivedLine("PAPER-BAG-32.5R", "Paper bags, 32.5R", new BigDecimal("330000"), "EACH", new BigDecimal("2.10")))));
                 return null;
             });
             boolean current = ym.equals(YearMonth.from(today));
@@ -333,7 +333,7 @@ public class DemoDataSeeder {
                         "PO-CLK-" + period, null, List.of(new PayablesService.BillLine("Clinker, 8,000 t", null, "GRN-CLK-" + period, "CLINKER",
                         new BigDecimal("8000"), new BigDecimal(current ? "57.10" : "56.40"), "EXEMPT"))));
                 UUID sacks = payables.createBill(new PayablesService.BillInput(sup.get("sacks"), "PSG/" + period + "/" + m, day, null, "GHS", null,
-                        "PO-SCK-" + period, null, List.of(new PayablesService.BillLine("Paper sacks, 50 kg", null, "GRN-SCK-" + period, "SACK-50",
+                        "PO-SCK-" + period, null, List.of(new PayablesService.BillLine("Paper bags, 32.5R", null, "GRN-SCK-" + period, "PAPER-BAG-32.5R",
                         new BigDecimal("330000"), new BigDecimal("2.10"), "STD"))));
                 UUID power = payables.createBill(new PayablesService.BillInput(sup.get("power"), "PWR-" + period, day, null, "GHS", null, null, null,
                         List.of(new PayablesService.BillLine("Electricity, grinding plant", "5200", null, null, BigDecimal.ONE, new BigDecimal("1620000.00"), "STD"))));
@@ -398,7 +398,7 @@ public class DemoDataSeeder {
         inputs.add(input("MATERIAL", "Limestone and additives", t.multiply(BigDecimal.valueOf(1 - clinkerShare - 0.05)), "TONNE", 88.0));
         inputs.add(input("ENERGY", "Electricity, grinding", t.multiply(new BigDecimal("42")), "KWH", 1.68));
         if (bagged) {
-            inputs.add(input("PACKAGING", "Paper sacks", t.multiply(new BigDecimal("20")), "EACH", 2.10));
+            inputs.add(input("PACKAGING", "Paper bags", t.multiply(new BigDecimal("20")), "EACH", 2.10));
         }
         inputs.add(input("LABOUR", "Plant labour", t, "TONNE", 26.0));
         inputs.add(input("OVERHEAD", "Maintenance and plant overhead", t, "TONNE", 38.0));

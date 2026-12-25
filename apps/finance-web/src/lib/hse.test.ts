@@ -1,10 +1,10 @@
 // Tests for the HSE label maps and small helpers.
 import { describe, expect, it } from "vitest";
 import {
-  accraDay, ACTION_SOURCE, ACTION_STATUS, actionLabel, barPercent, closeBlockers, CONTROL_LEVEL, DEPARTMENT, ESCALATION, evidenceText, fixTitle, hasDaysLost,
-  INCIDENT_KIND, INCIDENT_STATUS, INSPECTION_KIND, isSignificant, monthLabel, monthStartOf, needsPerson, ownerStatus, PERMIT_KIND, PERMIT_STATE, permitLengthOk,
-  PERSON_TYPE, plural, POTENTIAL, PRIORITY, RATING, readingLabel, RISK_ASPECT, RISK_OCCASION, riskBand, STAFF_KIND, STAFF_KINDS, STANDARD_STATUS, toIso,
-  toLocalInput, TRAINING_KIND, workStopped,
+  accraDay, ACTION_SOURCE, allowedText, ACTION_STATUS, actionLabel, barPercent, classDue, closeBlockers, CONTROL_LEVEL, DEPARTMENT, departmentsText, ESCALATION, evidenceText, fixTitle, hasDaysLost,
+  INCIDENT_CLASS, INCIDENT_KIND, INCIDENT_STATUS, INSPECTION_KIND, isRestricted, isSignificant, monthLabel, monthStartOf, needsPerson, ownerStatus, PERMIT_KIND, PERMIT_STATE,
+  permitLengthOk, personLabel, PERSON_TYPE, plural, POTENTIAL, PRIORITY, RATING, readingLabel, RISK_ASPECT, RISK_OCCASION, riskBand, STAFF_KIND, STAFF_KINDS,
+  STANDARD_STATUS, toggle, toIso, toLocalInput, TRAINING_KIND, type LoadView, wasteTotals, workStopped,
 } from "./hse";
 
 describe("riskBand", () => {
@@ -18,20 +18,23 @@ describe("riskBand", () => {
 
 describe("label maps", () => {
   it("cover every value the API sends", () => {
-    expect(Object.keys(INCIDENT_KIND)).toHaveLength(14);
+    expect(Object.keys(INCIDENT_KIND)).toHaveLength(15);
     expect(Object.keys(STAFF_KIND)).toEqual(Object.keys(INCIDENT_KIND));
     STAFF_KINDS.forEach((k) => expect(INCIDENT_KIND[k]).toBeDefined());
-    expect(Object.keys(PERSON_TYPE)).toEqual(["EMPLOYEE", "CONTRACTOR", "VISITOR", "THIRD_PARTY"]);
+    expect(Object.keys(PERSON_TYPE)).toEqual(["EMPLOYEE", "CLIENT", "VISITOR", "CONTRACTOR", "OTHER", "THIRD_PARTY"]);
     expect(Object.keys(INCIDENT_STATUS)).toEqual(["REPORTED", "INVESTIGATING", "CLOSED"]);
     expect(Object.keys(PERMIT_KIND)).toHaveLength(6);
     expect(Object.keys(PERMIT_STATE)).toHaveLength(7);
     expect(Object.keys(CONTROL_LEVEL)).toHaveLength(5);
     expect(Object.keys(RATING)).toEqual(["LOW", "MEDIUM", "HIGH", "EXTREME"]);
-    expect(Object.keys(INSPECTION_KIND)).toHaveLength(11);
+    expect(Object.keys(INSPECTION_KIND)).toHaveLength(12);
+    expect(INSPECTION_KIND.DAILY_SITE).toBe("Daily site HSE inspection");
     expect(Object.keys(TRAINING_KIND)).toHaveLength(9);
     expect(Object.keys(STANDARD_STATUS)).toHaveLength(5);
     expect(Object.keys(ACTION_SOURCE)).toHaveLength(4);
-    expect(STAFF_KINDS).toHaveLength(10);
+    expect(STAFF_KINDS).toHaveLength(12);
+    expect(STAFF_KINDS).toContain("OTHER");
+    expect(STAFF_KINDS).toContain("FATALITY");
     expect(Object.keys(DEPARTMENT)).toEqual(["PRODUCTION", "LABORATORY", "MAINTENANCE", "WAREHOUSE", "WEIGHBRIDGE_GATE", "FLEET", "OFFICES"]);
     expect(Object.keys(POTENTIAL)).toEqual(["LOW", "MEDIUM", "HIGH", "MAJOR"]);
     expect(Object.keys(PRIORITY)).toEqual(["HIGH", "MEDIUM", "LOW"]);
@@ -57,6 +60,17 @@ describe("incident rules", () => {
     expect(hasDaysLost("LOST_TIME")).toBe(true);
     expect(hasDaysLost("FATALITY")).toBe(true);
     expect(hasDaysLost("FIRST_AID")).toBe(false);
+    expect(needsPerson(["NEAR_MISS", "FIRST_AID"])).toBe(true);
+    expect(needsPerson(["NEAR_MISS", "OTHER"])).toBe(false);
+    expect(hasDaysLost(["FIRE", "LOST_TIME"])).toBe(true);
+    expect(isRestricted(["NEAR_MISS", "RESTRICTED_WORK"])).toBe(true);
+    expect(personLabel(["CHEMICAL_EXPOSURE"])).toBe("Who was exposed");
+    expect(personLabel(["CHEMICAL_EXPOSURE", "FIRST_AID"])).toBe("Who was hurt");
+    expect(personLabel(["FIRST_AID", "FATALITY"])).toBe("Who died");
+    expect(toggle(["FIRE"], "OTHER", true)).toEqual(["FIRE", "OTHER"]);
+    expect(toggle(["FIRE", "OTHER"], "FIRE", false)).toEqual(["OTHER"]);
+    expect(departmentsText([])).toBe("All departments");
+    expect(departmentsText(["LABORATORY", "OFFICES"])).toBe(`${DEPARTMENT.LABORATORY}, ${DEPARTMENT.OFFICES}`);
   });
 });
 
@@ -88,6 +102,24 @@ describe("labels for actions and readings", () => {
     expect(readingLabel({ limitValue: "50", exceeded: false })[0]).toBe("Within limit");
   });
 
+  it("tells a groundwater reading under its lowest allowed from one over the limit", () => {
+    expect(readingLabel({ limitValue: "8.5", limitMin: "6.5", exceeded: true, value: "5.9" })[0]).toBe("Under the lowest allowed");
+    expect(readingLabel({ limitValue: "8.5", limitMin: "6.5", exceeded: true, value: "9.1" })[0]).toBe("Over the limit");
+    expect(readingLabel({ limitValue: null, limitMin: "6.5", exceeded: false, value: "7" })[0]).toBe("Within limit");
+    expect(allowedText("6.5", "8.5", "pH")).toBe("6.5 to 8.5 pH");
+    expect(allowedText(null, "50", "µg/m³")).toBe("Up to 50 µg/m³");
+    expect(allowedText("2", null, "mg/L")).toBe("At least 2 mg/L");
+    expect(allowedText(null, null, "NTU")).toBe("No limit set");
+  });
+
+  it("adds up only the waste that left the site, by type", () => {
+    const load = (wasteType: string, status: string, netKg: string | null) => ({ wasteType, status, netKg }) as LoadView;
+    const totals = wasteTotals([load("INDUSTRIAL", "DONE", "6240.5"), load("INDUSTRIAL", "RECORDED", "1000"), load("OFFICE", "RECORDED", "320"),
+      load("OFFICE", "BOOKED", null), load("INDUSTRIAL", "CANCELLED", null), load("OFFICE", "WEIGHED_IN", null)]);
+    expect(totals.INDUSTRIAL).toEqual({ loads: 2, kg: 7240.5 });
+    expect(totals.OFFICE).toEqual({ loads: 1, kg: 320 });
+  });
+
   it("titles an action from a failed item and what is wrong, within 300 characters", () => {
     expect(fixTitle({ item: "Exits kept clear", ok: false, note: "Pallets in the way" })).toBe("Fix: Exits kept clear – Pallets in the way");
     expect(fixTitle({ item: "Exits kept clear", ok: false, note: null })).toBe("Fix: Exits kept clear");
@@ -104,7 +136,7 @@ describe("labels for actions and readings", () => {
 });
 
 describe("closing an incident", () => {
-  const open = { kind: "NEAR_MISS", openActions: 0, unverifiedActions: 0, workStoppedAt: null, workResumedAt: null, authority: null };
+  const open = { kind: "NEAR_MISS", classLevel: 1, notices: 0, openActions: 0, unverifiedActions: 0, workStoppedAt: null, workResumedAt: null, authority: null };
 
   it("treats a serious kind, a high or major potential or danger now as significant", () => {
     expect(isSignificant({ kind: "NEAR_MISS", potential: null, dangerNow: false })).toBe(false);
@@ -128,8 +160,19 @@ describe("closing an incident", () => {
       "2 actions still open: finish or cancel them.", "1 action done but not yet checked by HSE.",
     ]);
     expect(closeBlockers({ ...open, workStoppedAt: "2026-12-15T08:00:00Z" })).toEqual(["Work is still stopped: the HSE manager lets it restart first."]);
-    expect(closeBlockers({ ...open, kind: "LOST_TIME" })).toEqual(["The statutory notice to the authority is not recorded."]);
-    expect(closeBlockers({ ...open, kind: "FATALITY", authority: "Factories Inspectorate" })).toEqual([]);
+    expect(closeBlockers({ ...open, classLevel: 4 })).toEqual([]);
+    expect(closeBlockers({ ...open, classLevel: 5 })).toEqual(["The general manager has not recorded the notice to the authorities."]);
+    expect(closeBlockers({ ...open, classLevel: 5, notices: 2 })).toEqual([]);
+    expect(closeBlockers({ ...open, classLevel: 5, authority: "Factories Inspectorate" })).toEqual([]);
+  });
+
+  it("gives each class its lead and deadline", () => {
+    expect(Object.keys(INCIDENT_CLASS)).toEqual(["1", "2", "3", "4", "5"]);
+    expect(INCIDENT_CLASS[5].external).toBe(true);
+    expect([1, 2, 3, 4].every((n) => !INCIDENT_CLASS[n].external)).toBe(true);
+    expect(classDue("2026-12-20T09:00:00Z", 1)).toBe("2026-12-27");
+    expect(classDue("2026-12-20T09:00:00Z", 3)).toBe("2026-12-23");
+    expect(classDue("2026-12-31T23:30:00Z", 5)).toBe("2027-01-03");
   });
 });
 

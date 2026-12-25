@@ -32,7 +32,10 @@ function slip(over: Record<string, unknown> = {}) {
   };
 }
 type Slip = ReturnType<typeof slip>;
-const load = (s: Slip) => ({ slip: s, distribution: null, weighing: null, appointmentId: null, apptNo: null, slipPrinted: false });
+const photos = new Map<string, string>();
+const load = (s: Slip) => ({ slip: s, distribution: null, weighing: null, appointmentId: null, apptNo: null, slipPrinted: false,
+  photoAt: photos.has(s.id) ? minutesAgo(5) : null, photoBy: photos.get(s.id) ?? null });
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 const inside = (at: string, no: string) => ({ pass_no: no, status: "ON_SITE", entered_at: at, exited_at: null });
 
 async function boards(page: Page, weighbridge: boolean, cement: Slip[], bay: Record<string, unknown>[]) {
@@ -44,11 +47,12 @@ async function boards(page: Page, weighbridge: boolean, cement: Slip[], bay: Rec
   } }));
 }
 
-test("without the weighbridge, the warehouse confirms the bags on trucks the gate let in, and can correct or undo a load", async ({ page }) => {
+test("without the weighbridge, the warehouse confirms the bags on trucks the gate let in with a photo of the loaded truck, and can correct or undo a load", async ({ page }) => {
   const outside = slip({ vehicleReg: "GE 4410-24", customerName: "Cape Coast Depot" });
   const ready = slip({ vehicleReg: "GE 2210-24", customerName: "Accra Builders" });
   const stuck = slip({ vehicleReg: "GE 3310-24", customerName: "Volta Supplies" });
   const done = slip({ vehicleReg: "GE 5510-24", status: "LOADED", bagsLoaded: "590", loadedAt: minutesAgo(5), loadedBy: "Esi Mensah" });
+  photos.set(done.id, "Esi Mensah");
   // The server lists them by slip status; the warehouse puts those the gate let in first.
   await boards(page, false, [outside, ready, stuck, done], [
     { slip: outside, ticket: null, pass: null, loadable: false, blocked: "Not in yet: the gate lets it in first.", onBaySince: null },
@@ -65,6 +69,7 @@ test("without the weighbridge, the warehouse confirms the bags on trucks the gat
     await r.fulfill({ json: r.request().url().endsWith("/undo") ? { ...done, status: "ISSUED", bagsLoaded: null, loadedAt: null, loadedBy: null }
       : { ...target, status: "LOADED", bagsLoaded: body.bags, loadedAt: now, loadedBy: "Esi Mensah" } });
   });
+  await page.route(`${OPS}/inventory/loading/slips/*/photo`, (r) => r.fulfill({ contentType: "image/png", body: png }));
   await login(page, "finishedgoods", "/operations/warehouse?tab=loading");
 
   const section = page.getByRole("region", { name: "Cement loading" });
@@ -89,15 +94,22 @@ test("without the weighbridge, the warehouse confirms the bags on trucks the gat
   const confirm = page.getByRole("dialog", { name: "Loaded: GE 2210-24" });
   await confirm.getByRole("textbox").fill("598");
   await expect(confirm.getByText("2 short of the slip: the customer is billed for 598.")).toBeVisible();
+  await expect(confirm.getByRole("button", { name: "Confirm loading" })).toBeDisabled();
+  await confirm.locator('input[type="file"]').setInputFiles({ name: "truck.png", mimeType: "image/png", buffer: png });
+  await expect(confirm.getByRole("img", { name: "The loaded truck" })).toBeVisible();
+  await expect(confirm.getByText("Photo taken: take another")).toBeVisible();
   await confirm.getByRole("button", { name: "Confirm loading" }).click();
   await expect.poll(() => posts.length).toBe(1);
   expect(posts[0].url).toContain(`/loading-bay/slips/${ready.id}/loaded`);
-  expect(posts[0].body).toEqual({ bags: "598" });
+  expect(posts[0].body).toEqual({ bags: "598", photo: expect.stringMatching(/^data:image\/jpeg;base64,/) });
 
   // A loaded truck: who loaded it, then a corrected count, then the load taken back.
   await row("GE 5510-24").click();
   const sheet = page.getByRole("dialog").filter({ hasText: done.slipNo });
   await expect(sheet.getByText(/590 bags · Esi Mensah · \d{2}:\d{2}/)).toBeVisible();
+  await expect(sheet.getByText(/Loaded truck · Esi Mensah, \d{2}:\d{2}/)).toBeVisible();
+  await expect(sheet.getByRole("img", { name: "The loaded truck GE 5510-24" })).toBeVisible();
+  await expect(sheet.getByRole("link").filter({ has: page.getByRole("img", { name: "The loaded truck GE 5510-24" }) })).toHaveAttribute("href", `/api/bff/api/v1/operations/inventory/loading/slips/${done.id}/photo`);
   await expect(sheet.getByText("GP-2026-000203 · in")).toBeVisible();
   await expect(sheet.getByText(/No weighbridge: the gate bills the slip's weight as the truck leaves/)).toBeVisible();
   await sheet.getByRole("button", { name: "Change count" }).click();

@@ -11,7 +11,9 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,13 +44,37 @@ class HseDashboard {
         long awaiting = me.has(Permission.HSE_APPROVE) ? count("SELECT count(*) FROM hse.permits WHERE status = 'REQUESTED'") : 0;
         long toVerify = me.has(Permission.HSE_MANAGE) ? count("SELECT count(*) FROM hse.actions WHERE status = 'DONE'") : 0;
         long stopped = count("SELECT count(*) FROM hse.incidents WHERE work_stopped_at IS NOT NULL AND work_resumed_at IS NULL");
+        long papers = me.has(Permission.HSE_MANAGE) ? papers().size() : 0;
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("newReports", newReports);
         out.put("permitsAwaiting", awaiting);
         out.put("actionsToVerify", toVerify);
         out.put("workStopped", stopped);
-        out.put("attention", newReports + awaiting + toVerify + stopped);
+        out.put("papersDue", papers);
+        out.put("attention", newReports + awaiting + toVerify + stopped + papers);
         return out;
+    }
+
+    static final int PAPERS_WINDOW_DAYS = 30;
+
+    record Paper(String holderType, UUID holderId, String holder, String paper, LocalDate until, int daysLeft) {
+    }
+
+    @Transactional(readOnly = true)
+    List<Paper> papers() {
+        return jdbc.sql("""
+                SELECT p.holder_type, p.holder_id, p.holder, p.paper, p.until, (p.until - CAST(:today AS date))::int AS days_left FROM (
+                    SELECT 'VEHICLE' AS holder_type, v.id AS holder_id, v.reg_no AS holder, 'ROADWORTHY' AS paper, v.roadworthy_until AS until
+                    FROM fleet.vehicles v WHERE v.status <> 'RETIRED' AND v.roadworthy_until IS NOT NULL
+                    UNION ALL
+                    SELECT 'VEHICLE', v.id, v.reg_no, 'INSURANCE', v.insurance_until FROM fleet.vehicles v
+                    WHERE v.status <> 'RETIRED' AND v.insurance_until IS NOT NULL
+                    UNION ALL
+                    SELECT 'DRIVER', d.id, d.name, 'LICENCE', d.licence_until FROM fleet.drivers d WHERE d.active AND d.licence_until IS NOT NULL
+                ) p
+                WHERE p.until <= CAST(:soon AS date)
+                ORDER BY p.until, p.holder
+                """).param("today", clock.today()).param("soon", clock.today().plusDays(PAPERS_WINDOW_DAYS)).query(Paper.class).list();
     }
 
     Map<String, Object> overview() {
@@ -152,10 +178,11 @@ class HseDashboard {
         out.put("lessons", incidents.lessons().stream().limit(5).toList());
         out.put("overdueActions", incidents.actions("OVERDUE").stream().limit(8).toList());
         out.put("permitsToDecide", permits.list("REQUESTED").stream().limit(8).toList());
+        out.put("papers", papers());
         out.put("permitsToClose", permits.list("CURRENT").stream().filter(p -> p.state().equals("EXPIRED")).limit(8).toList());
         out.put("newReports", incidents.list("NEW", null, 90).stream().limit(8).toList());
         out.put("exceedances", jdbc.sql("""
-                SELECT r.id, l.label, l.unit, r.point, r.measured_at, r.value, r.limit_value FROM hse.env_readings r
+                SELECT r.id, l.label, l.unit, r.point, r.measured_at, r.value, r.limit_value, r.limit_min FROM hse.env_readings r
                 JOIN hse.env_limits l ON l.parameter = r.parameter WHERE r.exceeded AND r.measured_at >= :month ORDER BY r.measured_at DESC LIMIT 8
                 """).param("month", now.minusDays(30)).query().listOfRows());
         return out;
