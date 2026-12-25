@@ -303,6 +303,11 @@ public class SalesController {
         return pdf(docs, documents.order(id));
     }
 
+    @GetMapping("/orders/{id}/invoices/{invoiceId}/pdf")
+    public ResponseEntity<byte[]> orderInvoicePdf(@PathVariable UUID id, @PathVariable UUID invoiceId) {
+        return pdf(docs, documents.orderInvoice(reads.detail(id).invoices(), invoiceId));
+    }
+
     @GetMapping("/slips/{id}/pdf")
     public ResponseEntity<byte[]> slipPdf(@PathVariable UUID id) {
         reads.detail(loading.get(id).orderId());

@@ -39,7 +39,7 @@ public interface BillingApi {
     record InvoiceBalance(UUID id, String invoiceNo, String kind, UUID customerId, LocalDate invoiceDate,
                           LocalDate dueDate, BigDecimal subtotal, BigDecimal taxTotal, BigDecimal total,
                           BigDecimal paidTotal, BigDecimal creditedTotal, BigDecimal writtenOffTotal,
-                          BigDecimal balance, String status) {
+                          BigDecimal balance, String status, UUID documentId) {
     }
 
     record TaxPart(String component, BigDecimal rate, BigDecimal base, BigDecimal amount, String outputAccount) {

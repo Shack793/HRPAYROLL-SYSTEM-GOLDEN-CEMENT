@@ -162,6 +162,25 @@ public class OrderReads {
             .param("c",access.portalCustomer()).param("retailer",access.isRetailer()).param("me",access.user().id()).query(OrderView.class).list();
     }
 
+    /** A tax invoice issued for one of the orders in {@link #proformas()}. */
+    public record ProformaInvoice(UUID orderId, UUID invoiceId, String invoiceNo, LocalDate invoiceDate) {
+    }
+
+    /** The tax invoices issued so far for the same orders as {@link #proformas()}: once one exists, it replaces the pro-forma. */
+    public List<ProformaInvoice> proformaInvoices() {
+        if (!access.seesPrices()) return List.of();
+        return jdbc.sql("""
+                WITH o AS (SELECT id, order_no, customer_id FROM sales.orders
+                           WHERE customer_id = :c AND submitted_at IS NOT NULL AND status <> 'DRAFT' AND (NOT :retailer OR created_by = :me)
+                           ORDER BY submitted_at DESC, id DESC LIMIT 200)
+                SELECT o.id AS order_id, i.id AS invoice_id, i.invoice_no, i.invoice_date
+                FROM o JOIN billing.invoices i ON i.order_ref = o.order_no AND i.customer_id = o.customer_id
+                WHERE i.kind = 'INVOICE' AND i.invoice_no IS NOT NULL AND i.status IN ('ISSUED', 'PART_PAID', 'PAID', 'CREDITED', 'WRITTEN_OFF')
+                ORDER BY i.invoice_date, i.invoice_no
+                """).param("c", access.portalCustomer()).param("retailer", access.isRetailer()).param("me", access.user().id())
+                .query(ProformaInvoice.class).list();
+    }
+
     /* ================================================================ one order */
 
     public OrderDetail detail(UUID id) {
@@ -190,6 +209,7 @@ public class OrderReads {
             m.put("total", i.total());
             m.put("balance", i.balance());
             m.put("status", i.status());
+            m.put("documentId", i.documentId());
             return m;
         }).toList();
         return new OrderDetail(o, lines, slips, events, checks, invoices, claims(id), notices(id), actions(o, slips), truckPlans.get(id),

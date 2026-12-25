@@ -532,6 +532,7 @@ class SalesFlowIntegrationTest {
     }
 
     @Test
+    @org.springframework.security.test.context.support.WithMockUser(authorities="PERM_PORTAL_SELF")
     void portalOrderGoesFromApprovalThroughTheWeighbridgeToBilling() {
         CustomerView c = distributor("ACCOUNT");
         CurrentUser portal = portalUser(c);
@@ -611,6 +612,22 @@ class SalesFlowIntegrationTest {
                 .containsExactly("RECEIVED 1200 " + o.orderNo(), "CLAIM -1 " + claim.claimNo());
         assertThat(as(portal, () -> reads.detail(o.id())).events()).extracting(Sales.EventView::kind)
                 .contains("CREATED", "SUBMITTED", "APPROVED", "CONFIRMED", "LOADING_STARTED", "WEIGHED_IN", "TRUCK_HELD", "TRUCK_RELEASED", "DISPATCHED", "DELIVERED");
+        // Once invoiced, the order page opens the tax invoice itself, not the pro-forma: only this order's own invoices.
+        java.util.List<java.util.Map<String, Object>> invoiced = as(portal, () -> reads.detail(o.id())).invoices();
+        assertThat(invoiced).isNotEmpty().allSatisfy(i -> assertThat(i).containsKey("documentId"));
+        UUID invoiceId = (UUID) invoiced.getFirst().get("id");
+        String invoiceNo = (String) invoiced.getFirst().get("invoiceNo");
+        byte[] invoicePdf = as(portal, () -> portalController.portalOrderInvoicePdf(o.id(), invoiceId)).getBody();
+        assertThat(invoicePdf).startsWith((byte) '%', (byte) 'P', (byte) 'D', (byte) 'F');
+        try (var parsed = org.apache.pdfbox.Loader.loadPDF(invoicePdf)) {
+            assertThat(new org.apache.pdfbox.text.PDFTextStripper().getText(parsed)).contains(invoiceNo);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        assertRule(() -> as(portal, () -> portalController.portalOrderInvoicePdf(o.id(), UUID.randomUUID())), "NOT_FOUND", true);
+        assertThat(as(portal, () -> reads.proformaInvoices())).filteredOn(i -> i.orderId().equals(o.id()))
+                .extracting(OrderReads.ProformaInvoice::invoiceNo).contains(invoiceNo);
+        assertThat(as(portalUser(distributor("PREPAID")), () -> reads.proformaInvoices())).noneMatch(i -> i.orderId().equals(o.id()));
         // Both trucks were weighed: billing keeps each one's net weight for the invoice.
         assertThat(jdbc.sql("SELECT net_kg FROM billing.billable_items WHERE order_ref = :o AND source_module = 'sales' AND tonnes IS NOT NULL ORDER BY source_ref")
                 .param("o", o.orderNo()).query(BigDecimal.class).list()).usingElementComparator(BigDecimal::compareTo)

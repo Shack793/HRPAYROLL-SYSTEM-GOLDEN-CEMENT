@@ -82,6 +82,9 @@ public class PortalSalesController {
     @GetMapping("/proformas")
     public List<OrderView> proformas(){return reads.proformas();}
 
+    @GetMapping("/proformas/invoices")
+    public List<OrderReads.ProformaInvoice> proformaInvoices(){return reads.proformaInvoices();}
+
     @GetMapping("/catalog")
     public List<CatalogItem> catalog() {
         return orders.catalog(access.portalCustomer());
@@ -191,6 +194,16 @@ public class PortalSalesController {
                     "The order document shows prices, which your distributor keeps private. Ask them for a copy.");
         }
         return SalesController.pdf(docs, documents.order(id));
+    }
+
+    @GetMapping("/orders/{id}/invoices/{invoiceId}/pdf")
+    public ResponseEntity<byte[]> portalOrderInvoicePdf(@PathVariable UUID id, @PathVariable UUID invoiceId) {
+        var detail = reads.detail(id);
+        if (!access.seesPrices()) {
+            throw new com.pms.finance.platform.error.BusinessRuleException("PRICES_HIDDEN",
+                    "The invoice shows prices, which your distributor keeps private. Ask them for a copy.");
+        }
+        return SalesController.pdf(docs, documents.orderInvoice(detail.invoices(), invoiceId));
     }
 
     @GetMapping("/slips/{id}/pdf")

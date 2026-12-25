@@ -68,7 +68,7 @@ export type Actions = {
   /** The distributor's wallet has free money to pay toward this order waiting for payment. */
   payFromWallet: boolean;
 };
-export type OrderInvoice = { id: string; invoiceNo: string; kind: string; invoiceDate: string; dueDate: string; total: string; balance: string; status: string };
+export type OrderInvoice = { id: string; invoiceNo: string; kind: string; invoiceDate: string; dueDate: string; total: string; balance: string; status: string; documentId: string | null };
 /** One thing changed on an approved order: what, as the sales manager approved it, and as it is now. */
 export type OrderChange = { what: string; before: string; after: string };
 /** An approved order changed afterwards: back with the sales manager, who sees each change against what they approved. */

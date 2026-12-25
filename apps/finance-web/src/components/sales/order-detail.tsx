@@ -19,11 +19,12 @@ import { SpecialPricePanel } from "@/components/sales/special-price";
 import { desksOf, truckChats } from "@/lib/chat";
 import {
   changeNote, type Decision, eventNote, eventTitle, longDay, type OrderDetail as Detail, PAYMENT_LABEL, priced, qty, shortDay, SLIP_META, type SlipView, type Truck as TruckRow, truckCount,
-  type WalletSummary,
+  type OrderInvoice, type WalletSummary,
 } from "@/lib/sales";
 import { ChangeRows, ChangesSinceApproval, Checks, OrderBadge, Progress, SlipBadge } from "./bits";
 import { kg, leftUnweighed, WeighbridgeSection, weighedFull } from "./weights";
 import { OrderJourney, SaveOrder } from "@/components/portal/widgets";
+import { ISSUED_INVOICE, OrderDocument, orderInvoicePdf } from "./order-document";
 import { PickupWindow, whose } from "./pickup-window";
 import { ClaimMedia, uploadEvidence } from "@/components/portal/claim-media";
 import { FileDrop } from "@/components/file-drop";
@@ -80,6 +81,8 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
   const againHref = portal ? `/portal/order?from=${o.id}` : `/sales/orders/new?from=${o.id}`;
   // Retailers see prices only when their distributor shows them (the API leaves them out otherwise).
   const showMoney = !portal || priced(o);
+  /** Tax invoices already issued: once there is one, the order's document is the invoice, not the pro-forma. */
+  const issued = invoices.filter((i) => i.kind === "INVOICE" && ISSUED_INVOICE.includes(i.status));
   const toDistributor = retailer; // a retailer's order always goes to their distributor first
 
   return (
@@ -105,7 +108,8 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
             <MessageButton label="Message distributor" target={{ toType: "CUSTOMER", toKey: o.customerId, asDesk: chatDesks.includes("SALES") ? "SALES" : "ACCOUNTS", topicType: "ORDER", topicId: o.id }} />
           ) : null}
           {portal && portalMayOrder ? <SaveOrder orderId={o.id} /> : null}
-          {showMoney ? <a href={`/api/bff${base}/orders/${o.id}/pdf`} target="_blank" rel="noopener" className="inline-flex h-9 items-center gap-2 rounded-lg border border-border-strong bg-surface px-3.5 text-sm font-medium text-fg hover:bg-surface-3"><FileText className="size-4" />{["DRAFT", "CANCELLED"].includes(o.status) ? "Order PDF" : "Pro-forma invoice"}</a> : null}
+          {showMoney ? <OrderDocument base={base} orderId={o.id} invoices={issued}
+            proforma={{ href: `/api/bff${base}/orders/${o.id}/pdf`, label: ["DRAFT", "CANCELLED"].includes(o.status) ? "Order PDF" : "Pro-forma invoice" }} /> : null}
           {["DELIVERED", "CLOSED", "DISPATCHED"].includes(o.status) && ((portal && portalMayOrder) || (!portal && canOrder("SALES_ORDERS"))) ? <Button asChild><Link href={againHref}><Copy />Order again</Link></Button> : null}
           {can.reschedule ? <Button variant="ghost" onClick={() => setDialog("reschedule")}><CalendarClock />Move day</Button> : null}
           {can.edit ? <Button asChild><Link href={editHref}><Pencil />Change</Link></Button> : null}
@@ -180,6 +184,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
                 { h: "Due", c: (i) => date(i.dueDate) },
                 { h: "Total", right: true, c: (i) => money(i.total) },
                 { h: "", c: (i) => <StatusBadge status={i.status} /> },
+                ...(showMoney ? [{ h: "", c: (i: OrderInvoice) => ISSUED_INVOICE.includes(i.status) ? <a href={orderInvoicePdf(base, o.id, i.id)} target="_blank" rel="noopener" className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-accent hover:underline"><FileText className="size-3.5" />PDF</a> : null }] : []),
               ]} />
             </Section>
           ) : null}

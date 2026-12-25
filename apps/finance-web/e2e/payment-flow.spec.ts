@@ -16,6 +16,7 @@ test(`distributor waits for approval and reports ${method} with locked fields an
  detail.order={...detail.order,status:'SUBMITTED',paymentMethod:method,total:'54000.00'};detail.paymentAmount='54000.00';detail.slips=[];detail.invoices=[];detail.notices=[];detail.can={...detail.can,approve:false,payNotice:false,cancel:false,edit:false};
  await page.route(`**/api/bff/api/v1/portal/orders/${detail.order.id}`,r=>r.fulfill({json:detail}));
  await page.route('**/api/bff/api/v1/portal/proformas',r=>r.fulfill({json:[detail.order]}));
+ await page.route('**/api/bff/api/v1/portal/proformas/invoices',r=>r.fulfill({json:[]}));
  let sent=false;
  await page.route(`**/api/bff/api/v1/portal/orders/${detail.order.id}/payment-notices`,async r=>{sent=true;expect(r.request().method()).toBe('POST');expect(r.request().postData()).toContain('BROWSER-TRANSFER');expect(r.request().postData()).toContain(method);expect(r.request().postData()).toContain('proof.pdf');await r.fulfill({json:{id:'test-notice',status:'NEW'}});});
  await page.goto(`/portal/orders/${detail.order.id}`,{waitUntil:'domcontentloaded'});
@@ -37,7 +38,7 @@ test(`distributor waits for approval and reports ${method} with locked fields an
  await dialog.getByRole('button',{name:/Send/}).click();
  await expect(dialog).not.toBeVisible();expect(sent).toBe(true);
  await page.goto('/portal/orders',{waitUntil:'domcontentloaded'});
- await expect(page.getByRole('heading',{name:'Order pro-formas'})).toBeVisible({timeout:20000});
+ await expect(page.getByRole('heading',{name:'Order documents'})).toBeVisible({timeout:20000});
  await expect(page.getByRole('link',{name:'Pro-forma PDF',exact:true}).first()).toBeVisible();
  for(const width of [1440,390,320]){await page.setViewportSize({width,height:1000});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);}
 });

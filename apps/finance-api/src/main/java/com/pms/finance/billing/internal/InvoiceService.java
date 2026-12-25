@@ -527,7 +527,8 @@ public class InvoiceService implements BillingApi {
 
     static final String BALANCE = """
             SELECT id, invoice_no, kind, customer_id, invoice_date, due_date, subtotal, tax_total, total, paid_total,
-                   credited_total, written_off_total, total - paid_total - credited_total - written_off_total AS balance, status
+                   credited_total, written_off_total, total - paid_total - credited_total - written_off_total AS balance, status,
+                   document_id
             FROM billing.invoices""";
 
     record Header(UUID id, String kind, String status, UUID customerId, BigDecimal subtotal, BigDecimal taxTotal,

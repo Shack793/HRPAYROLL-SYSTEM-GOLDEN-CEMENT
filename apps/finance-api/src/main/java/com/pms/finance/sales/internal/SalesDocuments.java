@@ -8,6 +8,7 @@ import com.pms.finance.documents.DocumentsApi.StoredDocument;
 import com.pms.finance.platform.FinanceProperties;
 import com.pms.finance.platform.Ids;
 import com.pms.finance.platform.SeedFlag;
+import com.pms.finance.platform.error.NotFoundException;
 import com.pms.finance.pricing.PricingApi;
 import com.pms.finance.sales.SalesEvents;
 import com.pms.finance.sales.internal.Sales.OrderView;
@@ -20,6 +21,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
@@ -47,9 +49,11 @@ class SalesDocuments implements DocumentsApi.StatusSource, DocumentsApi.Reprinte
     private final DocumentsApi documents;
     private final FinanceProperties properties;
     private final OrderTruckPlans truckPlans;
+    private final ObjectProvider<DocumentsApi.Reprinter> reprinters;
 
     SalesDocuments(JdbcClient jdbc, OrderService orders, LoadingService loading, CustomersApi customers, PricingApi pricing,
-                   DocumentsApi documents, FinanceProperties properties, OrderTruckPlans truckPlans) {
+                   DocumentsApi documents, FinanceProperties properties, OrderTruckPlans truckPlans,
+                   ObjectProvider<DocumentsApi.Reprinter> reprinters) {
         this.jdbc = jdbc;
         this.orders = orders;
         this.loading = loading;
@@ -58,6 +62,23 @@ class SalesDocuments implements DocumentsApi.StatusSource, DocumentsApi.Reprinte
         this.documents = documents;
         this.properties = properties;
         this.truckPlans=truckPlans;
+        this.reprinters = reprinters;
+    }
+
+    /**
+     * One of the order's own tax invoices or debit notes, as its stored PDF: printed now if billing hasn't yet.
+     * {@code invoices} is the order's list from {@link OrderReads#detail}, so callers have already checked access.
+     */
+    public StoredDocument orderInvoice(List<Map<String, Object>> invoices, UUID invoiceId) {
+        Map<String, Object> invoice = invoices.stream().filter(i -> invoiceId.equals(i.get("id"))).findFirst()
+                .orElseThrow(() -> NotFoundException.of("Invoice", invoiceId));
+        String type = "DEBIT_NOTE".equals(invoice.get("kind")) ? "DEBIT_NOTE" : "INVOICE";
+        Optional<StoredDocument> doc = documents.latest(type, invoiceId);
+        if (doc.isEmpty()) {
+            reprinters.orderedStream().filter(r -> r.reprints(type)).findFirst().ifPresent(r -> r.reprint(type, invoiceId));
+            doc = documents.latest(type, invoiceId);
+        }
+        return doc.orElseThrow(() -> NotFoundException.of("Invoice PDF", invoiceId));
     }
 
     /** The order PDF: the stored copy, or a new one if prices were fixed again since. Callers check access first. */
