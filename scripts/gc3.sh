@@ -130,9 +130,18 @@ release() {
   echo "== $id, replacing $prev: $*"
 
   as_root "install -d -o gnsw -g gnsw $rel"
-  remote "mkdir -p $rel/src"
-  # Compressed on the way: about a third of the size, which matters on a slow or lossy line.
-  git -C "$REPO" archive "$sha" | gzip -6 | "${SSH[@]}" "tar xzf - -C $rel/src"
+  # Only what changed crosses the line: start from the live release's source on the server, then rsync the commit
+  # over it, compared by checksum and compressed. On a slow or lossy line a dropped upload is retried and resumes.
+  remote "cp -a $ROOT/current/src $rel/src"
+  local tree try=1
+  tree=$(mktemp -d)
+  git -C "$REPO" archive "$sha" | tar xf - -C "$tree"
+  until rsync -a --checksum --compress --delete --partial --timeout=60 \
+      -e "ssh -i $KEY -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15" "$tree/" "$HOST:$rel/src/"; do
+    [ $try -lt 8 ] || { rm -rf "$tree"; die "the upload kept dropping; nothing was switched ($rel is not live)"; }
+    echo "   upload dropped; trying again ($try)"; try=$((try + 1)); sleep 10
+  done
+  rm -rf "$tree"
   # gc3's own settings come from the live release, not from git.
   remote "set -e; rm -r $rel/src/infra/3in1; cp -a $ROOT/current/src/infra/3in1 $rel/src/infra/3in1
           printf 'PREVIOUS=%s\nSERVICES=\"%s\"\nCOMMIT=%s\n' $prev '$*' $sha > $rel/release.env"
