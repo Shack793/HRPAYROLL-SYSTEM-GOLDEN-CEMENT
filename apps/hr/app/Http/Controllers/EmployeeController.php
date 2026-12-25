@@ -158,7 +158,7 @@ class EmployeeController extends Controller
                 'planLimits' => $planLimits,
                 'departments' => $departments,
                 'designations' => $designations,
-                'hasSampleFile' => file_exists(storage_path('uploads/sample/sample-employee.xlsx')),
+                'hasSampleFile' => true,
                 'statusCounts'  => $statusCounts,
                 'filters'       => $request->all(['search', 'department', 'branch', 'designation', 'status', 'sort_field', 'sort_direction', 'per_page', 'view']),
             ]);
@@ -1524,12 +1524,117 @@ class EmployeeController extends Controller
     // download sample data
     public function downloadTemplate()
     {
-        $filePath = storage_path('uploads/sample/sample-employee.xlsx');
-        if (!file_exists($filePath)) {
-            return response()->json(['error' => __('Template file not available')], 404);
+        $headers = [
+            'name', 'email', 'password', 'biometric_emp_id', 'phone',
+            'department', 'designation', 'branch', 'base_salary',
+            'date_of_joining', 'date_of_birth', 'gender', 'shift',
+            'attendance_policy', 'employment_type', 'employee_status',
+            'city', 'state', 'country', 'postal_code', 'address',
+            'bank_name', 'account_number', 'bank_identifier_code', 'bank_branch',
+        ];
+
+        $departments = Department::whereIn('created_by', getCompanyAndUsersId())
+            ->orderBy('name')->pluck('name')->unique()->values()->all();
+        $designations = Designation::whereIn('created_by', getCompanyAndUsersId())
+            ->orderBy('name')->pluck('name')->unique()->values()->all();
+        $branches = Branch::whereIn('created_by', getCompanyAndUsersId())
+            ->orderBy('name')->pluck('name')->unique()->values()->all();
+        $shifts = Shift::whereIn('created_by', getCompanyAndUsersId())
+            ->orderBy('name')->pluck('name')->unique()->values()->all();
+        $policies = AttendancePolicy::whereIn('created_by', getCompanyAndUsersId())
+            ->orderBy('name')->pluck('name')->unique()->values()->all();
+
+        $optionLists = [
+            'gender'          => ['male', 'female', 'other'],
+            'employment_type' => ['Full-time', 'Part-time', 'Contract', 'Intern'],
+            'employee_status' => ['active', 'inactive', 'probation', 'terminated'],
+            'department'      => $departments,
+            'designation'     => $designations,
+            'branch'          => $branches,
+            'shift'           => $shifts,
+            'attendance_policy' => $policies,
+        ];
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Employees');
+
+        foreach ($headers as $index => $header) {
+            $column = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($index + 1);
+            $sheet->setCellValue($column . '1', $header);
+            $sheet->getStyle($column . '1')->getFont()->setBold(true);
+            $sheet->getColumnDimension($column)->setAutoSize(true);
         }
 
-        return response()->download($filePath, 'sample-employee.xlsx');
+        $optionsSheet = $spreadsheet->createSheet();
+        $optionsSheet->setTitle('Options');
+        $optionColumns = [
+            'gender' => 'A', 'employment_type' => 'B', 'employee_status' => 'C',
+            'department' => 'D', 'designation' => 'E', 'branch' => 'F',
+            'shift' => 'G', 'attendance_policy' => 'H',
+        ];
+        foreach ($optionLists as $key => $values) {
+            $col = $optionColumns[$key];
+            $optionsSheet->setCellValue($col . '1', $key);
+            $optionsSheet->getStyle($col . '1')->getFont()->setBold(true);
+            foreach (array_values($values) as $rowIndex => $value) {
+                $optionsSheet->setCellValue($col . ($rowIndex + 2), $value);
+            }
+            $optionsSheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        $headerColumns = array_flip($headers);
+        $validationFields = [
+            'gender' => 'A', 'employment_type' => 'B', 'employee_status' => 'C',
+            'department' => 'D', 'designation' => 'E', 'branch' => 'F',
+            'shift' => 'G', 'attendance_policy' => 'H',
+        ];
+        foreach ($validationFields as $field => $optionCol) {
+            $count = count($optionLists[$field]);
+            if ($count === 0) {
+                continue;
+            }
+            $targetCol = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($headerColumns[$field] + 1);
+            $formula = "Options!\${$optionCol}\$2:\${$optionCol}\$" . ($count + 1);
+            for ($row = 2; $row <= 500; $row++) {
+                $validation = $sheet->getCell($targetCol . $row)->getDataValidation();
+                $validation->setType(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::TYPE_LIST);
+                $validation->setErrorStyle(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::STYLE_STOP);
+                $validation->setAllowBlank(true);
+                $validation->setShowDropDown(true);
+                $validation->setFormula1($formula);
+            }
+        }
+
+        $info = $spreadsheet->createSheet();
+        $info->setTitle('Read Me');
+        $notes = [
+            ['Employee Bulk Import Template'],
+            ['1. Fill in the Employees sheet starting from row 2. Do not rename the column headers in row 1.'],
+            ['2. Required columns: name, email, password, biometric_emp_id, phone, department, designation, branch, base_salary, date_of_joining, date_of_birth, gender, city, state, country, postal_code, address, bank_name, account_number, bank_identifier_code, bank_branch.'],
+            ['3. Department, designation, branch, shift and attendance_policy values must match records already configured in Settings / HR. Available values are shown on the Options sheet.'],
+            ['4. Dates should use YYYY-MM-DD (for example 1990-05-21).'],
+            ['5. employee_status accepts: active, inactive, probation, terminated.'],
+            ['6. Rows with an email that already exists are skipped automatically.'],
+        ];
+        foreach ($notes as $i => $line) {
+            $info->setCellValue('A' . ($i + 1), $line[0]);
+            $info->getStyle('A' . ($i + 1))->getAlignment()->setWrapText(true);
+            if ($i === 0) {
+                $info->getStyle('A1')->getFont()->setBold(true)->setSize(13);
+            }
+        }
+        $info->getColumnDimension('A')->setWidth(120);
+
+        $spreadsheet->setActiveSheetIndex(0);
+
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        $tempFile = tempnam(sys_get_temp_dir(), 'employee_template_') . '.xlsx';
+        $writer->save($tempFile);
+
+        return response()->download($tempFile, 'sample-employee.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend(true);
     }
 
     public function parseFile(Request $request)

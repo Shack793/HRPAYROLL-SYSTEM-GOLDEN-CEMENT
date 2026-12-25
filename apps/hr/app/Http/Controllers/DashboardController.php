@@ -26,6 +26,7 @@ use App\Models\PlanRequest;
 use App\Models\Shift;
 use App\Models\User;
 use App\Models\Warning;
+use Carbon\Carbon;
 use Inertia\Inertia;
 
 class DashboardController extends Controller
@@ -241,6 +242,8 @@ class DashboardController extends Controller
             return $this->renderEmployeeDashboard();
         }
 
+        $isHrOfficer = $user->hasRole('hr') && ! $user->hasRole('company');
+
         $hiringYear = (int) request('hiringYear', now()->year);
         $growthYear = (int) request('growthYear', now()->year);
         $payrollYear = (int) request('payrollYear', now()->year);
@@ -266,36 +269,53 @@ class DashboardController extends Controller
                 ->whereMonth('created_at', now()->month)->count();
         }
 
-        // Today's Birthdays
-        if (isDemo()) {
-            $todayBirthdays = Employee::whereIn('created_by', $companyUserIds)
+        // Upcoming Birthdays (next 30 days, including today)
+        $upcomingBirthdays = Employee::whereIn('created_by', $companyUserIds)
+            ->whereNotNull('date_of_birth')
+            ->with('user', 'designation')
+            ->get()
+            ->map(function ($emp) {
+                $dob = Carbon::parse($emp->date_of_birth);
+                $next = Carbon::create(today()->year, $dob->month, $dob->day)->startOfDay();
+                if ($next->lt(today())) {
+                    $next = Carbon::create(today()->year + 1, $dob->month, $dob->day)->startOfDay();
+                }
+                $avatar = $emp->user?->getRawOriginal('avatar');
+
+                return [
+                    'id'          => $emp->id,
+                    'name'        => $emp->user?->name ?? '',
+                    'designation' => $emp->designation?->name ?? '',
+                    'avatar'      => $avatar && check_file($avatar) ? get_file($avatar) : null,
+                    'date'        => $next->toDateString(),
+                    'days_until'  => (int) today()->diffInDays($next, false),
+                    'turns'       => $next->year - $dob->year,
+                ];
+            })
+            ->filter(fn ($item) => $item['days_until'] >= 0 && $item['days_until'] <= 30)
+            ->sortBy('days_until')
+            ->values();
+
+        if (isDemo() && $upcomingBirthdays->isEmpty()) {
+            $upcomingBirthdays = Employee::whereIn('created_by', $companyUserIds)
                 ->with('user', 'designation')
                 ->limit(6)
                 ->get()
-                ->map(function ($emp) {
-                    $avatar = $emp->user->getRawOriginal('avatar');
+                ->map(function ($emp, $index) {
+                    $avatar = $emp->user?->getRawOriginal('avatar');
+                    $date = today()->addDays($index * 3);
+
                     return [
-                        'id'         => $emp->id,
-                        'name'       => $emp->user->name,
+                        'id'          => $emp->id,
+                        'name'        => $emp->user?->name ?? '',
                         'designation' => $emp->designation?->name ?? '',
-                        'avatar'     => check_file($avatar) ? get_file($avatar) : null,
+                        'avatar'      => $avatar && check_file($avatar) ? get_file($avatar) : null,
+                        'date'        => $date->toDateString(),
+                        'days_until'  => (int) today()->diffInDays($date, false),
+                        'turns'       => 30 + $index,
                     ];
-                })->values();
-        } else {
-            $todayBirthdays = Employee::whereIn('created_by', $companyUserIds)
-                ->with('user', 'designation')
-                ->whereMonth('date_of_birth', today()->month)
-                ->whereDay('date_of_birth', today()->day)
-                ->get()
-                ->map(function ($emp) {
-                    $avatar = $emp->user->getRawOriginal('avatar');
-                    return [
-                        'id'         => $emp->id,
-                        'name'       => $emp->user->name,
-                        'designation' => $emp->designation?->name ?? '',
-                        'avatar'     => check_file($avatar) ? get_file($avatar) : null,
-                    ];
-                })->values();
+                })
+                ->values();
         }
 
         // Today's On Leave
@@ -339,12 +359,19 @@ class DashboardController extends Controller
         // Attendance Statistics
         if (isDemo()) {
             $presentToday = 45;
+            $absentToday = 6;
             $attendanceRate = 85.5;
         } else {
             $presentToday = AttendanceRecord::whereIn('created_by', $companyUserIds)
                 ->whereDate('date', today())->where('status', 'present')->count();
+            $absentToday = AttendanceRecord::whereIn('created_by', $companyUserIds)
+                ->whereDate('date', today())->where('status', 'absent')->count();
             $attendanceRate = $totalEmployees > 0 ? round(($presentToday / $totalEmployees) * 100, 1) : 0;
         }
+
+        $onProbation = Employee::whereIn('created_by', $companyUserIds)
+            ->where('employee_status', 'probation')
+            ->count();
 
         // Leave Statistics
         $pendingLeaves = LeaveApplication::whereIn('created_by', $companyUserIds)
@@ -427,16 +454,36 @@ class DashboardController extends Controller
             })
             ->get()
             ->map(function ($dept, $index) use ($predefinedColors) {
-                $displayName = $dept->name . ' (' . $dept->branch->name . ')';
+                $displayName = $dept->name . ($dept->branch ? ' (' . $dept->branch->name . ')' : '');
 
                 return [
                     'name' => $displayName,
                     'value' => $dept->employees_count,
                     'color' => config('app.is_demo') == true
-                        ? ($predefinedColors[$index] ?? '#' . substr(md5($displayName), 0, 6))
+                        ? ($predefinedColors[$index % count($predefinedColors)] ?? '#' . substr(md5($displayName), 0, 6))
                         : '#' . substr(md5($displayName), 0, 6),
                 ];
             });
+
+        $locationStats = Employee::whereIn('created_by', $companyUserIds)
+            ->selectRaw('branch_id, COUNT(*) as count')
+            ->groupBy('branch_id')
+            ->get()
+            ->map(function ($row, $index) use ($predefinedColors) {
+                $branchName = $row->branch_id
+                    ? (Branch::find($row->branch_id)?->name ?? __('Unassigned'))
+                    : __('Unassigned');
+                $displayName = $branchName . ' (' . $row->count . ')';
+
+                return [
+                    'name' => $displayName,
+                    'value' => (int) $row->count,
+                    'color' => config('app.is_demo') == true
+                        ? ($predefinedColors[$index % count($predefinedColors)] ?? '#' . substr(md5($displayName), 0, 6))
+                        : '#' . substr(md5($displayName), 0, 6),
+                ];
+            })
+            ->values();
 
         // Monthly Hiring Trend for Chart (all 12 months of selected year)
         if (isDemo()) {
@@ -669,19 +716,21 @@ class DashboardController extends Controller
                 'totalEmployees'       => $totalEmployees,
                 'totalBranches'        => $totalBranches,
                 'totalDepartments'     => $totalDepartments,
-                'newEmployeesThisMonth' => $newEmployeesThisMonth,
-                'jobPostsThisMonth'    => $jobPostsThisMonth,
-                'candidatesThisMonth'  => $candidatesThisMonth,
+                'newEmployeesThisMonth' => $isHrOfficer ? 0 : $newEmployeesThisMonth,
+                'jobPostsThisMonth'    => $isHrOfficer ? 0 : $jobPostsThisMonth,
+                'candidatesThisMonth'  => $isHrOfficer ? 0 : $candidatesThisMonth,
                 'attendanceRate'       => $attendanceRate,
                 'presentToday'         => $presentToday,
+                'absentToday'          => $absentToday,
+                'onProbation'          => $onProbation,
                 'pendingLeaves'        => $pendingLeaves,
                 'onLeaveToday'         => $onLeaveToday,
-                'activeJobPostings'    => $activeJobPostings,
-                'totalCandidates'      => $totalCandidates,
-                'totalPayrollThisMonth' => $totalPayrollThisMonth,
-                'payrollRunsThisMonth' => $payrollRunsThisMonth,
-                'totalAssets'          => $totalAssets,
-                'assignedAssets'       => $assignedAssets,
+                'activeJobPostings'    => $isHrOfficer ? 0 : $activeJobPostings,
+                'totalCandidates'      => $isHrOfficer ? 0 : $totalCandidates,
+                'totalPayrollThisMonth' => $isHrOfficer ? 0 : $totalPayrollThisMonth,
+                'payrollRunsThisMonth' => $isHrOfficer ? 0 : $payrollRunsThisMonth,
+                'totalAssets'          => $isHrOfficer ? 0 : $totalAssets,
+                'assignedAssets'       => $isHrOfficer ? 0 : $assignedAssets,
                 'pendingWarnings'      => $pendingWarnings,
                 'upcomingHolidays'     => $upcomingHolidays,
                 'activeContracts'      => $activeContracts,
@@ -691,28 +740,30 @@ class DashboardController extends Controller
             ],
             'charts' => [
                 'departmentStats'    => $departmentStats,
-                'hiringTrend'        => $hiringTrend,
+                'locationStats'      => $locationStats,
+                'hiringTrend'        => $isHrOfficer ? [] : $hiringTrend,
                 'hiringYear'         => $hiringYear,
                 'availableYears'     => $availableYears,
                 'growthYear'          => $growthYear,
                 'payrollYear'         => $payrollYear,
-                'candidateStatusStats' => $candidateStatusStats,
-                'leaveTypesStats'    => $leaveTypesStats,
-                'employeeGrowthChart' => $employeeGrowthChart,
-                'leaveOverview'      => $leaveOverview,
+                'candidateStatusStats' => $isHrOfficer ? [] : $candidateStatusStats,
+                'leaveTypesStats'    => $isHrOfficer ? [] : $leaveTypesStats,
+                'employeeGrowthChart' => $isHrOfficer ? [] : $employeeGrowthChart,
+                'leaveOverview'      => $isHrOfficer ? [] : $leaveOverview,
                 'attendanceWeekly'   => $attendanceWeekly,
-                'payrollTrend'       => $payrollTrend,
-                'assetStatusStats'   => $assetStatusStats,
+                'payrollTrend'       => $isHrOfficer ? [] : $payrollTrend,
+                'assetStatusStats'   => $isHrOfficer ? [] : $assetStatusStats,
             ],
             'recentActivities' => [
-                'leaves' => $recentLeaves,
-                'candidates' => $recentCandidates,
+                'leaves' => $isHrOfficer ? [] : $recentLeaves,
+                'candidates' => $isHrOfficer ? [] : $recentCandidates,
                 'announcements' => $recentAnnouncements,
                 'meetings' => $recentMeetings,
             ],
-            'todayBirthdays' => $todayBirthdays,
+            'upcomingBirthdays' => $upcomingBirthdays,
             'todayOnLeave' => $todayOnLeaveList,
             'userType' => $user->type,
+            'dashboardVariant' => $isHrOfficer ? 'hr' : 'company',
         ];
 
         return Inertia::render('dashboard', [

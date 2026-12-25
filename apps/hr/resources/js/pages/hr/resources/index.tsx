@@ -20,9 +20,10 @@ type Resource = {
 
 export default function EmployeeResources() {
   const { t } = useTranslation();
-  const { resources = [], roles = [], canManage, maxFileSizeMb } = usePage().props as {
+  const { resources = [], roles = [], departments = [], canManage, maxFileSizeMb } = usePage().props as {
     resources: Resource[];
     roles: Array<{ name: string; label: string }>;
+    departments: Array<{ id: number; name: string }>;
     canManage: boolean;
     maxFileSizeMb: number;
   };
@@ -30,6 +31,7 @@ export default function EmployeeResources() {
   const [description, setDescription] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [roleNames, setRoleNames] = useState<string[]>([]);
+  const [departmentIds, setDepartmentIds] = useState<string[]>([]);
   const [status, setStatus] = useState<'draft' | 'published'>('published');
   const [preview, setPreview] = useState<Resource | null>(null);
 
@@ -41,6 +43,7 @@ export default function EmployeeResources() {
     formData.append('status', status);
     if (file) formData.append('file', file);
     roleNames.forEach((role, index) => formData.append(`role_names[${index}]`, role));
+    departmentIds.forEach((departmentId, index) => formData.append(`department_ids[${index}]`, departmentId));
 
     router.post(route('hr.resources.store'), formData, {
       forceFormData: true,
@@ -52,6 +55,7 @@ export default function EmployeeResources() {
           setDescription('');
           setFile(null);
           setRoleNames([]);
+          setDepartmentIds([]);
         } else if (flash?.error) toast.error(t(flash.error));
       },
       onError: (errors) => toast.error(Object.values(errors).join(', ') || t('Unable to upload resource.')),
@@ -63,7 +67,7 @@ export default function EmployeeResources() {
     : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 
   return (
-    <PageTemplate title={t('Resources')} description={t('Policies, guides and other files shared with your role.')} url="/resources">
+    <PageTemplate title={t('Resources')} description={t('Policies, guides and other files shared with your role or department.')} url="/resources">
       <div className="space-y-6">
         {canManage && (
           <Card>
@@ -94,6 +98,31 @@ export default function EmployeeResources() {
                     ))}
                   </div>
                 </fieldset>
+                <fieldset className="grid gap-2 md:col-span-2">
+                  <legend className="mb-1 text-sm font-medium">{t('Visible to departments')}</legend>
+                  {departments.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">{t('No departments have been created yet. Add departments under Settings to make them available here.')}</p>
+                  ) : (
+                    <div className="flex flex-wrap gap-3">
+                      {departments.map((department) => (
+                        <label key={department.id} className="flex items-center gap-2 text-sm">
+                          <input
+                            type="checkbox"
+                            checked={departmentIds.includes(String(department.id))}
+                            onChange={(event) =>
+                              setDepartmentIds((current) =>
+                                event.target.checked
+                                  ? [...current, String(department.id)]
+                                  : current.filter((value) => value !== String(department.id)),
+                              )
+                            }
+                          />
+                          {department.name}
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </fieldset>
                 <label className="grid gap-1 text-sm">
                   {t('Publication')}
                   <select className="rounded-md border bg-background px-3 py-2" value={status} onChange={(event) => setStatus(event.target.value as 'draft' | 'published')}>
@@ -102,7 +131,7 @@ export default function EmployeeResources() {
                   </select>
                 </label>
                 <div className="flex items-end">
-                  <Button type="submit" disabled={!file || roleNames.length === 0}><Upload className="mr-2 h-4 w-4" />{t('Upload resource')}</Button>
+                  <Button type="submit" disabled={!file || (roleNames.length === 0 && departmentIds.length === 0)}><Upload className="mr-2 h-4 w-4" />{t('Upload resource')}</Button>
                 </div>
               </form>
             </CardContent>
@@ -131,7 +160,7 @@ export default function EmployeeResources() {
               </Card>
             );
           })}
-          {resources.length === 0 && <p className="text-sm text-muted-foreground">{t('No resources are available for your role.')}</p>}
+          {resources.length === 0 && <p className="text-sm text-muted-foreground">{t('No resources are available for your role or department.')}</p>}
         </div>
 
         {preview && (

@@ -223,6 +223,21 @@ export default function Visitors() {
       ),
     },
     {
+      key: 'visitor_phone',
+      label: t('Contact'),
+      render: (value: string, row: any) => (
+        <div className="text-sm">
+          <div>{value || '-'}</div>
+          {row.visitor_email && <div className="text-xs text-muted-foreground">{row.visitor_email}</div>}
+        </div>
+      ),
+    },
+    {
+      key: 'vehicle_number',
+      label: t('Vehicle / Car Number'),
+      render: (value: string) => <span className="text-sm">{value || '-'}</span>,
+    },
+    {
       key: 'host.name',
       label: t('Person Seen'),
       render: (value: string) => <span className="text-sm font-medium">{value || '-'}</span>,
