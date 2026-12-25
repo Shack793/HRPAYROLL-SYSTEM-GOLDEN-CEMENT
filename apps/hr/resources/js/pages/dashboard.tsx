@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { PageTemplate } from '@/components/page-template';
 import {
   RefreshCw, Users, Building2, Briefcase, UserPlus, Calendar,
@@ -19,7 +19,6 @@ import {
 } from 'recharts';
 import { hasPermission } from '@/utils/authorization';
 import UserInitials from '@/components/user-initials';
-import { getImagePath } from '@/utils/helpers';
 import AvatarImg from '@/components/avatar-img';
 
 interface CompanyDashboardData {
@@ -32,6 +31,8 @@ interface CompanyDashboardData {
     candidatesThisMonth: number;
     attendanceRate: number;
     presentToday: number;
+    absentToday: number;
+    onProbation: number;
     pendingLeaves: number;
     onLeaveToday: number;
     activeJobPostings: number;
@@ -49,6 +50,7 @@ interface CompanyDashboardData {
   };
   charts: {
     departmentStats: Array<{ name: string; value: number; color: string }>;
+    locationStats: Array<{ name: string; value: number; color: string }>;
     hiringTrend: Array<{ month: string; short: string; hires: number }>;
     hiringYear: number;
     availableYears: number[];
@@ -68,9 +70,10 @@ interface CompanyDashboardData {
     announcements: Array<any>;
     meetings: Array<any>;
   };
-  todayBirthdays: Array<{ id: number; name: string; designation: string; avatar?: string }>;
+  upcomingBirthdays: Array<{ id: number; name: string; designation: string; avatar?: string; date: string; days_until: number; turns: number }>;
   todayOnLeave: Array<{ id: number; name: string; designation: string; leaveType: string; avatar?: string }>;
   userType: string;
+  dashboardVariant?: 'company' | 'hr';
 }
 
 export default function Dashboard({ dashboardData }: { dashboardData: CompanyDashboardData }) {
@@ -123,7 +126,7 @@ export default function Dashboard({ dashboardData }: { dashboardData: CompanyDas
   const stats = dashboardData?.stats || {
     totalEmployees: 0, totalBranches: 0, totalDepartments: 0,
     newEmployeesThisMonth: 0, jobPostsThisMonth: 0, candidatesThisMonth: 0,
-    attendanceRate: 0, presentToday: 0, pendingLeaves: 0,
+    attendanceRate: 0, presentToday: 0, absentToday: 0, onProbation: 0, pendingLeaves: 0,
     onLeaveToday: 0, activeJobPostings: 0, totalCandidates: 0,
     totalPayrollThisMonth: 0, payrollRunsThisMonth: 0,
     totalAssets: 0, assignedAssets: 0, pendingWarnings: 0,
@@ -132,7 +135,7 @@ export default function Dashboard({ dashboardData }: { dashboardData: CompanyDas
   };
 
   const charts = dashboardData?.charts || {
-    departmentStats: [], hiringTrend: [], hiringYear: new Date().getFullYear(),
+    departmentStats: [], locationStats: [], hiringTrend: [], hiringYear: new Date().getFullYear(),
     availableYears: [new Date().getFullYear()], growthYear: new Date().getFullYear(), payrollYear: new Date().getFullYear(),
     candidateStatusStats: [], leaveTypesStats: [], employeeGrowthChart: [],
     leaveOverview: [], attendanceWeekly: [], payrollTrend: [], assetStatusStats: [],
@@ -157,7 +160,8 @@ export default function Dashboard({ dashboardData }: { dashboardData: CompanyDas
   };
 
   const userType = dashboardData?.userType || 'employee';
-  const isCompanyUser = userType === 'company';
+  const isHrOfficer = dashboardData?.dashboardVariant === 'hr';
+  const isCompanyUser = userType === 'company' && !isHrOfficer;
   const perms = auth?.permissions || [];
 
   const greeting = () => {
@@ -191,7 +195,7 @@ export default function Dashboard({ dashboardData }: { dashboardData: CompanyDas
   };
 
   const formatCurrency = (val: number) =>
-    window.appSettings?.formatCurrency(val) ?? `₵${val.toLocaleString('en-GH')}`;
+    window.appSettings?.formatCurrency(val) ?? `â‚µ${val.toLocaleString('en-GH')}`;
 
   return (
     <PageTemplate
@@ -222,7 +226,7 @@ export default function Dashboard({ dashboardData }: { dashboardData: CompanyDas
           }
           .animate-hand-wave { animation: handWave 2.2s ease-in-out infinite; transform-origin: 70% 70%; display: inline-block; }
         `}</style>
-        {/* ── Greeting Banner ── */}
+        {/* â”€â”€ Greeting Banner â”€â”€ */}
         <div className={`group relative overflow-hidden rounded-2xl bg-ink dark:bg-surface-3 px-6 py-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between ${fadeUp(0)}`}>
           {/* flowing gradient orbs */}
           <span className="pointer-events-none absolute -top-10 -left-10 w-48 h-48 rounded-full bg-emerald-500/10 blur-2xl animate-pulse" style={{ animationDuration: '4s' }} />
@@ -251,7 +255,7 @@ export default function Dashboard({ dashboardData }: { dashboardData: CompanyDas
               <h2 className="text-white text-xl sm:text-2xl font-bold truncate group-hover:text-emerald-300 transition-colors duration-300">
                 {auth?.user?.name ?? 'Company Admin'}
               </h2>
-              <span className="animate-hand-wave text-2xl sm:text-3xl select-none">👋</span>
+              <span className="animate-hand-wave text-2xl sm:text-3xl select-none">ðŸ‘‹</span>
             </div>
             <p className="text-muted-foreground text-xs mt-1 hidden sm:block group-hover:text-slate-300 transition-colors duration-300">
               {t("Here's what's happening across your company today.")}
@@ -321,11 +325,11 @@ export default function Dashboard({ dashboardData }: { dashboardData: CompanyDas
           </div>
         </div>
 
-        {/* ── KPI Row ── */}
+        {/* â”€â”€ KPI Row â”€â”€ */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
 
           {/* Payroll This Month */}
-          {hasPermission(perms, 'manage-payroll-runs') && (
+          {!isHrOfficer && hasPermission(perms, 'manage-payroll-runs') && (
             <Link href={route('hr.payroll-runs.index')} className={`group col-span-1 ${fadeUp(270)}`}>
               <Card className="h-full border border-teal-200 dark:border-teal-900/50 shadow-sm bg-teal-50 dark:bg-teal-950/30 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer">
                 <CardContent className="relative overflow-hidden p-5">
@@ -401,6 +405,57 @@ export default function Dashboard({ dashboardData }: { dashboardData: CompanyDas
             </Card>
           </div>}
 
+          {/* Present Employees */}
+          {hasPermission(perms, 'manage-attendance-records') && <div className={`group col-span-1 ${fadeUp(170)}`}>
+            <Card className="h-full border border-green-200 dark:border-green-900/50 shadow-sm bg-green-50 dark:bg-green-950/30 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200">
+              <CardContent className="relative overflow-hidden p-5">
+                <div className="flex items-start justify-between mb-4">
+                  <div className="rounded-xl bg-green-100 dark:bg-green-900/50 p-2.5">
+                    <CheckCircle className="h-5 w-5 text-green-600 dark:text-green-400" />
+                  </div>
+                  <ArrowUpRight className="h-4 w-4 text-green-200 group-hover:text-green-600 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 transition-all duration-200" />
+                </div>
+                <p className="text-green-700 dark:text-green-400 text-xs mb-1">{t('Present Employees')}</p>
+                <p className="text-green-900 dark:text-green-100 text-2xl font-bold tracking-tight">{stats.presentToday.toLocaleString()}</p>
+                <p className="text-green-600 dark:text-green-500 text-[11px] mt-1.5">{t('clocked in today')}</p>
+              </CardContent>
+            </Card>
+          </div>}
+
+          {/* Absent Employees */}
+          {hasPermission(perms, 'manage-attendance-records') && <div className={`group col-span-1 ${fadeUp(180)}`}>
+            <Card className="h-full border border-red-200 dark:border-red-900/50 shadow-sm bg-red-50 dark:bg-red-950/30 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200">
+              <CardContent className="relative overflow-hidden p-5">
+                <div className="flex items-start justify-between mb-4">
+                  <div className="rounded-xl bg-red-100 dark:bg-red-900/50 p-2.5">
+                    <AlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400" />
+                  </div>
+                  <ArrowUpRight className="h-4 w-4 text-red-200 group-hover:text-red-600 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 transition-all duration-200" />
+                </div>
+                <p className="text-red-700 dark:text-red-400 text-xs mb-1">{t('Absent Employees')}</p>
+                <p className="text-red-900 dark:text-red-100 text-2xl font-bold tracking-tight">{stats.absentToday.toLocaleString()}</p>
+                <p className="text-red-600 dark:text-red-500 text-[11px] mt-1.5">{t('marked absent today')}</p>
+              </CardContent>
+            </Card>
+          </div>}
+
+          {/* Employees on Probation */}
+          {hasPermission(perms, 'manage-employees') && <Link href={route('hr.employees.index', { status: 'probation' })} className={`group col-span-1 ${fadeUp(185)}`}>
+            <Card className="h-full border border-yellow-200 dark:border-yellow-900/50 shadow-sm bg-yellow-50 dark:bg-yellow-950/30 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer">
+              <CardContent className="relative overflow-hidden p-5">
+                <div className="flex items-start justify-between mb-4">
+                  <div className="rounded-xl bg-yellow-100 dark:bg-yellow-900/50 p-2.5">
+                    <Clock className="h-5 w-5 text-yellow-600 dark:text-yellow-400" />
+                  </div>
+                  <ArrowUpRight className="h-4 w-4 text-yellow-300 group-hover:text-yellow-600 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 transition-all duration-200" />
+                </div>
+                <p className="text-yellow-700 dark:text-yellow-400 text-xs mb-1">{t('Employees on Probation')}</p>
+                <p className="text-yellow-900 dark:text-yellow-100 text-2xl font-bold tracking-tight">{stats.onProbation.toLocaleString()}</p>
+                <p className="text-yellow-600 dark:text-yellow-500 text-[11px] mt-1.5">{t('currently on probation')}</p>
+              </CardContent>
+            </Card>
+          </Link>}
+
           {/* Pending Leaves */}
           {hasPermission(perms, 'manage-leave-applications') && <Link href={route('hr.leave-applications.index')} className={`group col-span-1 ${fadeUp(190)}`}>
             <Card className={`h-full border shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer ${
@@ -426,7 +481,7 @@ export default function Dashboard({ dashboardData }: { dashboardData: CompanyDas
           </Link>}
 
           {/* Active Jobs */}
-          {hasPermission(perms, 'manage-job-postings') && <Link href={route('hr.recruitment.job-postings.index')} className={`group col-span-1 ${fadeUp(220)}`}>
+          {!isHrOfficer && hasPermission(perms, 'manage-job-postings') && <Link href={route('hr.recruitment.job-postings.index')} className={`group col-span-1 ${fadeUp(220)}`}>
             <Card className="h-full border border-orange-200 dark:border-orange-900/50 shadow-sm bg-orange-50 dark:bg-orange-950/30 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer">
               <CardContent className="relative overflow-hidden p-5">
                 {/* <span className="pointer-events-none absolute top-3 right-3 w-3 h-3 rounded-full bg-orange-400 shadow-[0_0_12px_4px_rgba(251,146,60,0.8)] animate-ping" style={{ animationDuration: '3.2s', animationDelay: '1s' }} /> */}
@@ -447,7 +502,7 @@ export default function Dashboard({ dashboardData }: { dashboardData: CompanyDas
 
         </div>
 
-        {/* ── Today's Birthdays + Today's Leave ── */}
+        {/* â”€â”€ Today's Birthdays + Today's Leave â”€â”€ */}
         <div className={`grid gap-4 lg:grid-cols-2 ${fadeUp(285)}`}>
 
             {/* Today's Birthdays */}
@@ -476,8 +531,8 @@ export default function Dashboard({ dashboardData }: { dashboardData: CompanyDas
                 <CardHeader className="pb-3 pt-5 px-5 border-b">
                   <div className="flex items-center justify-between">
                     <div>
-                      <CardTitle className="text-base font-semibold">{t("Today's Birthdays")}</CardTitle>
-                      <p className="text-xs text-muted-foreground mt-0.5">{t('Celebrate with your team')}</p>
+                      <CardTitle className="text-base font-semibold">{t('Upcoming Birthdays')}</CardTitle>
+                      <p className="text-xs text-muted-foreground mt-0.5">{t('Birthdays in the next 30 days')}</p>
                     </div>
                     <div className="rounded-xl bg-pink-100 dark:bg-pink-900/40 p-2">
                       <PartyPopper className="h-4 w-4 text-pink-600 dark:text-pink-400" />
@@ -485,9 +540,9 @@ export default function Dashboard({ dashboardData }: { dashboardData: CompanyDas
                   </div>
                 </CardHeader>
                 <CardContent className="p-0 max-h-[350px] overflow-auto">
-                  {dashboardData.todayBirthdays?.length > 0 ? (
+                  {dashboardData.upcomingBirthdays?.length > 0 ? (
                     <div>
-                      {dashboardData.todayBirthdays.map((emp) => (
+                      {dashboardData.upcomingBirthdays.map((emp) => (
                         <div key={emp.id} className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted/50 dark:hover:bg-muted/60 transition-colors duration-150">
                           <div className="shrink-0">
                             {emp.avatar ?
@@ -499,6 +554,15 @@ export default function Dashboard({ dashboardData }: { dashboardData: CompanyDas
                             <p className="text-sm font-semibold truncate leading-tight">{emp.name}</p>
                             <p className="text-xs text-muted-foreground truncate mt-0.5">{emp.designation}</p>
                           </div>
+                          <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset shrink-0 ${
+                            emp.days_until === 0
+                              ? 'bg-pink-100 text-pink-700 ring-pink-600/20 dark:bg-pink-900/30 dark:text-pink-300'
+                              : 'bg-muted text-muted-foreground ring-border'
+                          }`}>
+                            {emp.days_until === 0
+                              ? t('Today')
+                              : `${new Date(emp.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} Â· ${emp.days_until}${t('d')}`}
+                          </span>
                         </div>
                       ))}
                     </div>
@@ -507,7 +571,7 @@ export default function Dashboard({ dashboardData }: { dashboardData: CompanyDas
                       <div className="rounded-full bg-muted p-4 animate-pulse">
                         <PartyPopper className="h-6 w-6 text-muted-foreground/50" />
                       </div>
-                      <p className="text-sm text-muted-foreground">{t('No birthdays today')}</p>
+                      <p className="text-sm text-muted-foreground">{t('No upcoming birthdays in the next 30 days')}</p>
                     </div>
                   )}
                 </CardContent>
@@ -535,7 +599,7 @@ export default function Dashboard({ dashboardData }: { dashboardData: CompanyDas
                 <CardHeader className="pb-3 pt-5 px-5 border-b">
                   <div className="flex items-center justify-between">
                     <div>
-                      <CardTitle className="text-base font-semibold">{t("Today's Leave")}</CardTitle>
+                      <CardTitle className="text-base font-semibold">{t('Employees on Leave')}</CardTitle>
                       <p className="text-xs text-muted-foreground mt-0.5">{t('Employees on leave today')}</p>
                     </div>
                     <div className="rounded-xl bg-amber-100 dark:bg-amber-900/40 p-2">
@@ -575,7 +639,71 @@ export default function Dashboard({ dashboardData }: { dashboardData: CompanyDas
 
         </div>
 
-        {/* ── Charts Row 3: Attendance Weekly + Leave Overview ── */}
+        {/* â”€â”€ Charts Row: Employee Distribution by Department + Location â”€â”€ */}
+        {(isHrOfficer || hasPermission(perms, 'manage-employees')) && (
+          <div className={`grid gap-4 lg:grid-cols-2 ${fadeUp(420)}`}>
+            {[
+              { key: 'departmentStats', title: t('Employees by Department'), subtitle: t('Headcount per department'), data: charts.departmentStats },
+              { key: 'locationStats', title: t('Employees by Location'), subtitle: t('Headcount per branch / location'), data: charts.locationStats },
+            ].map((section) => {
+              const total = section.data.reduce((sum, item) => sum + item.value, 0);
+              return (
+                <Card key={section.key} className="border border-border shadow-sm dark:bg-card overflow-hidden">
+                  <CardHeader className="pb-3 pt-5 px-5 border-b">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <CardTitle className="text-base font-semibold">{section.title}</CardTitle>
+                        <p className="text-xs text-muted-foreground mt-0.5">{section.subtitle}</p>
+                      </div>
+                      <span className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-600/20 dark:bg-blue-900/20 dark:text-blue-400">
+                        {total} {t('employees')}
+                      </span>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="p-5">
+                    {section.data.length > 0 ? (
+                      <div className="flex items-center gap-4">
+                        <ResponsiveContainer width="50%" height={200}>
+                          <PieChart>
+                            <Pie data={section.data} cx="50%" cy="50%" innerRadius={48} outerRadius={80} dataKey="value" paddingAngle={3}>
+                              {section.data.map((entry, i) => (
+                                <Cell key={i} fill={entry.color} stroke="none" />
+                              ))}
+                            </Pie>
+                            <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: `1px solid ${primaryColor}30`, backgroundColor: 'rgba(255,255,255,0.7)', color: primaryColor }} />
+                          </PieChart>
+                        </ResponsiveContainer>
+                        <div className="flex-1 space-y-2 max-h-[200px] overflow-auto pr-1">
+                          {section.data.map((s, i) => (
+                            <div key={i} className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
+                                <span className="text-xs text-muted-foreground truncate">{s.name}</span>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className="text-xs font-semibold">{s.value}</span>
+                                <span className="text-[10px] text-muted-foreground">
+                                  {total > 0 ? `${Math.round((s.value / total) * 100)}%` : '0%'}
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-center justify-center h-[200px] gap-3">
+                        <div className="rounded-full bg-muted p-4 animate-pulse"><Users className="h-6 w-6 text-muted-foreground/50" /></div>
+                        <p className="text-sm text-muted-foreground">{t('No employee data available')}</p>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+
+        {/* â”€â”€ Charts Row 3: Attendance Weekly + Leave Overview â”€â”€ */}
         <div className={`grid gap-4 lg:grid-cols-2 ${fadeUp(450)}`}>
 
           {/* Attendance Weekly */}
@@ -617,7 +745,7 @@ export default function Dashboard({ dashboardData }: { dashboardData: CompanyDas
           </Card>}
 
           {/* Leave Overview by Type */}
-          {hasPermission(perms, 'manage-leave-applications') && <Card className="border border-border shadow-sm dark:bg-card overflow-hidden">
+          {!isHrOfficer && hasPermission(perms, 'manage-leave-applications') && <Card className="border border-border shadow-sm dark:bg-card overflow-hidden">
             <CardHeader className="pb-3 pt-5 px-5 border-b">
               <div className="flex items-center justify-between">
                 <div>
@@ -672,111 +800,8 @@ export default function Dashboard({ dashboardData }: { dashboardData: CompanyDas
 
         </div>
 
-        {/* ── Recent Activities ── */}
+        {/* â”€â”€ Recent Activities â”€â”€ */}
         <div className={`grid gap-4 lg:grid-cols-2 ${fadeUp(300)}`}>
-
-          {/* Recent Leave Applications */}
-          {hasPermission(perms, 'manage-leave-applications') && <Card className="border border-amber-100 dark:border-amber-900/40 shadow-sm dark:bg-card overflow-hidden">
-            <CardHeader className="pb-3 pt-5 px-5 border-b">
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle className="text-base font-semibold">{t('Recent Leave Applications')}</CardTitle>
-                  <p className="text-xs text-muted-foreground mt-0.5">{t('Latest leave requests from employees')}</p>
-                </div>
-                <Link href={route('hr.leave-applications.index')} className="flex items-center gap-1 text-xs text-primary font-medium shrink-0 hover:gap-1.5 transition-all duration-150">
-                  {t('View all')} <ChevronRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-            </CardHeader>
-            <CardContent className="p-0">
-              {recentActivities.leaves.length > 0 ? (
-                <div>
-                  {recentActivities.leaves.map((leave: any, i: number) => (
-                    <div key={i} className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted/50 dark:hover:bg-muted/60 transition-colors duration-150">
-                      <div className="shrink-0">
-                        {leave.employee?.avatar ?
-                            <img
-                                src={leave.employee?.avatar}
-                                alt={leave.employee?.name}
-                                className="h-10 w-10 rounded-full object-cover"
-                                onError={(e) => {
-                                    const target = e.target as HTMLImageElement;
-                                    target.src = getImagePath('avatars/avatar.png');
-                                }}
-                            />
-                            :<UserInitials name={leave.employee?.name}/>
-                        }
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold truncate leading-tight">{leave.employee?.name || t('Employee')}</p>
-                        <p className="text-xs text-muted-foreground truncate mt-0.5">
-                          {leave.leave_type?.name || t('Leave')} &bull; {leave.start_date ? (window.appSettings?.formatDateTimeSimple(leave.start_date, false) || leave.start_date) : 'N/A'}
-                        </p>
-                      </div>
-                      <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset shrink-0 ${getStatusColor(leave.status)}`}>
-                        {t(leave.status.charAt(0).toUpperCase() + leave.status.slice(1))}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="flex flex-col items-center justify-center h-40 gap-3">
-                  <div className="rounded-full bg-muted p-4 animate-pulse">
-                    <Calendar className="h-6 w-6 text-muted-foreground/50" />
-                  </div>
-                  <p className="text-sm text-muted-foreground">{t('No recent leave applications')}</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>}
-
-          {/* Recent Candidates */}
-          {hasPermission(perms, 'manage-candidates') && <Card className="border border-indigo-100 dark:border-indigo-900/40 shadow-sm dark:bg-card overflow-hidden">
-            <CardHeader className="pb-3 pt-5 px-5 border-b">
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle className="text-base font-semibold">{t('Recent Candidates')}</CardTitle>
-                  <p className="text-xs text-muted-foreground mt-0.5">{t('Latest applicants in the pipeline')}</p>
-                </div>
-                <Link href={route('hr.recruitment.candidates.index')} className="flex items-center gap-1 text-xs text-primary font-medium shrink-0 hover:gap-1.5 transition-all duration-150">
-                  {t('View all')} <ChevronRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-            </CardHeader>
-            <CardContent className="p-0">
-              {recentActivities.candidates.length > 0 ? (
-                <div>
-                  {recentActivities.candidates.map((candidate: any, i: number) => (
-                    <div key={i} className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted/50 dark:hover:bg-muted/60 transition-colors duration-150">
-                      <div className="shrink-0">
-                        <UserInitials name={`${candidate.first_name} ${candidate.last_name}`} />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold truncate leading-tight">{candidate.first_name} {candidate.last_name}</p>
-                        <p className="text-xs text-muted-foreground truncate mt-0.5">
-                          {candidate.job?.title || t('Job')} &bull; {candidate.application_date
-                            ? (window.appSettings?.formatDateTimeSimple(candidate.application_date, false) || candidate.application_date)
-                            : candidate.created_at
-                              ? (window.appSettings?.formatDateTimeSimple(candidate.created_at, false) || candidate.created_at)
-                              : 'N/A'}
-                        </p>
-                      </div>
-                      <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset shrink-0 ${getStatusColor(candidate.status)}`}>
-                        {candidate.status}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="flex flex-col items-center justify-center h-40 gap-3">
-                  <div className="rounded-full bg-muted p-4 animate-pulse">
-                    <UserPlus className="h-6 w-6 text-muted-foreground/50" />
-                  </div>
-                  <p className="text-sm text-muted-foreground">{t('No recent candidates')}</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>}
 
           {/* Recent Announcements */}
           {hasPermission(perms, 'manage-announcements') && <Card className="border border-blue-100 dark:border-blue-900/40 shadow-sm dark:bg-card overflow-hidden">
@@ -851,7 +876,7 @@ export default function Dashboard({ dashboardData }: { dashboardData: CompanyDas
                           {(() => {
                             if (!meeting.meeting_date) return t('No date set');
                             const dateStr = window.appSettings?.formatDateTimeSimple(meeting.meeting_date, false) || meeting.meeting_date;
-                            const timeStr = meeting.start_time && meeting.end_time ? ` • ${meeting.start_time} - ${meeting.end_time}` : '';
+                            const timeStr = meeting.start_time && meeting.end_time ? ` â€¢ ${meeting.start_time} - ${meeting.end_time}` : '';
                             return dateStr + timeStr;
                           })()}
                         </p>
@@ -875,11 +900,11 @@ export default function Dashboard({ dashboardData }: { dashboardData: CompanyDas
 
         </div>
 
-        {/* ── Charts : Hiring Trend ── */}
+        {/* â”€â”€ Charts : Hiring Trend â”€â”€ */}
         <div className={`grid gap-4 lg:grid-cols-1 ${fadeUp(350)}`}>
 
           {/* Hiring Trend */}
-          {hasPermission(perms, 'manage-employees') && <Card className="border border-border shadow-sm dark:bg-card overflow-hidden">
+          {!isHrOfficer && hasPermission(perms, 'manage-employees') && <Card className="border border-border shadow-sm dark:bg-card overflow-hidden">
             <CardHeader className="pb-3 pt-5 px-5 border-b">
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div>
@@ -934,10 +959,10 @@ export default function Dashboard({ dashboardData }: { dashboardData: CompanyDas
 
         </div>
 
-        {/* ── Charts : Department Distribution + Candidate Pipeline ── */}
+        {/* â”€â”€ Charts : Department Distribution + Candidate Pipeline â”€â”€ */}
         <div className={`grid gap-4 lg:grid-cols-1 ${fadeUp(400)}`}>
           {/* Payroll Trend */}
-          {hasPermission(perms, 'manage-payroll-runs') && <Card className="border border-border shadow-sm dark:bg-card overflow-hidden">
+          {!isHrOfficer && hasPermission(perms, 'manage-payroll-runs') && <Card className="border border-border shadow-sm dark:bg-card overflow-hidden">
             <CardHeader className="pb-3 pt-5 px-5 border-b">
               <div className="flex items-center justify-between">
                 <div>
@@ -992,11 +1017,11 @@ export default function Dashboard({ dashboardData }: { dashboardData: CompanyDas
 
         </div>
 
-        {/* ── Charts Row 4: Payroll Trend + Asset Status ── */}
+        {/* â”€â”€ Charts Row 4: Payroll Trend + Asset Status â”€â”€ */}
         <div className={`grid gap-4 lg:grid-cols-2 ${fadeUp(500)}`}>
 
           {/* Asset Status */}
-          {hasPermission(perms, 'manage-assets') && <Card className="border border-border shadow-sm dark:bg-card overflow-hidden">
+          {!isHrOfficer && hasPermission(perms, 'manage-assets') && <Card className="border border-border shadow-sm dark:bg-card overflow-hidden">
             <CardHeader className="pb-3 pt-5 px-5 border-b">
               <div className="flex items-center justify-between">
                 <div>
@@ -1044,7 +1069,7 @@ export default function Dashboard({ dashboardData }: { dashboardData: CompanyDas
 
 
           {/* Candidate Pipeline */}
-          {hasPermission(perms, 'manage-candidates') && <Card className="border border-border shadow-sm dark:bg-card overflow-hidden">
+          {!isHrOfficer && hasPermission(perms, 'manage-candidates') && <Card className="border border-border shadow-sm dark:bg-card overflow-hidden">
             <CardHeader className="pb-3 pt-5 px-5 border-b">
               <div className="flex items-center justify-between">
                 <div>

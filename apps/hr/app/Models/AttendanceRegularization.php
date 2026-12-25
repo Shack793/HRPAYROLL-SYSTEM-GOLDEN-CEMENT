@@ -68,11 +68,18 @@ class AttendanceRegularization extends BaseModel
     public function applyToAttendanceRecord()
     {
         if ($this->status === 'approved' && $this->attendanceRecord) {
-            // Update the attendance record with requested times
-            $this->attendanceRecord->update([
-                'clock_in' => $this->requested_clock_in,
-                'clock_out' => $this->requested_clock_out,
-            ]);
+            // Update the attendance record with requested times (keep existing values when not supplied)
+            $updates = [];
+            if ($this->requested_clock_in !== null) {
+                $updates['clock_in'] = $this->requested_clock_in;
+            }
+            if ($this->requested_clock_out !== null) {
+                $updates['clock_out'] = $this->requested_clock_out;
+            }
+
+            if ($updates !== []) {
+                $this->attendanceRecord->update($updates);
+            }
 
             // Process complete attendance calculation with shift and policy
             $this->attendanceRecord->processAttendance();

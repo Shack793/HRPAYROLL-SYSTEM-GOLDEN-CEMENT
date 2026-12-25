@@ -14,6 +14,7 @@ class EmployeeResource extends Model
         'mime_type',
         'file_size',
         'role_names',
+        'department_ids',
         'status',
         'created_by',
     ];
@@ -23,6 +24,7 @@ class EmployeeResource extends Model
         return [
             'file_size' => 'integer',
             'role_names' => 'array',
+            'department_ids' => 'array',
         ];
     }
 }
