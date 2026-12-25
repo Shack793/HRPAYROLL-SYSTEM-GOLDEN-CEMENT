@@ -3,7 +3,7 @@
 import {
   Button, Card, CardHeader, cn, compactMoney, Menu, money, number, relative, Ring, Segmented, Skeleton, StatCard, StatGrid, time, toNumber,
 } from "@pms/ui";
-import { ArrowUp, Download, FileSpreadsheet, Radio } from "lucide-react";
+import { ArrowUp, Download, FileText, Radio } from "lucide-react";
 import * as React from "react";
 import { DateRange } from "@/components/toolbar";
 import { useApi } from "@/lib/api";
@@ -63,7 +63,7 @@ export function SalesRegisterView({ prefix = "", compact = false }: { prefix?: s
   const toList = () => listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   const rows = list.data?.items ?? [];
   const openAt = rows.findIndex((r) => r.id === f.sale);
-  const exportUrl = (format: "xlsx" | "csv") => {
+  const exportUrl = (format: "pdf" | "csv") => {
     const qs = new URLSearchParams();
     Object.entries(f.query).forEach(([k, v]) => { if (v !== undefined && v !== "") qs.set(k, String(v)); });
     qs.set("format", format);
@@ -106,7 +106,7 @@ export function SalesRegisterView({ prefix = "", compact = false }: { prefix?: s
         <span className="ml-auto flex items-center gap-2">
           <span className="register-live" title="Refreshes every 30 seconds"><span className="register-live-dot" />Live{summary.dataUpdatedAt ? ` · ${time(new Date(summary.dataUpdatedAt))}` : ""}</span>
           <Menu trigger={<Button variant="secondary" size="sm"><Download />Export</Button>} items={[
-            { label: "Excel (.xlsx)", icon: <FileSpreadsheet />, onSelect: () => { window.location.href = exportUrl("xlsx"); } },
+            { label: "PDF", icon: <FileText />, onSelect: () => { window.location.href = exportUrl("pdf"); } },
             { label: "CSV", icon: <Download />, onSelect: () => { window.location.href = exportUrl("csv"); } },
           ]} />
         </span>

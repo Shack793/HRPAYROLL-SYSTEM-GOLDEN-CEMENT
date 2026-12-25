@@ -58,7 +58,7 @@ public class SalesRegisterController {
         return plain(register.summary(new SalesRegister.Filter(from, to, q, product, region, officer, payment, transport, paid, customerId, hour, null)));
     }
 
-    @Operation(summary = "The sales list as a spreadsheet (xlsx) or CSV, up to 50,000 rows")
+    @Operation(summary = "The sales list as a PDF (format=pdf, first 3,000 rows with totals for all), CSV or spreadsheet (up to 50,000 rows)")
     @GetMapping("/export")
     public ResponseEntity<byte[]> salesRegisterExport(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -72,6 +72,12 @@ public class SalesRegisterController {
         SalesRegister.Filter f = new SalesRegister.Filter(from, to, q, product, region, officer, payment, transport, paid, customerId, hour, null);
         LocalDate a = from == null ? clock.today() : from;
         LocalDate b = to == null ? a : to;
+        if ("pdf".equalsIgnoreCase(format)) {
+            return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
+                    .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                            .filename("sales-" + a + (a.equals(b) ? "" : "-to-" + b) + ".pdf").build().toString())
+                    .body(register.exportPdf(f));
+        }
         return ResponseEntity.ok()
                 .contentType(csv ? MediaType.parseMediaType("text/csv; charset=utf-8")
                         : MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))

@@ -1,5 +1,7 @@
 package com.pms.finance.weighbridge.internal;
 
+import com.pms.finance.documents.DocumentsApi;
+import com.pms.finance.documents.TablePdf;
 import com.pms.finance.platform.FinanceClock;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -26,10 +28,12 @@ public class Register {
 
     private final JdbcClient jdbc;
     private final FinanceClock clock;
+    private final DocumentsApi documents;
 
-    Register(JdbcClient jdbc, FinanceClock clock) {
+    Register(JdbcClient jdbc, FinanceClock clock, DocumentsApi documents) {
         this.jdbc = jdbc;
         this.clock = clock;
+        this.documents = documents;
     }
 
     LocalDate today() {
@@ -147,6 +151,44 @@ public class Register {
                     cell(r.get("voided_at") == null ? null : "Voided"))).append('\n');
         }
         return b.toString();
+    }
+
+    /** The day's weighings as a Golden Cement PDF, with the net weight added up. */
+    public byte[] pdf(LocalDate day) {
+        LocalDate d = day != null ? day : clock.today();
+        List<Map<String, Object>> rows = tickets(d.atStartOfDay(clock.zone()).toOffsetDateTime(), d.plusDays(1).atStartOfDay(clock.zone()).toOffsetDateTime());
+        java.text.DecimalFormat kg = new java.text.DecimalFormat("#,##0");
+        List<TablePdf.Col> cols = List.of(new TablePdf.Col("Ticket", false), new TablePdf.Col("Weighed", false), new TablePdf.Col("Operation", false),
+                new TablePdf.Col("Truck", false), new TablePdf.Col("Customer or supplier", false), new TablePdf.Col("Product or material", false),
+                new TablePdf.Col("Gross (kg)", true), new TablePdf.Col("Tare (kg)", true), new TablePdf.Col("Net (kg)", true),
+                new TablePdf.Col("Outcome", false), new TablePdf.Col("Logged by", false));
+        List<TablePdf.Line> lines = new java.util.ArrayList<>();
+        BigDecimal net = BigDecimal.ZERO;
+        int counted = 0;
+        for (Map<String, Object> r : rows) {
+            boolean voided = r.get("voided_at") != null;
+            if (!voided && r.get("net_kg") instanceof BigDecimal n) {
+                net = net.add(n);
+                counted++;
+            }
+            lines.add(TablePdf.Line.of(java.util.Arrays.asList(text(r.get("ticket_no")), text(time(r.get("weighed_at"))),
+                    text(r.get("operation")) + ("MANUAL".equals(r.get("source")) ? " (typed)" : ""), text(r.get("vehicle_reg")), text(r.get("party")),
+                    text(r.get("item_name")), weight(kg, r.get("gross_kg")), weight(kg, r.get("tare_kg")), weight(kg, r.get("net_kg")),
+                    voided ? "Voided" : text(r.get("outcome")), text(r.get("operator_name")))));
+        }
+        List<String> totals = java.util.Arrays.asList(counted + " weighed", "", "", "", "", "", "", "", kg.format(net), "", "");
+        String printed = "Printed " + clock.now().atZoneSameInstant(clock.zone()).format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm"));
+        return documents.preview("report", TablePdf.model("Weighbridge register",
+                d.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM yyyy")), List.of("Voided weighings are listed but not added up", printed),
+                cols, lines, totals, rows.size()), null);
+    }
+
+    private static String text(Object v) {
+        return v == null ? "" : v.toString();
+    }
+
+    private static String weight(java.text.DecimalFormat f, Object v) {
+        return v instanceof BigDecimal n ? f.format(n) : v == null ? "" : v.toString();
     }
 
     private String time(Object v) {

@@ -2,7 +2,7 @@
 
 import type { TrialBalance } from "@pms/api-client";
 import { Badge, Button, Card, cn, Input, money, PageHeader, Skeleton, toNumber, Segmented } from "@pms/ui";
-import { CircleCheck, Download, TriangleExclamationPoint } from "lucide-react";
+import { CircleCheck, Download, FileText, TriangleExclamationPoint } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
 import { parseAsString, useQueryState } from "nuqs";
 import { today, matchesQuery, SearchBox, Toolbar } from "@/components/toolbar";
@@ -24,7 +24,8 @@ export default function TrialBalancePage() {
       <PageHeader title="Trial balance"
         actions={<div className="flex items-center gap-2">
           <Input type="date" value={asAt} max={today()} onChange={(e) => setAsAt(e.target.value || null)} className="h-9 w-[160px]" aria-label="As at" />
-          <Button onClick={() => download("/api/v1/reports/trial-balance/export", { format: "xlsx", asAt })}><Download />Excel</Button>
+          <Button onClick={() => download("/api/v1/reports/trial-balance/export", { format: "pdf", asAt })}><FileText />PDF</Button>
+          <Button onClick={() => download("/api/v1/reports/trial-balance/export", { format: "csv", asAt })}><Download />CSV</Button>
         </div>} />
       <Toolbar>
         <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Account code or name" />

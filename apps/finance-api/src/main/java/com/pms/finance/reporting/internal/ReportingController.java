@@ -33,12 +33,14 @@ public class ReportingController {
     private final CommandCentre commandCentre;
     private final JdbcClient jdbc;
     private final FinanceClock clock;
+    private final ReportPdfs pdfs;
 
-    public ReportingController(ReportsService reports, CommandCentre commandCentre, JdbcClient jdbc, FinanceClock clock) {
+    public ReportingController(ReportsService reports, CommandCentre commandCentre, JdbcClient jdbc, FinanceClock clock, ReportPdfs pdfs) {
         this.reports = reports;
         this.commandCentre = commandCentre;
         this.jdbc = jdbc;
         this.clock = clock;
+        this.pdfs = pdfs;
     }
 
     @GetMapping("/api/v1/command-centre")
@@ -76,13 +78,19 @@ public class ReportingController {
                                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asAt,
                                          @RequestParam(required = false) UUID supplierId) {
         Report r = reports.run(key, from, to, asAt, supplierId);
-        boolean csv = "csv".equalsIgnoreCase(format);
-        return ResponseEntity.ok()
-                .contentType(csv ? MediaType.parseMediaType("text/csv; charset=utf-8")
-                        : MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
-                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
-                        .filename(key + "-" + clock.today() + (csv ? ".csv" : ".xlsx")).build().toString())
-                .body(csv ? reports.csv(r) : reports.xlsx(r));
+        String f = format == null ? "xlsx" : format.toLowerCase(java.util.Locale.ROOT);
+        String name = key + "-" + clock.today();
+        return switch (f) {
+            case "pdf" -> ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
+                    .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(name + ".pdf").build().toString())
+                    .body(pdfs.pdf(r, from, to, asAt));
+            case "csv" -> ResponseEntity.ok().contentType(MediaType.parseMediaType("text/csv; charset=utf-8"))
+                    .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(name + ".csv").build().toString())
+                    .body(reports.csv(r));
+            default -> ResponseEntity.ok().contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                    .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(name + ".xlsx").build().toString())
+                    .body(reports.xlsx(r));
+        };
     }
 
     @GetMapping("/api/v1/exports/pms")

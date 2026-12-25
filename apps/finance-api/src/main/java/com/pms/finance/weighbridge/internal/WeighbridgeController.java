@@ -245,6 +245,15 @@ class WeighbridgeController {
                 .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8")).body(register.csv(d));
     }
 
+    @GetMapping(value = "/register.pdf", produces = "application/pdf")
+    @PreAuthorize("hasAnyAuthority('PERM_WEIGHBRIDGE_RECORD', 'PERM_OPERATIONS_OVERSIGHT', 'PERM_REPORTS_VIEW')")
+    ResponseEntity<byte[]> registerPdf(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        LocalDate d = date != null ? date : register.today();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"weighbridge-register-" + d + ".pdf\"")
+                .contentType(MediaType.APPLICATION_PDF).body(register.pdf(d));
+    }
+
     record VoidInput(String reason) {
     }
 }

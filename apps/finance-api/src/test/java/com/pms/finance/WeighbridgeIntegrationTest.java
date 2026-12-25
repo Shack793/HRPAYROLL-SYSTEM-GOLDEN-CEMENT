@@ -244,6 +244,11 @@ class WeighbridgeIntegrationTest {
             assertThat(r.get("check")).isIn("OK", "AWAITING_INVOICE");
         });
         assertThat(as(SUPERVISOR, () -> register.csv(today))).contains(no).contains(slip.slipNo());
+        try (var parsed = org.apache.pdfbox.Loader.loadPDF(as(SUPERVISOR, () -> register.pdf(today)))) {
+            assertThat(new org.apache.pdfbox.text.PDFTextStripper().getText(parsed)).contains("Weighbridge register").contains(no);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
         assertThat((List<?>) as(SUPERVISOR, () -> tickets.detail(in.id())).get("history")).hasSizeGreaterThanOrEqualTo(3);
         Map<String, Object> summary = tickets.summary();
         assertThat(((Number) ((Map<?, ?>) summary.get("today")).get("dispatched_trucks")).longValue()).isPositive();

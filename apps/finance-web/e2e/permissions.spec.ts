@@ -64,7 +64,7 @@ for (const account of accounts) {
     }
     if (account.user === "executive") {
       await page.goto("/finance/reports/income-statement");
-      await expect(page.getByRole("button", { name: "Excel", exact: true })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "PDF", exact: true })).toHaveCount(0);
       await expect(page.getByRole("button", { name: "CSV", exact: true })).toHaveCount(0);
       await page.goto("/finance");
       await page.waitForLoadState("networkidle");

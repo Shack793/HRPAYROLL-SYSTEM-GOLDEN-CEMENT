@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8" />
+<title th:text="${title}">Report</title>
+<style th:replace="~{documents/_parts :: styles}"></style>
+<style th:if="${landscape}">
+  @page { size: A4 landscape; }
+  .watermark { top: 38mm; left: 88mm; width: 100mm; }
+</style>
+<style>
+  .doc-title { font-size: 17pt; white-space: normal; }
+  .facts { width: 100%; border-collapse: separate; border-spacing: 0; margin: -4pt 0 12pt; }
+  .facts td { vertical-align: middle; }
+  .chip { display: inline-block; margin: 0 4pt 4pt 0; padding: 2.5pt 7pt; border: 0.6pt solid #e5d6b6; border-radius: 9pt;
+          font-size: 7.2pt; color: #6b5a3e; background-color: rgba(168, 118, 31, 0.05); }
+  .count { font-size: 7.4pt; color: #9a8f7d; text-align: right; white-space: nowrap; }
+  .count b { font-family: "Geist Mono", monospace; color: #1d1710; font-weight: 600; }
+  table.lines { font-size: 7.8pt; }
+  table.lines thead { display: table-header-group; }
+  table.lines th { white-space: nowrap; }
+  table.lines td { padding: 5pt 6pt; }
+  table.lines th { padding-left: 6pt; padding-right: 6pt; }
+  table.lines td.num { font-family: "Geist Mono", monospace; font-size: 7.6pt; white-space: nowrap; }
+  table.lines tr.heading td { padding-top: 9pt; font-size: 6.8pt; letter-spacing: 0.8pt; text-transform: uppercase; color: #6b5a3e; }
+  table.lines tr.total td { font-weight: 600; color: #1d1710; background-color: rgba(168, 118, 31, 0.06); }
+  table.lines tfoot td { font-weight: 600; color: #1d1710; border-top: 1.2pt solid #a8761f; border-bottom: 0; background-color: rgba(168, 118, 31, 0.08);
+                         padding-top: 7pt; padding-bottom: 7pt; }
+  table.lines td.nw { white-space: nowrap; }
+  table.lines.dense { font-size: 7pt; }
+  table.lines.dense th { font-size: 5.9pt; letter-spacing: 0.4pt; padding: 6pt 4pt; white-space: normal; vertical-align: bottom; }
+  table.lines.dense td { padding: 4pt 4pt; }
+  table.lines.dense td.num { font-size: 6.8pt; }
+  table.lines.xdense { font-size: 6.3pt; }
+  table.lines.xdense th { font-size: 5.4pt; letter-spacing: 0.3pt; padding: 5pt 3pt; }
+  table.lines.xdense td { padding: 3.5pt 3pt; }
+  table.lines.xdense td.num { font-size: 6.1pt; }
+  .watermark { opacity: 0.45; }
+  .empty { padding: 26pt 0; text-align: center; color: #9a8f7d; }
+  .note { margin-top: 10pt; padding: 6pt 9pt; border-left: 2pt solid #a8761f; background-color: rgba(168, 118, 31, 0.05); font-size: 7.4pt; color: #6b5a3e; }
+  .closing { margin-top: 12pt; font-size: 7.2pt; color: #9a8f7d; }
+</style>
+</head>
+<body>
+<div th:replace="~{documents/_parts :: page}"></div>
+<th:block th:with="numberLabel=''">
+  <div th:replace="~{documents/_parts :: header(${title}, ${scope})}"></div>
+</th:block>
+
+<table class="facts">
+  <tr>
+    <td><span class="chip" th:each="f : ${facts}" th:text="${f}">fact</span></td>
+    <td class="count"><b th:text="${#numbers.formatInteger(total, 1, 'COMMA')}">0</b> <span th:text="${total == 1 ? 'row' : 'rows'}">rows</span></td>
+  </tr>
+</table>
+
+<table class="lines" th:classappend="${xdense} ? 'dense xdense' : (${dense} ? 'dense' : '')">
+  <thead>
+    <tr><th th:each="c : ${cols}" th:text="${c.label}" th:classappend="${c.numeric} ? 'num'">Column</th></tr>
+  </thead>
+  <tbody>
+    <tr th:each="r : ${rows}" th:classappend="${r.style}">
+      <td th:each="c : ${r.cells}" th:text="${c.text}" th:classappend="${(c.numeric ? 'num ' : '') + (c.nowrap ? 'nw' : '')}">value</td>
+    </tr>
+    <tr th:if="${#lists.isEmpty(rows)}"><td class="empty" th:colspan="${#lists.size(cols)}">Nothing in this period.</td></tr>
+  </tbody>
+  <tfoot th:if="${totals != null and !#lists.isEmpty(rows)}">
+    <tr><td th:each="c, st : ${totals}" th:text="${st.first and c.text == '' ? 'Total' : c.text}" th:classappend="${c.numeric} ? 'num'">total</td></tr>
+  </tfoot>
+</table>
+
+<div class="note" th:if="${truncated}"
+     th:text="'Showing the first ' + ${#numbers.formatInteger(shown, 1, 'COMMA')} + ' of ' + ${#numbers.formatInteger(total, 1, 'COMMA')} + ' rows. The totals cover every row; download the CSV for the full list.'">note</div>
+<div class="closing">This is a computer-generated report and requires no physical signature.</div>
+</body>
+</html>

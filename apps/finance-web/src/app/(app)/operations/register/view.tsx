@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge, Button, Card, CardHeader, type ColumnDef, DataTable, date as dayLabel, EmptyState, Input, PageHeader, Skeleton, StatCard, StatGrid, time, toNumber } from "@pms/ui";
-import { CircleCheck, Download, Scale, TriangleAlert } from "lucide-react";
+import { CircleCheck, Download, FileText, Scale, TriangleAlert } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { Breakdown, FilterNote, MonthlyChart, SPLIT } from "@/components/account/parts";
@@ -69,7 +69,7 @@ export default function Register() {
   return (
     <div className="ops-workspace">
       <PageHeader eyebrow="Plant operations" title="Weighbridge register"
-        actions={<Button onClick={() => download(`${OPS}/weighbridge/register.csv`, { date })}><Download />Download CSV</Button>} />
+        actions={<div className="flex items-center gap-2"><Button onClick={() => download(`${OPS}/weighbridge/register.pdf`, { date })}><FileText />PDF</Button><Button onClick={() => download(`${OPS}/weighbridge/register.csv`, { date })}><Download />CSV</Button></div>} />
       <OperationsNav />
       <div className="ops-section-heading"><div><h2>Daily closeout</h2></div><div className="flex flex-wrap gap-2"><Input type="date" value={date} max={today()} onChange={e => setDate(e.target.value === today() ? null : e.target.value || null)} className="h-9 w-40" aria-label="Day" />{d && d.tickets.length === 0 && d.lastDay ? <Button size="sm" onClick={() => setDate(d.lastDay)}>Last weighings: {dayLabel(d.lastDay)}</Button> : null}<RefreshStatus updatedAt={day.dataUpdatedAt} refreshing={day.isFetching} onRefresh={() => day.refetch()} /></div></div>
       {day.error ? <OperationsError message={day.error.message} retry={() => day.refetch()} /> : null}

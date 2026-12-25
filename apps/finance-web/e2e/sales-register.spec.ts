@@ -68,9 +68,12 @@ test("sales manager sees every sale: cards, filters, the list and one sale", asy
   await page.setViewportSize({ width: 1280, height: 900 });
 
   // The export downloads the filtered list.
-  const xlsx = await page.request.get("/api/bff/api/v1/sales/register/export?format=xlsx&from=2026-11-01&to=2026-12-24");
-  expect(xlsx.status()).toBe(200);
-  expect(xlsx.headers()["content-type"]).toContain("spreadsheetml");
+  const pdf = await page.request.get("/api/bff/api/v1/sales/register/export?format=pdf&from=2026-11-01&to=2026-12-24");
+  expect(pdf.status()).toBe(200);
+  expect(pdf.headers()["content-type"]).toContain("application/pdf");
+  const csv = await page.request.get("/api/bff/api/v1/sales/register/export?format=csv&from=2026-11-01&to=2026-12-24");
+  expect(csv.status()).toBe(200);
+  expect(csv.headers()["content-type"]).toContain("text/csv");
 
   // The pipeline keeps today's queue and the team.
   await page.getByRole("tab", { name: /Pipeline and team/ }).click();

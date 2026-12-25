@@ -3,7 +3,7 @@
 import "@/components/payables/presentation.css";
 import type { Definition, Report } from "@pms/api-client";
 import { Button, Card, cn, date, EmptyState, Input, NativeSelect, money, number, Pagination, Skeleton, tonnes, toNumber, usePaged } from "@pms/ui";
-import { ChartColumn, ChevronLeft, Download, FileSpreadsheet, Printer } from "lucide-react";
+import { ChartColumn, ChevronLeft, Download, FileText, Printer } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
 import { useParams } from "next/navigation";
 import { parseAsString, useQueryState } from "nuqs";
@@ -76,7 +76,7 @@ export default function ReportPage() {
                 <Input type="date" value={to} max={today()} onChange={(e) => setTo(e.target.value || null)} className="h-9 w-[150px]" aria-label="To" />
               </div>
             )}
-            {can("EXPORTS") ? <Button disabled={params.includes("supplier") && !supplierId} onClick={() => download(`/api/v1/reports/${key}/export`, { ...query, format: "xlsx" })}><FileSpreadsheet />Excel</Button> : null}
+            {can("EXPORTS") ? <Button disabled={params.includes("supplier") && !supplierId} onClick={() => download(`/api/v1/reports/${key}/export`, { ...query, format: "pdf" })}><FileText />PDF</Button> : null}
             {can("EXPORTS") ? <Button disabled={params.includes("supplier") && !supplierId} onClick={() => download(`/api/v1/reports/${key}/export`, { ...query, format: "csv" })}><Download />CSV</Button> : null}
             <Button variant="ghost" size="icon" aria-label="Print" onClick={() => window.print()}><Printer /></Button>
           </div>

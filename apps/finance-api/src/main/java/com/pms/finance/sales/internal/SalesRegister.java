@@ -1,6 +1,7 @@
 package com.pms.finance.sales.internal;
 
 import com.pms.finance.documents.DocumentsApi;
+import com.pms.finance.documents.TablePdf;
 import com.pms.finance.platform.FinanceClock;
 import com.pms.finance.platform.error.NotFoundException;
 import com.pms.finance.platform.security.CurrentUser;
@@ -377,6 +378,87 @@ public class SalesRegister {
                 + " ORDER BY s.at DESC, s.invoice_no DESC LIMIT " + EXPORT_LIMIT).params(w.params).query().listOfRows();
         List<Object[]> data = rows.stream().map(this::cells).toList();
         return csv ? csv(data) : xlsx(data);
+    }
+
+    /** The filtered sales as a Golden Cement PDF: the first {@link TablePdf#MAX_ROWS}, with totals for them all. */
+    public byte[] exportPdf(Filter raw) {
+        Filter f = normalise(raw);
+        Where w = where(f, "s");
+        boolean all = allSales();
+        List<Map<String, Object>> rows = jdbc.sql(base(f) + "SELECT " + ROW + " FROM base s WHERE " + w.sql
+                + " ORDER BY s.at DESC, s.invoice_no DESC LIMIT " + TablePdf.MAX_ROWS).params(w.params).query().listOfRows();
+        Map<String, Object> t = jdbc.sql(base(f) + """
+                SELECT count(*) AS sales, coalesce(sum(s.bags), 0) AS bags, coalesce(sum(s.tonnes), 0) AS tonnes,
+                       coalesce(sum(s.total), 0) AS value, coalesce(sum(s.owed), 0) AS owed
+                FROM base s WHERE\s""" + w.sql).params(w.params).query().singleRow();
+        java.text.DecimalFormat money = new java.text.DecimalFormat("#,##0.00");
+        java.text.DecimalFormat whole = new java.text.DecimalFormat("#,##0");
+        java.text.DecimalFormat tonnes = new java.text.DecimalFormat("#,##0.0");
+        java.time.format.DateTimeFormatter when = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm");
+        List<TablePdf.Col> cols = new ArrayList<>(List.of(new TablePdf.Col("Sold", false, true), new TablePdf.Col("Invoice", false, true),
+                new TablePdf.Col("Distributor", false, false)));
+        if (all) cols.add(new TablePdf.Col("Officer", false, false));
+        cols.addAll(List.of(new TablePdf.Col("Cement", false, true), new TablePdf.Col("Bags", true), new TablePdf.Col("Tonnes", true),
+                new TablePdf.Col("Truck", false, true), new TablePdf.Col("Payment", false, false), new TablePdf.Col("Value (GHS)", true),
+                new TablePdf.Col("Owed (GHS)", true), new TablePdf.Col("Status", false, true)));
+        List<TablePdf.Line> lines = new ArrayList<>();
+        for (Map<String, Object> r : rows) {
+            Object at = r.get("at");
+            java.time.Instant instant = at instanceof java.sql.Timestamp ts ? ts.toInstant() : at instanceof OffsetDateTime o ? o.toInstant() : null;
+            List<String> c = new ArrayList<>(List.of(instant == null ? "" : when.format(instant.atZone(clock.zone())), str(r.get("invoice_no")),
+                    str(r.get("customer_name"))));
+            if (all) c.add(r.get("officer_name") == null ? "" : str(r.get("officer_name")));
+            c.addAll(List.of(shortProduct(str(r.get("product"))) + (r.get("products") instanceof Number n && n.intValue() > 1 ? " +" + (n.intValue() - 1) : ""),
+                    r.get("bags") == null ? "" : whole.format(r.get("bags")), tonnes.format(r.get("tonnes")),
+                    (r.get("vehicle") == null ? "" : str(r.get("vehicle"))) + ("COMPANY".equals(r.get("transport")) ? " · GC" : ""),
+                    "CREDIT".equals(r.get("payment")) ? "On account" : PAYMENT.getOrDefault(str(r.get("payment")), str(r.get("payment"))), money.format(r.get("total")),
+                    money.format(r.get("owed")), PAID.getOrDefault(str(r.get("paid_state")), str(r.get("paid_state")))));
+            lines.add(TablePdf.Line.of(c));
+        }
+        List<String> totals = new ArrayList<>();
+        for (TablePdf.Col c : cols) {
+            totals.add(switch (c.label()) {
+                case "Bags" -> whole.format(t.get("bags"));
+                case "Tonnes" -> tonnes.format(t.get("tonnes"));
+                case "Value (GHS)" -> money.format(t.get("value"));
+                case "Owed (GHS)" -> money.format(t.get("owed"));
+                default -> "";
+            });
+        }
+        java.time.format.DateTimeFormatter day = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy");
+        String scope = f.from().equals(f.to()) ? day.format(f.from()) : day.format(f.from()) + " – " + day.format(f.to());
+        List<String> facts = new ArrayList<>(filterFacts(f, all));
+        facts.add("Printed " + java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm").format(clock.now().atZoneSameInstant(clock.zone()))
+                + (access.user() != null && access.user().displayName() != null ? " by " + access.user().displayName() : ""));
+        int count = ((Number) t.get("sales")).intValue();
+        return documents.preview("report", TablePdf.model("Sales register", scope, facts, cols, lines, totals, count), null);
+    }
+
+    private List<String> filterFacts(Filter f, boolean all) {
+        List<String> out = new ArrayList<>();
+        out.add(all ? "Every sale: invoiced as a truck leaves, or on delivery confirmation" : "Your distributors' sales");
+        if (f.product() != null) out.add(jdbc.sql("SELECT coalesce(max(name), :sku) FROM pricing.products WHERE sku = :sku")
+                .param("sku", f.product()).query(String.class).single());
+        if (f.region() != null) out.add("NONE".equals(f.region()) ? "No region" : f.region());
+        if (f.officer() != null) out.add("NONE".equals(f.officer()) ? "No officer" : jdbc.sql(
+                "SELECT coalesce(max(officer_name), 'One officer') FROM sales.assignments WHERE officer_id = :o").param("o", f.officer()).query(String.class).single());
+        if (f.payment() != null) out.add(PAYMENT.getOrDefault(f.payment(), f.payment()));
+        if (f.transport() != null) out.add("COMPANY".equals(f.transport()) ? "Golden Cement trucks" : "Own trucks");
+        if (f.paid() != null) out.add(PAID.getOrDefault(f.paid(), f.paid()));
+        if (f.hour() != null) out.add("%02d:00–%02d:00".formatted(f.hour(), (f.hour() + 1) % 24));
+        if (f.q() != null && !f.q().isBlank()) out.add("Search: " + f.q());
+        return out;
+    }
+
+    private static String str(Object v) {
+        return v == null ? "" : String.valueOf(v);
+    }
+
+    /** "Cement CEM II/B-L 32.5R, 50 kg bag" reads as "CEM II/B-L 32.5R". */
+    static String shortProduct(String name) {
+        String s = name.startsWith("Cement ") ? name.substring(7) : name;
+        int comma = s.indexOf(", ");
+        return comma > 0 ? s.substring(0, comma) : s;
     }
 
     private Object[] cells(Map<String, Object> r) {

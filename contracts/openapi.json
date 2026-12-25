@@ -30130,7 +30130,7 @@
         "tags": [
           "sales-register-controller"
         ],
-        "summary": "The sales list as a spreadsheet (xlsx) or CSV, up to 50,000 rows",
+        "summary": "The sales list as a PDF (format=pdf, first 3,000 rows with totals for all), CSV or spreadsheet (up to 50,000 rows)",
         "operationId": "salesRegisterExport",
         "parameters": [
           {
@@ -30240,6 +30240,38 @@
             "description": "OK",
             "content": {
               "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/weighbridge/register.pdf": {
+      "get": {
+        "tags": [
+          "Weighbridge"
+        ],
+        "operationId": "registerPdf",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/pdf": {
                 "schema": {
                   "type": "string",
                   "format": "byte"

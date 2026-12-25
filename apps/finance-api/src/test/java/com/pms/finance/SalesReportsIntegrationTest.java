@@ -76,6 +76,7 @@ class SalesReportsIntegrationTest {
     static final CurrentUser CASHIER = person("t4-cash", "Test Cashier", Roles.CASHIER);
 
     @Autowired JdbcClient jdbc;
+    @Autowired com.pms.finance.reporting.internal.ReportPdfs reportPdfs;
     @Autowired CustomerService customers;
     @Autowired PricingService pricing;
     @Autowired ApprovalService approvals;
@@ -150,6 +151,10 @@ class SalesReportsIntegrationTest {
         assertThat((BigDecimal) v.get("standard")).as("15 t at 800, then 15 t at 1,100").isEqualByComparingTo("28500.00");
         assertThat((BigDecimal) v.get("variance")).isEqualByComparingTo("-2833.33");
         assertThat((BigDecimal) v.get("actual_per_bag")).as("855.56 a tonne, 20 bags a tonne").isEqualByComparingTo("42.78");
+        String pdf = pdfText(as(FINANCE, () -> reportPdfs.pdf(variance, thisMonth.atDay(1), today, null)));
+        assertThat(pdf).as("the PDF carries the report, its rows and totals").contains("Cost of sales against standard cost").contains("Phase 4 cement 50 kg")
+                .contains("25,666.67").contains("Total").contains("computer-generated report");
+        assertThat(new String(reports.csv(variance), java.nio.charset.StandardCharsets.UTF_8)).contains("Phase 4 cement 50 kg");
 
         ReportsService.Report byProduct = as(SALES_MANAGER, () -> reports.run("profit-products", thisMonth.atDay(1), today, null));
         Map<String, Object> p = byProduct.rows().stream().filter(r -> "CEM-P4-50".equals(r.get("sku"))).findFirst().orElseThrow();
@@ -361,5 +366,14 @@ class SalesReportsIntegrationTest {
     static CurrentUser person(String id, String name, String role) {
         Set<String> roles = Set.of(role);
         return new CurrentUser(id, id, name, null, roles, RoleGrants.permissionsFor(roles), Set.of(), null, "test", "2", false);
+    }
+
+    private static String pdfText(byte[] pdf) {
+        assertThat(pdf).startsWith((byte) '%', (byte) 'P', (byte) 'D', (byte) 'F');
+        try (var parsed = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+            return new org.apache.pdfbox.text.PDFTextStripper().getText(parsed);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 }

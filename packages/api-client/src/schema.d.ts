@@ -11923,8 +11923,24 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The sales list as a spreadsheet (xlsx) or CSV, up to 50,000 rows */
+        /** The sales list as a PDF (format=pdf, first 3,000 rows with totals for all), CSV or spreadsheet (up to 50,000 rows) */
         get: operations["salesRegisterExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/weighbridge/register.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["registerPdf"];
         put?: never;
         post?: never;
         delete?: never;
@@ -38202,6 +38218,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": string;
+                };
+            };
+        };
+    };
+    registerPdf: {
+        parameters: {
+            query?: {
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
         };

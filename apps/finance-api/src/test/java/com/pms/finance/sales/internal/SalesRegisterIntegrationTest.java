@@ -187,6 +187,14 @@ class SalesRegisterIntegrationTest {
         assertThat(csv).contains("Invoice").contains(issued.invoiceNo()).contains(c.name());
         byte[] xlsx = as(MANAGER, () -> register.export(filter(day, day).customer(c.id()).build(), false));
         assertThat(xlsx).startsWith((byte) 'P', (byte) 'K');
+        byte[] pdf = as(MANAGER, () -> register.exportPdf(filter(day, day).customer(c.id()).build()));
+        assertThat(pdf).startsWith((byte) '%', (byte) 'P', (byte) 'D', (byte) 'F');
+        try (var parsed = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+            String text = new org.apache.pdfbox.text.PDFTextStripper().getText(parsed);
+            assertThat(text).contains("Sales register").contains(issued.invoiceNo()).contains(c.name()).contains("Total");
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     @Test
