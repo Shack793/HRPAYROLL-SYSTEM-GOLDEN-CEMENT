@@ -242,7 +242,9 @@ class DashboardController extends Controller
             return $this->renderEmployeeDashboard();
         }
 
-        $isHrOfficer = $user->hasRole('hr') && ! $user->hasRole('company');
+        $isHrOfficer = $user->hasRole('hr')
+            || $user->type === 'hr'
+            || ($user->type === 'company' && $user->parentCompanyId() !== null);
 
         $hiringYear = (int) request('hiringYear', now()->year);
         $growthYear = (int) request('growthYear', now()->year);
@@ -356,17 +358,70 @@ class DashboardController extends Controller
                 })->values();
         }
 
-        // Attendance Statistics
-        if (isDemo()) {
-            $presentToday = 45;
-            $absentToday = 6;
-            $attendanceRate = 85.5;
+        // Attendance Statistics (absent is derived automatically: expected to work today,
+        // not clocked in and not on approved leave / holiday)
+        $workingDays = json_decode(settings()['working_days'] ?? '[1,2,3,4,5]', true);
+        $workingDays = is_array($workingDays) ? array_map('intval', $workingDays) : [1, 2, 3, 4, 5];
+        $isWorkingDay = in_array((int) today()->dayOfWeek, $workingDays, true);
+
+        $expectedTodayIds = User::where('type', 'employee')
+            ->whereIn('created_by', $companyUserIds)
+            ->whereHas('employee', function ($q) {
+                $q->whereIn('employee_status', ['active', 'probation'])
+                    ->where(function ($q) {
+                        $q->whereNull('date_of_joining')
+                            ->orWhereDate('date_of_joining', '<=', today());
+                    });
+            })
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
+
+        $onLeaveTodayIds = LeaveApplication::whereIn('created_by', $companyUserIds)
+            ->where('status', 'approved')
+            ->whereDate('start_date', '<=', today())
+            ->whereDate('end_date', '>=', today())
+            ->pluck('employee_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique();
+
+        $todayAttendance = AttendanceRecord::whereIn('created_by', $companyUserIds)
+            ->whereDate('date', today())
+            ->get();
+
+        $presentTodayIds = $todayAttendance
+            ->filter(function ($record) {
+                if (in_array($record->status, ['present', 'half_day'], true)) {
+                    return true;
+                }
+
+                return !empty($record->clock_in) && !in_array($record->status, ['on_leave', 'holiday'], true);
+            })
+            ->pluck('employee_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique();
+
+        $unavailableIds = $todayAttendance
+            ->filter(fn ($record) => $record->status === 'holiday' || $record->is_holiday || $record->is_weekend)
+            ->pluck('employee_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->merge($onLeaveTodayIds)
+            ->unique();
+
+        if ($isWorkingDay) {
+            $presentToday = $presentTodayIds->intersect($expectedTodayIds)->count();
+            $absentToday = $expectedTodayIds
+                ->reject(fn ($id) => $presentTodayIds->contains($id) || $unavailableIds->contains($id))
+                ->count();
+            $attendanceRate = $expectedTodayIds->count() > 0
+                ? round(($presentToday / $expectedTodayIds->count()) * 100, 1)
+                : 0;
         } else {
-            $presentToday = AttendanceRecord::whereIn('created_by', $companyUserIds)
-                ->whereDate('date', today())->where('status', 'present')->count();
-            $absentToday = AttendanceRecord::whereIn('created_by', $companyUserIds)
-                ->whereDate('date', today())->where('status', 'absent')->count();
-            $attendanceRate = $totalEmployees > 0 ? round(($presentToday / $totalEmployees) * 100, 1) : 0;
+            $presentToday = 0;
+            $absentToday = 0;
+            $attendanceRate = 0;
         }
 
         $onProbation = Employee::whereIn('created_by', $companyUserIds)
@@ -750,7 +805,7 @@ class DashboardController extends Controller
                 'leaveTypesStats'    => $isHrOfficer ? [] : $leaveTypesStats,
                 'employeeGrowthChart' => $isHrOfficer ? [] : $employeeGrowthChart,
                 'leaveOverview'      => $isHrOfficer ? [] : $leaveOverview,
-                'attendanceWeekly'   => $attendanceWeekly,
+                'attendanceWeekly'   => $isHrOfficer ? [] : $attendanceWeekly,
                 'payrollTrend'       => $isHrOfficer ? [] : $payrollTrend,
                 'assetStatusStats'   => $isHrOfficer ? [] : $assetStatusStats,
             ],

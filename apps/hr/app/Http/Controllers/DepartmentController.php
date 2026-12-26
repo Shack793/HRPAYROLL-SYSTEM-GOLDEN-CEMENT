@@ -288,6 +288,18 @@ class DepartmentController extends Controller
                             }
                         });
 
+                    \App\Models\Role::query()
+                        ->whereIn('created_by', getCompanyAndUsersId())
+                        ->whereNotNull('department_ids')
+                        ->get()
+                        ->each(function ($role) use ($departmentId) {
+                            $departmentIds = array_map('intval', $role->department_ids ?? []);
+                            if (in_array((int) $departmentId, $departmentIds, true)) {
+                                $remaining = array_values(array_diff($departmentIds, [(int) $departmentId]));
+                                $role->update(['department_ids' => !empty($remaining) ? $remaining : null]);
+                            }
+                        });
+
                     return redirect()->back()->with('success', __('Department deleted successfully'));
                 } catch (\Exception $e) {
                     return redirect()->back()->with('error', $e->getMessage() ?: __('Failed to delete department'));

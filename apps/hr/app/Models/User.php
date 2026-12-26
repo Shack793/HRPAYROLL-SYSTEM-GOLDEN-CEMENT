@@ -117,6 +117,45 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
         }
     }
 
+    /**
+     * Department IDs this user is restricted to for staff records.
+     * Null means unrestricted (no role has departments assigned).
+     */
+    public function managedDepartmentIds(): ?array
+    {
+        $departmentIds = [];
+
+        foreach ($this->roles as $role) {
+            $ids = $role->department_ids ?? [];
+            if (is_string($ids)) {
+                $ids = json_decode($ids, true) ?: [];
+            }
+            if (is_array($ids)) {
+                foreach ($ids as $id) {
+                    if ((int) $id > 0) {
+                        $departmentIds[] = (int) $id;
+                    }
+                }
+            }
+        }
+
+        $departmentIds = array_values(array_unique($departmentIds));
+
+        return !empty($departmentIds) ? $departmentIds : null;
+    }
+
+    public function isDepartmentScoped(): bool
+    {
+        return $this->managedDepartmentIds() !== null;
+    }
+
+    public function canAccessDepartment($departmentId): bool
+    {
+        $managed = $this->managedDepartmentIds();
+
+        return $managed === null || in_array((int) $departmentId, $managed, true);
+    }
+
     /** Remembers parentCompanyId() for this model instance: [type, created_by, result] of the last lookup. */
     private ?array $parentCompanyLookup = null;
 

@@ -24,6 +24,8 @@ class RoleRequest extends FormRequest
                 }
             ],
             'description' => 'nullable|string',
+            'department_ids' => 'nullable|array',
+            'department_ids.*' => 'integer',
             'permissions' => 'required|array'
         ];
     }

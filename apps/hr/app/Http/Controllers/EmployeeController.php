@@ -21,27 +21,113 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Spatie\Permission\Models\Role;
 use Illuminate\Support\Str;
 
 class EmployeeController extends Controller
 {
+    private function applyEmployeeVisibilityScope($query)
+    {
+        $authUser = Auth::user();
+        $managedDepartmentIds = $authUser->managedDepartmentIds();
+
+        if ($managedDepartmentIds !== null) {
+            return $query->whereIn('created_by', getCompanyAndUsersId())
+                ->whereHas('employee', fn ($q) => $q->whereIn('department_id', $managedDepartmentIds));
+        }
+
+        return $query->where(function ($q) use ($authUser) {
+            if ($authUser->can('manage-any-employees')) {
+                $q->whereIn('created_by', getCompanyAndUsersId());
+            } elseif ($authUser->can('manage-own-employees')) {
+                $q->where('created_by', $authUser->id)->orWhere('id', $authUser->id);
+            } else {
+                $q->whereRaw('1 = 0');
+            }
+        });
+    }
+
+    private function canAccessEmployee($employee): bool
+    {
+        $authUser = Auth::user();
+
+        if (!$employee || !in_array($employee->created_by, getCompanyAndUsersId())) {
+            return false;
+        }
+
+        $managedDepartmentIds = $authUser->managedDepartmentIds();
+        if ($managedDepartmentIds !== null) {
+            return $employee->department_id !== null
+                && in_array((int) $employee->department_id, $managedDepartmentIds, true);
+        }
+
+        if ($authUser->can('manage-any-employees')) {
+            return true;
+        }
+
+        if ($employee->user_id !== null && (int) $employee->user_id === (int) $authUser->id) {
+            return true;
+        }
+
+        return $authUser->can('manage-own-employees') && (int) $employee->created_by === (int) $authUser->id;
+    }
+
+    private function canAccessEmployeeUser($user): bool
+    {
+        return $user && $user->employee ? $this->canAccessEmployee($user->employee) : false;
+    }
+
+    private function getScopedEmployeeLookups(): array
+    {
+        $managedDepartmentIds = Auth::user()->managedDepartmentIds();
+
+        $departmentsQuery = Department::with('branch')
+            ->whereIn('created_by', getCompanyAndUsersId())
+            ->where('status', 'active');
+        $designationsQuery = Designation::with('department')
+            ->whereIn('created_by', getCompanyAndUsersId())
+            ->where('status', 'active');
+        $branchesQuery = Branch::whereIn('created_by', getCompanyAndUsersId())
+            ->where('status', 'active');
+
+        if ($managedDepartmentIds !== null) {
+            $departmentsQuery->whereIn('id', $managedDepartmentIds);
+            $designationsQuery->whereIn('department_id', $managedDepartmentIds);
+            $branchIds = Department::whereIn('id', $managedDepartmentIds)
+                ->whereNotNull('branch_id')
+                ->pluck('branch_id')
+                ->unique()
+                ->values()
+                ->all();
+            $branchesQuery->whereIn('id', $branchIds);
+        }
+
+        return [
+            $departmentsQuery->get(['id', 'name', 'branch_id']),
+            $designationsQuery->get(['id', 'name', 'department_id']),
+            $branchesQuery->get(['id', 'name']),
+        ];
+    }
+
+    private function departmentValidationRule()
+    {
+        $managedDepartmentIds = Auth::user()->managedDepartmentIds();
+        if ($managedDepartmentIds !== null) {
+            return ['required', 'exists:departments,id', Rule::in($managedDepartmentIds)];
+        }
+
+        return 'required|exists:departments,id';
+    }
+
     public function index(Request $request)
     {
         if (Auth::user()->can('manage-employees')) {
             $authUser = Auth::user();
-            $query = User::with(['employee.branch', 'employee.department', 'employee.designation'])
-                ->where(function ($q) {
-                    if (Auth::user()->can('manage-any-employees')) {
-                        $q->whereIn('created_by', getCompanyAndUsersId());
-                    } elseif (Auth::user()->can('manage-own-employees')) {
-                        $q->where('created_by', Auth::id())->orWhere('id', Auth::id());
-                    } else {
-                        $q->whereRaw('1 = 0');
-                    }
-                })
-                ->where('type', 'employee');
+            $query = User::with(['employee.branch', 'employee.department', 'employee.designation']);
+            $this->applyEmployeeVisibilityScope($query);
+            $query->where('type', 'employee');
 
             // Handle search
             if ($request->has('search') && !empty($request->search)) {
@@ -116,19 +202,7 @@ class EmployeeController extends Controller
             });
 
             // Get branches, departments, and designations for filters
-            $branches = Branch::whereIn('created_by', getCompanyAndUsersId())
-                ->where('status', 'active')
-                ->get(['id', 'name']);
-
-            $departments = Department::with('branch')
-                ->whereIn('created_by', getCompanyAndUsersId())
-                ->where('status', 'active')
-                ->get(['id', 'name', 'branch_id']);
-
-            $designations = Designation::with('department')
-                ->whereIn('created_by', getCompanyAndUsersId())
-                ->where('status', 'active')
-                ->get(['id', 'name', 'department_id']);
+            [$departments, $designations, $branches] = $this->getScopedEmployeeLookups();
 
             // Get plan limits for company users and staff users (only in SaaS mode)
             // Get plan limits (only in SaaS mode)
@@ -172,19 +246,7 @@ class EmployeeController extends Controller
     {
         if (Auth::user()->can('create-employees')) {
             // Get branches, departments, designations, and document types for the form
-            $branches = Branch::whereIn('created_by', getCompanyAndUsersId())
-                ->where('status', 'active')
-                ->get(['id', 'name']);
-
-            $departments = Department::with('branch')
-                ->whereIn('created_by', getCompanyAndUsersId())
-                ->where('status', 'active')
-                ->get(['id', 'name', 'branch_id']);
-
-            $designations = Designation::with('department')
-                ->whereIn('created_by', getCompanyAndUsersId())
-                ->where('status', 'active')
-                ->get(['id', 'name', 'department_id']);
+            [$departments, $designations, $branches] = $this->getScopedEmployeeLookups();
 
             $documentTypes = DocumentType::whereIn('created_by', getCompanyAndUsersId())
                 ->get(['id', 'name', 'is_required']);
@@ -233,7 +295,7 @@ class EmployeeController extends Controller
 
                     // Employment details
                     'branch_id' => 'required|exists:branches,id',
-                    'department_id' => 'required|exists:departments,id',
+                    'department_id' => $this->departmentValidationRule(),
                     'designation_id' => 'required|exists:designations,id',
                     'date_of_joining' => 'required|date',
                     'employment_type' => 'required|string|max:50',
@@ -429,13 +491,7 @@ class EmployeeController extends Controller
     public function show(Employee $employee)
     {
         if (Auth::user()->can('view-employees')) {
-            // Check if employee belongs to current company
-            $companyUserIds = getCompanyAndUsersId();
-            if (!in_array($employee->created_by, $companyUserIds)) {
-                return redirect()->back()->with('error', __('You do not have permission to view this employee'));
-            }
-
-            if (!Auth::user()->can('manage-any-employees') && $employee->created_by != Auth::id() && $employee->user_id != Auth::id()) {
+            if (!$this->canAccessEmployee($employee)) {
                 return redirect()->back()->with('error', __('You do not have permission to view this employee'));
             }
 
@@ -634,9 +690,7 @@ class EmployeeController extends Controller
     public function edit(Employee $employee)
     {
         if (Auth::user()->can('edit-employees')) {
-            // Check if employee belongs to current company
-            $companyUserIds = getCompanyAndUsersId();
-            if (!in_array($employee->created_by, $companyUserIds)) {
+            if (!$this->canAccessEmployee($employee)) {
                 return redirect()->back()->with('error', __('You do not have permission to edit this employee'));
             }
 
@@ -660,19 +714,7 @@ class EmployeeController extends Controller
             }
 
             // Get branches, departments, designations, and document types for the form
-            $branches = Branch::whereIn('created_by', getCompanyAndUsersId())
-                ->where('status', 'active')
-                ->get(['id', 'name']);
-
-            $departments = Department::with('branch')
-                ->whereIn('created_by', getCompanyAndUsersId())
-                ->where('status', 'active')
-                ->get(['id', 'name', 'branch_id']);
-
-            $designations = Designation::with('department')
-                ->whereIn('created_by', getCompanyAndUsersId())
-                ->where('status', 'active')
-                ->get(['id', 'name', 'department_id']);
+            [$departments, $designations, $branches] = $this->getScopedEmployeeLookups();
 
             $documentTypes = DocumentType::whereIn('created_by', getCompanyAndUsersId())
                 ->get(['id', 'name', 'is_required']);
@@ -702,7 +744,7 @@ class EmployeeController extends Controller
     public function updateChefRole(Request $request, Employee $employee)
     {
         abort_unless(Auth::user()->can('edit-employees'), 403);
-        abort_unless(in_array($employee->created_by, getCompanyAndUsersId()), 404);
+        abort_unless($this->canAccessEmployee($employee), 404);
 
         $validated = $request->validate([
             'is_chef' => 'required|boolean',
@@ -756,7 +798,7 @@ class EmployeeController extends Controller
 
                     // Employment details
                     'branch_id' => 'required|exists:branches,id',
-                    'department_id' => 'required|exists:departments,id',
+                    'department_id' => $this->departmentValidationRule(),
                     'designation_id' => 'required|exists:designations,id',
                     'date_of_joining' => 'required|date',
                     'employment_type' => 'required|string|max:50',
@@ -906,9 +948,14 @@ class EmployeeController extends Controller
     {
         if (Auth::user()->can('delete-employees')) {
             try {
-                $user = User::with('employee')->where('id', $userId)->whereIn('created_by', getCompanyAndUsersId())->first();
+                $userQuery = User::with('employee')->where('id', $userId)->whereIn('created_by', getCompanyAndUsersId());
+                if (Auth::user()->isDepartmentScoped()) {
+                    $managedDepartmentIds = Auth::user()->managedDepartmentIds();
+                    $userQuery->whereHas('employee', fn ($q) => $q->whereIn('department_id', $managedDepartmentIds));
+                }
+                $user = $userQuery->first();
 
-                if (!$user || !$user->employee) {
+                if (!$user || !$user->employee || !$this->canAccessEmployeeUser($user)) {
                     return redirect()->back()->with('error', __('Employee not found'));
                 }
 
@@ -945,9 +992,7 @@ class EmployeeController extends Controller
     public function toggleStatus(Employee $employee)
     {
         if (Auth::user()->can('edit-employees')) {
-            // Check if employee belongs to current company
-            $companyUserIds = getCompanyAndUsersId();
-            if (!in_array($employee->created_by, $companyUserIds)) {
+            if (!$this->canAccessEmployee($employee)) {
                 return redirect()->back()->with('error', __('You do not have permission to update this employee'));
             }
 
@@ -968,10 +1013,8 @@ class EmployeeController extends Controller
     public function changePassword(Request $request, Employee $employee)
     {
         if (Auth::user()->can('edit-employees')) {
-            // Check if employee belongs to current company
-            $companyUserIds = getCompanyAndUsersId();
-            if (!in_array($employee->created_by, $companyUserIds)) {
-                return redirect()->back()->with('error', __('You do not have permission to change this employee password'));
+            if (!$this->canAccessEmployee($employee)) {
+                return redirect()->back()->with('error', __('You do not have permission to update this employee'));
             }
 
             try {
@@ -1000,9 +1043,7 @@ class EmployeeController extends Controller
         if (!$user || !$user->employee) {
             return redirect()->back()->with('error', __('Employee not found'));
         }
-
-        $companyUserIds = getCompanyAndUsersId();
-        if (!in_array($user->created_by, $companyUserIds)) {
+        if (!$this->canAccessEmployeeUser($user)) {
             return redirect()->back()->with('error', __('You do not have permission to access this employee'));
         }
 
@@ -1034,6 +1075,9 @@ class EmployeeController extends Controller
         if (!$user || !$user->employee) {
             return redirect()->back()->with('error', __('Employee not found'));
         }
+        if (!$this->canAccessEmployeeUser($user)) {
+            return redirect()->back()->with('error', __('You do not have permission to access this employee'));
+        }
 
         $document = EmployeeDocument::where('id', $documentId)
             ->where('employee_id', $userId)
@@ -1058,6 +1102,9 @@ class EmployeeController extends Controller
         $user = User::with('employee')->find($userId);
         if (!$user || !$user->employee) {
             return redirect()->back()->with('error', __('Employee not found'));
+        }
+        if (!$this->canAccessEmployeeUser($user)) {
+            return redirect()->back()->with('error', __('You do not have permission to access this employee'));
         }
 
         $document = EmployeeDocument::where('id', $documentId)
@@ -1085,13 +1132,7 @@ class EmployeeController extends Controller
         if (!$user || !$user->employee) {
             return redirect()->back()->with('error', __('Employee not found'));
         }
-
-        $companyUserIds = getCompanyAndUsersId();
-        if (!in_array($user->created_by, $companyUserIds)) {
-            return redirect()->back()->with('error', __('You do not have permission to access this employee'));
-        }
-
-        if (!Auth::user()->can('manage-any-employees') && $user->created_by != Auth::id() && $user->id != Auth::id()) {
+        if (!$this->canAccessEmployeeUser($user)) {
             return redirect()->back()->with('error', __('You do not have permission to access this employee'));
         }
 
@@ -1129,6 +1170,9 @@ class EmployeeController extends Controller
 
         if (!$user || !$user->employee) {
             return redirect()->back()->with('error', __('Employee not found'));
+        }
+        if (!$this->canAccessEmployeeUser($user)) {
+            return redirect()->back()->with('error', __('You do not have permission to access this employee'));
         }
 
         $getCompanyId = getCompanyId(Auth::user()->id);
@@ -1194,6 +1238,9 @@ class EmployeeController extends Controller
 
         if (!$user || !$user->employee) {
             return redirect()->back()->with('error', __('Employee not found'));
+        }
+        if (!$this->canAccessEmployeeUser($user)) {
+            return redirect()->back()->with('error', __('You do not have permission to access this employee'));
         }
 
         $termination = Termination::where('employee_id', $user->id)->where('status', 'completed')->first();
@@ -1264,6 +1311,9 @@ class EmployeeController extends Controller
 
         if (!$user || !$user->employee) {
             return redirect()->back()->with('error', __('Employee not found'));
+        }
+        if (!$this->canAccessEmployeeUser($user)) {
+            return redirect()->back()->with('error', __('You do not have permission to access this employee'));
         }
 
         $getCompanyId = getCompanyId(Auth::user()->id);
@@ -1431,17 +1481,10 @@ class EmployeeController extends Controller
     {
         if (Auth::user()->can('export-employee')) {
             try {
-                $employees = User::with(['employee.branch', 'employee.department', 'employee.designation', 'employee.shift', 'employee.attendancePolicy'])
-                    ->where('type', 'employee')
-                    ->where(function ($q) {
-                        if (Auth::user()->can('manage-any-employees')) {
-                            $q->whereIn('created_by', getCompanyAndUsersId());
-                        } elseif (Auth::user()->can('manage-own-employees')) {
-                            $q->where('created_by', Auth::id())->orWhere('id', Auth::id());
-                        } else {
-                            $q->whereRaw('1 = 0');
-                        }
-                    })->get();
+                $query = User::with(['employee.branch', 'employee.department', 'employee.designation', 'employee.shift', 'employee.attendancePolicy'])
+                    ->where('type', 'employee');
+                $this->applyEmployeeVisibilityScope($query);
+                $employees = $query->get();
 
                 $fileName = 'employees_' . date('Y-m-d_His') . '.csv';
                 $headers = [
@@ -1533,12 +1576,20 @@ class EmployeeController extends Controller
             'bank_name', 'account_number', 'bank_identifier_code', 'bank_branch',
         ];
 
-        $departments = Department::whereIn('created_by', getCompanyAndUsersId())
-            ->orderBy('name')->pluck('name')->unique()->values()->all();
-        $designations = Designation::whereIn('created_by', getCompanyAndUsersId())
-            ->orderBy('name')->pluck('name')->unique()->values()->all();
-        $branches = Branch::whereIn('created_by', getCompanyAndUsersId())
-            ->orderBy('name')->pluck('name')->unique()->values()->all();
+        $managedDepartmentIds = Auth::user()->managedDepartmentIds();
+        $departmentsQuery = Department::whereIn('created_by', getCompanyAndUsersId());
+        $designationsQuery = Designation::whereIn('created_by', getCompanyAndUsersId());
+        $branchesQuery = Branch::whereIn('created_by', getCompanyAndUsersId());
+        if ($managedDepartmentIds !== null) {
+            $departmentsQuery->whereIn('id', $managedDepartmentIds);
+            $designationsQuery->whereIn('department_id', $managedDepartmentIds);
+            $branchIds = Department::whereIn('id', $managedDepartmentIds)
+                ->whereNotNull('branch_id')->pluck('branch_id')->unique()->values()->all();
+            $branchesQuery->whereIn('id', $branchIds);
+        }
+        $departments = $departmentsQuery->orderBy('name')->pluck('name')->unique()->values()->all();
+        $designations = $designationsQuery->orderBy('name')->pluck('name')->unique()->values()->all();
+        $branches = $branchesQuery->orderBy('name')->pluck('name')->unique()->values()->all();
         $shifts = Shift::whereIn('created_by', getCompanyAndUsersId())
             ->orderBy('name')->pluck('name')->unique()->values()->all();
         $policies = AttendancePolicy::whereIn('created_by', getCompanyAndUsersId())
@@ -1699,6 +1750,7 @@ class EmployeeController extends Controller
                 $data = $request->data;
                 $imported = 0;
                 $skipped = 0;
+                $managedDepartmentIds = Auth::user()->managedDepartmentIds();
 
                 foreach ($data as $row) {
                     try {
@@ -1719,11 +1771,22 @@ class EmployeeController extends Controller
                             $password = Hash::make($row['password']);
                         }
 
+                        $branchScope = Branch::whereIn('created_by', getCompanyAndUsersId());
+                        $departmentScope = Department::whereIn('created_by', getCompanyAndUsersId());
+                        $designationScope = Designation::whereIn('created_by', getCompanyAndUsersId());
+                        if ($managedDepartmentIds !== null) {
+                            $departmentScope->whereIn('id', $managedDepartmentIds);
+                            $designationScope->whereIn('department_id', $managedDepartmentIds);
+                            $managedBranchIds = Department::whereIn('id', $managedDepartmentIds)
+                                ->whereNotNull('branch_id')->pluck('branch_id')->unique()->values()->all();
+                            $branchScope->whereIn('id', $managedBranchIds);
+                        }
+
                         $branchId = null;
                         if (!empty($row['branch'])) {
-                            $branch = Branch::whereIn('created_by', getCompanyAndUsersId())->where('name', $row['branch'])->first();
+                            $branch = (clone $branchScope)->where('name', $row['branch'])->first();
                             if (is_null($branch)) {
-                                $firstBranch = Branch::whereIn('created_by', getCompanyAndUsersId())->first();
+                                $firstBranch = (clone $branchScope)->first();
                                 $branchId = $firstBranch ? $firstBranch->id : null;
                             } else {
                                 $branchId = $branch ? $branch->id : null;
@@ -1732,10 +1795,14 @@ class EmployeeController extends Controller
 
                         $departmentId = null;
                         if (!empty($row['department'])) {
-                            $department = Department::whereIn('created_by', getCompanyAndUsersId())->where('name', $row['department'])->first();
+                            $department = (clone $departmentScope)->where('name', $row['department'])->first();
                             if (is_null($department)) {
+                                if ($managedDepartmentIds !== null) {
+                                    $skipped++;
+                                    continue;
+                                }
                                 if (!is_null($branchId)) {
-                                    $department = Department::whereIn('created_by', getCompanyAndUsersId())->where('branch_id', $branchId)->first();
+                                    $department = (clone $departmentScope)->where('branch_id', $branchId)->first();
                                     $departmentId = $department ? $department->id : null;
                                 } else {
                                     $departmentId = null;
@@ -1743,14 +1810,22 @@ class EmployeeController extends Controller
                             } else {
                                 $departmentId = $department ? $department->id : null;
                             }
+                        } elseif ($managedDepartmentIds !== null) {
+                            $firstDepartment = (clone $departmentScope)->first();
+                            $departmentId = $firstDepartment ? $firstDepartment->id : null;
+                        }
+
+                        if ($managedDepartmentIds !== null && (is_null($departmentId) || !in_array((int) $departmentId, $managedDepartmentIds, true))) {
+                            $skipped++;
+                            continue;
                         }
 
                         $designationId = null;
                         if (!empty($row['designation'])) {
-                            $designation = Designation::whereIn('created_by', getCompanyAndUsersId())->where('name', $row['designation'])->first();
+                            $designation = (clone $designationScope)->where('name', $row['designation'])->first();
                             if (is_null($designation)) {
                                 if (!is_null($departmentId)) {
-                                    $designation = Designation::whereIn('created_by', getCompanyAndUsersId())->where('department_id', $departmentId)->first();
+                                    $designation = (clone $designationScope)->where('department_id', $departmentId)->first();
                                     $designationId = $designation ? $designation->id : null;
                                 } else {
                                     $designationId = null;
