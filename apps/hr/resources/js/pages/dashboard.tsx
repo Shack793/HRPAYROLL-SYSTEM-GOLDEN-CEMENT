@@ -434,7 +434,7 @@ export default function Dashboard({ dashboardData }: { dashboardData: CompanyDas
                 </div>
                 <p className="text-red-700 dark:text-red-400 text-xs mb-1">{t('Absent Employees')}</p>
                 <p className="text-red-900 dark:text-red-100 text-2xl font-bold tracking-tight">{stats.absentToday.toLocaleString()}</p>
-                <p className="text-red-600 dark:text-red-500 text-[11px] mt-1.5">{t('marked absent today')}</p>
+                <p className="text-red-600 dark:text-red-500 text-[11px] mt-1.5">{t('no clock-in today')}</p>
               </CardContent>
             </Card>
           </div>}
@@ -707,7 +707,7 @@ export default function Dashboard({ dashboardData }: { dashboardData: CompanyDas
         <div className={`grid gap-4 lg:grid-cols-2 ${fadeUp(450)}`}>
 
           {/* Attendance Weekly */}
-          {hasPermission(perms, 'manage-attendance-records') && <Card className="border border-border shadow-sm dark:bg-card overflow-hidden">
+          {!isHrOfficer && hasPermission(perms, 'manage-attendance-records') && <Card className="border border-border shadow-sm dark:bg-card overflow-hidden">
             <CardHeader className="pb-3 pt-5 px-5 border-b">
               <div>
                 <CardTitle className="text-base font-semibold">{t('Attendance - Last 7 Days')}</CardTitle>

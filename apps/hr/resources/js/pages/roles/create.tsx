@@ -13,11 +13,12 @@ import { Save, ArrowLeft } from 'lucide-react';
 
 export default function RolesCreate() {
     const { t } = useTranslation();
-    const { auth, permissions, globalSettings } = usePage().props as any;
+    const { auth, permissions, globalSettings, departments = [] } = usePage().props as any;
     const isDemo = globalSettings?.is_demo;
 
     const [label, setLabel] = useState('');
     const [description, setDescription] = useState('');
+    const [departmentIds, setDepartmentIds] = useState<number[]>([]);
     const [selectedPermissions, setSelectedPermissions] = useState<string[]>([]);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [processing, setProcessing] = useState(false);
@@ -49,6 +50,7 @@ export default function RolesCreate() {
         router.post(route('roles.store'), {
             label,
             description,
+            department_ids: departmentIds,
             permissions: selectedPermissions,
         }, {
             onSuccess: (page) => {
@@ -117,6 +119,38 @@ export default function RolesCreate() {
                                 />
                             </div>
                         </div>
+                    </CardContent>
+                </Card>
+
+                {/* Department Scope */}
+                <Card>
+                    <CardHeader className="pb-3">
+                        <CardTitle className="text-base font-semibold">{t('Department Scope')}</CardTitle>
+                        <CardDescription>
+                            {t('Optional. Limit staff records to specific departments for users with this role. Leave all unchecked for unrestricted access.')}
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        {departments.length === 0 ? (
+                            <p className="text-sm text-muted-foreground">{t('No departments configured yet.')}</p>
+                        ) : (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                                {departments.map((department: any) => (
+                                    <label key={department.id} className="flex items-center gap-2 text-sm cursor-pointer">
+                                        <input
+                                            type="checkbox"
+                                            checked={departmentIds.includes(Number(department.id))}
+                                            onChange={(e) => {
+                                                const id = Number(department.id);
+                                                setDepartmentIds((prev) => e.target.checked ? [...prev, id] : prev.filter((item) => item !== id));
+                                            }}
+                                            className="h-4 w-4 rounded border-border"
+                                        />
+                                        <span>{department.name}</span>
+                                    </label>
+                                ))}
+                            </div>
+                        )}
                     </CardContent>
                 </Card>
 

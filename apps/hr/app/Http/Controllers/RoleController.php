@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\RoleRequest;
+use App\Models\Department;
 use App\Models\Permission;
 use App\Models\Role;
 use Illuminate\Support\Facades\Auth;
@@ -76,6 +77,7 @@ class RoleController extends BaseController
 
             return Inertia::render('roles/create', [
                 'permissions' => $permissions,
+                'departments' => $this->getDepartments(),
             ]);
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));
@@ -93,6 +95,7 @@ class RoleController extends BaseController
             return Inertia::render('roles/show', [
                 'role'        => $role,
                 'permissions' => $permissions,
+                'departments' => $this->getDepartments(),
             ]);
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));
@@ -110,10 +113,33 @@ class RoleController extends BaseController
             return Inertia::render('roles/edit', [
                 'role'        => $role,
                 'permissions' => $permissions,
+                'departments' => $this->getDepartments(),
             ]);
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
+    }
+
+    private function getDepartments()
+    {
+        return Department::whereIn('created_by', getCompanyAndUsersId())
+            ->orderBy('name')
+            ->get(['id', 'name']);
+    }
+
+    private function normalizeDepartmentIds(array $departmentIds): array
+    {
+        $allowed = Department::whereIn('created_by', getCompanyAndUsersId())
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $valid = array_values(array_unique(array_filter(
+            array_map('intval', $departmentIds),
+            fn ($id) => in_array($id, $allowed, true)
+        )));
+
+        return $valid;
     }
 
     private function getFilteredPermissions()
@@ -229,6 +255,8 @@ class RoleController extends BaseController
                 $role->label = $request->label;
                 $role->name = Str::slug($request->label);
                 $role->description = $request->description;
+                $departmentIds = $this->normalizeDepartmentIds($request->input('department_ids', []));
+                $role->department_ids = !empty($departmentIds) ? $departmentIds : null;
                 $role->created_by = Auth::id();
                 $role->guard_name = 'web';
                 $role->save();
@@ -274,6 +302,10 @@ class RoleController extends BaseController
 
                 $role->label = $request->label;
                 $role->description = $request->description;
+                if ($request->has('department_ids')) {
+                    $departmentIds = $this->normalizeDepartmentIds($request->input('department_ids', []));
+                    $role->department_ids = !empty($departmentIds) ? $departmentIds : null;
+                }
 
                 $role->save();
 

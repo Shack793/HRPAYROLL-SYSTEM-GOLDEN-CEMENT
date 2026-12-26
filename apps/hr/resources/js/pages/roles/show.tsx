@@ -8,10 +8,13 @@ import { ArrowLeft, Edit } from 'lucide-react';
 
 export default function RolesShow() {
     const { t } = useTranslation();
-    const { auth, role, permissions: allPermissions } = usePage().props as any;
+    const { auth, role, permissions: allPermissions, departments = [] } = usePage().props as any;
     const userPermissions = auth?.permissions || [];
 
     const assignedPermissionNames: string[] = role.permissions?.map((p: any) => p.name) || [];
+    const managedDepartmentNames = (role.department_ids || [])
+        .map((id: any) => departments.find((d: any) => Number(d.id) === Number(id))?.name)
+        .filter(Boolean);
 
     const breadcrumbs = [
         { title: t('Dashboard'), href: route('dashboard') },
@@ -57,6 +60,12 @@ export default function RolesShow() {
                             <div>
                                 <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground">{t('Total Permissions')}</p>
                                 <p className="mt-1 text-sm font-semibold text-foreground dark:text-white">{assignedPermissionNames.length}</p>
+                            </div>
+                            <div className="sm:col-span-2 md:col-span-3">
+                                <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground">{t('Managed Departments')}</p>
+                                <p className="mt-1 text-sm text-foreground dark:text-foreground">
+                                    {managedDepartmentNames.length > 0 ? managedDepartmentNames.join(', ') : t('All departments (unrestricted)')}
+                                </p>
                             </div>
                             {role.description && (
                                 <div className="sm:col-span-2 md:col-span-3">

@@ -8,10 +8,18 @@ class Role extends BaseSpatieRole
         'name',
         'label',
         'description',
+        'department_ids',
         'is_active',
         'guard_name',
         'created_by'
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'department_ids' => 'array',
+        ];
+    }
 
     protected $appends = ['is_system_role'];
 
