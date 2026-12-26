@@ -304,7 +304,8 @@ public class InvoiceService implements BillingApi {
         return intake.ingest(event, this);
     }
 
-    /** Finance invoices a dispatched truck that is waiting at the gate for its invoice. */
+    /** Finance invoices a dispatched truck that is waiting at the gate for its invoice; the gate does too as it lets it out. */
+    @Override
     public IntakeResult invoiceDispatch(String slipNo) {
         return intake.invoiceDispatch(slipNo, this);
     }

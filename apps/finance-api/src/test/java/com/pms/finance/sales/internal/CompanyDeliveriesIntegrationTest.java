@@ -260,7 +260,54 @@ class CompanyDeliveriesIntegrationTest {
         assertRule(() -> as(me, () -> deliveries.confirm(o.id(), s.id())), "NOT_COMPANY_TRUCK");
     }
 
+    @Test
+    void aTruckWhoseInvoiceWasQueuedAtAnEarlierWeighOutIsInvoicedAsTheGateLetsItOut() {
+        CustomerView c = distributor();
+        CurrentUser me = portalUser(c);
+        Sales.OrderView o = deliveryOrder(c, me, 1);
+        Sales.SlipView s = loading.forOrder(o.id()).getFirst();
+        as(me, () -> orders.assignTrucks(o.id(), List.of(new Sales.TruckAssignment(s.id(), null, reg("GR"), "Own Driver", "0240000006", null, null))));
+        weighOut(s.id());
+        // Before trucks were invoiced at the gate, a weigh-out whose invoice couldn't be issued left its items waiting for finance.
+        refuseInvoices(c);
+        BillingApi.IntakeResult queued;
+        try {
+            queued = as(PLANT, () -> loading.bill(slip(s.id()), orders.get(o.id()), OffsetDateTime.now(), null, java.util.Map.of()));
+        } finally {
+            allowInvoices();
+        }
+        assertThat(queued.status()).isEqualTo("QUEUED_FOR_BILLING");
+        Supplier<Long> items = () -> jdbc.sql("SELECT count(*) FROM billing.billable_items WHERE source_module = 'sales' AND source_ref = :s")
+                .param("s", s.slipNo()).query(Long.class).single();
+        long recorded = items.get();
+        assertThat(recorded).isPositive();
+        // Letting it out issues that invoice from the items already recorded: nothing is recorded twice.
+        as(PLANT, () -> { loading.left(s.slipNo(), OffsetDateTime.now()); return null; });
+        String invoiceNo = slip(s.id()).invoiceNo();
+        assertThat(invoiceNo).isNotNull();
+        assertThat(items.get()).isEqualTo(recorded);
+        assertThat(jdbc.sql("SELECT status FROM billing.invoices WHERE invoice_no = :n").param("n", invoiceNo).query(String.class).single()).isEqualTo("ISSUED");
+    }
+
     /* ---------------------------------------------------------------- helpers */
+
+    private void refuseInvoices(CustomerView c) {
+        jdbc.sql("""
+                CREATE OR REPLACE FUNCTION billing.test_refuse_issue() RETURNS trigger LANGUAGE plpgsql AS $f$
+                BEGIN
+                  IF NEW.status = 'ISSUED' AND NEW.customer_id = '%s' THEN RAISE EXCEPTION 'E-VAT unreachable (test)'; END IF;
+                  RETURN NEW;
+                END $f$
+                """.formatted(c.id())).update();
+        jdbc.sql("DROP TRIGGER IF EXISTS test_refuse_issue ON billing.invoices").update();
+        jdbc.sql("CREATE TRIGGER test_refuse_issue BEFORE UPDATE ON billing.invoices FOR EACH ROW EXECUTE FUNCTION billing.test_refuse_issue()").update();
+    }
+
+
+    private void allowInvoices() {
+        jdbc.sql("DROP TRIGGER IF EXISTS test_refuse_issue ON billing.invoices").update();
+        jdbc.sql("DROP FUNCTION IF EXISTS billing.test_refuse_issue()").update();
+    }
 
     private UUID site(CustomerView c, String name, String zone) {
         UUID site = Ids.newId();

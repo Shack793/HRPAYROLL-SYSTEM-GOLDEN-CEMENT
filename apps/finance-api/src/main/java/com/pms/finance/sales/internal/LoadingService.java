@@ -568,6 +568,14 @@ public class LoadingService {
             String released = jdbc.sql("SELECT released_over_tolerance FROM sales.loading_slips WHERE id = :id").param("id", s.id())
                     .query(String.class).optional().orElse(null);
             BillingApi.IntakeResult r = bill(s, o, at, released, Map.of());
+            // Recorded at an earlier weigh-out but never invoiced (before trucks were invoiced at the gate): issue it now.
+            if (r.invoiceId() == null && "DUPLICATE".equals(r.status())) {
+                try {
+                    r = billing.invoiceDispatch(s.slipNo());
+                } catch (RuntimeException ex) {
+                    throw new BusinessRuleException("NOT_INVOICED", s.vehicleReg() + " can't leave yet: its invoice couldn't be issued. " + ex.getMessage());
+                }
+            }
             if (r.invoiceId() == null) {
                 throw new BusinessRuleException("NOT_INVOICED", s.vehicleReg() + " can't leave yet: its invoice couldn't be issued. "
                         + String.join(" ", r.warnings() == null ? List.of() : r.warnings()).trim());

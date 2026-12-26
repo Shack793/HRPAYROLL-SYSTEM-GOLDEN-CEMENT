@@ -10,6 +10,12 @@ public interface BillingApi {
 
     IntakeResult ingest(BillableEvent event);
 
+    /**
+     * Issues the invoice for a dispatched truck whose items are already recorded but not invoiced (queued when it was weighed
+     * out, before trucks were invoiced at the gate). Throws if it still can't be issued.
+     */
+    IntakeResult invoiceDispatch(String slipNo);
+
     InvoiceBalance balance(UUID invoiceId);
 
     /** Locks the invoice row for a settlement (receipt, credit note, write-off). */
