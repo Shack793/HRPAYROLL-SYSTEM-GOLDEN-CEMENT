@@ -44,7 +44,7 @@
 
 <table class="lines">
   <thead>
-    <tr><th>Date</th><th>Document</th><th>Details</th><th class="num">Charges</th><th class="num">Paid / credited</th><th class="num">Balance</th></tr>
+    <tr><th>Date</th><th>Document</th><th>Details</th><th class="num">Debit</th><th class="num">Paid / credited</th><th class="num">Balance</th></tr>
   </thead>
   <tbody>
     <tr class="heading"><td colspan="5">Opening balance</td>
@@ -66,7 +66,7 @@
 <div class="section">This period</div>
 <table class="lines" style="page-break-inside: avoid;"
        th:with="wht=${s.period.wht.signum() > 0}, vat=${s.period.vatWithheld.signum() > 0}">
-  <thead><tr><th class="num">Charges</th><th class="num">Payments received</th>
+  <thead><tr><th class="num">Debit</th><th class="num">Payments received</th>
     <th class="num" th:if="${wht}">WHT deducted</th><th class="num" th:if="${vat}">VAT withheld</th>
     <th class="num">Credit notes &amp; write-offs</th></tr></thead>
   <tbody><tr>

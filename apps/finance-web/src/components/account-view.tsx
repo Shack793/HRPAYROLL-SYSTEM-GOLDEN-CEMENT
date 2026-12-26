@@ -204,7 +204,7 @@ export function AccountRecords({ invoices, receipts, statement, docBase, stateme
           ) : statement ? (
             <><table className="w-full text-[13.5px]">
               <thead><tr className="border-b border-border bg-surface-2 text-left text-[11.5px] font-semibold uppercase tracking-[0.06em] text-faint">
-                <th className="px-4 py-2.5">Date</th><th className="px-4 py-2.5">Document</th><th className="px-4 py-2.5">Details</th><th className="px-4 py-2.5 text-right">Charged</th><th className="px-4 py-2.5 text-right">Paid / credited</th><th className="px-4 py-2.5 text-right">Balance</th>
+                <th className="px-4 py-2.5">Date</th><th className="px-4 py-2.5">Document</th><th className="px-4 py-2.5">Details</th><th className="px-4 py-2.5 text-right">Debit</th><th className="px-4 py-2.5 text-right">Paid / credited</th><th className="px-4 py-2.5 text-right">Balance</th>
               </tr></thead>
               <tbody>
                 {st.rows.map((l, i) => (

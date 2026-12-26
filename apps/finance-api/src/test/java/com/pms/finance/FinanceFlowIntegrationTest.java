@@ -203,7 +203,7 @@ class FinanceFlowIntegrationTest {
             String text = new org.apache.pdfbox.text.PDFTextStripper().getText(doc);
             // Labels are drawn letter-spaced ("C U S T O M E R"), so compare without spaces.
             String squeezed = text.replaceAll("\\s+", "").toLowerCase();
-            assertThat(squeezed).contains("customer", "moneyonaccount", "thisperiod", "paymentsreceived", "whtdeducted", "vatwithheld")
+            assertThat(squeezed).contains("customer", "moneyonaccount", "thisperiod", "debit", "paymentsreceived", "whtdeducted", "vatwithheld")
                     .doesNotContain("distributor", "unusedcredit");
             assertThat(text).contains("8,250.00", "225.00", "525.00");
         }
