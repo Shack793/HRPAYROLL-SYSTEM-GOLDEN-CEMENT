@@ -134,6 +134,20 @@ test("exit requires a document and a mismatched document stops the exit until it
   await ref.fill(slip.invoiceNo);await expect(dialog.getByText("Matches the invoice.",{exact:true})).toBeVisible();await exit.click();await expect(dialog).not.toBeVisible();expect(exited).toBe(true);
 });
 
+test("a weighed-out truck with no invoice yet leaves on its loading slip, which issues its invoice",async({page})=>{
+  await board(page,[pass]);let reference:string|null=null;
+  await page.route(`**${ROOT}/check?*`,r=>r.fulfill({json:{slip:{...slip,status:"DISPATCHED",invoiceNo:null},gate:{mayEnter:false,problems:[],cleared:true},pass}}));
+  await page.route(`**${ROOT}/passes/${pass.id}/exit-check`,r=>r.fulfill({json:{mayExit:true,code:null,reason:"Weighed out: check the loading slip; its invoice is issued as you let it out",documentRequired:true,invoiceNo:null,waybills:[],slipNo:slip.slipNo}}));
+  await page.route(`**${ROOT}/passes/${pass.id}/exit`,r=>{reference=r.request().postDataJSON().reference;return r.fulfill({json:{...pass,status:"LEFT",exitRef:slip.invoiceNo}});});
+  await login(page);await page.getByRole("button",{name:"Let out",exact:true}).click();const dialog=page.getByRole("dialog",{name:`Let ${pass.vehicleReg} out`});const exit=dialog.getByRole("button",{name:"Let out",exact:true});
+  await expect(dialog.getByText("Match the driver's loading slip or waybill. Letting it out issues the invoice.")).toBeVisible();
+  await expect(dialog.getByText(slip.slipNo,{exact:true}).first()).toBeVisible();
+  const ref=dialog.getByLabel("Loading slip or issued waybill number / QR",{exact:true});await expect(exit).toBeDisabled();
+  await ref.fill("LS-1999-000001");await expect(dialog.getByText("Not this truck's loading slip or waybill.",{exact:true})).toBeVisible();await expect(exit).toBeDisabled();
+  await ref.fill(slip.slipNo.toLowerCase());await expect(dialog.getByText("Matches the loading slip. Its invoice is issued as you let it out.",{exact:true})).toBeVisible();
+  await exit.click();await expect(dialog).not.toBeVisible();expect(reference).toBe(slip.slipNo.toLowerCase());
+});
+
 test("a cement truck that breaks down before loading hands its slip back, then leaves empty when it's towed",async({page})=>{
   const inside={...pass,slipStatus:"WEIGHED_IN",mayExit:false,exitCode:"NOT_DISPATCHED",exitReason:"At the loading bay",tareKg:"15000"};
   const broken={...inside,tareKg:null,brokeDownAt:ago(1),breakdownReason:"Gearbox failed on the bay",brokeDownName:"Kofi Boakye",mayExit:true,exitCode:null,exitReason:"Broke down: let it out when it's towed or repaired"};

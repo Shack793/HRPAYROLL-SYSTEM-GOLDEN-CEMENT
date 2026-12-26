@@ -183,6 +183,27 @@ public class OrderReads {
 
     /* ================================================================ one order */
 
+    private static final Set<String> ISSUED_INVOICES = Set.of("ISSUED", "PART_PAID", "PAID", "CREDITED", "WRITTEN_OFF");
+
+    /** What has been sold of the order so far: only its invoiced trucks count. */
+    private Sales.SoldSoFar sold(OrderView o, List<SlipView> slips, List<Map<String, Object>> invoices) {
+        List<SlipView> open = slips.stream().filter(s -> !"CANCELLED".equals(s.status())).toList();
+        int trucks = Math.max(open.size(), open.isEmpty() ? o.trucks() : 0);
+        int invoicedTrucks = (int) open.stream().filter(s -> s.invoiceId() != null).count();
+        BigDecimal invoiced = invoices.stream().filter(i -> "INVOICE".equals(i.get("kind")) && ISSUED_INVOICES.contains(String.valueOf(i.get("status"))))
+                .map(i -> (BigDecimal) i.get("total")).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal paid = "CREDIT".equals(o.paymentMethod()) ? null : orders.funded(o.id());
+        BigDecimal held = null, returned = null;
+        if (paid != null) {
+            // Paid but not yet invoiced: still held for the trucks to come, or (a cancelled truck, a missed deadline) back in the wallet.
+            BigDecimal rest = paid.subtract(invoiced).max(BigDecimal.ZERO);
+            BigDecimal reserved = orders.held(o);
+            held = reserved == null ? (invoicedTrucks >= trucks ? BigDecimal.ZERO : rest) : reserved.min(rest);
+            returned = reserved == null ? null : rest.subtract(held);
+        }
+        return new Sales.SoldSoFar(trucks, invoicedTrucks, invoiced, o.total(), paid, held, returned);
+    }
+
     public OrderDetail detail(UUID id) {
         OrderView o = orders.get(id);
         if (access.isPortal()) {
@@ -214,7 +235,8 @@ public class OrderReads {
         }).toList();
         return new OrderDetail(o, lines, slips, events, checks, invoices, claims(id), notices(id), actions(o, slips), truckPlans.get(id),
                 settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH), orders.paymentAmount(id), changes.of(id).orElse(null),
-                loadDays.get(id), loadDays.spread(), loadSites.get(id), Math.max(1, settings.integer(SettingKey.SALES_DELIVERY_AUTO_INVOICE_HOURS)));
+                loadDays.get(id), loadDays.spread(), loadSites.get(id), Math.max(1, settings.integer(SettingKey.SALES_DELIVERY_AUTO_INVOICE_HOURS)),
+                sold(o, slips, invoices));
     }
 
     List<ClaimView> claims(UUID orderId) {
@@ -520,16 +542,21 @@ public class OrderReads {
         out.put("recent", jdbc.sql(OrderService.SELECT + " WHERE o.customer_id = :c AND o.status <> 'DRAFT' ORDER BY o.created_at DESC, o.id DESC LIMIT 6")
                 .param("c", c).query(OrderView.class).list());
         LocalDate month = clock.today().withDayOfMonth(1);
+        // Bought means invoiced: a truck counts once it has left the gate (or its Golden Cement delivery is confirmed).
         out.put("month", jdbc.sql("""
-                SELECT coalesce(sum(tonnes), 0) AS tonnes, coalesce(sum(total), 0) AS value, count(*) AS orders
-                FROM sales.orders WHERE customer_id = :c AND status IN (:sold) AND coalesce(scheduled_date, requested_date) >= :m AND coalesce(scheduled_date, requested_date) < :end
-                """).param("c", c).param("sold", Sales.SOLD).param("m", month).param("end", month.plusMonths(1)).query().singleRow());
+                SELECT coalesce(sum((SELECT coalesce(sum(l.tonnes), 0) FROM billing.invoice_lines l WHERE l.invoice_id = i.id AND l.sku NOT LIKE 'SVC-%')), 0) AS tonnes,
+                       coalesce(sum(i.total), 0) AS value, count(DISTINCT i.order_ref) AS orders
+                FROM billing.invoices i WHERE i.customer_id = :c AND i.kind = 'INVOICE' AND i.status IN (:invoiced)
+                  AND i.invoice_date >= :m AND i.invoice_date < :end
+                """).param("c", c).param("invoiced", SalesDashboards.INVOICED).param("m", month).param("end", month.plusMonths(1)).query().singleRow());
         out.put("monthly", jdbc.sql("""
-                SELECT to_char(date_trunc('month', coalesce(scheduled_date, requested_date)), 'YYYY-MM') AS month,
-                       sum(tonnes) AS tonnes, sum(total) AS value
-                FROM sales.orders WHERE customer_id = :c AND status IN (:sold) AND coalesce(scheduled_date, requested_date) >= :since AND coalesce(scheduled_date, requested_date) < :end
+                SELECT to_char(date_trunc('month', i.invoice_date), 'YYYY-MM') AS month,
+                       sum((SELECT coalesce(sum(l.tonnes), 0) FROM billing.invoice_lines l WHERE l.invoice_id = i.id AND l.sku NOT LIKE 'SVC-%')) AS tonnes,
+                       sum(i.total) AS value
+                FROM billing.invoices i WHERE i.customer_id = :c AND i.kind = 'INVOICE' AND i.status IN (:invoiced)
+                  AND i.invoice_date >= :since AND i.invoice_date < :end
                 GROUP BY 1 ORDER BY 1
-                """).param("c", c).param("sold", Sales.SOLD).param("since", month.minusMonths(5)).param("end", month.plusMonths(1)).query().listOfRows());
+                """).param("c", c).param("invoiced", SalesDashboards.INVOICED).param("since", month.minusMonths(5)).param("end", month.plusMonths(1)).query().listOfRows());
         // The last order, to order the same again in one step.
         out.put("lastOrder", jdbc.sql("""
                 SELECT o.id, o.order_no, o.collection, o.site_id FROM sales.orders o

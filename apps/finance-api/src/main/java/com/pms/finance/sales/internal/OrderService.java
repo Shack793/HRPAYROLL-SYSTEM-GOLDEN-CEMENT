@@ -689,6 +689,29 @@ public class OrderService {
 
     BigDecimal paymentAmount(UUID id) {
         OrderView o = get(id);
+        BigDecimal[] f = fundedAndWaiting(o);
+        return o.total().subtract(f[0]).subtract(f[1]).max(BigDecimal.ZERO);
+    }
+
+    /** The cleared money set aside for an order: verified payments, or the account credit it holds. */
+    BigDecimal funded(UUID id) {
+        return fundedAndWaiting(get(id))[0];
+    }
+
+    /**
+     * Money still set aside for this order's trucks to come: what is left of its reservation while it is active. Once the
+     * reservation is used up or released (a cancelled truck, the deadline) that money is spent or back in the wallet.
+     * {@code null} for an order with no reservation.
+     */
+    BigDecimal held(OrderView o) {
+        if (o.reservationId() == null) return null;
+        return jdbc.sql("""
+                SELECT CASE WHEN status='ACTIVE' AND expires_at>now() THEN remaining ELSE 0 END FROM creditcontrol.reservations WHERE id=:id
+                """).param("id", o.reservationId()).query(BigDecimal.class).optional().orElse(BigDecimal.ZERO);
+    }
+
+    private BigDecimal[] fundedAndWaiting(OrderView o) {
+        UUID id = o.id();
         Map<String,Object> paid = jdbc.sql("""
                 SELECT coalesce(sum(n.amount) FILTER (WHERE n.status='NEW'),0) AS waiting,
                     coalesce(sum(coalesce(n.verified_amount,n.amount)) FILTER (WHERE n.status='CONFIRMED' AND r.status='POSTED'),0) AS verified
@@ -700,7 +723,7 @@ public class OrderService {
                     AND (status='CONSUMED' OR (status='ACTIVE' AND expires_at>now()))
                 """).param("id",o.reservationId()).query(BigDecimal.class).single();
         BigDecimal funded = reserved.max((BigDecimal)paid.get("verified"));
-        return o.total().subtract(funded).subtract((BigDecimal)paid.get("waiting")).max(BigDecimal.ZERO);
+        return new BigDecimal[] {funded, (BigDecimal) paid.get("waiting")};
     }
 
     /**

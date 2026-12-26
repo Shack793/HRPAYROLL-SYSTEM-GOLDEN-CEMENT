@@ -197,7 +197,9 @@ export type GatePass = {
   brokeDownAt?: string | null; breakdownReason?: string | null; brokeDownName?: string | null;
 };
 
-export type GateExitCheck = { mayExit: boolean; code: string | null; reason: string; documentRequired: boolean; invoiceNo: string | null; waybills: string[] };
+export type GateExitCheck = { mayExit: boolean; code: string | null; reason: string; documentRequired: boolean; invoiceNo: string | null; waybills: string[];
+  /** Not invoiced yet: the driver's loading slip identifies the truck; its invoice is issued as it is let out. */
+  slipNo?: string | null };
 export type GateSlipCheck = { slip: LoadingSlip; gate: GateCheck; pass?: GatePass; late?: LateEntry };
 
 export type GateVehicleCheck = Partial<GateSlipCheck> & { deliveryAppointment?: import("./supplier-deliveries").SupplierDelivery; vehicleReg: string; inside?: GatePass; lastTrip?: GatePass; others: LoadingSlip[] };

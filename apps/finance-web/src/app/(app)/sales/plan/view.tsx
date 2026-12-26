@@ -40,7 +40,7 @@ export default function LoadingPlan() {
   const plan = useApi<Plan>("/api/v1/sales/plan", { date: day }, { refetchInterval: 20_000, keepPrevious: true });
   const [hold, setHold] = React.useState<{ slip: SlipView; kind: "release" | "reweigh" } | null>(null);
   const act = useAction((a: { id: string; kind: "release" | "reweigh"; note: string }) => api(`/api/v1/sales/slips/${a.id}/${a.kind}`, { body: { note: a.note } }),
-    { success: (_o, a) => a.kind === "release" ? "Truck released and billed" : "Truck sent back to reload", invalidate: ["/api/v1/sales"] });
+    { success: (_o, a) => a.kind === "release" ? "Truck released" : "Truck sent back to reload", invalidate: ["/api/v1/sales"] });
   const p = plan.data;
   const total = p ? Object.values(p.counts).reduce((s, n) => s + n, 0) : 0;
 

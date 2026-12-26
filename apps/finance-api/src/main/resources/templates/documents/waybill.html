@@ -122,7 +122,7 @@
       <table class="kv">
         <tr th:if="${ticket.orderNo != null}"><td class="k">Order</td><td class="v mono" th:text="${ticket.orderNo}"></td></tr>
         <tr th:if="${ticket.slipNo != null}"><td class="k">Loading slip</td><td class="v mono" th:text="${ticket.slipNo}"></td></tr>
-        <tr th:if="${ticket.operation == 'DISPATCH'}"><td class="k">Invoice</td><td class="v mono" th:text="${ticket.invoiceNo ?: 'Pending'}"></td></tr>
+        <tr th:if="${ticket.operation == 'DISPATCH'}"><td class="k">Invoice</td><td class="v mono" th:text="${ticket.invoiceNo ?: 'To follow'}"></td></tr>
         <tr th:if="${ticket.waybillNo != null}"><td class="k">Supplier waybill</td><td class="v mono" th:text="${ticket.waybillNo}"></td></tr>
         <tr th:if="${ticket.apptNo != null}"><td class="k">Booking</td><td class="v mono" th:text="${ticket.apptNo}"></td></tr>
         <tr th:if="${ticket.gatePassNo != null}"><td class="k">Gate pass</td><td class="v mono" th:text="${ticket.gatePassNo}"></td></tr>

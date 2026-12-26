@@ -45,7 +45,7 @@ import org.springframework.transaction.annotation.Transactional;
  * review afterwards. Manual Entry keeps the plant moving; the review is the sign-off.
  *
  * <p>A ticket then does its job. A cement dispatch moves its loading slip: weighed in on the empty weight,
- * dispatched and billed on the loaded one, or held for the sales manager when it is off the slip. A receipt
+ * dispatched on the loaded one (invoiced as the gate lets it out), or held for the sales manager when it is off the slip. A receipt
  * puts the net weight into the raw-material store and closes a company truck's pickup. A ticket that can't
  * do its job yet (no slip, not released by sales, no supplier) is still recorded and says why.
  *
@@ -1459,6 +1459,11 @@ public class Tickets {
         LoadingApi.Slip slip = loading.slip(slipId).orElse(null);
         if (slip == null || !"DISPATCHED".equals(slip.status())) {
             return;
+        }
+        if (slip.invoiceNo() != null) {
+            // Invoiced as it left the gate (or on delivery): the weighing that dispatched it carries the number too.
+            jdbc.sql("UPDATE weighbridge.tickets SET invoice_no = :inv, version = version + 1 WHERE slip_id = :s AND voided_at IS NULL AND outcome = 'DISPATCHED' AND invoice_no IS NULL")
+                    .param("inv", slip.invoiceNo()).param("s", slipId).update();
         }
         jdbc.sql(SELECT + " WHERE t.slip_id = :s AND t.voided_at IS NULL AND t.outcome IN ('SALES_HOLD', 'WEIGHED_IN') FOR UPDATE OF t")
                 .param("s", slipId).query(TicketView.class).list().forEach(t -> {

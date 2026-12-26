@@ -253,7 +253,10 @@ class CompanyDeliveriesIntegrationTest {
         as(me, () -> orders.assignTrucks(o.id(), List.of(new Sales.TruckAssignment(s.id(), null, reg("GR"), "Own Driver", "0240000005", null, null))));
         assertThat(slip(s.id()).companyTruck()).isFalse();
         LoadingService.WeighOutResult out = weighOut(s.id());
-        assertThat(out.invoiceNo()).isNotNull();
+        assertThat(out.invoiceNo()).as("weighed out is not sold: no invoice yet").isNull();
+        // The gate lets it out: it is sold, and invoiced, now.
+        as(PLANT, () -> { loading.left(s.slipNo(), java.time.OffsetDateTime.now()); return null; });
+        assertThat(slip(s.id()).invoiceNo()).isNotNull();
         assertRule(() -> as(me, () -> deliveries.confirm(o.id(), s.id())), "NOT_COMPANY_TRUCK");
     }
 

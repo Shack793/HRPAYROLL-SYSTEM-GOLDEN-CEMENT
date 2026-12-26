@@ -392,9 +392,10 @@ public class Gate {
     /* ================================================================ out */
 
     /**
-     * A truck out. A cement truck only once its slip is dispatched, after the document reference (tax invoice
-     * or waybill) has been checked; no truck while it has been weighed only once. Without the weighbridge dispatching,
-     * a truck the loading bay marked loaded is dispatched and billed as it is let out.
+     * A truck out. A cement truck only once its slip is dispatched, after the document reference (waybill, or tax
+     * invoice) has been checked; no truck while it has been weighed only once. Letting a distributor's own truck out is
+     * when it is sold: its tax invoice is issued then, and if it can't be, the truck stays. Without the weighbridge
+     * dispatching, a truck the loading bay marked loaded is dispatched and invoiced as it is let out.
      */
     /**
      * A distributor's truck broke down inside the plant before it was loaded. Its unfinished weighing is set aside, its loading
@@ -423,7 +424,7 @@ public class Gate {
             case "LOADED" -> throw new BusinessRuleException("LOADED_FIRST", p.vehicleReg()
                     + " is loaded. The warehouse undoes the loading first (Warehouse, Loading, Undo loading), so the bags go back into stock.");
             case "HELD" -> throw new BusinessRuleException("HELD", "Held at the weighbridge. The sales manager resolves the hold first.");
-            case "DISPATCHED" -> throw new BusinessRuleException("DISPATCHED", "Already dispatched and billed. The distributor reports a breakdown on the road from the portal.");
+            case "DISPATCHED" -> throw new BusinessRuleException("DISPATCHED", "Already weighed out. The distributor reports a breakdown on the road from the portal.");
             case "CANCELLED" -> throw new BusinessRuleException("SLIP_CANCELLED", "The slip was cancelled. Let the truck out.");
             default -> { /* ISSUED or WEIGHED_IN: nothing is on the truck */ }
         }
@@ -461,7 +462,9 @@ public class Gate {
         // A broken-down truck's slip went back to the distributor: its replacement carries the load, so nothing is billed here.
         LoadingApi.Slip slip = p.slipId() == null || p.brokeDownAt() != null ? null : loading.slip(p.slipId()).orElseThrow();
         if (state.documentRequired()) {
-            if (ref == null) throw new BusinessRuleException("DOCUMENT_REQUIRED", "Check this truck's invoice or issued waybill and enter its number.");
+            if (ref == null) throw new BusinessRuleException("DOCUMENT_REQUIRED", state.slipNo() != null
+                    ? "Check this truck's loading slip or issued waybill and enter its number."
+                    : "Check this truck's invoice or issued waybill and enter its number.");
             String normalized = LoadingApi.reference(ref);
             String canonical=state.invoiceNo()!=null && state.invoiceNo().equalsIgnoreCase(normalized)?state.invoiceNo():
                 state.waybills().stream().filter(no -> no.equalsIgnoreCase(normalized)).findFirst().orElse(null);
@@ -471,7 +474,12 @@ public class Gate {
                 if (!permitted.isEmpty()) canonical=jdbc.sql("SELECT doc_no FROM documents.documents WHERE verify_token=:token AND doc_no IN (:numbers) AND doc_type IN ('INVOICE','WAYBILL') ORDER BY version DESC LIMIT 1")
                     .param("token",normalized).param("numbers",permitted).query(String.class).optional().orElse(null);
             }
-            if (canonical==null) throw new BusinessRuleException("DOCUMENT_MISMATCH", "That document does not match this truck's invoice or an issued waybill for its loading slip.");
+            // Not invoiced yet: the driver's loading slip (its number or QR) identifies the truck instead.
+            if (canonical==null && state.slipNo()!=null && slip!=null)
+                canonical=loading.find(ref).filter(found -> found.id().equals(slip.id())).map(LoadingApi.Slip::slipNo).orElse(null);
+            if (canonical==null) throw new BusinessRuleException("DOCUMENT_MISMATCH", state.slipNo() != null
+                    ? "That document does not match this truck's loading slip or an issued waybill."
+                    : "That document does not match this truck's invoice or an issued waybill for its loading slip.");
             ref=canonical;
         } else {
             ref=OperationsAccess.text(reference,120,"The document reference");
@@ -484,16 +492,18 @@ public class Gate {
             // Billed for what the bay put on it; the distributor hears it has left. The invoice is the pass's document.
             LoadingApi.Slip billed = loading.dispatchedAtExit(slip.slipNo(), now);
             if (ref == null && billed.invoiceNo() != null) ref = billed.invoiceNo();
+        } else if (slip != null && "DISPATCHED".equals(slip.status())) {
+            // The sale is made here: the truck's invoice is issued as it leaves, or nothing below happens and it stays inside.
+            loading.left(slip.slipNo(), now);
+            // Matched by its loading slip (or nothing to match): the pass keeps the invoice it has just been issued.
+            if (ref == null || ref.equals(slip.slipNo())) ref = loading.slip(slip.id()).map(LoadingApi.Slip::invoiceNo).orElse(ref);
         }
         jdbc.sql("""
                 UPDATE weighbridge.gate_passes SET status = 'LEFT', exited_at = :at, exited_by = :by, exited_name = :name, exit_ref = :ref WHERE id = :id
                 """).param("at", now).param("by", u.id()).param("name", u.label()).param("ref", ref).param("id", id).update();
         supplierDeliveries.departed(id);
-        if (billNow) {
+        if (billNow || slip != null && "DISPATCHED".equals(slip.status())) {
             fleet.deliveryLeft(slip.slipNo(), p.vehicleReg(), now);
-        } else if (slip != null && "DISPATCHED".equals(slip.status())) {
-            fleet.deliveryLeft(slip.slipNo(), p.vehicleReg(), now);
-            loading.left(slip.slipNo(), now);
         }
         PassView after = get(id);
         audit.record("gate.vehicle_out", "gate_pass", id, Map.of("status", "ON_SITE"), Map.of("status", "LEFT", "document", String.valueOf(ref)));
@@ -574,11 +584,12 @@ public class Gate {
             List<UUID> ids=tickets.stream().filter(t -> slip.id().equals(t.slipId()) && "DISPATCHED".equals(t.outcome())).map(VisitTicket::id).toList();
             List<String> waybills=ids.isEmpty()?List.of():jdbc.sql("SELECT DISTINCT doc_no FROM documents.documents WHERE doc_type='WAYBILL' AND subject_id IN (:ids) ORDER BY doc_no")
                 .param("ids",ids).query(String.class).list();
-            // No cement leaves without its tax invoice: a truck whose invoice failed waits here until finance issues it.
+            // A distributor's own truck is sold as it leaves: letting it out issues its tax invoice, and if that fails it stays here.
             // A Golden Cement truck delivers to the site: it leaves with its waybill, and is invoiced once the distributor confirms delivery.
             if (slip.invoiceNo()==null && slip.companyTruck())
                 return new ExitCheck(true,null,"Golden Cement delivery: "+(waybills.isEmpty()?"":"check the waybill; ")+"invoiced once the distributor confirms delivery",!waybills.isEmpty(),null,waybills);
-            if (slip.invoiceNo()==null) return blocked("NOT_INVOICED","Not invoiced yet: finance issues its invoice (Billing, Invoice now), then let it out.");
+            if (slip.invoiceNo()==null)
+                return new ExitCheck(true,null,"Weighed out: check the "+(waybills.isEmpty()?"loading slip":"waybill or loading slip")+"; its invoice is issued as you let it out",true,null,waybills,slip.slipNo());
             return new ExitCheck(true,null,"Dispatched: check invoice "+slip.invoiceNo()+(waybills.isEmpty()?"":" and the waybill"),true,slip.invoiceNo(),waybills);
         }
         return new ExitCheck(true,null,slip!=null?"Slip cancelled: leaves empty":tickets.isEmpty()?"No weighing required":"Weighing completed",false,null,List.of());
@@ -595,7 +606,12 @@ public class Gate {
             p.ticketId(),p.tareKg(),p.grossKg(),p.netKg(),p.tareAt(),p.grossAt(),p.tareBridge(),p.grossBridge(),p.tareNote(),p.loadingPoint(),p.expectedKg(),
             p.offloadedAt(),p.offloadBay(),p.refusedAt(),p.brokeDownAt(),p.breakdownReason(),p.brokeDownName());
     }
-    public record ExitCheck(boolean mayExit,String code,String reason,boolean documentRequired,String invoiceNo,List<String> waybills) {}
+    /** {@code slipNo}: the loading slip the gate may match instead, for a truck whose invoice is only issued as it leaves. */
+    public record ExitCheck(boolean mayExit,String code,String reason,boolean documentRequired,String invoiceNo,List<String> waybills,String slipNo) {
+        ExitCheck(boolean mayExit,String code,String reason,boolean documentRequired,String invoiceNo,List<String> waybills) {
+            this(mayExit,code,reason,documentRequired,invoiceNo,waybills,null);
+        }
+    }
 
     private void onSiteCheck(String reg) {
         jdbc.sql("SELECT pass_no FROM weighbridge.gate_passes WHERE vehicle_key = :k AND status = 'ON_SITE'").param("k", OperationsAccess.regKey(reg))

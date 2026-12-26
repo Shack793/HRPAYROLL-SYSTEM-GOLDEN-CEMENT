@@ -25,6 +25,7 @@ import { ChangeRows, ChangesSinceApproval, Checks, OrderBadge, Progress, SlipBad
 import { kg, leftUnweighed, WeighbridgeSection, weighedFull } from "./weights";
 import { OrderJourney, SaveOrder } from "@/components/portal/widgets";
 import { ISSUED_INVOICE, OrderDocument, orderInvoicePdf } from "./order-document";
+import { SoldSoFar } from "./sold-so-far";
 import { PickupWindow, whose } from "./pickup-window";
 import { ClaimMedia, uploadEvidence } from "@/components/portal/claim-media";
 import { FileDrop } from "@/components/file-drop";
@@ -175,6 +176,9 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
 
           <WeighbridgeSection slips={slips} />
           {portal ? <WeighbridgeTickets slips={slips} /> : null}
+
+          {showMoney && q.data.sold && ["CONFIRMED", "LOADING", "DISPATCHED", "DELIVERED", "CLOSED"].includes(o.status)
+            ? <SoldSoFar sold={q.data.sold} slips={slips} /> : null}
 
           {invoices.length ? (
             <Section title="Invoices">
@@ -348,7 +352,7 @@ function Banners({ detail, portal, retailer = false, onPay, onRecheck, onReceive
     out.push(box("good", <CheckCheck />, "Confirmed: ready to load", "Send your trucks to the Tsopoli gate with their loading slips. We text you as each leaves."));
   }
   if (o.status === "LOADING") {
-    // Nobody marks the order loaded: the warehouse loads each truck, and it is billed as it leaves.
+    // Nobody marks the order loaded: the warehouse loads each truck, and it is invoiced as the gate lets it out.
     const trucks = slips.filter((s) => s.status !== "CANCELLED");
     const gone = trucks.filter((s) => s.status === "DISPATCHED").length;
     const now = trucks.filter((s) => s.status === "WEIGHED_IN" || s.status === "LOADED").length;

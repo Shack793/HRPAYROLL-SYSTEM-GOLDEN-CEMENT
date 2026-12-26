@@ -137,10 +137,11 @@ public class SalesDashboards {
         out.put("kpis", jdbc.sql("""
                 SELECT
                   (SELECT count(*) FROM sales.assignments WHERE officer_id = :me) AS distributors,
-                  (SELECT coalesce(sum(o.tonnes), 0) FROM sales.orders o JOIN sales.assignments a ON a.customer_id = o.customer_id
-                     WHERE a.officer_id = :me AND o.status IN (:sold) AND coalesce(o.scheduled_date, o.requested_date) >= :m) AS month_tonnes,
-                  (SELECT coalesce(sum(o.total), 0) FROM sales.orders o JOIN sales.assignments a ON a.customer_id = o.customer_id
-                     WHERE a.officer_id = :me AND o.status IN (:sold) AND coalesce(o.scheduled_date, o.requested_date) >= :m) AS month_value,
+                  (SELECT coalesce(sum(l.tonnes), 0) FROM billing.invoices i JOIN billing.invoice_lines l ON l.invoice_id = i.id
+                       JOIN sales.assignments a ON a.customer_id = i.customer_id
+                     WHERE a.officer_id = :me AND i.kind = 'INVOICE' AND i.status IN (:invoiced) AND l.sku NOT LIKE 'SVC-%' AND i.invoice_date >= :m) AS month_tonnes,
+                  (SELECT coalesce(sum(i.total), 0) FROM billing.invoices i JOIN sales.assignments a ON a.customer_id = i.customer_id
+                     WHERE a.officer_id = :me AND i.kind = 'INVOICE' AND i.status IN (:invoiced) AND i.invoice_date >= :m) AS month_value,
                   (SELECT tonnes FROM sales.targets WHERE officer_id = :me AND month = :m) AS month_target,
                   (SELECT count(*) FROM sales.orders o JOIN sales.assignments a ON a.customer_id = o.customer_id
                      WHERE a.officer_id = :me AND o.status = 'SUBMITTED') AS waiting,
@@ -152,7 +153,7 @@ public class SalesDashboards {
                   (SELECT count(*) FROM sales.orders o JOIN sales.assignments a ON a.customer_id = o.customer_id
                      WHERE a.officer_id = :me AND o.status = 'LOADING') AS loading,
                   (SELECT count(*) FROM sales.activities WHERE officer_id = :me AND NOT done AND due_on <= :today) AS follow_ups
-                """).param("me", me).param("sold", Sales.SOLD).param("m", month).param("today", today).query().singleRow());
+                """).param("me", me).param("invoiced", INVOICED).param("m", month).param("today", today).query().singleRow());
         // Paid and approved orders go to the plant by themselves. What still needs the officer: trucks the distributor hasn't named.
         out.put("needsYou", jdbc.sql(OrderService.SELECT + """
                  WHERE a.officer_id = :me AND (o.status IN ('CREDIT_HOLD','RETURNED')
@@ -175,10 +176,12 @@ public class SalesDashboards {
                 .param("me", me).query(OrderView.class).list());
         out.put("daily", jdbc.sql("""
                 SELECT d::date AS day,
-                       coalesce((SELECT sum(o.tonnes) FROM sales.orders o JOIN sales.assignments a ON a.customer_id = o.customer_id
-                                 WHERE a.officer_id = :me AND o.status IN (:sold) AND coalesce(o.scheduled_date, o.requested_date) = d::date), 0) AS tonnes
+                       coalesce((SELECT sum(l.tonnes) FROM billing.invoices i JOIN billing.invoice_lines l ON l.invoice_id = i.id
+                                   JOIN sales.assignments a ON a.customer_id = i.customer_id
+                                 WHERE a.officer_id = :me AND i.kind = 'INVOICE' AND i.status IN (:invoiced) AND l.sku NOT LIKE 'SVC-%'
+                                   AND i.invoice_date = d::date), 0) AS tonnes
                 FROM generate_series(CAST(:from AS date), CAST(:to AS date), interval '1 day') d ORDER BY 1
-                """).param("me", me).param("sold", Sales.SOLD).param("from", month).param("to", today).query().listOfRows());
+                """).param("me", me).param("invoiced", INVOICED).param("from", month).param("to", today).query().listOfRows());
         return out;
     }
 
@@ -234,21 +237,22 @@ public class SalesDashboards {
                     UNION SELECT officer_id, officer_name FROM sales.targets WHERE month = :m)
                 SELECT f.officer_id, max(f.officer_name) AS officer_name,
                        (SELECT tonnes FROM sales.targets t WHERE t.officer_id = f.officer_id AND t.month = :m) AS target,
-                       coalesce((SELECT sum(o.tonnes) FROM sales.orders o JOIN sales.assignments a ON a.customer_id = o.customer_id
-                         WHERE a.officer_id = f.officer_id AND o.status IN (:sold)
-                           AND coalesce(o.scheduled_date, o.requested_date) >= :m AND coalesce(o.scheduled_date, o.requested_date) < :next), 0) AS tonnes,
-                       coalesce((SELECT sum(o.total) FROM sales.orders o JOIN sales.assignments a ON a.customer_id = o.customer_id
-                         WHERE a.officer_id = f.officer_id AND o.status IN (:sold)
-                           AND coalesce(o.scheduled_date, o.requested_date) >= :m AND coalesce(o.scheduled_date, o.requested_date) < :next), 0) AS value,
-                       (SELECT count(*) FROM sales.orders o JOIN sales.assignments a ON a.customer_id = o.customer_id
-                         WHERE a.officer_id = f.officer_id AND o.status IN (:sold)
-                           AND coalesce(o.scheduled_date, o.requested_date) >= :m AND coalesce(o.scheduled_date, o.requested_date) < :next) AS orders,
+                       coalesce((SELECT sum(l.tonnes) FROM billing.invoices i JOIN billing.invoice_lines l ON l.invoice_id = i.id
+                           JOIN sales.assignments a ON a.customer_id = i.customer_id
+                         WHERE a.officer_id = f.officer_id AND i.kind = 'INVOICE' AND i.status IN (:invoiced) AND l.sku NOT LIKE 'SVC-%'
+                           AND i.invoice_date >= :m AND i.invoice_date < :next), 0) AS tonnes,
+                       coalesce((SELECT sum(i.total) FROM billing.invoices i JOIN sales.assignments a ON a.customer_id = i.customer_id
+                         WHERE a.officer_id = f.officer_id AND i.kind = 'INVOICE' AND i.status IN (:invoiced)
+                           AND i.invoice_date >= :m AND i.invoice_date < :next), 0) AS value,
+                       (SELECT count(DISTINCT i.order_ref) FROM billing.invoices i JOIN sales.assignments a ON a.customer_id = i.customer_id
+                         WHERE a.officer_id = f.officer_id AND i.kind = 'INVOICE' AND i.status IN (:invoiced)
+                           AND i.invoice_date >= :m AND i.invoice_date < :next) AS orders,
                        (SELECT count(*) FROM sales.assignments a WHERE a.officer_id = f.officer_id) AS distributors,
-                       (SELECT count(DISTINCT o.customer_id) FROM sales.orders o JOIN sales.assignments a ON a.customer_id = o.customer_id
-                         WHERE a.officer_id = f.officer_id AND o.status IN (:sold)
-                           AND coalesce(o.scheduled_date, o.requested_date) >= :m AND coalesce(o.scheduled_date, o.requested_date) < :next) AS active,
+                       (SELECT count(DISTINCT i.customer_id) FROM billing.invoices i JOIN sales.assignments a ON a.customer_id = i.customer_id
+                         WHERE a.officer_id = f.officer_id AND i.kind = 'INVOICE' AND i.status IN (:invoiced)
+                           AND i.invoice_date >= :m AND i.invoice_date < :next) AS active,
                        (SELECT count(*) FROM sales.activities v WHERE v.officer_id = f.officer_id AND v.created_at >= :m AND v.created_at < :next) AS activities
                 FROM officers f GROUP BY f.officer_id ORDER BY tonnes DESC
-                """).param("m", m).param("next", m.plusMonths(1)).param("sold", Sales.SOLD).query().listOfRows();
+                """).param("m", m).param("next", m.plusMonths(1)).param("invoiced", INVOICED).query().listOfRows();
     }
 }

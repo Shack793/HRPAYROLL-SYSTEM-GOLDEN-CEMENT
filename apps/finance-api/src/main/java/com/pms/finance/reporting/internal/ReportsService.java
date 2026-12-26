@@ -414,7 +414,7 @@ public class ReportsService {
                                 ELSE CASE WHEN w.id IS NULL THEN NULL ELSE 'From the scale' END END AS weighing_review,
                            CASE WHEN i.id IS NULL AND s.company_truck AND s.delivery_confirmed_at IS NULL THEN 'Golden Cement truck: invoiced on delivery'
                                 WHEN i.id IS NULL AND s.left_at IS NOT NULL THEN 'Left without an invoice'
-                                WHEN i.id IS NULL THEN 'Waiting for its invoice'
+                                WHEN i.id IS NULL THEN 'Weighed out: invoiced as it leaves the gate'
                                 WHEN i.status IN ('VOID','DISCARDED') THEN 'Invoice voided'
                                 WHEN round(coalesce(s.net_kg / 1000, s.tonnes), 3) <> round(coalesce((SELECT sum(l.tonnes) FROM billing.invoice_lines l
                                      WHERE l.invoice_id = i.id AND l.source_ref = s.slip_no AND l.tonnes IS NOT NULL), 0), 3) THEN 'Tonnes differ from the invoice'

@@ -386,14 +386,9 @@ public class LoadingService {
                 kg = kg.multiply(s.bagsLoaded()).divide(s.quantity(), 1, RoundingMode.HALF_UP);
             }
             jdbc.sql("UPDATE sales.loading_slips SET net_kg = coalesce(net_kg, :n) WHERE id = :id").param("n", kg).param("id", s.id()).update();
-            WeighOutResult billed = dispatch(get(s.id()), at, null);
-            if (billed.invoiceNo() == null && !s.companyTruck()) {
-                // Everything rolls back: the truck stays inside, loaded, until its invoice can be issued.
-                throw new BusinessRuleException("NOT_INVOICED", s.vehicleReg() + " can't leave yet: its invoice couldn't be issued. "
-                        + String.join(" ", billed.warnings()).trim());
-            }
+            dispatch(get(s.id()), at, null);
         }
-        left(s.slipNo(), at);
+        left(s.slipNo(), at); // the sale is made here: its invoice is issued as it leaves, or it stays inside
         return get(s.id());
     }
 
@@ -484,17 +479,17 @@ public class LoadingService {
 
     /* ================================================================ dispatch and billing */
 
+    /**
+     * Weighed out (or loaded, without the weighbridge): the cement is on the truck, so it comes off the plant's stock. Nothing is
+     * sold yet: a distributor's own truck is invoiced as the gate lets it out, a Golden Cement truck once the delivery is confirmed.
+     */
     private WeighOutResult dispatch(SlipView s, OffsetDateTime at, String releaseNote) {
         OrderView o = orders.get(s.orderId());
         orders.requireFunding(o);
-        // A Golden Cement truck delivers to the distributor's site: its load is invoiced once they confirm the delivery.
-        BillingApi.IntakeResult r = s.companyTruck() ? null : bill(s, o, at, releaseNote, Map.of());
         jdbc.sql("""
                 UPDATE sales.loading_slips SET status = 'DISPATCHED', dispatched_at = coalesce(:at, now()), hold_reason = NULL,
-                    invoice_id = coalesce(:inv, invoice_id), invoice_no = coalesce(:no, invoice_no),
-                    released_over_tolerance = CASE WHEN company_truck THEN coalesce(:rel, released_over_tolerance) END WHERE id = :id
-                """).param("at", at).param("inv", r == null ? null : r.invoiceId()).param("no", r == null ? null : r.invoiceNo())
-                .param("rel", releaseNote).param("id", s.id()).update();
+                    released_over_tolerance = coalesce(:rel, released_over_tolerance) WHERE id = :id
+                """).param("at", at).param("rel", releaseNote).param("id", s.id()).update();
         orders.slipChanged(s.id());
         OrderView now = orders.get(o.id());
         long open = jdbc.sql("SELECT count(*) FROM sales.loading_slips WHERE order_id = :o AND status NOT IN ('DISPATCHED','CANCELLED')")
@@ -505,15 +500,14 @@ public class LoadingService {
                     SELECT EXISTS (SELECT 1 FROM sales.loading_slips WHERE order_id = :o AND company_truck AND status = 'DISPATCHED' AND invoice_id IS NULL)
                     """).param("o", o.id()).query(Boolean.class).single();
             orders.move(now, "DISPATCHED", "DISPATCHED", "All trucks" + how
-                    + (waiting ? "; Golden Cement deliveries are invoiced once the distributor confirms them" : " and billed"), Map.of());
+                    + (waiting ? "; Golden Cement deliveries are invoiced once the distributor confirms them" : "; each is invoiced as it leaves the gate"), Map.of());
         } else {
             orders.event(o.id(), "TRUCK_DISPATCHED", now.status(), now.status(), s.slipNo() + (s.companyTruck()
                             ? how + ": a Golden Cement delivery, invoiced once the distributor confirms it"
-                            : (s.grossKg() != null ? " weighed out and billed" : " billed")),
+                            : how + ": invoiced as it leaves the gate"),
                     Map.of("slip", s.slipNo()));
         }
-        return new WeighOutResult(get(s.id()), false, null, r == null ? null : r.invoiceNo(),
-                r == null || r.warnings() == null ? List.of() : r.warnings());
+        return new WeighOutResult(get(s.id()), false, null, null, List.of());
     }
 
     /**
@@ -558,15 +552,33 @@ public class LoadingService {
     /**
      * The gate let a dispatched truck out: it has left the plant, and the distributor hears it by text. Once the last truck of
      * the order is out, they hear the order is on its way. Said once; a truck not yet dispatched hasn't left on its slip.
+     * <p>
+     * This is when a distributor's own truck is sold: its invoice is issued now, for what it carries, and only then does it count
+     * in the accounts and in sales. If the invoice can't be issued, everything rolls back and the truck stays inside.
      */
     public void left(String ref, OffsetDateTime at) {
         SlipView s = lockSlip(ref);
         if (!"DISPATCHED".equals(s.status()) || s.leftAt() != null) {
             return;
         }
-        jdbc.sql("UPDATE sales.loading_slips SET left_at = :at WHERE id = :id").param("at", at).param("id", s.id()).update();
         OrderView o = orders.get(s.orderId());
-        orders.event(o.id(), "TRUCK_LEFT", o.status(), o.status(), s.slipNo() + " left the plant", Map.of("slip", s.slipNo()));
+        String invoiced = null;
+        if (!s.companyTruck() && s.invoiceId() == null) {
+            orders.requireFunding(o);
+            String released = jdbc.sql("SELECT released_over_tolerance FROM sales.loading_slips WHERE id = :id").param("id", s.id())
+                    .query(String.class).optional().orElse(null);
+            BillingApi.IntakeResult r = bill(s, o, at, released, Map.of());
+            if (r.invoiceId() == null) {
+                throw new BusinessRuleException("NOT_INVOICED", s.vehicleReg() + " can't leave yet: its invoice couldn't be issued. "
+                        + String.join(" ", r.warnings() == null ? List.of() : r.warnings()).trim());
+            }
+            jdbc.sql("UPDATE sales.loading_slips SET invoice_id = :i, invoice_no = :n WHERE id = :id")
+                    .param("i", r.invoiceId()).param("n", r.invoiceNo()).param("id", s.id()).update();
+            invoiced = r.invoiceNo();
+        }
+        jdbc.sql("UPDATE sales.loading_slips SET left_at = :at WHERE id = :id").param("at", at).param("id", s.id()).update();
+        orders.event(o.id(), "TRUCK_LEFT", o.status(), o.status(), s.slipNo() + " left the plant"
+                + (invoiced == null ? "" : " and was invoiced (" + invoiced + ")"), Map.of("slip", s.slipNo()));
         notices.truckLeft(o, get(s.id()));
         long inside = jdbc.sql("""
                 SELECT count(*) FROM sales.loading_slips WHERE order_id = :o AND status <> 'CANCELLED' AND (status <> 'DISPATCHED' OR left_at IS NULL)

@@ -214,8 +214,9 @@ class WeighbridgeIntegrationTest {
         assertThat(as(OPERATOR,()->waybills.details(out.id(),new Waybills.WaybillDetails("GC-7781, GC-7782","G 0123 4567"))).printed()).isTrue();
         assertRule(()->as(OPERATOR,()->waybills.details(out.id(),new Waybills.WaybillDetails("GC-9999",null))),"WAYBILL_PRINTED");
         assertThat(loading.get(slip.id()).status()).isEqualTo("DISPATCHED");
+        // Weighed out is not sold: nothing is billed until the gate lets the truck out.
         assertThat(jdbc.sql("SELECT count(*) FROM billing.billable_items WHERE source_module = 'sales' AND source_ref = :s")
-                .param("s", slip.slipNo()).query(Long.class).single()).isEqualTo(1);
+                .param("s", slip.slipNo()).query(Long.class).single()).isZero();
         // Once gone, the search still finds it, as dispatched on this ticket.
         assertThat(tickets.searchSlips(slip.slipNo())).first().satisfies(m -> {
             assertThat(m.slip().status()).isEqualTo("DISPATCHED");
@@ -239,6 +240,10 @@ class WeighbridgeIntegrationTest {
         Gate.PassView departed=as(GATE,()->gate.exit(pass.id(),"https://plant.example/verify/"+waybillToken));
         assertThat(departed.status()).isEqualTo("LEFT");
         assertThat(departed.exitRef()).isEqualTo("WB-"+no);
+        // Let out is sold: its tax invoice was issued as it left.
+        assertThat(jdbc.sql("SELECT count(*) FROM billing.billable_items WHERE source_module = 'sales' AND source_ref = :s")
+                .param("s", slip.slipNo()).query(Long.class).single()).isEqualTo(1);
+        assertThat(loading.get(slip.id()).invoiceNo()).isNotNull();
         assertRule(() -> as(GATE, () -> gate.exit(pass.id(), "WB-" + no)), "ALREADY_LEFT");
 
         Map<String, Object> day = as(SUPERVISOR, () -> register.day(today));
@@ -882,7 +887,7 @@ class WeighbridgeIntegrationTest {
     }
 
     @Test
-    void aCreditCustomersTruckIsInvoicedAsItIsWeighedOutAndOneWhoseInvoiceFailsWaitsAtTheGateUntilFinanceIssuesIt() {
+    void aTruckIsSoldAndInvoicedAsTheGateLetsItOutAndOneWhoseInvoiceFailsStaysInside() {
         // A monthly account customer: before, its trucks waited for the month-end billing run.
         CustomerView c = distributor();
         jdbc.sql("UPDATE customers.customers SET billing_policy = 'MONTHLY' WHERE id = :id").param("id", c.id()).update();
@@ -894,46 +899,43 @@ class WeighbridgeIntegrationTest {
         scale(no, reg, "DISPATCH", null, "15000", null);
         as(PACKING, () -> bay.confirm(slip.id(), new BigDecimal("600")));
 
-        // The invoice can't be issued at weigh-out (E-VAT unreachable, say): the weighing is kept, the truck waits.
+        // Weighed out is not sold: the cement is on the truck, but nothing is invoiced until the gate lets it out.
+        TicketView out = scale(no, reg, "DISPATCH", "45000", null, null);
+        assertThat(out.outcome()).isEqualTo("DISPATCHED");
+        assertThat(loading.get(slip.id()).invoiceNo()).isNull();
+        assertThat(jdbc.sql("SELECT count(*) FROM billing.billable_items WHERE source_module = 'sales' AND source_ref = :s")
+                .param("s", slip.slipNo()).query(Long.class).single()).isZero();
+        Gate.ExitCheck ready = as(GATE, () -> gate.exitCheck(pass.id()));
+        assertThat(ready.mayExit()).isTrue();
+        assertThat(ready.reason()).contains("its invoice is issued as you let it out");
+        // With no invoice yet, the gate still checks a document: the driver's loading slip (or a printed waybill).
+        assertThat(ready.documentRequired()).isTrue();
+        assertThat(ready.slipNo()).isEqualTo(slip.slipNo());
+        assertRule(() -> as(GATE, () -> gate.exit(pass.id(), null)), "DOCUMENT_REQUIRED");
+        assertRule(() -> as(GATE, () -> gate.exit(pass.id(), "LS-1999-000001")), "DOCUMENT_MISMATCH");
+        assertThat(reconciliation(o)).containsEntry("check", "Weighed out: invoiced as it leaves the gate");
+
+        // The invoice can't be issued as it leaves (E-VAT unreachable, say): nothing happens, and the truck stays inside.
         refuseInvoices(c);
-        TicketView out;
         try {
-            out = scale(no, reg, "DISPATCH", "45000", null, null);
+            assertRule(() -> as(GATE, () -> gate.exit(pass.id(), slip.slipNo())), "NOT_INVOICED");
         } finally {
             allowInvoices();
         }
-        assertThat(out.outcome()).isEqualTo("DISPATCHED");
+        assertThat(gate.get(pass.id()).status()).isEqualTo("ON_SITE");
+        assertThat(loading.get(slip.id()).leftAt()).isNull();
         assertThat(loading.get(slip.id()).invoiceNo()).isNull();
-        Gate.ExitCheck waiting = as(GATE, () -> gate.exitCheck(pass.id()));
-        assertThat(waiting.mayExit()).isFalse();
-        assertThat(waiting.code()).isEqualTo("NOT_INVOICED");
-        assertRule(() -> as(GATE, () -> gate.exit(pass.id(), slip.slipNo())), "NOT_INVOICED");
-        assertThat(reconciliation(o)).containsEntry("check", "Waiting for its invoice");
 
-        // Finance fixes the cause and invoices it from the billing desk; the gate then lets it out on that invoice.
-        com.pms.finance.billing.BillingApi.IntakeResult invoiced = as(FINANCE, () -> invoiceService.invoiceDispatch(slip.slipNo()));
-        assertThat(invoiced.status()).isEqualTo("INVOICED");
-        assertThat(as(FINANCE, () -> invoiceService.invoiceDispatch(slip.slipNo())).status()).as("invoiced once").isEqualTo("DUPLICATE");
-        waitFor(() -> loading.get(slip.id()).invoiceNo() != null);
-        assertThat(loading.get(slip.id()).invoiceNo()).isEqualTo(invoiced.invoiceNo());
-        Gate.ExitCheck ready = as(GATE, () -> gate.exitCheck(pass.id()));
-        assertThat(ready.mayExit()).isTrue();
-        assertThat(ready.invoiceNo()).isEqualTo(invoiced.invoiceNo());
-        assertThat(as(GATE, () -> gate.exit(pass.id(), invoiced.invoiceNo())).status()).isEqualTo("LEFT");
-        assertThat(reconciliation(o)).containsEntry("check", "Matched").containsEntry("invoice_no", invoiced.invoiceNo());
-
-        // A second truck for the same monthly customer is invoiced the moment it is weighed out, with no billing run.
-        String reg2 = reg("GC");
-        Sales.OrderView o2 = confirmedOrder(c, reg2);
-        Sales.SlipView slip2 = loading.forOrder(o2.id()).get(0);
-        as(GATE, () -> gate.admitCement(slip2.token()));
-        String no2 = scaleNo();
-        scale(no2, reg2, "DISPATCH", null, "15000", null);
-        as(PACKING, () -> bay.confirm(slip2.id(), new BigDecimal("600")));
-        scale(no2, reg2, "DISPATCH", "45000", null, null);
-        assertThat(loading.get(slip2.id()).invoiceNo()).isNotNull();
-        assertThat(jdbc.sql("SELECT status FROM billing.invoices WHERE invoice_no = :n").param("n", loading.get(slip2.id()).invoiceNo())
-                .query(String.class).single()).isEqualTo("ISSUED");
+        // Once it can be issued, letting the truck out on its loading slip sells it: one invoice, for what it carried.
+        Gate.PassView left = as(GATE, () -> gate.exit(pass.id(), slip.slipNo()));
+        assertThat(left.status()).isEqualTo("LEFT");
+        String invoiceNo = loading.get(slip.id()).invoiceNo();
+        assertThat(invoiceNo).isNotNull();
+        assertThat(left.exitRef()).as("the pass records the invoice it was just issued").isEqualTo(invoiceNo);
+        assertThat(jdbc.sql("SELECT status FROM billing.invoices WHERE invoice_no = :n").param("n", invoiceNo).query(String.class).single()).isEqualTo("ISSUED");
+        assertThat(reconciliation(o)).containsEntry("check", "Matched").containsEntry("invoice_no", invoiceNo);
+        // The weighing that dispatched it carries the invoice number too.
+        waitFor(() -> invoiceNo.equals(tickets.get(out.id()).invoiceNo()));
     }
 
     @Test
@@ -1059,14 +1061,17 @@ class WeighbridgeIntegrationTest {
         scale(no, other, "DISPATCH", null, "14000", null);
         as(PACKING, () -> bay.confirm(slip.id(), new BigDecimal("600")));
         assertThat(scale(no, other, "DISPATCH", "44000", null, null).outcome()).isEqualTo("DISPATCHED");
-        assertThat(billed(o)).isEqualTo(1);
+        assertThat(billed(o)).as("weighed out, not yet let out").isZero();
 
         // The broken-down truck leaves when it is towed out: nothing is billed for it.
         Gate.PassView towed = as(GATE, () -> gate.exit(pass.id(), null));
         assertThat(towed.status()).isEqualTo("LEFT");
         assertThat(towed.exitRef()).isEqualTo("Broke down");
-        assertThat(billed(o)).isEqualTo(1);
+        assertThat(billed(o)).isZero();
         assertThat(loading.get(slip.id()).vehicleReg()).isEqualTo(other);
+        // The replacement carries the load out: it is sold, and billed, as the gate lets it out.
+        assertThat(as(GATE, () -> gate.exit(replacement.id(), named.slipNo())).status()).isEqualTo("LEFT");
+        assertThat(billed(o)).isEqualTo(1);
     }
 
     @Test

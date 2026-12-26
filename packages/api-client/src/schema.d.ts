@@ -16164,6 +16164,7 @@ export interface components {
             loadSites?: components["schemas"]["OrderLoadSite"][];
             /** Format: int32 */
             deliveryAutoInvoiceHours?: number;
+            sold?: components["schemas"]["SoldSoFar"];
         };
         PlannedOrderTruck: {
             sku?: string;
@@ -16530,6 +16531,7 @@ export interface components {
             documentRequired?: boolean;
             invoiceNo?: string;
             waybills?: string[];
+            slipNo?: string;
         };
         Fill: {
             /** Format: uuid */
@@ -19436,6 +19438,17 @@ export interface components {
             invoiceNo?: string;
             /** Format: date */
             invoiceDate?: string;
+        };
+        SoldSoFar: {
+            /** Format: int32 */
+            trucks?: number;
+            /** Format: int32 */
+            trucksInvoiced?: number;
+            invoiced?: number;
+            total?: number;
+            paid?: number;
+            held?: number;
+            returned?: number;
         };
     };
     responses: never;

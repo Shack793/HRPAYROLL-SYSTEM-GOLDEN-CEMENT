@@ -104,7 +104,19 @@ public final class Sales {
                        /* A delivery order: each truck's site. */
                        List<OrderLoadSites.LoadSite> loadSites,
                        /* Hours after the driver's report that an unconfirmed Golden Cement delivery is invoiced anyway. */
-                       int deliveryAutoInvoiceHours) {
+                       int deliveryAutoInvoiceHours,
+                       /* What has been sold of the order so far. */
+                       SoldSoFar sold) {
+    }
+
+    /**
+     * What has been sold of an order so far. A truck is sold, and invoiced, as it leaves the gate (a Golden Cement truck once
+     * its delivery is confirmed); trucks still to come are in neither the accounts nor sales. {@code paid} is the cleared money
+     * paid for the order (null on credit), {@code held} what of it still waits for the trucks to come, and {@code returned}
+     * what went back to the distributor's wallet (a cancelled truck, a missed deadline; null when the order has no reservation).
+     */
+    public record SoldSoFar(int trucks, int trucksInvoiced, BigDecimal invoiced, BigDecimal total, BigDecimal paid, BigDecimal held,
+                            BigDecimal returned) {
     }
 
     /** What the person looking at an order may do with it now. */

@@ -64,7 +64,7 @@ export default function OperationsOverview() {
           sub={b ? `${b.waiting.sales_hold} held for the sales manager` : undefined} warn={!!b?.waiting.sales_hold} />
         <Stage n={3} title="Loading bay" href="/operations/loading" value={bay.data ? slipCount("WEIGHED_IN") : "—"} unit="being loaded"
           sub={bay.data ? `${slipCount("LOADED")} loaded, to weigh out` : undefined} />
-        <Stage n={4} title="Weighbridge, out" href="/operations/register" value={b ? dispatchedTrucks : "—"} unit="dispatched and billed"
+        <Stage n={4} title="Weighbridge, out" href="/operations/register" value={b ? dispatchedTrucks : "—"} unit="weighed out"
           sub={`${tonnesOf(dispatchedKg / 1000)} out today`} last />
       </ol>
       <h2 className="mb-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-muted">Material in and production</h2>

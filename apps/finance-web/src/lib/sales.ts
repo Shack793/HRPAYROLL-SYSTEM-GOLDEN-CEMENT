@@ -77,7 +77,7 @@ export type Amendment = { at: string | null; by: string | null; changes: OrderCh
 export type OrderDetail = {
   paymentAmount?: string; order: OrderView; lines: LineView[]; slips: SlipView[]; events: EventView[]; checks: Check[]; invoices: OrderInvoice[];
   claims: ClaimView[]; notices: NoticeView[]; can: Actions; plannedTrucks?: PlannedTruck[]; amendment?: Amendment | null;
-  /** On: loading is automatic; each truck is marked loaded, dispatched and billed at its weigh-out. Off: sales marks orders loaded. */
+  /** On: each truck is marked loaded and dispatched at its weigh-out, and invoiced as the gate lets it out. Off: the gate does both. */
   weighbridgeDispatch?: boolean;
   /** Each truckload's collection day, and how many days after the first truck the last may come. */
   loadDays?: LoadDay[]; truckDaySpread?: number;
@@ -85,7 +85,11 @@ export type OrderDetail = {
   loadSites?: LoadSite[];
   /** Hours after the driver's report that an unconfirmed Golden Cement delivery is invoiced anyway. */
   deliveryAutoInvoiceHours?: number;
+  /** What has been sold so far: a truck is invoiced as it leaves the gate (a Golden Cement one once delivered). */
+  sold?: SoldSoFar;
 };
+/** `paid` is the cleared money set aside for the order (null on credit); `held` is what of it waits for trucks still to come. */
+export type SoldSoFar = { trucks: number; trucksInvoiced: number; invoiced: string; total: string; paid?: string | null; held?: string | null; returned?: string | null };
 export type QueueItem = {
   order: OrderView; lines: { sku: string; description: string; quantity: string; uom: string; kind: string; net: string }[];
   checks: Check[]; waitingMinutes: number; late: boolean; clear: boolean; ownOrder: boolean; amendment?: Amendment | null;
@@ -191,7 +195,7 @@ export const EVENT_LABEL: Record<string, string> = {
   OVERRIDE_REQUESTED: "Credit override asked of finance", RESCHEDULED: "Moved to another day", TRUCKS_ASSIGNED: "Trucks added", LOADING: "Loading started",
   SENT_FOR_LOADING: "Sent for loading", LOADING_STARTED: "Loading started: first truck in", MARKED_LOADED: "Marked as loaded",
   WEIGHED_IN: "Truck on the weighbridge", LOADED: "Truck loaded", LOAD_RECOUNTED: "Bag count corrected", LOAD_UNDONE: "Loading undone", TRUCK_HELD: "Truck held at the weighbridge", TRUCK_RELEASED: "Held truck released",
-  TRUCK_REWEIGH: "Truck sent back to reload", TRUCK_DISPATCHED: "Truck dispatched and billed", TRUCK_LEFT: "Truck left the plant", DISPATCHED: "All trucks dispatched", DELIVERED: "Delivered",
+  TRUCK_REWEIGH: "Truck sent back to reload", TRUCK_DISPATCHED: "Truck weighed out", TRUCK_LEFT: "Truck left the plant", DISPATCHED: "All trucks dispatched", DELIVERED: "Delivered",
   CLOSED: "Closed: delivered and paid", CANCELLED: "Cancelled", INVOICED: "Invoiced", CLAIM_RAISED: "Problem reported", CLAIM_ACCEPTED: "Claim accepted",
   CLAIM_REJECTED: "Claim not accepted", PAYMENT_NOTICE: "Payment reported", PAYMENT_CONFIRMED: "Accounts found the payment",
   PAYMENT_NOT_FOUND: "Accounts could not find the payment", WALLET_PAYMENT: "Paid from the wallet",

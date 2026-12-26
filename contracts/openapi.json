@@ -41343,6 +41343,9 @@
           "deliveryAutoInvoiceHours": {
             "type": "integer",
             "format": "int32"
+          },
+          "sold": {
+            "$ref": "#/components/schemas/SoldSoFar"
           }
         }
       },
@@ -42350,6 +42353,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "slipNo": {
+            "type": "string"
           }
         }
       },
@@ -50021,6 +50027,34 @@
           "invoiceDate": {
             "type": "string",
             "format": "date"
+          }
+        }
+      },
+      "SoldSoFar": {
+        "type": "object",
+        "properties": {
+          "trucks": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "trucksInvoiced": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "invoiced": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "paid": {
+            "type": "number"
+          },
+          "held": {
+            "type": "number"
+          },
+          "returned": {
+            "type": "number"
           }
         }
       }

@@ -595,8 +595,31 @@ class SalesFlowIntegrationTest {
         as(MANAGER, () -> loading.release(second.id(), "Packing confirmed 600 bags; bags were wet"));
 
         assertThat(orders.get(o.id()).status()).isEqualTo("DISPATCHED");
-        assertThat(jdbc.sql("SELECT count(*) FROM billing.billable_items WHERE order_ref = :o AND source_module = 'sales'")
-                .param("o", o.orderNo()).query(Long.class).single()).isEqualTo(2);
+        // Weighed out is not sold: nothing is billed, in the accounts or in sales, until the gate lets each truck out.
+        java.util.function.Supplier<Long> billed = () -> jdbc.sql("SELECT count(*) FROM billing.billable_items WHERE order_ref = :o AND source_module = 'sales'")
+                .param("o", o.orderNo()).query(Long.class).single();
+        assertThat(billed.get()).isZero();
+        Sales.SoldSoFar none = as(portal, () -> reads.detail(o.id())).sold();
+        assertThat(none.trucks()).isEqualTo(2);
+        assertThat(none.trucksInvoiced()).isZero();
+        assertThat(none.invoiced()).isZero();
+        assertThat(none.paid()).as("on account: nothing paid upfront, only invoiced trucks are owed").isNull();
+        java.util.function.Supplier<BigDecimal> monthTonnes = () -> new BigDecimal(String.valueOf(
+                ((java.util.Map<?, ?>) as(portal, () -> reads.portalHome()).get("month")).get("tonnes")));
+        assertThat(monthTonnes.get()).as("the distributor's month counts only trucks that left").isZero();
+
+        // The gate lets the first truck out: it is sold now, and invoiced for what it carries. The second is not.
+        as(WEIGHBRIDGE, () -> { loading.left(first.slipNo(), java.time.OffsetDateTime.now()); return null; });
+        assertThat(billed.get()).isEqualTo(1);
+        assertThat(monthTonnes.get()).isPositive();
+        assertThat(loading.get(first.id()).invoiceNo()).isNotNull();
+        assertThat(loading.get(second.id()).invoiceNo()).isNull();
+        Sales.SoldSoFar one = as(portal, () -> reads.detail(o.id())).sold();
+        assertThat(one.trucksInvoiced()).isEqualTo(1);
+        assertThat(one.invoiced()).isPositive().isLessThan(one.total());
+        as(WEIGHBRIDGE, () -> { loading.left(second.slipNo(), java.time.OffsetDateTime.now()); return null; });
+        assertThat(billed.get()).isEqualTo(2);
+        assertThat(as(portal, () -> reads.detail(o.id())).sold().trucksInvoiced()).isEqualTo(2);
 
         assertRule(() -> as(OFFICER, () -> orders.confirmReceipt(o.id())), "NOT_FOUND", true);
         as(portal, () -> orders.confirmReceipt(o.id()));
@@ -901,7 +924,18 @@ class SalesFlowIntegrationTest {
         loading.loaded(slip.slipNo(),new LoadingService.Loaded(new BigDecimal("600"),1,null));
         var dispatched=loading.weighedOut(slip.slipNo(),new LoadingService.WeighOut(new BigDecimal("45000"),null,"WB-BANK",null));
         assertThat(dispatched.held()).isFalse();
+        assertThat(dispatched.invoiceNo()).as("invoiced at the gate, not at the weighbridge").isNull();
+        // Paid upfront, nothing sold yet: the money waits, held for the truck.
+        Sales.SoldSoFar waiting=as(portal,()->reads.detail(order.id())).sold();
+        assertThat(waiting.invoiced()).isZero();
+        assertThat(waiting.paid()).isPositive();
+        assertThat(waiting.held()).isEqualByComparingTo(waiting.paid());
+        loading.left(slip.slipNo(),java.time.OffsetDateTime.now());
         waitFor(()->jdbc.sql("SELECT count(*) FROM billing.invoices WHERE order_ref=:o AND status='PAID'").param("o",order.orderNo()).query(Long.class).single()==1);
+        Sales.SoldSoFar sold=as(portal,()->reads.detail(order.id())).sold();
+        assertThat(sold.trucksInvoiced()).isEqualTo(1);
+        assertThat(sold.invoiced()).isPositive();
+        assertThat(sold.held()).as("the truck's invoice used what was paid").isZero();
         assertThat(jdbc.sql("SELECT count(*) FROM billing.invoices WHERE order_ref=:o AND kind='INVOICE'").param("o",order.orderNo()).query(Long.class).single()).isEqualTo(1);
         assertThat(ledger.balance(com.pms.finance.ledger.AccountPurpose.RECEIVABLES,c.id(),null,null)).isEqualByComparingTo("0");
         assertThat(receivables.depositBalance(c.id())).isEqualByComparingTo("0");
@@ -1085,6 +1119,9 @@ class SalesFlowIntegrationTest {
         assertThat(gone.status()).isEqualTo("DISPATCHED");
         assertThat(gone.loadedAt()).isNotNull();
         assertThat(gone.bagsLoaded()).isEqualByComparingTo("600");
+        // Weighed out is not sold yet: the truck is invoiced as the gate lets it out.
+        assertThat(jdbc.sql("SELECT count(*) FROM billing.billable_items WHERE source_module='sales' AND source_ref=:s").param("s",slip.slipNo()).query(Long.class).single()).isZero();
+        as(WEIGHBRIDGE,()->{loading.left(slip.slipNo(),java.time.OffsetDateTime.now());return null;});
         assertThat(jdbc.sql("SELECT count(*) FROM billing.billable_items WHERE source_module='sales' AND source_ref=:s").param("s",slip.slipNo()).query(Long.class).single()).isEqualTo(1);
         // Scanned again, the slip says when the truck left the way people say it.
         assertThat(loading.gate(slip.slipNo()).problems()).anyMatch(p->p.matches("This slip was already used: the truck left today at \\d\\d:\\d\\d\\."));

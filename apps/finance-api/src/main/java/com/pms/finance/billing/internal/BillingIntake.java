@@ -156,8 +156,8 @@ public class BillingIntake {
         events.publishEvent(new BillingEvents.ItemsReceived(customer.id(), blank(e.orderRef()), e.source().ref(),
                 Amounts.money(estimated), ids));
 
-        // Every cement truck is invoiced as it is dispatched, before it leaves the gate, whatever the customer's terms:
-        // no invoice is made from the order alone, and no dispatch waits for a billing run.
+        // Every cement truck is invoiced as it leaves the gate (a Golden Cement delivery once it is confirmed), whatever the
+        // customer's terms: no invoice is made from the order alone, and no truck waits for a billing run.
         boolean dispatch = isDispatch(e.source().module(), e.source().type());
         boolean autoInvoice = dispatch || (customer.cash() || customer.prepaid()) && settings.flag(SettingKey.BILLING_AUTO_ISSUE_CASH_PREPAID);
         if (autoInvoice && warnings.isEmpty()) {

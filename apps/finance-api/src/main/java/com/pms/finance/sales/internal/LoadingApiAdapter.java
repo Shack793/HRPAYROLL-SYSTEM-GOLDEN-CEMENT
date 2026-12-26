@@ -208,7 +208,10 @@ class LoadingApiAdapter implements LoadingApi {
 
     @Override
     public void left(String ref, OffsetDateTime at) {
-        loading.left(ref, at);
+        plainly(() -> {
+            loading.left(ref, at);
+            return null;
+        });
     }
 
     @Override

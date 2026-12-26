@@ -16,7 +16,7 @@ import { kg, OPERATION, OPS, REVIEW, type Ticket, type WeighbridgeSummary } from
 
 /**
  * The weighbridge's live feed, SmartPort-style: the entry and exit bridges side by side, then every ticket from the weighbridge
- * software and Manual entry, with what each one did: weighed a cement truck in, dispatched and billed it, received material,
+ * software and Manual entry, with what each one did: weighed a cement truck in, weighed it out, received material,
  * or why it couldn't yet.
  */
 export default function Weighbridge() {

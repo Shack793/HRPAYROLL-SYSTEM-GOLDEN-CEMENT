@@ -396,20 +396,21 @@ function CountField({ booking, value, onChange }: { booking: SupplierDelivery; v
   );
 }
 
-type DocRead = { state: "empty" | "typing" | "invoice" | "waybill" | "qr" | "wrong"; doc?: string };
+type DocRead = { state: "empty" | "typing" | "invoice" | "waybill" | "slip" | "qr" | "wrong"; doc?: string };
 
-/** What the guard typed or scanned against the truck's invoice and issued waybills, as the exit itself checks it. */
-function readDocument(typed: string, invoice: string | null, waybills: string[]): DocRead {
+/** What the guard typed or scanned against the truck's invoice, issued waybills or (not invoiced yet) loading slip, as the exit itself checks it. */
+function readDocument(typed: string, invoice: string | null, waybills: string[], slipNo: string | null = null): DocRead {
   const t = typed.trim();
   if (!t) return { state: "empty" };
   const up = t.toUpperCase();
   if (invoice && up === invoice.toUpperCase()) return { state: "invoice", doc: invoice };
+  if (slipNo && up === slipNo.toUpperCase()) return { state: "slip", doc: slipNo };
   const w = waybills.find((x) => x.toUpperCase() === up);
   if (w) return { state: "waybill", doc: w };
   let path = "";
   try { path = new URL(t).pathname; } catch { /* a typed number */ }
   if (/^\/verify\/[A-Za-z0-9_-]{16,128}\/?$/.test(path) || /^[a-fA-F0-9]{32}$/.test(t)) return { state: "qr" };
-  if ([invoice, ...waybills].some((x) => x && x.toUpperCase().startsWith(up))) return { state: "typing" };
+  if ([invoice, slipNo, ...waybills].some((x) => x && x.toUpperCase().startsWith(up))) return { state: "typing" };
   return { state: "wrong" };
 }
 
@@ -427,13 +428,15 @@ function LetOut({ pass, onClose }: { pass: GatePass | null; onClose: () => void 
     { success: (p) => `${p.vehicleReg} has left`, invalidate, onSuccess: onClose });
   const slip = check.data?.slip;
   const waybills = exit.data?.waybills ?? [];
-  const read = dispatched ? readDocument(ref, exit.data?.invoiceNo ?? null, waybills) : null;
-  const ok = exit.data?.mayExit === true && (!dispatched || read?.state === "invoice" || read?.state === "waybill" || read?.state === "qr");
+  const slipNo = exit.data?.slipNo ?? null;
+  const read = dispatched ? readDocument(ref, exit.data?.invoiceNo ?? null, waybills, slipNo) : null;
+  const matched = !!read && ["invoice", "waybill", "slip"].includes(read.state);
+  const ok = exit.data?.mayExit === true && (!dispatched || matched || read?.state === "qr");
   const inputId = React.useId();
   const driver = slip?.driverName ?? pass?.driverName;
   return (
     <Dialog open={!!pass} onOpenChange={(o) => !o && onClose()} title={pass ? `Let ${pass.vehicleReg} out` : "Let out"}
-      description={dispatched ? "Match the driver's invoice or waybill." : broke ? "Broke down: it leaves empty, towed or repaired." : "Record the vehicle leaving."}
+      description={dispatched ? (slipNo ? "Match the driver's loading slip or waybill. Letting it out issues the invoice." : "Match the driver's invoice or waybill.") : broke ? "Broke down: it leaves empty, towed or repaired." : "Record the vehicle leaving."}
       footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!ok} loading={save.isPending} onClick={() => save.mutate(undefined)}><LogOut />Let out</Button></>}>
       {pass ? (
         <div className="grid gap-5">
@@ -459,8 +462,10 @@ function LetOut({ pass, onClose }: { pass: GatePass | null; onClose: () => void 
             <div className="grid gap-2">
               <p className="text-[12px] font-medium text-muted">On record</p>
               <div className="flex flex-wrap gap-2">
-                <span className={cn("gt-doc", read?.state === "invoice" && "is-match")}>{read?.state === "invoice" ? <Check /> : <FileText />}<span className="text-muted">Invoice</span>
-                  <span className="font-mono">{exit.data?.invoiceNo ?? "being issued"}</span></span>
+                {slipNo ? <span className={cn("gt-doc", read?.state === "slip" && "is-match")}>{read?.state === "slip" ? <Check /> : <FileText />}<span className="text-muted">Loading slip</span>
+                  <span className="font-mono">{slipNo}</span></span>
+                : <span className={cn("gt-doc", read?.state === "invoice" && "is-match")}>{read?.state === "invoice" ? <Check /> : <FileText />}<span className="text-muted">Invoice</span>
+                  <span className="font-mono">{exit.data?.invoiceNo ?? "being issued"}</span></span>}
                 {waybills.map((w) => <span key={w} className={cn("gt-doc", read?.state === "waybill" && read.doc === w && "is-match")}>
                   {read?.state === "waybill" && read.doc === w ? <Check /> : <FileText />}<span className="text-muted">Waybill</span><span className="font-mono">{w}</span></span>)}
               </div>
@@ -468,20 +473,21 @@ function LetOut({ pass, onClose }: { pass: GatePass | null; onClose: () => void 
           ) : null}
 
           <div className="grid gap-1.5">
-            <label htmlFor={inputId} className="text-[13px] font-medium text-fg">{dispatched ? "Invoice or issued waybill number / QR" : "Document (optional)"}</label>
-            <div className={cn("gt-scan", read && ["invoice", "waybill"].includes(read.state) && "is-good", read?.state === "wrong" && "is-bad")}>
+            <label htmlFor={inputId} className="text-[13px] font-medium text-fg">{dispatched ? (slipNo ? "Loading slip or issued waybill number / QR" : "Invoice or issued waybill number / QR") : "Document (optional)"}</label>
+            <div className={cn("gt-scan", matched && "is-good", read?.state === "wrong" && "is-bad")}>
               <ScanLine aria-hidden />
               <input id={inputId} autoFocus value={ref} onChange={(e) => setRef(e.target.value)} maxLength={512} autoComplete="off" spellCheck={false}
-                placeholder={dispatched ? "Scan the QR or type INV-…" : "Optional"} aria-describedby={`${inputId}-read`} />
-              {read && ["invoice", "waybill"].includes(read.state) ? <CircleCheck className="text-good" aria-hidden /> : null}
+                placeholder={dispatched ? (slipNo ? "Scan the QR or type LS-…" : "Scan the QR or type INV-…") : "Optional"} aria-describedby={`${inputId}-read`} />
+              {matched ? <CircleCheck className="text-good" aria-hidden /> : null}
             </div>
             <p id={`${inputId}-read`} aria-live="polite" className={cn("min-h-[18px] text-[12.5px]",
-              read?.state === "wrong" ? "text-bad" : read && ["invoice", "waybill"].includes(read.state) ? "text-good" : read?.state === "qr" ? "text-accent-ink" : "text-muted")}>
+              read?.state === "wrong" ? "text-bad" : matched ? "text-good" : read?.state === "qr" ? "text-accent-ink" : "text-muted")}>
               {!read ? null
                 : read.state === "invoice" ? "Matches the invoice."
                 : read.state === "waybill" ? `Matches waybill ${read.doc}.`
+                : read.state === "slip" ? "Matches the loading slip. Its invoice is issued as you let it out."
                 : read.state === "qr" ? "QR read: checked as you let out."
-                : read.state === "wrong" ? "Not this truck's invoice or waybill."
+                : read.state === "wrong" ? (slipNo ? "Not this truck's loading slip or waybill." : "Not this truck's invoice or waybill.")
                 : read.state === "typing" ? "Keep typing…" : "As printed on the driver's copy."}
             </p>
           </div>

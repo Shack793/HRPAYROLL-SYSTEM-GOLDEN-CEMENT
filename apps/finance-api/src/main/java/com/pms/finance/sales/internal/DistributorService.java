@@ -90,20 +90,24 @@ public class DistributorService {
                 SELECT c.id, c.code, c.name, c.segment, c.account_type, c.status, c.region, c.phone, c.email,
                        a.officer_id, a.officer_name, a.territory,
                        (SELECT max(o.created_at) FROM sales.orders o WHERE o.customer_id = c.id AND o.status <> 'DRAFT') AS last_order_at,
-                       (SELECT coalesce(sum(o.tonnes), 0) FROM sales.orders o WHERE o.customer_id = c.id AND o.status IN (:sold)
-                          AND coalesce(o.scheduled_date, o.requested_date) >= date_trunc('month', current_date)) AS month_tonnes,
-                       (SELECT coalesce(sum(o.tonnes), 0) FROM sales.orders o WHERE o.customer_id = c.id AND o.status IN (:sold)
-                          AND coalesce(o.scheduled_date, o.requested_date) >= date_trunc('month', current_date) - interval '1 month'
-                          AND coalesce(o.scheduled_date, o.requested_date) < date_trunc('month', current_date)) AS last_month_tonnes,
-                       (SELECT coalesce(sum(o.tonnes), 0) FROM sales.orders o WHERE o.customer_id = c.id AND o.status IN (:sold)
-                          AND coalesce(o.scheduled_date, o.requested_date) >= date_trunc('month', current_date) - interval '1 month'
-                          AND coalesce(o.scheduled_date, o.requested_date) <= current_date - interval '1 month') AS last_month_to_date_tonnes,
+                       -- Sold means invoiced: only trucks that have left the gate (or were delivered by Golden Cement) count.
+                       (SELECT coalesce(sum(l.tonnes), 0) FROM billing.invoices i JOIN billing.invoice_lines l ON l.invoice_id = i.id
+                          WHERE i.customer_id = c.id AND i.kind = 'INVOICE' AND i.status IN (:invoiced) AND l.sku NOT LIKE 'SVC-%'
+                          AND i.invoice_date >= date_trunc('month', current_date)) AS month_tonnes,
+                       (SELECT coalesce(sum(l.tonnes), 0) FROM billing.invoices i JOIN billing.invoice_lines l ON l.invoice_id = i.id
+                          WHERE i.customer_id = c.id AND i.kind = 'INVOICE' AND i.status IN (:invoiced) AND l.sku NOT LIKE 'SVC-%'
+                          AND i.invoice_date >= date_trunc('month', current_date) - interval '1 month'
+                          AND i.invoice_date < date_trunc('month', current_date)) AS last_month_tonnes,
+                       (SELECT coalesce(sum(l.tonnes), 0) FROM billing.invoices i JOIN billing.invoice_lines l ON l.invoice_id = i.id
+                          WHERE i.customer_id = c.id AND i.kind = 'INVOICE' AND i.status IN (:invoiced) AND l.sku NOT LIKE 'SVC-%'
+                          AND i.invoice_date >= date_trunc('month', current_date) - interval '1 month'
+                          AND i.invoice_date <= current_date - interval '1 month') AS last_month_to_date_tonnes,
                        (SELECT count(*) FROM sales.orders o WHERE o.customer_id = c.id AND o.status IN (:active)) AS open_orders
                 FROM customers.customers c LEFT JOIN sales.assignments a ON a.customer_id = c.id
                 WHERE (CAST(:q AS text) IS NULL OR c.name ILIKE :q OR c.code ILIKE :q OR c.region ILIKE :q)
                   AND (NOT :mine OR a.officer_id = :me)
                 ORDER BY c.name LIMIT 500
-                """).param("sold", Sales.SOLD).param("active", Sales.ACTIVE)
+                """).param("invoiced", SalesDashboards.INVOICED).param("active", Sales.ACTIVE)
                 .param("q", q == null || q.isBlank() ? null : "%" + q.trim() + "%").param("mine", mine).param("me", access.user().id())
                 .query().listOfRows();
     }
@@ -124,12 +128,13 @@ public class DistributorService {
         out.put("orders", jdbc.sql(OrderService.SELECT + " WHERE o.customer_id = :c AND " + Sales.SENT + " ORDER BY o.created_at DESC, o.id DESC LIMIT 100")
                 .param("c", customerId).query(OrderView.class).list());
         out.put("monthly", jdbc.sql("""
-                SELECT to_char(date_trunc('month', coalesce(scheduled_date, requested_date)), 'YYYY-MM') AS month,
-                       sum(tonnes) AS tonnes, sum(total) AS value, count(*) AS orders
-                FROM sales.orders WHERE customer_id = :c AND status IN (:sold)
-                  AND coalesce(scheduled_date, requested_date) >= date_trunc('month', current_date) - interval '11 months'
+                SELECT to_char(date_trunc('month', i.invoice_date), 'YYYY-MM') AS month,
+                       sum((SELECT coalesce(sum(l.tonnes), 0) FROM billing.invoice_lines l WHERE l.invoice_id = i.id AND l.sku NOT LIKE 'SVC-%')) AS tonnes,
+                       sum(i.total) AS value, count(DISTINCT i.order_ref) AS orders
+                FROM billing.invoices i WHERE i.customer_id = :c AND i.kind = 'INVOICE' AND i.status IN (:invoiced)
+                  AND i.invoice_date >= date_trunc('month', current_date) - interval '11 months'
                 GROUP BY 1 ORDER BY 1
-                """).param("c", customerId).param("sold", Sales.SOLD).query().listOfRows());
+                """).param("c", customerId).param("invoiced", SalesDashboards.INVOICED).query().listOfRows());
         out.put("stages", jdbc.sql("""
                 SELECT status, count(*) AS orders, coalesce(sum(tonnes), 0) AS tonnes, coalesce(sum(total), 0) AS value
                 FROM sales.orders o WHERE customer_id = :c AND status <> 'DRAFT' AND """ + Sales.SENT + """
@@ -137,10 +142,11 @@ public class DistributorService {
                 """).param("c", customerId).query().listOfRows());
         // Last month up to this day, so a month just started is compared like for like.
         out.put("lastMonthToDateTonnes", jdbc.sql("""
-                SELECT coalesce(sum(tonnes), 0) FROM sales.orders WHERE customer_id = :c AND status IN (:sold)
-                  AND coalesce(scheduled_date, requested_date) >= date_trunc('month', current_date) - interval '1 month'
-                  AND coalesce(scheduled_date, requested_date) <= current_date - interval '1 month'
-                """).param("c", customerId).param("sold", Sales.SOLD).query(BigDecimal.class).single());
+                SELECT coalesce(sum(l.tonnes), 0) FROM billing.invoices i JOIN billing.invoice_lines l ON l.invoice_id = i.id
+                WHERE i.customer_id = :c AND i.kind = 'INVOICE' AND i.status IN (:invoiced) AND l.sku NOT LIKE 'SVC-%'
+                  AND i.invoice_date >= date_trunc('month', current_date) - interval '1 month'
+                  AND i.invoice_date <= current_date - interval '1 month'
+                """).param("c", customerId).param("invoiced", SalesDashboards.INVOICED).query(BigDecimal.class).single());
         return out;
     }
 
@@ -223,12 +229,12 @@ public class DistributorService {
         LocalDate m = (month == null ? clock.today() : month).withDayOfMonth(1);
         return jdbc.sql("""
                 SELECT t.officer_id, t.officer_name, t.month, t.tonnes AS target,
-                       coalesce((SELECT sum(o.tonnes) FROM sales.orders o JOIN sales.assignments a ON a.customer_id = o.customer_id
-                                 WHERE a.officer_id = t.officer_id AND o.status IN (:sold)
-                                   AND coalesce(o.scheduled_date, o.requested_date) >= t.month
-                                   AND coalesce(o.scheduled_date, o.requested_date) < t.month + interval '1 month'), 0) AS actual
+                       coalesce((SELECT sum(l.tonnes) FROM billing.invoices i JOIN billing.invoice_lines l ON l.invoice_id = i.id
+                                   JOIN sales.assignments a ON a.customer_id = i.customer_id
+                                 WHERE a.officer_id = t.officer_id AND i.kind = 'INVOICE' AND i.status IN (:invoiced) AND l.sku NOT LIKE 'SVC-%'
+                                   AND i.invoice_date >= t.month AND i.invoice_date < t.month + interval '1 month'), 0) AS actual
                 FROM sales.targets t WHERE t.month = :m ORDER BY t.officer_name
-                """).param("m", m).param("sold", Sales.SOLD).query().listOfRows();
+                """).param("m", m).param("invoiced", SalesDashboards.INVOICED).query().listOfRows();
     }
 
     public Map<String, Object> setTarget(String officerId, LocalDate month, BigDecimal tonnes) {
