@@ -160,41 +160,52 @@ public class ReceivablesQueries {
                          || coalesce(' · order ' || order_ref, '')
                          || coalesce(' · ' || to_char(NULLIF((SELECT sum(l.tonnes) FROM billing.invoice_lines l WHERE l.invoice_id = invoices.id), 0),
                                                       'FM999,999,990.00') || ' t of cement', '') AS description,
-                       total AS debit, 0::numeric AS credit, issued_at AS sort_at
+                       total AS debit, 0::numeric AS credit, issued_at AS sort_at, 0 AS part
                 FROM billing.invoices WHERE customer_id = :c AND kind IN ('INVOICE','DEBIT_NOTE') AND invoice_no IS NOT NULL
                   AND status NOT IN ('DRAFT','DISCARDED')
                 UNION ALL
+                -- A payment is shown as the money received, then any tax the customer withheld from it (each settles the invoice).
                 SELECT (received_at AT TIME ZONE 'Africa/Accra')::date, 'RECEIPT', receipt_no,
-                       'Payment · ' || replace(lower(method), '_', ' ') || coalesce(' ' || reference, '')
-                         || CASE WHEN wht_amount > 0 THEN ' · WHT ' || wht_amount ELSE '' END
-                         || CASE WHEN vat_withheld_amount > 0 THEN ' · VAT withheld ' || vat_withheld_amount ELSE '' END,
-                       0, settled_amount, received_at
-                FROM receivables.receipts WHERE customer_id = :c
+                       'Payment · ' || replace(lower(method), '_', ' ') || coalesce(' ' || reference, ''),
+                       0, amount, received_at, 1
+                FROM receivables.receipts WHERE customer_id = :c AND amount > 0
+                UNION ALL
+                SELECT (received_at AT TIME ZONE 'Africa/Accra')::date, 'WHT', receipt_no,
+                       'WHT deducted' || coalesce(' · certificate ' || NULLIF(wht_certificate_no, ''), ''),
+                       0, wht_amount, received_at, 2
+                FROM receivables.receipts WHERE customer_id = :c AND wht_amount > 0
+                UNION ALL
+                SELECT (received_at AT TIME ZONE 'Africa/Accra')::date, 'VAT_WITHHELD', receipt_no,
+                       'VAT withheld' || coalesce(' · certificate ' || NULLIF(vat_withholding_certificate_no, ''), ''),
+                       0, vat_withheld_amount, received_at, 3
+                FROM receivables.receipts WHERE customer_id = :c AND vat_withheld_amount > 0
                 UNION ALL
                 SELECT (reversed_at AT TIME ZONE 'Africa/Accra')::date, 'REVERSAL', receipt_no,
-                       'Payment reversed · ' || coalesce(reversal_reason, ''), settled_amount, 0, reversed_at
+                       'Payment reversed' || CASE WHEN wht_amount + vat_withheld_amount > 0 THEN ' with its withheld tax' ELSE '' END
+                         || coalesce(' · ' || NULLIF(reversal_reason, ''), ''), settled_amount, 0, reversed_at, 4
                 FROM receivables.receipts WHERE customer_id = :c AND status = 'REVERSED'
                 UNION ALL
+                -- The whole credit note: any part beyond what the invoice still owed is held on the customer's account.
                 SELECT (n.decided_at AT TIME ZONE 'Africa/Accra')::date, 'CREDIT_NOTE', n.cn_no,
                        'Credit note on ' || i.invoice_no || ' · ' || n.reason
-                         || CASE WHEN n.to_account > 0 THEN ' · ' || n.to_account || ' to your account' ELSE '' END,
-                       0, n.total - n.to_account, n.decided_at
+                         || CASE WHEN n.to_account > 0 THEN ' · ' || to_char(n.to_account, 'FM999,999,990.00') || ' to your account' ELSE '' END,
+                       0, n.total, n.decided_at, 0
                 FROM receivables.credit_notes n JOIN billing.invoices i ON i.id = n.invoice_id
-                WHERE n.customer_id = :c AND n.status = 'APPROVED' AND n.total > n.to_account
+                WHERE n.customer_id = :c AND n.status = 'APPROVED' AND n.total > 0
                 UNION ALL
                 SELECT (w.decided_at AT TIME ZONE 'Africa/Accra')::date, 'WRITE_OFF', w.write_off_no,
-                       'Written off on ' || i.invoice_no, 0, w.amount, w.decided_at
+                       'Written off on ' || i.invoice_no, 0, w.amount, w.decided_at, 0
                 FROM receivables.write_offs w JOIN billing.invoices i ON i.id = w.invoice_id
                 WHERE w.customer_id = :c AND w.status = 'APPROVED'
                 UNION ALL
-                SELECT (decided_at AT TIME ZONE 'Africa/Accra')::date, 'REFUND', refund_no, 'Refund of credit', amount, 0, decided_at
+                SELECT (decided_at AT TIME ZONE 'Africa/Accra')::date, 'REFUND', refund_no, 'Refund of credit', amount, 0, decided_at, 0
                 FROM receivables.refunds WHERE customer_id = :c AND status IN ('APPROVED','PAID')
                 """;
         BigDecimal opening = jdbc.sql("SELECT coalesce(sum(debit - credit), 0) FROM (" + union + ") s WHERE doc_date < :from")
                 .param("c", customerId).param("from", from).query(BigDecimal.class).single();
         List<StatementLine> lines = new ArrayList<>();
         BigDecimal[] running = {Amounts.money(opening)};
-        jdbc.sql("SELECT * FROM (" + union + ") s WHERE doc_date BETWEEN :from AND :to ORDER BY doc_date, sort_at, doc_no")
+        jdbc.sql("SELECT * FROM (" + union + ") s WHERE doc_date BETWEEN :from AND :to ORDER BY doc_date, sort_at, doc_no, part")
                 .param("c", customerId).param("from", from).param("to", to).query((rs, i) -> {
                     BigDecimal d = rs.getBigDecimal("debit");
                     BigDecimal cr = rs.getBigDecimal("credit");
@@ -204,12 +215,29 @@ public class ReceivablesQueries {
                             Amounts.money(running[0])));
                     return null;
                 }).list();
-        BillingApi.Exposure exposure = billing.exposure(customerId, clock.today());
-        return new Statement(c, from, to, Amounts.money(opening), lines, Amounts.money(running[0]),
-                exposure.overdueBalance(), receipts.depositBalance(customerId), ageing(customerId, to));
+        // Every figure is as at the statement's last day, so a past month's statement reads as it stood then.
+        Map<String, BigDecimal> ageing = ageing(customerId, to);
+        BigDecimal overdue = Amounts.money(ageing.get("d30").add(ageing.get("d60")).add(ageing.get("d90")).add(ageing.get("over90")));
+        return new Statement(c, from, to, Amounts.money(opening), lines, Amounts.money(running[0]), overdue,
+                receipts.depositBalance(customerId, to), ageing, PeriodTotals.of(lines));
     }
 
-    /** Amounts owed by age on {@code asAt}: current, 1-30, 31-60, 61-90, over 90 days past due. */
+    /** What happened in the statement's period, by kind: charges, money received, tax withheld, and credit notes and write-offs. */
+    public record PeriodTotals(BigDecimal charges, BigDecimal paid, BigDecimal wht, BigDecimal vatWithheld, BigDecimal credited) {
+        static PeriodTotals of(List<StatementLine> lines) {
+            java.util.function.Function<java.util.function.Predicate<StatementLine>, BigDecimal> credits = keep -> Amounts.money(lines.stream()
+                    .filter(keep).map(StatementLine::credit).reduce(BigDecimal.ZERO, BigDecimal::add));
+            return new PeriodTotals(Amounts.money(lines.stream().map(StatementLine::debit).reduce(BigDecimal.ZERO, BigDecimal::add)),
+                    credits.apply(l -> "RECEIPT".equals(l.type())), credits.apply(l -> "WHT".equals(l.type())),
+                    credits.apply(l -> "VAT_WITHHELD".equals(l.type())),
+                    credits.apply(l -> "CREDIT_NOTE".equals(l.type()) || "WRITE_OFF".equals(l.type())));
+        }
+    }
+
+    /**
+     * Amounts owed by age on {@code asAt}: current, 1-30, 31-60, 61-90, over 90 days past due. Each invoice counts what it
+     * still owed that day: its total less the payments matched to it, credit notes and write-offs by then.
+     */
     public Map<String, BigDecimal> ageing(UUID customerId, LocalDate asAt) {
         Map<String, Object> r = jdbc.sql("""
                 SELECT coalesce(sum(b) FILTER (WHERE d <= 0), 0) AS current,
@@ -217,9 +245,18 @@ public class ReceivablesQueries {
                        coalesce(sum(b) FILTER (WHERE d BETWEEN 31 AND 60), 0) AS d60,
                        coalesce(sum(b) FILTER (WHERE d BETWEEN 61 AND 90), 0) AS d90,
                        coalesce(sum(b) FILTER (WHERE d > 90), 0) AS over90
-                FROM (SELECT total - paid_total - credited_total - written_off_total AS b, :asAt - due_date AS d
-                      FROM billing.invoices WHERE customer_id = :c AND status IN ('ISSUED','PART_PAID')
-                        AND kind IN ('INVOICE','DEBIT_NOTE')) x
+                FROM (SELECT i.total
+                        - coalesce((SELECT sum(a.amount) FROM receivables.allocations a WHERE a.invoice_id = i.id
+                              AND (a.created_at AT TIME ZONE 'Africa/Accra')::date <= :asAt
+                              AND (a.reversed_at IS NULL OR (a.reversed_at AT TIME ZONE 'Africa/Accra')::date > :asAt)), 0)
+                        - coalesce((SELECT sum(n.total - n.to_account) FROM receivables.credit_notes n WHERE n.invoice_id = i.id
+                              AND n.status = 'APPROVED' AND (n.decided_at AT TIME ZONE 'Africa/Accra')::date <= :asAt), 0)
+                        - coalesce((SELECT sum(w.amount) FROM receivables.write_offs w WHERE w.invoice_id = i.id
+                              AND w.status = 'APPROVED' AND (w.decided_at AT TIME ZONE 'Africa/Accra')::date <= :asAt), 0) AS b,
+                        :asAt - i.due_date AS d
+                      FROM billing.invoices i WHERE i.customer_id = :c AND i.kind IN ('INVOICE','DEBIT_NOTE')
+                        AND i.invoice_no IS NOT NULL AND i.status NOT IN ('DRAFT','DISCARDED') AND i.invoice_date <= :asAt) x
+                WHERE b > 0
                 """).param("c", customerId).param("asAt", asAt).query().singleRow();
         Map<String, BigDecimal> out = new LinkedHashMap<>();
         r.forEach((k, v) -> out.put(k, Amounts.money((BigDecimal) v)));
@@ -283,9 +320,10 @@ public class ReceivablesQueries {
                                 BigDecimal credit, BigDecimal balance) {
     }
 
+    /** {@code credit}: money on the customer's account, paid or credited but not yet matched to an invoice. */
     public record Statement(CustomerView customer, LocalDate from, LocalDate to, BigDecimal opening,
                             List<StatementLine> lines, BigDecimal closing, BigDecimal overdue, BigDecimal credit,
-                            Map<String, BigDecimal> ageing) {
+                            Map<String, BigDecimal> ageing, PeriodTotals period) {
     }
 
     @SuppressWarnings("unused")

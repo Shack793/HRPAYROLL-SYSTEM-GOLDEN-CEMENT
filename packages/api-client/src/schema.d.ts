@@ -16285,6 +16285,7 @@ export interface components {
             ageing?: {
                 [key: string]: number;
             };
+            period?: components["schemas"]["PeriodTotals"];
         };
         StatementLine: {
             /** Format: date */
@@ -19449,6 +19450,13 @@ export interface components {
             paid?: number;
             held?: number;
             returned?: number;
+        };
+        PeriodTotals: {
+            charges?: number;
+            paid?: number;
+            wht?: number;
+            vatWithheld?: number;
+            credited?: number;
         };
     };
     responses: never;

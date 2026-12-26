@@ -41677,6 +41677,9 @@
             "additionalProperties": {
               "type": "number"
             }
+          },
+          "period": {
+            "$ref": "#/components/schemas/PeriodTotals"
           }
         }
       },
@@ -50054,6 +50057,26 @@
             "type": "number"
           },
           "returned": {
+            "type": "number"
+          }
+        }
+      },
+      "PeriodTotals": {
+        "type": "object",
+        "properties": {
+          "charges": {
+            "type": "number"
+          },
+          "paid": {
+            "type": "number"
+          },
+          "wht": {
+            "type": "number"
+          },
+          "vatWithheld": {
+            "type": "number"
+          },
+          "credited": {
             "type": "number"
           }
         }

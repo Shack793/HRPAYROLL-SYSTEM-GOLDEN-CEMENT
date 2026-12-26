@@ -117,7 +117,7 @@ public class StatementMailer {
                 .append("Payments and credits: GHS ").append(Amounts.moneyText(received)).append('\n')
                 .append("Closing balance: GHS ").append(Amounts.moneyText(st.closing())).append('\n');
         if (st.overdue() != null && st.overdue().signum() > 0) {
-            b.append("Overdue now: GHS ").append(Amounts.moneyText(st.overdue())).append('\n');
+            b.append("Overdue: GHS ").append(Amounts.moneyText(st.overdue())).append('\n');
         }
         b.append('\n');
         if (portal) {

@@ -78,6 +78,7 @@ class FinanceFlowIntegrationTest {
     @Autowired InvoiceService invoices;
     @Autowired ReceivablesApi receivables;
     @Autowired com.pms.finance.receivables.internal.ReceivablesQueries transactionLists;
+    @Autowired com.pms.finance.receivables.StatementsApi statements;
     @Autowired com.pms.finance.portal.internal.PortalService portalAccounts;
     @Autowired CorrectionsService corrections;
     @Autowired ApprovalService approvals;
@@ -148,6 +149,64 @@ class FinanceFlowIntegrationTest {
         assertThat(ledger.balance(AccountPurpose.RECEIVABLES, c.id(), null, null)).isEqualByComparingTo("4400.00");
         assertThat(audit.verify()).containsEntry("intact", true);
         assertTrialBalanceAgrees();
+    }
+
+    @Test
+    void aStatementShowsTheMoneyReceivedAndTheWithheldTaxApartAndTiesToTheLedger() throws Exception {
+        CustomerView c = customer("ACCOUNT", "PER_DELIVERY");
+        jdbc.sql("UPDATE customers.customers SET category = 'CONSTRUCTION', wht_agent = true, vat_withholding_agent = true WHERE id = :id").param("id", c.id()).update();
+        as(OFFICER, () -> billing.ingest(delivery(c, "DN-ST-1", 100)));
+        var run = as(OFFICER, () -> runs.run(new BillingRunService.RunScope(null, LocalDate.now().plusDays(1), List.of(c.id()), null)));
+        InvoiceService.Issued issued = as(OFFICER, () -> invoices.issue(run.invoiceIds().getFirst()));
+        assertThat(issued.total()).isEqualByComparingTo("9000.00");
+        // 7,500.00 before tax: 3% WHT (225.00) and 7% VAT withheld (525.00) come off what the customer transfers.
+        String ref = "FT-ST-" + Ids.newToken().substring(0, 6);
+        as(OFFICER, () -> receivables.recordReceipt(new ReceivablesApi.RecordReceipt(c.id(), "BANK_TRANSFER", new BigDecimal("8250.00"),
+                new BigDecimal("225.00"), "WHT-ST-1", new BigDecimal("525.00"), "VWH-ST-1", ref, null, OffsetDateTime.now(), null, null, null, null)));
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("Africa/Accra"));
+        var st = transactionLists.statement(c.id(), today.minusDays(1), today);
+        assertThat(st.lines()).extracting(l -> l.type()).containsExactly("INVOICE", "RECEIPT", "WHT", "VAT_WITHHELD");
+        assertThat(st.lines().get(1).credit()).as("the money actually received").isEqualByComparingTo("8250.00");
+        assertThat(st.lines().get(1).description()).contains(ref).doesNotContain("WHT");
+        assertThat(st.lines().get(2).credit()).isEqualByComparingTo("225.00");
+        assertThat(st.lines().get(2).description()).isEqualTo("WHT deducted · certificate WHT-ST-1");
+        assertThat(st.lines().get(3).credit()).isEqualByComparingTo("525.00");
+        assertThat(st.closing()).isEqualByComparingTo("0.00");
+        assertThat(st.period().charges()).isEqualByComparingTo("9000.00");
+        assertThat(st.period().paid()).isEqualByComparingTo("8250.00");
+        assertThat(st.period().wht()).isEqualByComparingTo("225.00");
+        assertThat(st.period().vatWithheld()).isEqualByComparingTo("525.00");
+
+        // A credit note on a paid invoice goes to the customer's account: the statement shows it, and owes them that much.
+        UUID cn = as(OFFICER, () -> corrections.requestCreditNote(issued.invoiceId(), "PARTIAL", new BigDecimal("600.00"), "Damaged bags"));
+        UUID request = jdbc.sql("SELECT approval_request_id FROM receivables.credit_notes WHERE id = :id").param("id", cn).query(UUID.class).single();
+        as(SALES_MANAGER, () -> approvals.decide(request, true, "Reviewed"));
+        as(MANAGER, () -> approvals.decide(request, true, "ok"));
+        var after = transactionLists.statement(c.id(), today.minusDays(1), today);
+        assertThat(after.lines().getLast().type()).isEqualTo("CREDIT_NOTE");
+        assertThat(after.lines().getLast().credit()).isEqualByComparingTo("600.00");
+        assertThat(after.lines().getLast().description()).contains("600.00 to your account");
+        assertThat(after.closing()).as("in credit by the credit note").isEqualByComparingTo("-600.00");
+        assertThat(after.credit()).as("money on account").isEqualByComparingTo("600.00");
+        assertThat(after.closing()).as("closing = what invoices still owe less money on account")
+                .isEqualByComparingTo(after.ageing().values().stream().reduce(BigDecimal.ZERO, BigDecimal::add).subtract(after.credit()));
+        assertThat(after.period().credited()).isEqualByComparingTo("600.00");
+
+        // A statement for yesterday reads as it stood then: nothing invoiced, nothing owed.
+        var before = transactionLists.statement(c.id(), today.minusDays(2), today.minusDays(1));
+        assertThat(before.lines()).isEmpty();
+        assertThat(before.ageing().values()).allSatisfy(v -> assertThat(v).isEqualByComparingTo("0"));
+        assertThat(before.overdue()).isEqualByComparingTo("0");
+
+        byte[] pdf = as(OFFICER, () -> statements.statementPdf(c.id(), today.minusDays(1), today));
+        try (var doc = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+            String text = new org.apache.pdfbox.text.PDFTextStripper().getText(doc);
+            // Labels are drawn letter-spaced ("C U S T O M E R"), so compare without spaces.
+            String squeezed = text.replaceAll("\\s+", "").toLowerCase();
+            assertThat(squeezed).contains("customer", "moneyonaccount", "thisperiod", "paymentsreceived", "whtdeducted", "vatwithheld")
+                    .doesNotContain("distributor", "unusedcredit");
+            assertThat(text).contains("8,250.00", "225.00", "525.00");
+        }
     }
 
     @Test

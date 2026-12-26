@@ -193,18 +193,37 @@ class DocumentGalleryTest {
             case "statement" -> {
                 List<Map<String, Object>> lines = new ArrayList<>();
                 BigDecimal balance = d("12400.00");
+                BigDecimal charges = d("0"), paid = d("0"), wht = d("0"), vat = d("0");
                 for (int i : IntStream.range(0, 46).toArray()) {
                     boolean charge = i % 3 != 2;
-                    BigDecimal amount = charge ? d("43200.00").add(d(String.valueOf(i * 115))) : d("60000.00");
-                    balance = charge ? balance.add(amount) : balance.subtract(amount);
-                    lines.add(m("date", LocalDate.of(2026, 10, 1).plusDays(i * 2L), "docNo", charge ? "INV-2026-00" + (3700 + i) : "RCT-2026-000" + (900 + i),
-                            "description", charge ? "Cement CEM II/A-L 42.5R, 600 bags" : "Bank transfer, thank you",
-                            "debit", charge ? amount : d("0"), "credit", charge ? d("0") : amount, "balance", balance));
+                    LocalDate on = LocalDate.of(2026, 10, 1).plusDays(i * 2L);
+                    if (charge) {
+                        BigDecimal amount = d("43200.00").add(d(String.valueOf(i * 115)));
+                        balance = balance.add(amount);
+                        charges = charges.add(amount);
+                        lines.add(m("date", on, "docNo", "INV-2026-00" + (3700 + i), "description", "Invoice · 30.00 t of cement",
+                                "debit", amount, "credit", d("0"), "balance", balance));
+                        continue;
+                    }
+                    // A payment from a withholding customer: cash, then the WHT and VAT it withheld, on the same receipt.
+                    String rct = "RCT-2026-000" + (900 + i);
+                    for (Object[] part : new Object[][] {
+                            {"Payment · bank transfer FT" + (55100 + i), d("55000.00")},
+                            {"WHT deducted · certificate WHT-" + (700 + i), d("1500.00")},
+                            {"VAT withheld · certificate VWH-" + (300 + i), d("3500.00")}}) {
+                        BigDecimal amount = (BigDecimal) part[1];
+                        balance = balance.subtract(amount);
+                        lines.add(m("date", on, "docNo", rct, "description", part[0], "debit", d("0"), "credit", amount, "balance", balance));
+                    }
+                    paid = paid.add(d("55000.00"));
+                    wht = wht.add(d("1500.00"));
+                    vat = vat.add(d("3500.00"));
                 }
                 yield m("_template", "statement", "title", "Statement of account",
                         "s", m("from", LocalDate.of(2026, 10, 1), "to", LocalDate.of(2026, 12, 9), "customer", CUSTOMER, "opening", d("12400.00"),
                                 "closing", balance, "overdue", d("43315.00"), "credit", d("0"), "lines", lines,
-                                "ageing", m("current", d("88400.00"), "d30", d("43315.00"), "d60", d("0"), "d90", d("0"), "over90", d("0"))));
+                                "ageing", m("current", d("88400.00"), "d30", d("43315.00"), "d60", d("0"), "d90", d("0"), "over90", d("0")),
+                                "period", m("charges", charges, "paid", paid, "wht", wht, "vatWithheld", vat, "credited", d("0"))));
             }
             case "appointment-pass" -> m("_template", "appointment-pass", "title", "Truck appointment",
                     "appointment", m("apptNo", "AP-2026-000031", "vehicleReg", "GT 8812-21", "driverName", "Kofi Asante", "purpose", "DELIVERY_RUN",

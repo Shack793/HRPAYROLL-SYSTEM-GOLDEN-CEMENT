@@ -284,6 +284,11 @@ public class ReceiptService implements ReceivablesApi, ApprovalHandler {
         return ledger.balance(AccountPurpose.CUSTOMER_DEPOSITS, customerId, null, null);
     }
 
+    /** Money on the customer's account at the end of {@code asAt}. */
+    public BigDecimal depositBalance(UUID customerId, java.time.LocalDate asAt) {
+        return ledger.balance(AccountPurpose.CUSTOMER_DEPOSITS, customerId, null, asAt);
+    }
+
     @Override
     public AppliedBatch applyCredit(UUID customerId, List<CreditLine> lines, BigDecimal cap, String strategy, boolean auto) {
         return credit.apply(customerId, lines, cap, strategy, auto);

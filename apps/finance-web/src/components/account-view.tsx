@@ -26,6 +26,7 @@ export type AccountReceipt = {
 };
 export type AccountStatement = {
   from: string; to: string; opening: string; closing: string; overdue: string; credit: string;
+  period?: { charges: string; paid: string; wht: string; vatWithheld: string; credited: string };
   lines: { date: string; type: string; docNo: string; description: string; debit: string; credit: string; balance: string }[];
   ageing: { current: string; d30: string; d60: string; d90: string; over90: string };
 };
@@ -203,7 +204,7 @@ export function AccountRecords({ invoices, receipts, statement, docBase, stateme
           ) : statement ? (
             <><table className="w-full text-[13.5px]">
               <thead><tr className="border-b border-border bg-surface-2 text-left text-[11.5px] font-semibold uppercase tracking-[0.06em] text-faint">
-                <th className="px-4 py-2.5">Date</th><th className="px-4 py-2.5">Document</th><th className="px-4 py-2.5">Details</th><th className="px-4 py-2.5 text-right">Charged</th><th className="px-4 py-2.5 text-right">Paid</th><th className="px-4 py-2.5 text-right">Balance</th>
+                <th className="px-4 py-2.5">Date</th><th className="px-4 py-2.5">Document</th><th className="px-4 py-2.5">Details</th><th className="px-4 py-2.5 text-right">Charged</th><th className="px-4 py-2.5 text-right">Paid / credited</th><th className="px-4 py-2.5 text-right">Balance</th>
               </tr></thead>
               <tbody>
                 {st.rows.map((l, i) => (

@@ -25,7 +25,7 @@
   <tr>
     <td>
       <div class="box">
-        <div class="label">Distributor</div>
+        <div class="label">Customer</div>
         <div class="party" th:text="${s.customer.name}">Customer</div>
         <div class="muted" th:text="'Account ' + ${s.customer.code} + (${s.customer.tin} != null ? ' · TIN ' + ${s.customer.tin} : '')">Account</div>
       </div>
@@ -37,7 +37,7 @@
   <tr>
     <td><div class="tile"><div class="label">Opening balance</div><div class="v" th:text="${#numbers.formatDecimal(s.opening, 1, 'COMMA', 2, 'POINT')}">0.00</div></div></td>
     <td><div class="tile due"><div class="label">Of which overdue</div><div class="v" th:text="${#numbers.formatDecimal(s.overdue, 1, 'COMMA', 2, 'POINT')}">0.00</div></div></td>
-    <td><div class="tile"><div class="label">Unused credit</div><div class="v" th:text="${#numbers.formatDecimal(s.credit, 1, 'COMMA', 2, 'POINT')}">0.00</div></div></td>
+    <td><div class="tile"><div class="label">Money on account</div><div class="v" th:text="${#numbers.formatDecimal(s.credit, 1, 'COMMA', 2, 'POINT')}">0.00</div></div></td>
     <td><div class="tile ink"><div class="label">Closing balance</div><div class="v" th:text="${#numbers.formatDecimal(s.closing, 1, 'COMMA', 2, 'POINT')}">0.00</div></div></td>
   </tr>
 </table>
@@ -61,6 +61,24 @@
       <td class="num mono" th:text="${#numbers.formatDecimal(s.closing, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
   </tbody>
 </table>
+
+<th:block th:if="${s.period != null}">
+<div class="section">This period</div>
+<table class="lines" style="page-break-inside: avoid;"
+       th:with="wht=${s.period.wht.signum() > 0}, vat=${s.period.vatWithheld.signum() > 0}">
+  <thead><tr><th class="num">Charges</th><th class="num">Payments received</th>
+    <th class="num" th:if="${wht}">WHT deducted</th><th class="num" th:if="${vat}">VAT withheld</th>
+    <th class="num">Credit notes &amp; write-offs</th></tr></thead>
+  <tbody><tr>
+    <td class="num mono" th:text="${#numbers.formatDecimal(s.period.charges, 1, 'COMMA', 2, 'POINT')}">0</td>
+    <td class="num mono" th:text="${#numbers.formatDecimal(s.period.paid, 1, 'COMMA', 2, 'POINT')}">0</td>
+    <td class="num mono" th:if="${wht}" th:text="${#numbers.formatDecimal(s.period.wht, 1, 'COMMA', 2, 'POINT')}">0</td>
+    <td class="num mono" th:if="${vat}" th:text="${#numbers.formatDecimal(s.period.vatWithheld, 1, 'COMMA', 2, 'POINT')}">0</td>
+    <td class="num mono" th:text="${#numbers.formatDecimal(s.period.credited, 1, 'COMMA', 2, 'POINT')}">0</td>
+  </tr></tbody>
+</table>
+<p class="note" th:if="${s.period.wht.signum() > 0 or s.period.vatWithheld.signum() > 0}">WHT and VAT withheld are tax you deducted from your payments for GRA. They settle your invoices along with the money you paid.</p>
+</th:block>
 
 <div class="section">Amounts owed by age</div>
 <table class="lines" style="page-break-inside: avoid;">
