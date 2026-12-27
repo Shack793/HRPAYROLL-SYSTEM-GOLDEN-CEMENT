@@ -138,6 +138,26 @@ class SalesDocumentControlsIntegrationTest {
         assertThat(orders.get(manual.id()).status()).isEqualTo("SUBMITTED");
     }
 
+    @Test
+    void distributorProformaIsAvailableOnlyAfterApproval() {
+        as(CurrentUser.system("Controls test"), () -> settings.update(SettingKey.SALES_AUTO_APPROVE_OWN_ORDERS.key(), "false"));
+        CustomerView c = distributor(new BigDecimal("1000000"));
+        CurrentUser portal = portalUser(c);
+        Sales.OrderView order = as(portal, () -> orders.create(order(c)));
+        assertThat(as(portal, reads::proformas)).isEmpty();
+        assertRule(() -> as(portal, () -> {
+            reads.requireApprovedDocument(reads.detail(order.id()));
+            return null;
+        }), "NOT_APPROVED");
+
+        as(SALES_MANAGER, () -> orders.approve(order.id(), new Sales.DecisionInput("Approved", null, null, null)));
+        assertThat(as(portal, reads::proformas)).extracting(Sales.OrderView::id).contains(order.id());
+        as(portal, () -> {
+            reads.requireApprovedDocument(reads.detail(order.id()));
+            return null;
+        });
+    }
+
     /* ================================================================ credit limits */
 
     @Test

@@ -810,31 +810,34 @@ class SalesFlowIntegrationTest {
     }
 
     @org.springframework.security.test.context.support.WithMockUser(authorities="PERM_PORTAL_SELF")
-    @Test void submittedOrdersImmediatelyHaveAnAccountScopedProforma(){
+    @Test void submittedOrdersHaveAProformaTheDistributorSeesOnceApproved(){
         CustomerView c=distributor("PREPAID");CurrentUser portal=portalUser(c);
         var draft=as(portal,()->orders.create(order(c,600,false)));
         assertThat(draft.proformaDocId()).isNull();
         var submitted=as(portal,()->orders.submit(draft.id()));
         assertThat(submitted.proformaDocId()).isNotNull();
         byte[] pdf=documents.content(submitted.proformaDocId());assertThat(new String(pdf,0,4,java.nio.charset.StandardCharsets.US_ASCII)).isEqualTo("%PDF");
-        assertThat(as(portal,()->reads.proformas())).extracting(Sales.OrderView::id).contains(submitted.id());
-        var other=portalUser(distributor("PREPAID"));assertThat(as(other,()->reads.proformas())).extracting(Sales.OrderView::id).doesNotContain(submitted.id());
+        // Until the sales manager approves, the distributor neither sees nor downloads it.
+        assertThat(as(portal,()->reads.proformas())).extracting(Sales.OrderView::id).doesNotContain(submitted.id());
+        assertRule(()->as(portal,()->portalController.orderPdf(submitted.id())),"NOT_APPROVED");
         assertThat(jdbc.sql("SELECT count(*) FROM billing.invoices WHERE order_ref=:o").param("o",submitted.orderNo()).query(Long.class).single()).isZero();
         assertThat(pdfText(submitted.proformaDocId())).contains("Pro-forma invoice","Please don't pay yet");
-        // Existing cached PDFs refresh once to the current stage; earlier versions remain available.
-        jdbc.sql("UPDATE sales.orders SET order_pdf_stage=NULL WHERE id=:id").param("id",submitted.id()).update();
-        as(portal,()->portalController.orderPdf(submitted.id()));
-        UUID refreshed=orders.get(submitted.id()).proformaDocId();
-        assertThat(refreshed).isNotEqualTo(submitted.proformaDocId());
-        as(portal,()->portalController.orderPdf(submitted.id()));
-        assertThat(orders.get(submitted.id()).proformaDocId()).isEqualTo(refreshed);
-        assertThat(pdfText(submitted.proformaDocId())).contains("Pro-forma invoice");
         // Approval keeps it a pro-forma, now to pay against; nothing is invoiced until the cement leaves.
         var approved=as(MANAGER,()->orders.approve(submitted.id(),null)).order();
+        assertThat(as(portal,()->reads.proformas())).extracting(Sales.OrderView::id).contains(submitted.id());
+        var other=portalUser(distributor("PREPAID"));assertThat(as(other,()->reads.proformas())).extracting(Sales.OrderView::id).doesNotContain(submitted.id());
         assertThat(approved.status()).isEqualTo("CREDIT_HOLD");
         assertThat(jdbc.sql("SELECT order_pdf_stage FROM sales.orders WHERE id=:id").param("id",approved.id()).query(String.class).single()).isEqualTo("APPROVED");
         assertThat(approved.proformaDocId()).isNotNull().isNotEqualTo(submitted.proformaDocId());
         assertThat(pdfText(approved.proformaDocId())).contains("Pro-forma invoice for this approved order","Pay any outstanding","It is not an invoice").doesNotContain("Please don't pay yet");
+        // Existing cached PDFs refresh once to the current stage; earlier versions remain available.
+        jdbc.sql("UPDATE sales.orders SET order_pdf_stage=NULL WHERE id=:id").param("id",submitted.id()).update();
+        as(portal,()->portalController.orderPdf(submitted.id()));
+        UUID refreshed=orders.get(submitted.id()).proformaDocId();
+        assertThat(refreshed).isNotEqualTo(approved.proformaDocId());
+        as(portal,()->portalController.orderPdf(submitted.id()));
+        assertThat(orders.get(submitted.id()).proformaDocId()).isEqualTo(refreshed);
+        assertThat(pdfText(refreshed)).contains("Pro-forma invoice for this approved order");
         as(portal,()->orders.cancel(submitted.id(),"No longer needed"));
         as(portal,()->portalController.orderPdf(submitted.id()));
         assertThat(pdfText(orders.get(submitted.id()).proformaDocId())).contains("This order is cancelled", "Do not pay").doesNotContain("Pay any outstanding balance");

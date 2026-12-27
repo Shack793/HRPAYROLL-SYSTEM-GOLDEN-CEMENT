@@ -188,7 +188,7 @@ public class PortalSalesController {
 
     @GetMapping("/orders/{id}/pdf")
     public ResponseEntity<byte[]> orderPdf(@PathVariable UUID id) {
-        reads.detail(id);
+        reads.requireApprovedDocument(reads.detail(id));
         if (!access.seesPrices()) {
             throw new com.pms.finance.platform.error.BusinessRuleException("PRICES_HIDDEN",
                     "The order document shows prices, which your distributor keeps private. Ask them for a copy.");

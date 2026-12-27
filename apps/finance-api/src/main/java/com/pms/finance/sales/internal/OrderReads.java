@@ -155,11 +155,21 @@ public class OrderReads {
         return new PageResult<>(items, page, size, total);
     }
 
-    /** Order documents (with prices): the owner's all, a retailer's own, and none when prices are hidden from them. */
+    /** Approved order documents (with prices): the owner's all, a retailer's own, and none when prices are hidden. */
     public List<OrderView> proformas(){
         if (!access.seesPrices()) return List.of();
-        return jdbc.sql(OrderService.SELECT+" WHERE o.customer_id=:c AND o.submitted_at IS NOT NULL AND o.status<>'DRAFT' AND (NOT :retailer OR o.created_by=:me) ORDER BY o.submitted_at DESC, o.id DESC LIMIT 200")
-            .param("c",access.portalCustomer()).param("retailer",access.isRetailer()).param("me",access.user().id()).query(OrderView.class).list();
+        return jdbc.sql(OrderService.SELECT+" WHERE o.customer_id=:c AND o.submitted_at IS NOT NULL AND (o.status IN (:approved) OR (o.status = 'CANCELLED' AND EXISTS (SELECT 1 FROM sales.order_events e WHERE e.order_id = o.id AND e.kind = 'APPROVED'))) AND (NOT :retailer OR o.created_by=:me) ORDER BY o.submitted_at DESC, o.id DESC LIMIT 200")
+            .param("approved", OrderService.INVOICED).param("c",access.portalCustomer()).param("retailer",access.isRetailer()).param("me",access.user().id()).query(OrderView.class).list();
+    }
+
+    /** Approval of the current order is required before a distributor can download its pro-forma. */
+    public void requireApprovedDocument(OrderDetail detail) {
+        OrderView order = detail.order();
+        if (!OrderService.INVOICED.contains(order.status()) && !("CANCELLED".equals(order.status())
+                && detail.events().stream().anyMatch(e -> "APPROVED".equals(e.kind())))) {
+            throw new com.pms.finance.platform.error.BusinessRuleException("NOT_APPROVED",
+                    "The pro-forma is available once the sales manager approves your order.");
+        }
     }
 
     /** A tax invoice issued for one of the orders in {@link #proformas()}. */
@@ -171,13 +181,13 @@ public class OrderReads {
         if (!access.seesPrices()) return List.of();
         return jdbc.sql("""
                 WITH o AS (SELECT id, order_no, customer_id FROM sales.orders
-                           WHERE customer_id = :c AND submitted_at IS NOT NULL AND status <> 'DRAFT' AND (NOT :retailer OR created_by = :me)
+                           WHERE customer_id = :c AND submitted_at IS NOT NULL AND (status IN (:approved) OR (status = 'CANCELLED' AND EXISTS (SELECT 1 FROM sales.order_events e WHERE e.order_id = sales.orders.id AND e.kind = 'APPROVED'))) AND (NOT :retailer OR created_by = :me)
                            ORDER BY submitted_at DESC, id DESC LIMIT 200)
                 SELECT o.id AS order_id, i.id AS invoice_id, i.invoice_no, i.invoice_date
                 FROM o JOIN billing.invoices i ON i.order_ref = o.order_no AND i.customer_id = o.customer_id
                 WHERE i.kind = 'INVOICE' AND i.invoice_no IS NOT NULL AND i.status IN ('ISSUED', 'PART_PAID', 'PAID', 'CREDITED', 'WRITTEN_OFF')
                 ORDER BY i.invoice_date, i.invoice_no
-                """).param("c", access.portalCustomer()).param("retailer", access.isRetailer()).param("me", access.user().id())
+                """).param("approved", OrderService.INVOICED).param("c", access.portalCustomer()).param("retailer", access.isRetailer()).param("me", access.user().id())
                 .query(ProformaInvoice.class).list();
     }
 

@@ -11,7 +11,7 @@ import type { OrderView } from "@/lib/sales";
 
 type ProformaInvoice = { orderId: string; invoiceId: string; invoiceNo: string; invoiceDate: string };
 
-/** Each order's document: its pro-forma (don't pay before approval, pay against it after), then its tax invoice once a truck is invoiced. */
+/** Each order's document: its pro-forma after approval, then its tax invoice once a truck is invoiced. */
 export function ProformaInvoices() {
   const proformas = useApi<OrderView[]>("/api/v1/portal/proformas", undefined, { refetchInterval: 30_000 });
   const issued = useApi<ProformaInvoice[]>("/api/v1/portal/proformas/invoices", undefined, { refetchInterval: 30_000 });
@@ -41,7 +41,7 @@ export function ProformaInvoices() {
             ) },
           ]} />
         </div>
-      ) : <p className="text-sm text-muted">Pro-formas and invoices of your orders show here.</p>}
+      ) : <p className="text-sm text-muted">Your pro-forma appears here once Sales approves your order. Issued invoices also appear here.</p>}
     </Card>
   );
 }

@@ -84,6 +84,8 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
   const showMoney = !portal || priced(o);
   /** Tax invoices already issued: once there is one, the order's document is the invoice, not the pro-forma. */
   const issued = invoices.filter((i) => i.kind === "INVOICE" && ISSUED_INVOICE.includes(i.status));
+  const documentApproved = ["APPROVED", "CREDIT_HOLD", "CONFIRMED", "LOADING", "DISPATCHED", "DELIVERED", "CLOSED"].includes(o.status)
+    || (o.status === "CANCELLED" && events.some((e) => e.kind === "APPROVED"));
   const toDistributor = retailer; // a retailer's order always goes to their distributor first
 
   return (
@@ -109,7 +111,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
             <MessageButton label="Message distributor" target={{ toType: "CUSTOMER", toKey: o.customerId, asDesk: chatDesks.includes("SALES") ? "SALES" : "ACCOUNTS", topicType: "ORDER", topicId: o.id }} />
           ) : null}
           {portal && portalMayOrder ? <SaveOrder orderId={o.id} /> : null}
-          {showMoney ? <OrderDocument base={base} orderId={o.id} invoices={issued}
+          {showMoney && (!portal || documentApproved) ? <OrderDocument base={base} orderId={o.id} invoices={issued}
             proforma={{ href: `/api/bff${base}/orders/${o.id}/pdf`, label: ["DRAFT", "CANCELLED"].includes(o.status) ? "Order PDF" : "Pro-forma invoice" }} /> : null}
           {["DELIVERED", "CLOSED", "DISPATCHED"].includes(o.status) && ((portal && portalMayOrder) || (!portal && canOrder("SALES_ORDERS"))) ? <Button asChild><Link href={againHref}><Copy />Order again</Link></Button> : null}
           {can.reschedule ? <Button variant="ghost" onClick={() => setDialog("reschedule")}><CalendarClock />Move day</Button> : null}
