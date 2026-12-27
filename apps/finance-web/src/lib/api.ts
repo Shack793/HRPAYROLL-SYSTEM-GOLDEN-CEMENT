@@ -28,6 +28,11 @@ export function markSigningOut() {
   forgetSignedInWork();
 }
 
+/** True once this page is leaving through sign-out: screens stop saving unsent work then. */
+export function isSigningOut() {
+  return signingOut;
+}
+
 /** Signs out here and in Keycloak, then shows the welcome page. Unsent drafts go with the session. */
 export function signOut() {
   markSigningOut();

@@ -121,6 +121,8 @@ test('signing out leaves nothing behind: the next sign-in starts at home with no
   // Signing out wipes the draft from the browser at once.
   await page.goto('/api/auth/logout');
   await expect(page).toHaveURL(/\/$/);
+  // The welcome page clears it as it arrives, before its heading shows.
+  await expect(page.getByRole('heading',{name:'Golden Cement SmartProSys'})).toBeVisible();
   expect(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('golden-draft:')))).toEqual([]);
   // Back to the order page (Back, an old tab): sign-in is asked for, and it opens home, not the order.
   await page.goto('/portal/order');

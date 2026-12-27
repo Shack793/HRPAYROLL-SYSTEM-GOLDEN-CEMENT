@@ -16,7 +16,7 @@ import { SiteModeSwitch, siteMap, sitesSpread, TruckSiteRows } from "@/component
 import { type BagPlan, fewestTankers, loadsText, planBags, tankerLoads } from "@/lib/truck-loads";
 import { useMe } from "@/lib/me";
 import { type PortalPreferences } from "@/lib/portal";
-import { api, ApiError, useAction, useApi } from "@/lib/api";
+import { api, ApiError, isSigningOut, useAction, useApi } from "@/lib/api";
 import {
   type CatalogItem, type Day, type StockWord, type OrderDetail, type OrderInput, type OrderView, PAYMENT_BY_TYPE, PAYMENT_LABEL, type Position, type Priced,
   qty, shortDay, type Site, type Truck as SavedTruck, truckCount, type WalletSummary,
@@ -159,7 +159,8 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
   React.useEffect(() => {
     if (!draftReady || !draftKey) return;
     const timer = setTimeout(() => {
-      if (leaving.current) return;
+      // Not once sign-out has wiped the draft: a save still waiting would bring it back.
+      if (leaving.current || isSigningOut()) return;
       try {
         const any = Object.values(amounts).some(n => n > 0) || Object.values(tankers).some(c => Object.values(c).some(n => n > 0));
         if (!any && !notes) { localStorage.removeItem(draftKey); setDraftSaved(false); return; }
