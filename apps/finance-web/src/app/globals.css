@@ -1986,7 +1986,6 @@ body:has(.order-modal[data-state=open]) .fixed.inset-0[data-state=open] { backgr
 .order-review-figures > .is-total dt { color:color-mix(in srgb,var(--accent-fg) 78%,transparent); }
 .order-review-figures > .is-total dd { font-size:20px; font-weight:700; color:var(--accent-fg); }
 .order-review-scroll { flex:1; min-height:0; overflow-y:auto; display:grid; align-content:start; gap:12px; padding:16px 24px 20px; background:var(--surface-2); }
-.order-review-warning { padding:11px 14px; border-radius:12px; background:var(--warn-soft); color:var(--warn); font-size:12.5px; line-height:1.45; }
 .order-review-section { padding:14px 16px 16px; border:1px solid var(--border); border-radius:16px; background:var(--surface); transition:border-color .2s,box-shadow .2s; animation:order-rise .4s ease calc(var(--i) * 70ms + .12s) both; }
 .order-review-section:hover { border-color:color-mix(in srgb,var(--accent) 28%,var(--border)); box-shadow:0 10px 26px -18px rgba(31,24,16,.35); }
 .order-review-section-head { display:flex; align-items:center; gap:10px; margin-bottom:12px; }

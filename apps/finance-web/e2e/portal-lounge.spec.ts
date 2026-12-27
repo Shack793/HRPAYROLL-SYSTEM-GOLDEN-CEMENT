@@ -99,7 +99,7 @@ test('unfinished orders recover and submission requires review with a fresh quot
     payload=route.request().postDataJSON();
     return route.fulfill({json:orders.items[0]});
   });
-  const send=page.getByRole('button',{name:'Send for approval',exact:true});
+  const send=page.getByRole('button',{name:'View order',exact:true});
   await expect(send).toBeEnabled();
   await send.click();
   const review=page.getByRole('dialog',{name:'Review your order'});

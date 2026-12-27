@@ -86,13 +86,13 @@ export function OrderReadyDialog({ open, steps, total, summary, onView, onKeepEd
 /* ================================================================ "Review your order" */
 
 export function OrderReviewDialog({
-  open, onOpenChange, onKeepEditing, onJump, sendsTo, quote, priced, trucks, transport, payment, paymentLabel, notes, shortBy,
+  open, onOpenChange, onKeepEditing, onJump, sendsTo, quote, priced, trucks, transport, payment, paymentLabel, notes,
   canSend, sending, onSend,
 }: {
   open: boolean; onOpenChange: (open: boolean) => void; onKeepEditing: () => void; onJump: (section: OrderSection) => void;
   sendsTo: string; quote: Priced | undefined; priced: boolean; trucks: ReviewTruck[]; transport: string;
   /** The payment method's code (CREDIT, WALLET…) and its words; a retailer's order shows who pays instead. */
-  payment: { code: string | null; label: string }; paymentLabel: string; notes: string; shortBy: number;
+  payment: { code: string | null; label: string }; paymentLabel: string; notes: string;
   canSend: boolean; sending: boolean; onSend: () => void;
 }) {
   const [hovered, setHovered] = React.useState<string | null>(null);
@@ -123,12 +123,6 @@ export function OrderReviewDialog({
       </header>
 
       <div className="order-review-scroll scrollbar-thin">
-        {shortBy > 0 ? (
-          <p className="order-review-warning" role="note">
-            This order is {money(shortBy)} over your available balance. After approval, payment or a credit decision from finance is required.
-          </p>
-        ) : null}
-
         <Section n={0} icon={PackageOpen} title="Cement" onChange={() => onJump("what")}>
           <ul className="order-review-products">
             {products.map((l) => {

@@ -579,7 +579,7 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
           quote={quote.data} priced={priced} trucks={reviewTrucks}
           transport={transportSource === "COMPANY" ? "Company vehicles" : collection === "PICKUP" ? "Collect at Tsopoli" : "Your delivery vehicles"}
           payment={retailer ? { code: null, label: retailer.distributor } : { code: payment || null, label: PAYMENT_LABEL[payment] ?? "Choose how to pay" }}
-          paymentLabel={retailer ? "Paid by" : "Payment"} notes={notes.trim()} shortBy={position && short > 0 ? short : 0}
+          paymentLabel={retailer ? "Paid by" : "Payment"} notes={notes.trim()}
           canSend={reviewReady} sending={save.isPending} onSend={() => save.mutate(!edit || ["DRAFT", "RETURNED"].includes(edit.order.status))} />
       </> : null}
     </div>
