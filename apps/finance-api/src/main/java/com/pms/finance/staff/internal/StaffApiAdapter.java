@@ -128,7 +128,7 @@ class StaffApiAdapter implements StaffApi {
         directory.grant(id, List.of(role));
         if (given) {
             audit.record("staff.distributor_login_created", "user", id, null,
-                    Map.of("username", mail, "distributor", c.code(), "role", role, "invitationEmailed", false, "passwordSetBy", "distributor owner"));
+                    Map.of("username", mail, "distributor", c.code(), "role", role, "invitationEmailed", false));
             return new PortalLogin(id, mail, null, false);
         }
         String temporary = null;
@@ -157,7 +157,7 @@ class StaffApiAdapter implements StaffApi {
         directory.setPassword(id, password, true);
         directory.signOut(id);
         audit.record("staff.password_reset", "user", id, null,
-                Map.of("username", p.username(), "temporary", true, "sessionsEnded", true, "by", "distributor owner"));
+                Map.of("username", p.username(), "temporary", true, "sessionsEnded", true, "portal", true));
     }
 
     @Override

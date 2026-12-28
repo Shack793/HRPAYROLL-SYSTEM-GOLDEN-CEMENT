@@ -166,7 +166,7 @@ export default function DistributorPage() {
         <div className="grid min-w-0 content-start gap-4">
           <ActivityList title="Calls, visits and notes" items={activity} empty="Nothing logged yet."
             actions={can("SALES_ORDERS") ? <Button size="sm" onClick={() => setLog(true)}><MessageSquarePlus />Log</Button> : null} />
-          <PortalSignIns customerId={c.id} canReset={can("SALES_APPROVE")} />
+          <PortalSignIns customerId={c.id} distributor={c.name} canManage={can("SALES_APPROVE")} />
         </div>
       </div>
       <ActivityDialog target={log ? { id: c.id, name: c.name } : null} onClose={() => setLog(false)} />

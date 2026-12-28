@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -144,8 +145,8 @@ class WalletConfirmation {
     }
 
     /**
-     * Golden Cement's side: who signs in to the portal for a distributor and whether they have 2FA, and the sales
-     * manager's reset after a lost or replaced phone.
+     * Golden Cement's side: who signs in to the portal for a distributor and whether they have 2FA. The sales manager
+     * gives a distributor a sign-in, gives someone a new password, and resets 2FA after a lost or replaced phone.
      */
     @Tag(name = "Sales")
     @RestController
@@ -157,13 +158,59 @@ class WalletConfirmation {
         private final SalesNotices notices;
         private final AuditService audit;
         private final FinanceProperties properties;
+        private final DistributorTeam team;
 
-        StaffController(SalesAccess access, StaffApi staff, SalesNotices notices, AuditService audit, FinanceProperties properties) {
+        StaffController(SalesAccess access, StaffApi staff, SalesNotices notices, AuditService audit, FinanceProperties properties,
+                        DistributorTeam team) {
             this.access = access;
             this.staff = staff;
             this.notices = notices;
             this.audit = audit;
             this.properties = properties;
+            this.team = team;
+        }
+
+        /** Like any change to someone's sign-in, it needs the manager's own fresh second factor where step-up is on. */
+        private void requireFreshSecondFactor(String what) {
+            CurrentUser me = access.user();
+            if (properties.security().requireStepUp() && !me.isSystem() && me.acr().compareTo(properties.security().stepUpAcr()) < 0) {
+                throw new BusinessRuleException("STEP_UP_REQUIRED", "Confirm it's you with your authenticator code before " + what + ".");
+            }
+        }
+
+        @Operation(summary = "Give a distributor a portal sign-in (an owner's): with a password they change at first sign-in, or an emailed link (sales manager)")
+        @PostMapping("/api/v1/sales/distributors/{id}/sign-ins")
+        @PreAuthorize("hasAuthority('PERM_SALES_APPROVE')")
+        @Transactional
+        public Map<String, Object> create(@PathVariable UUID id, @RequestBody NewSignIn in) {
+            access.requireCustomer(id);
+            requireFreshSecondFactor("giving someone a portal sign-in");
+            return team.addOwner(id, new DistributorTeam.TeamInput(in.firstName(), in.lastName(), in.email(), "OWNER", in.password()));
+        }
+
+        @Operation(summary = "Give someone who signs in for a distributor a new password, after a call from them: they change it at first sign-in (sales manager)")
+        @PostMapping("/api/v1/sales/distributors/{id}/sign-ins/{userId}/password")
+        @PreAuthorize("hasAuthority('PERM_SALES_APPROVE')")
+        @Transactional
+        public List<StaffApi.PortalSignIn> password(@PathVariable UUID id, @PathVariable String userId, @RequestBody NewPassword in) {
+            access.requireCustomer(id);
+            requireFreshSecondFactor("giving someone a new password");
+            team.resetPassword(id, userId, in.password());
+            return staff.distributorSignIns(id);
+        }
+
+        record NewSignIn(String firstName, String lastName, String email, String password) {
+            @Override
+            public String toString() {
+                return "NewSignIn[" + email + ", password=" + (password == null || password.isEmpty() ? "none" : "***") + "]";
+            }
+        }
+
+        record NewPassword(String password) {
+            @Override
+            public String toString() {
+                return "NewPassword[***]";
+            }
         }
 
         @Operation(summary = "The distributor's portal sign-ins (the owner and their retailers), with whether each has set up 2FA")
@@ -180,10 +227,7 @@ class WalletConfirmation {
         public List<StaffApi.PortalSignIn> reset(@PathVariable UUID id, @PathVariable String userId) {
             access.requireCustomer(id);
             CurrentUser me = access.user();
-            // Like any change to someone's sign-in, it needs the manager's own fresh second factor where step-up is on.
-            if (properties.security().requireStepUp() && !me.isSystem() && me.acr().compareTo(properties.security().stepUpAcr()) < 0) {
-                throw new BusinessRuleException("STEP_UP_REQUIRED", "Confirm it's you with your authenticator code before resetting someone's 2FA.");
-            }
+            requireFreshSecondFactor("resetting someone's 2FA");
             StaffApi.PortalSignIn person = staff.distributorSignIns(id).stream().filter(s -> s.id().equals(userId)).findFirst()
                     .orElseThrow(() -> NotFoundException.of("Portal sign-in", userId));
             if (person.secondFactors() == null || !person.secondFactors().any()) {

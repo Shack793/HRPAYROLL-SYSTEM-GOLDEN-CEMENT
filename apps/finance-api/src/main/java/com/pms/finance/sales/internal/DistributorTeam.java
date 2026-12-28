@@ -337,6 +337,73 @@ public class DistributorTeam {
      * Someone else on the owner's account that the owner may change. Not themselves, and not the main owner
      * (unless the owner is the main owner, who can't be the target anyway as that is themselves).
      */
+    /* ================================================================ Golden Cement's sales team */
+
+    /**
+     * The sales manager gives a distributor a portal sign-in: an owner's, with the whole account (orders, invoices,
+     * statement, wallet). With a password they start with it and choose their own at first sign-in; without one,
+     * they're e-mailed a link to choose it. The first sign-in an account gets is its main owner.
+     */
+    public Map<String, Object> addOwner(UUID customerId, TeamInput in) {
+        String email = Objects.toString(in.email(), "").trim().toLowerCase(Locale.ROOT);
+        if (!DistributorService.EMAIL.matcher(email).matches()) {
+            throw new BusinessRuleException("EMAIL_INVALID", "Enter their email address: it is how they sign in.");
+        }
+        long count = jdbc.sql("SELECT count(*) FROM sales.distributor_users WHERE customer_id = :c AND deleted_at IS NULL")
+                .param("c", customerId).query(Long.class).single();
+        if (count >= SEATS) {
+            throw new BusinessRuleException("TEAM_FULL", "This distributor already has " + SEATS + " sign-ins, the most an account can have.");
+        }
+        jdbc.sql("SELECT name FROM sales.distributor_users WHERE customer_id = :c AND lower(email) = :e AND deleted_at IS NULL")
+                .param("c", customerId).param("e", email).query(String.class).optional().ifPresent(n -> {
+                    throw new BusinessRuleException("ALREADY_ON_TEAM", n + " already signs in with " + email + ".");
+                });
+        String password = in.password() == null || in.password().isEmpty() ? null : in.password();
+        StaffApi.PortalLogin login = staff.createDistributorLogin(customerId, in.firstName(), in.lastName(), email, password);
+        String name = (Objects.toString(in.firstName(), "").trim() + " " + Objects.toString(in.lastName(), "").trim()).trim();
+        boolean main = jdbc.sql("""
+                INSERT INTO sales.distributor_users (user_id, customer_id, name, email, access, invited_by, primary_owner)
+                VALUES (:u, :c, :n, :e, 'OWNER', :by,
+                        NOT EXISTS (SELECT 1 FROM sales.distributor_users WHERE customer_id = :c AND primary_owner AND deleted_at IS NULL))
+                RETURNING primary_owner
+                """).param("u", login.id()).param("c", customerId).param("n", name).param("e", email)
+                .param("by", access.user().id()).query(Boolean.class).single();
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("signIn", email);
+        after.put("name", name);
+        after.put("access", "OWNER");
+        after.put("mainOwner", main);
+        after.put("passwordSet", password != null);
+        after.put("invitationSent", login.invitationSent());
+        audit.record("sales.portal_sign_in_created", "customer", customerId, null, after);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("userId", login.id());
+        out.put("email", email);
+        out.put("name", name);
+        out.put("mainOwner", main);
+        out.put("passwordSet", password != null);
+        out.put("invitationSent", login.invitationSent());
+        out.put("temporaryPassword", login.temporaryPassword());
+        return out;
+    }
+
+    /**
+     * The sales manager gives anyone who signs in for a distributor (the main owner too) a new password, after a call
+     * from them: they sign in with it once and choose their own, and are signed out everywhere now.
+     */
+    public void resetPassword(UUID customerId, String userId, String password) {
+        StaffApi.PortalSignIn person = staff.distributorSignIns(customerId).stream().filter(s -> s.id().equals(userId)).findFirst()
+                .orElseThrow(() -> NotFoundException.of("Portal sign-in", userId));
+        boolean suspended = jdbc.sql("""
+                SELECT count(*) FROM sales.distributor_users WHERE user_id = :u AND customer_id = :c AND deleted_at IS NULL AND NOT active
+                """).param("u", userId).param("c", customerId).query(Long.class).single() > 0;
+        if (suspended || !person.enabled()) {
+            throw new BusinessRuleException("SUSPENDED", person.name() + " is suspended and can't sign in; their owner resumes them first.");
+        }
+        staff.setDistributorPassword(userId, password);
+        audit.record("sales.portal_password_set", "customer", customerId, null, Map.of("signIn", person.username(), "name", person.name()));
+    }
+
     private Map<String, Object> target(String userId, String what) {
         access.requirePortal(Set.of("OWNER"), what);
         if (userId.equals(access.user().id())) {

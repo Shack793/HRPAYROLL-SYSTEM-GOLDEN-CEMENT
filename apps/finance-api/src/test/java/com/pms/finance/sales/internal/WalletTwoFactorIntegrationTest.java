@@ -258,6 +258,63 @@ class WalletTwoFactorIntegrationTest {
                 .containsExactly("Your two-step sign-in was reset");
     }
 
+    @Test
+    void theSalesManagerGivesADistributorPortalSignInsAndNewPasswords() {
+        CustomerView c = distributor("PREPAID");
+        String tag = Ids.newToken().substring(0, 6).toLowerCase(java.util.Locale.ROOT);
+        String ama = "ama." + tag + "@test.invalid";
+        String kojo = "kojo." + tag + "@test.invalid";
+        String amaId = "kc-ama-" + tag;
+        String kojoId = "kc-kojo-" + tag;
+        when(staff.createDistributorLogin(org.mockito.ArgumentMatchers.eq(c.id()), org.mockito.ArgumentMatchers.eq("Ama"),
+                org.mockito.ArgumentMatchers.eq("Mensah"), org.mockito.ArgumentMatchers.eq(ama), org.mockito.ArgumentMatchers.eq("Start-Here-2026!")))
+                .thenReturn(new StaffApi.PortalLogin(amaId, ama, null, false));
+        when(staff.createDistributorLogin(org.mockito.ArgumentMatchers.eq(c.id()), org.mockito.ArgumentMatchers.eq("Kojo"),
+                org.mockito.ArgumentMatchers.eq("Asare"), org.mockito.ArgumentMatchers.eq(kojo), org.mockito.ArgumentMatchers.isNull()))
+                .thenReturn(new StaffApi.PortalLogin(kojoId, kojo, null, true));
+        var first = new WalletConfirmation.StaffController.NewSignIn("Ama", "Mensah", "  AMA." + tag.toUpperCase(java.util.Locale.ROOT) + "@Test.Invalid ", "Start-Here-2026!");
+
+        // Only the sales manager gives sign-ins.
+        assertThatThrownBy(() -> withAuthorities(MANAGER, () -> staffController.create(c.id(), first), "PERM_SALES_VIEW"))
+                .isInstanceOf(AccessDeniedException.class);
+        verify(staff, never()).createDistributorLogin(org.mockito.ArgumentMatchers.any(), anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.any());
+
+        // The first sign-in is the account's main owner, with the password the manager hands over; the address is tidied.
+        Map<String, Object> made = withAuthorities(MANAGER, () -> staffController.create(c.id(), first), "PERM_SALES_VIEW", "PERM_SALES_APPROVE");
+        assertThat(made).containsEntry("userId", amaId).containsEntry("email", ama).containsEntry("mainOwner", true)
+                .containsEntry("passwordSet", true).containsEntry("invitationSent", false);
+        assertThat(jdbc.sql("SELECT access, primary_owner, invited_by, name FROM sales.distributor_users WHERE user_id = :u").param("u", amaId)
+                .query().singleRow()).containsEntry("access", "OWNER").containsEntry("primary_owner", true)
+                .containsEntry("invited_by", MANAGER.id()).containsEntry("name", "Ama Mensah");
+
+        // A second one, without a password, is emailed a link; it isn't the main owner.
+        Map<String, Object> second = withAuthorities(MANAGER, () -> staffController.create(c.id(),
+                new WalletConfirmation.StaffController.NewSignIn("Kojo", "Asare", kojo, "")), "PERM_SALES_VIEW", "PERM_SALES_APPROVE");
+        assertThat(second).containsEntry("mainOwner", false).containsEntry("passwordSet", false).containsEntry("invitationSent", true);
+
+        // The same address twice is refused before the sign-in service is asked.
+        assertThat(rule(() -> withAuthorities(MANAGER, () -> staffController.create(c.id(), first), "PERM_SALES_VIEW", "PERM_SALES_APPROVE")).code())
+                .isEqualTo("ALREADY_ON_TEAM");
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.audit_log WHERE action = 'sales.portal_sign_in_created' AND entity_id = :c")
+                .param("c", c.id().toString()).query(Long.class).single()).isEqualTo(2);
+
+        // A new password: only for someone who signs in for this distributor, and not while they're suspended.
+        when(staff.distributorSignIns(c.id())).thenReturn(List.of(
+                new StaffApi.PortalSignIn(amaId, ama, "Ama Mensah", ama, true, false, new StaffApi.SecondFactors(false, 0)),
+                new StaffApi.PortalSignIn(kojoId, kojo, "Kojo Asare", kojo, true, false, new StaffApi.SecondFactors(false, 0))));
+        var fresh = new WalletConfirmation.StaffController.NewPassword("New-Start-2026!");
+        assertThatThrownBy(() -> withAuthorities(MANAGER, () -> staffController.password(c.id(), "kc-stranger", fresh), "PERM_SALES_VIEW", "PERM_SALES_APPROVE"))
+                .isInstanceOf(NotFoundException.class);
+        jdbc.sql("UPDATE sales.distributor_users SET active = false WHERE user_id = :u").param("u", kojoId).update();
+        assertThat(rule(() -> withAuthorities(MANAGER, () -> staffController.password(c.id(), kojoId, fresh), "PERM_SALES_VIEW", "PERM_SALES_APPROVE")).code())
+                .isEqualTo("SUSPENDED");
+        withAuthorities(MANAGER, () -> staffController.password(c.id(), amaId, fresh), "PERM_SALES_VIEW", "PERM_SALES_APPROVE");
+        verify(staff).setDistributorPassword(amaId, "New-Start-2026!");
+        verify(staff, never()).setDistributorPassword(org.mockito.ArgumentMatchers.eq(kojoId), anyString());
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.audit_log WHERE action = 'sales.portal_password_set' AND entity_id = :c")
+                .param("c", c.id().toString()).query(Long.class).single()).isEqualTo(1);
+    }
+
     /* ------------------------------------------------------------ helpers */
 
     private long orderCount(CustomerView c) {

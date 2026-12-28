@@ -35,7 +35,7 @@ export function useTeamActions() {
 
 type Added = { email: string; invitationSent: boolean; temporaryPassword: string | null; passwordSet?: boolean };
 /** What the owner hands over once: who, where to sign in and the password they set. Never fetched again. */
-type Handover = { name: string; email: string; password: string; reset: boolean };
+export type Handover = { name: string; email: string; password: string; reset: boolean };
 type Outcome = { done: Person[]; failed: { person: Person; why: string }[] };
 
 /** Runs one change for each person in turn; one refusal (the main owner, say) doesn't stop the rest. */
@@ -301,7 +301,7 @@ function RenameDialog({ person, onClose }: { person: Person | null; onClose: () 
 }
 
 /** Shown once after adding someone or setting their password: the details to hand over, with one copy for WhatsApp or SMS. */
-function HandoverDialog({ handover, onClose }: { handover: Handover | null; onClose: () => void }) {
+export function HandoverDialog({ handover, onClose }: { handover: Handover | null; onClose: () => void }) {
   const [origin, setOrigin] = React.useState("");
   React.useEffect(() => setOrigin(window.location.origin), []);
   if (!handover) return null;
