@@ -233,7 +233,8 @@ class WeighbridgeIntegrationTest {
                 .hasMessageContaining("never deleted");
         assertRule(() -> as(SUPERVISOR, () -> tickets.voidTicket(in.id(), "Wrong truck")), "SCALE_TICKET");
 
-        assertRule(() -> as(GATE, () -> gate.exit(pass.id(), null)), "DOCUMENT_REQUIRED");
+        // The gate gives the driver the waybill of the weighing that dispatched it; a reference sent anyway must match.
+        assertThat(as(GATE, () -> gate.exitCheck(pass.id())).waybillTicket()).isEqualTo(out.id());
         assertRule(() -> as(GATE, () -> gate.exit(pass.id(), "INV-WRONG-TRUCK")), "DOCUMENT_MISMATCH");
         assertThat(gate.get(pass.id()).mayExit()).isTrue();
         String waybillToken=jdbc.sql("SELECT verify_token FROM documents.documents WHERE doc_type='WAYBILL' AND subject_id=:id ORDER BY version DESC LIMIT 1").param("id",out.id()).query(String.class).single();
@@ -908,10 +909,10 @@ class WeighbridgeIntegrationTest {
         Gate.ExitCheck ready = as(GATE, () -> gate.exitCheck(pass.id()));
         assertThat(ready.mayExit()).isTrue();
         assertThat(ready.reason()).contains("its invoice is issued as you let it out");
-        // With no invoice yet, the gate still checks a document: the driver's loading slip (or a printed waybill).
+        // With no invoice yet, its loading slip is on record and its waybill is ready for the driver; nothing has to be typed.
         assertThat(ready.documentRequired()).isTrue();
         assertThat(ready.slipNo()).isEqualTo(slip.slipNo());
-        assertRule(() -> as(GATE, () -> gate.exit(pass.id(), null)), "DOCUMENT_REQUIRED");
+        assertThat(ready.waybillTicket()).isEqualTo(out.id());
         assertRule(() -> as(GATE, () -> gate.exit(pass.id(), "LS-1999-000001")), "DOCUMENT_MISMATCH");
         assertThat(reconciliation(o)).containsEntry("check", "Weighed out: invoiced as it leaves the gate");
 
@@ -926,8 +927,8 @@ class WeighbridgeIntegrationTest {
         assertThat(loading.get(slip.id()).leftAt()).isNull();
         assertThat(loading.get(slip.id()).invoiceNo()).isNull();
 
-        // Once it can be issued, letting the truck out on its loading slip sells it: one invoice, for what it carried.
-        Gate.PassView left = as(GATE, () -> gate.exit(pass.id(), slip.slipNo()));
+        // Once it can be issued, letting the truck out sells it: one invoice, for what it carried.
+        Gate.PassView left = as(GATE, () -> gate.exit(pass.id(), null));
         assertThat(left.status()).isEqualTo("LEFT");
         String invoiceNo = loading.get(slip.id()).invoiceNo();
         assertThat(invoiceNo).isNotNull();

@@ -116,36 +116,57 @@ test("live clearance changes disable an open exit dialog",async({page})=>{
   await page.route(`**${ROOT}/passes/${pass.id}/exit-check`,r=>r.fulfill({json:{mayExit:!blocked,code:blocked?"TICKET_REJECTED":null,reason:blocked?"The supervisor rejected this ticket. Correct it before exit.":pass.exitReason,documentRequired:true,invoiceNo:slip.invoiceNo,waybills:[]}}));
   await page.route(`**${ROOT}/passes/${pass.id}/exit`,r=>{exits++;return r.fulfill({json:{...pass,status:"LEFT"}});});
   await login(page);await page.getByRole("button",{name:"Let out",exact:true}).click();const dialog=page.getByRole("dialog",{name:`Let ${pass.vehicleReg} out`});
-  await dialog.getByLabel("Invoice or issued waybill number / QR",{exact:true}).fill(slip.invoiceNo);
   await expect(dialog.getByRole("button",{name:"Let out",exact:true})).toBeEnabled();blocked=true;
   await expect(dialog.getByRole("button",{name:"Let out",exact:true})).toBeDisabled({timeout:10_000});
   await expect(dialog.getByRole("alert")).toContainText("supervisor rejected");expect(exits).toBe(0);
 });
 
-test("exit requires a document and a mismatched document stops the exit until it is corrected",async({page})=>{
-  await board(page,[pass]);let exited=false;
+test("a dispatched truck leaves with nothing typed, and its waybill is downloaded or printed for the road",async({page})=>{
+  await board(page,[pass]);let reference:string|null|undefined;let saved:unknown=null;let pdfs=0;const ticket="12121212-1212-4212-8212-121212121212";
+  const state={ready:true,printed:false,printedAt:null,bulk:false,sealNos:null,driverLicence:null as string|null};
   await page.route(`**${ROOT}/check?*`,r=>r.fulfill({json:{slip:{...slip,status:"DISPATCHED"},gate:{mayEnter:false,problems:[],cleared:true},pass}}));
-  await page.route(`**${ROOT}/passes/${pass.id}/exit-check`,r=>r.fulfill({json:{mayExit:true,code:null,reason:pass.exitReason,documentRequired:true,invoiceNo:slip.invoiceNo,waybills:["WB-TSP-AUDIT-1"]}}));
-  await page.route(`**${ROOT}/passes/${pass.id}/exit`,r=>{if(r.request().postDataJSON().reference!==slip.invoiceNo)return r.fulfill({status:422,json:{title:"Request not allowed",code:"DOCUMENT_MISMATCH",detail:"That document does not match this truck's invoice or issued waybill."}});exited=true;return r.fulfill({json:{...pass,status:"LEFT"}});});
-  await login(page);await page.getByRole("button",{name:"Let out",exact:true}).click();const dialog=page.getByRole("dialog",{name:`Let ${pass.vehicleReg} out`});const exit=dialog.getByRole("button",{name:"Let out",exact:true});
-  await expect(exit).toBeDisabled();const ref=dialog.getByLabel("Invoice or issued waybill number / QR",{exact:true});await ref.fill("INV-WRONG");
-  await expect(dialog.getByText("Not this truck's invoice or waybill.",{exact:true})).toBeVisible();await expect(exit).toBeDisabled();expect(exited).toBe(false);
-  await ref.fill("wb-tsp-audit-1");await expect(dialog.getByText("Matches waybill WB-TSP-AUDIT-1.",{exact:true})).toBeVisible();
-  await ref.fill(slip.invoiceNo);await expect(dialog.getByText("Matches the invoice.",{exact:true})).toBeVisible();await exit.click();await expect(dialog).not.toBeVisible();expect(exited).toBe(true);
+  await page.route(`**${ROOT}/passes/${pass.id}/exit-check`,r=>r.fulfill({json:{mayExit:true,code:null,reason:pass.exitReason,documentRequired:true,invoiceNo:slip.invoiceNo,waybills:["WB-TSP-AUDIT-1"],waybillTicket:ticket}}));
+  await page.route(`**/api/bff/api/v1/operations/weighbridge/tickets/${ticket}/waybill`,r=>{if(r.request().method()==="PUT"){saved=r.request().postDataJSON();state.driverLicence=(saved as {driverLicence:string}).driverLicence;}return r.fulfill({json:state});});
+  await page.route(`**/api/bff/api/v1/operations/weighbridge/tickets/${ticket}/waybill.pdf`,r=>{pdfs++;return r.fulfill({contentType:"application/pdf",body:"%PDF-1.4\n%%EOF\n"});});
+  await page.route(`**${ROOT}/passes/${pass.id}/exit`,r=>{reference=r.request().postDataJSON().reference;return r.fulfill({json:{...pass,status:"LEFT"}});});
+  await login(page);await page.getByRole("button",{name:"Let out",exact:true}).click();const dialog=page.getByRole("dialog",{name:`Let ${pass.vehicleReg} out`});
+  // Nothing to type: the invoice is on record, and the waybill is there to download or print.
+  await expect(dialog.getByLabel("Invoice or issued waybill number / QR",{exact:true})).toHaveCount(0);
+  await expect(dialog.getByText(slip.invoiceNo,{exact:true})).toBeVisible();
+  const waybill=dialog.getByRole("region",{name:"Waybill"});await expect(waybill).toContainText("WB-TSP-AUDIT-1");
+  await waybill.getByLabel("Driver's licence",{exact:true}).fill("G 0123 4567");
+  // A download isn't routed by the test, so the server's side of it (the first print is stored) is played here.
+  const download=page.waitForEvent("download");await waybill.getByRole("button",{name:"Download",exact:true}).click();const file=await download;
+  expect(file.suggestedFilename()).toBe("WB-TSP-AUDIT-1.pdf");expect(file.url()).toContain(`/weighbridge/tickets/${ticket}/waybill.pdf`);
+  expect(saved).toEqual({sealNos:null,driverLicence:"G 0123 4567"});state.printed=true;
+  // Printed once, it is stored: printing again gives the same document.
+  await expect(waybill).toContainText("the same document every time",{timeout:10_000});
+  await waybill.getByRole("button",{name:"Print",exact:true}).click();await expect.poll(()=>pdfs).toBeGreaterThanOrEqual(1);
+  await dialog.getByRole("button",{name:"Let out",exact:true}).click();await expect(dialog).not.toBeVisible();expect(reference).toBeNull();
+});
+
+test("a Golden Cement truck gets its waybill at the gate before its first print, and is invoiced only after delivery",async({page})=>{
+  await board(page,[pass]);let reference:string|null|undefined;const ticket="34343434-3434-4434-8434-343434343434";
+  await page.route(`**${ROOT}/check?*`,r=>r.fulfill({json:{slip:{...slip,status:"DISPATCHED",invoiceNo:null,companyTruck:true},gate:{mayEnter:false,problems:[],cleared:true},pass}}));
+  await page.route(`**${ROOT}/passes/${pass.id}/exit-check`,r=>r.fulfill({json:{mayExit:true,code:null,reason:"Golden Cement delivery: invoiced once the distributor confirms delivery",documentRequired:false,invoiceNo:null,waybills:[],waybillTicket:ticket}}));
+  await page.route(`**/api/bff/api/v1/operations/weighbridge/tickets/${ticket}/waybill`,r=>r.fulfill({json:{ready:true,printed:false,printedAt:null,bulk:false,sealNos:null,driverLicence:null}}));
+  await page.route(`**${ROOT}/passes/${pass.id}/exit`,r=>{reference=r.request().postDataJSON().reference;return r.fulfill({json:{...pass,status:"LEFT"}});});
+  await login(page);await page.getByRole("button",{name:"Let out",exact:true}).click();const dialog=page.getByRole("dialog",{name:`Let ${pass.vehicleReg} out`});
+  await expect(dialog.getByRole("region",{name:"Waybill"})).toContainText(`WB-${pass.ticketNo}`);
+  await expect(dialog.getByText("once the distributor confirms delivery",{exact:true})).toBeVisible();
+  await expect(dialog.getByLabel("Document (optional)",{exact:true})).toHaveCount(0);
+  await dialog.getByRole("button",{name:"Let out",exact:true}).click();await expect(dialog).not.toBeVisible();expect(reference).toBeNull();
 });
 
 test("a weighed-out truck with no invoice yet leaves on its loading slip, which issues its invoice",async({page})=>{
-  await board(page,[pass]);let reference:string|null=null;
+  await board(page,[pass]);let reference:string|null|undefined;
   await page.route(`**${ROOT}/check?*`,r=>r.fulfill({json:{slip:{...slip,status:"DISPATCHED",invoiceNo:null},gate:{mayEnter:false,problems:[],cleared:true},pass}}));
   await page.route(`**${ROOT}/passes/${pass.id}/exit-check`,r=>r.fulfill({json:{mayExit:true,code:null,reason:"Weighed out: check the loading slip; its invoice is issued as you let it out",documentRequired:true,invoiceNo:null,waybills:[],slipNo:slip.slipNo}}));
   await page.route(`**${ROOT}/passes/${pass.id}/exit`,r=>{reference=r.request().postDataJSON().reference;return r.fulfill({json:{...pass,status:"LEFT",exitRef:slip.invoiceNo}});});
-  await login(page);await page.getByRole("button",{name:"Let out",exact:true}).click();const dialog=page.getByRole("dialog",{name:`Let ${pass.vehicleReg} out`});const exit=dialog.getByRole("button",{name:"Let out",exact:true});
-  await expect(dialog.getByText("Match the driver's loading slip or waybill. Letting it out issues the invoice.")).toBeVisible();
+  await login(page);await page.getByRole("button",{name:"Let out",exact:true}).click();const dialog=page.getByRole("dialog",{name:`Let ${pass.vehicleReg} out`});
+  await expect(dialog.getByText("Letting it out issues its invoice. The waybill goes with the driver.")).toBeVisible();
   await expect(dialog.getByText(slip.slipNo,{exact:true}).first()).toBeVisible();
-  const ref=dialog.getByLabel("Loading slip or issued waybill number / QR",{exact:true});await expect(exit).toBeDisabled();
-  await ref.fill("LS-1999-000001");await expect(dialog.getByText("Not this truck's loading slip or waybill.",{exact:true})).toBeVisible();await expect(exit).toBeDisabled();
-  await ref.fill(slip.slipNo.toLowerCase());await expect(dialog.getByText("Matches the loading slip. Its invoice is issued as you let it out.",{exact:true})).toBeVisible();
-  await exit.click();await expect(dialog).not.toBeVisible();expect(reference).toBe(slip.slipNo.toLowerCase());
+  await dialog.getByRole("button",{name:"Let out",exact:true}).click();await expect(dialog).not.toBeVisible();expect(reference).toBeNull();
 });
 
 test("a cement truck that breaks down before loading hands its slip back, then leaves empty when it's towed",async({page})=>{

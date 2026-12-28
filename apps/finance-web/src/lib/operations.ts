@@ -109,6 +109,8 @@ export type LoadingSlip = {
   loadingPoint: number | null; scheduledDate: string | null; tareKg: string | null; grossKg: string | null; netKg: string | null;
   bagsLoaded: string | null; weighbridgeTicket: string | null; holdReason: string | null; weighedInAt: string | null; loadedAt: string | null;
   dispatchedAt: string | null; invoiceNo: string | null; loadedBy?: string | null;
+  /** A Golden Cement truck delivers this load: it is invoiced once the distributor confirms delivery. */
+  companyTruck?: boolean;
 };
 
 export type GateCheck = { slip: LoadingSlip; mayEnter: boolean; problems: string[]; cleared: boolean };
@@ -199,7 +201,9 @@ export type GatePass = {
 
 export type GateExitCheck = { mayExit: boolean; code: string | null; reason: string; documentRequired: boolean; invoiceNo: string | null; waybills: string[];
   /** Not invoiced yet: the driver's loading slip identifies the truck; its invoice is issued as it is let out. */
-  slipNo?: string | null };
+  slipNo?: string | null;
+  /** The weighing whose waybill the driver takes on the road: downloaded or printed at the gate. */
+  waybillTicket?: string | null };
 export type GateSlipCheck = { slip: LoadingSlip; gate: GateCheck; pass?: GatePass; late?: LateEntry };
 
 export type GateVehicleCheck = Partial<GateSlipCheck> & { deliveryAppointment?: import("./supplier-deliveries").SupplierDelivery; vehicleReg: string; inside?: GatePass; lastTrip?: GatePass; others: LoadingSlip[] };

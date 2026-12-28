@@ -699,6 +699,22 @@ td .portal-truck-log { padding:0; border:0; background:none; gap:2px; font-size:
 .gt-doc svg { width:13px; height:13px; color:var(--faint); flex:none; }
 .gt-doc.is-match { border-color:color-mix(in srgb,var(--good) 45%,transparent); background:var(--good-soft); color:var(--good); box-shadow:0 0 0 3px color-mix(in srgb,var(--good) 12%,transparent); }
 .gt-doc.is-match svg { color:var(--good); animation:tk-pop .4s both; }
+.gt-waybill { position:relative; display:grid; gap:14px; padding:16px; overflow:hidden; border:1px solid color-mix(in srgb,var(--accent) 28%,var(--border)); border-radius:16px;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 7%,var(--surface)) 0%,var(--surface) 62%); animation:gt-waybill-in .35s ease-out both; }
+.gt-waybill::after { content:""; position:absolute; inset:0 auto 0 0; width:3px; background:var(--accent); opacity:.7; }
+.gt-waybill-head { display:flex; align-items:center; gap:12px; min-width:0; }
+.gt-waybill-icon { display:grid; place-items:center; width:40px; height:40px; flex:none; border-radius:12px; background:color-mix(in srgb,var(--accent) 14%,var(--surface)); color:var(--accent-ink, var(--accent)); }
+.gt-waybill-icon svg { width:19px; height:19px; }
+.gt-waybill-title { display:flex; flex-wrap:wrap; align-items:baseline; gap:8px; color:var(--ink); font-size:14.5px; font-weight:600; }
+.gt-waybill-title .font-mono { color:var(--muted); font-size:13px; font-weight:500; letter-spacing:.02em; }
+.gt-waybill-sub { display:flex; align-items:center; gap:5px; margin-top:2px; color:var(--muted); font-size:12.5px; }
+.gt-waybill-sub svg { width:12px; height:12px; flex:none; color:var(--faint); }
+.gt-waybill-actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.gt-waybill-actions button { height:44px; justify-content:center; transition:transform .15s ease, box-shadow .2s ease; }
+.gt-waybill-actions button:not(:disabled):hover { transform:translateY(-1px); box-shadow:0 6px 16px -8px color-mix(in srgb,var(--accent) 55%,transparent); }
+.gt-waybill-actions button:not(:disabled):active { transform:translateY(0); }
+@keyframes gt-waybill-in { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
+@media (prefers-reduced-motion:reduce) { .gt-waybill, .gt-waybill-actions button { animation:none; transition:none; } }
 .gt-scan { display:flex; align-items:center; gap:10px; height:50px; padding:0 14px; border:1px solid var(--border-strong); border-radius:14px; background:var(--surface); transition:border-color .2s, box-shadow .2s, background .2s; }
 .gt-scan:focus-within { border-color:var(--accent); box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 16%,transparent); }
 .gt-scan.is-good { border-color:var(--good); background:color-mix(in srgb,var(--good-soft) 55%,var(--surface)); box-shadow:0 0 0 4px color-mix(in srgb,var(--good) 14%,transparent); }

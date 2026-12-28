@@ -461,10 +461,8 @@ public class Gate {
         String ref = OperationsAccess.text(reference, 512, "The document reference");
         // A broken-down truck's slip went back to the distributor: its replacement carries the load, so nothing is billed here.
         LoadingApi.Slip slip = p.slipId() == null || p.brokeDownAt() != null ? null : loading.slip(p.slipId()).orElseThrow();
-        if (state.documentRequired()) {
-            if (ref == null) throw new BusinessRuleException("DOCUMENT_REQUIRED", state.slipNo() != null
-                    ? "Check this truck's loading slip or issued waybill and enter its number."
-                    : "Check this truck's invoice or issued waybill and enter its number.");
+        // Nothing to type at the gate any more: the truck's own documents are on record. A reference sent anyway must match.
+        if (state.documentRequired() && ref != null) {
             String normalized = LoadingApi.reference(ref);
             String canonical=state.invoiceNo()!=null && state.invoiceNo().equalsIgnoreCase(normalized)?state.invoiceNo():
                 state.waybills().stream().filter(no -> no.equalsIgnoreCase(normalized)).findFirst().orElse(null);
@@ -481,7 +479,7 @@ public class Gate {
                     ? "That document does not match this truck's loading slip or an issued waybill."
                     : "That document does not match this truck's invoice or an issued waybill for its loading slip.");
             ref=canonical;
-        } else {
+        } else if (!state.documentRequired()) {
             ref=OperationsAccess.text(reference,120,"The document reference");
         }
         if (p.brokeDownAt() != null && ref == null) ref = "Broke down";
@@ -497,6 +495,11 @@ public class Gate {
             loading.left(slip.slipNo(), now);
             // Matched by its loading slip (or nothing to match): the pass keeps the invoice it has just been issued.
             if (ref == null || ref.equals(slip.slipNo())) ref = loading.slip(slip.id()).map(LoadingApi.Slip::invoiceNo).orElse(ref);
+        }
+        if (ref == null && slip != null) {
+            // The pass keeps the truck's own document: its invoice, else its waybill, else its loading slip.
+            String invoice = loading.slip(slip.id()).map(LoadingApi.Slip::invoiceNo).orElse(null);
+            ref = invoice != null ? invoice : !state.waybills().isEmpty() ? state.waybills().getFirst() : slip.slipNo();
         }
         jdbc.sql("""
                 UPDATE weighbridge.gate_passes SET status = 'LEFT', exited_at = :at, exited_by = :by, exited_name = :name, exit_ref = :ref WHERE id = :id
@@ -582,15 +585,16 @@ public class Gate {
             if (settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH) && tickets.stream().noneMatch(t -> slip.id().equals(t.slipId()) && "DISPATCHED".equals(t.outcome())))
                 return blocked("WEIGHING_REQUIRED","Waiting for this visit's dispatched weighbridge ticket.");
             List<UUID> ids=tickets.stream().filter(t -> slip.id().equals(t.slipId()) && "DISPATCHED".equals(t.outcome())).map(VisitTicket::id).toList();
+            UUID waybillTicket=ids.isEmpty()?null:ids.getFirst(); // the waybill the driver takes on the road
             List<String> waybills=ids.isEmpty()?List.of():jdbc.sql("SELECT DISTINCT doc_no FROM documents.documents WHERE doc_type='WAYBILL' AND subject_id IN (:ids) ORDER BY doc_no")
                 .param("ids",ids).query(String.class).list();
             // A distributor's own truck is sold as it leaves: letting it out issues its tax invoice, and if that fails it stays here.
             // A Golden Cement truck delivers to the site: it leaves with its waybill, and is invoiced once the distributor confirms delivery.
             if (slip.invoiceNo()==null && slip.companyTruck())
-                return new ExitCheck(true,null,"Golden Cement delivery: "+(waybills.isEmpty()?"":"check the waybill; ")+"invoiced once the distributor confirms delivery",!waybills.isEmpty(),null,waybills);
+                return new ExitCheck(true,null,"Golden Cement delivery: "+(waybills.isEmpty()?"":"check the waybill; ")+"invoiced once the distributor confirms delivery",!waybills.isEmpty(),null,waybills,null,waybillTicket);
             if (slip.invoiceNo()==null)
-                return new ExitCheck(true,null,"Weighed out: check the "+(waybills.isEmpty()?"loading slip":"waybill or loading slip")+"; its invoice is issued as you let it out",true,null,waybills,slip.slipNo());
-            return new ExitCheck(true,null,"Dispatched: check invoice "+slip.invoiceNo()+(waybills.isEmpty()?"":" and the waybill"),true,slip.invoiceNo(),waybills);
+                return new ExitCheck(true,null,"Weighed out: check the "+(waybills.isEmpty()?"loading slip":"waybill or loading slip")+"; its invoice is issued as you let it out",true,null,waybills,slip.slipNo(),waybillTicket);
+            return new ExitCheck(true,null,"Dispatched: check invoice "+slip.invoiceNo()+(waybills.isEmpty()?"":" and the waybill"),true,slip.invoiceNo(),waybills,null,waybillTicket);
         }
         return new ExitCheck(true,null,slip!=null?"Slip cancelled: leaves empty":tickets.isEmpty()?"No weighing required":"Weighing completed",false,null,List.of());
     }
@@ -606,10 +610,14 @@ public class Gate {
             p.ticketId(),p.tareKg(),p.grossKg(),p.netKg(),p.tareAt(),p.grossAt(),p.tareBridge(),p.grossBridge(),p.tareNote(),p.loadingPoint(),p.expectedKg(),
             p.offloadedAt(),p.offloadBay(),p.refusedAt(),p.brokeDownAt(),p.breakdownReason(),p.brokeDownName());
     }
-    /** {@code slipNo}: the loading slip the gate may match instead, for a truck whose invoice is only issued as it leaves. */
-    public record ExitCheck(boolean mayExit,String code,String reason,boolean documentRequired,String invoiceNo,List<String> waybills,String slipNo) {
+    /**
+     * {@code slipNo}: the loading slip on record for a truck whose invoice is only issued as it leaves. {@code waybillTicket}: the
+     * dispatch ticket whose waybill the gate downloads or prints for the driver to take on the road.
+     */
+    public record ExitCheck(boolean mayExit,String code,String reason,boolean documentRequired,String invoiceNo,List<String> waybills,String slipNo,
+                            UUID waybillTicket) {
         ExitCheck(boolean mayExit,String code,String reason,boolean documentRequired,String invoiceNo,List<String> waybills) {
-            this(mayExit,code,reason,documentRequired,invoiceNo,waybills,null);
+            this(mayExit,code,reason,documentRequired,invoiceNo,waybills,null,null);
         }
     }
 
