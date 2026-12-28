@@ -22,7 +22,6 @@ const quiet = (r: Row) => !r.last_order_at || Date.now() - Date.parse(r.last_ord
 /** What each figure card shows in the table when clicked. */
 const SHOW: Record<string, { label: string; test: (r: Row) => boolean }> = {
   ordering: { label: "ordering this month", test: (r) => toNumber(r.month_tonnes) > 0 },
-  open: { label: "with orders in progress", test: (r) => r.open_orders > 0 },
   quiet: { label: `with no order in ${QUIET_DAYS} days`, test: quiet },
   unassigned: { label: "without a sales officer", test: (r) => !r.officer_id },
   down: { label: "behind last month so far", test: (r) => toNumber(r.month_tonnes) < soFarLastMonth(r) },
@@ -37,6 +36,14 @@ export default function Distributors() {
   const [rawShow, setShow] = useQueryState("show", parseAsString.withDefault(""));
   const show = SHOW[rawShow] ? rawShow : "";
   const list = useApi<Row[]>("/api/v1/sales/distributors", { q: q || undefined, scope: manager ? scope : undefined }, { keepPrevious: true });
+  // Everyone in view (all, or the manager's "Mine"), whatever is typed in the search: the same request when nothing is.
+  const everyone = useApi<Row[]>("/api/v1/sales/distributors", { scope: manager ? scope : undefined }, { keepPrevious: true });
+  const total = everyone.data?.length;
+  const byStatus = Object.entries((everyone.data ?? []).reduce<Record<string, number>>((m, r) => ({ ...m, [r.status]: (m[r.status] ?? 0) + 1 }), {}))
+    .sort(([a], [b]) => (a === "ACTIVE" ? -1 : b === "ACTIVE" ? 1 : a.localeCompare(b)));
+  const standing = !everyone.data ? undefined : !total ? "None yet"
+    : byStatus.length === 1 && byStatus[0][0] === "ACTIVE" ? "All active"
+    : byStatus.map(([s, n]) => `${n} ${humanize(s).toLowerCase()}`).join(" · ");
   const all = list.data ?? [];
   const rows = show ? all.filter(SHOW[show].test) : list.data;
   const count = (k: string) => all.filter(SHOW[k].test).length;
@@ -68,11 +75,10 @@ export default function Distributors() {
     <>
       <PageHeader eyebrow="Sales" title="Distributors" />
       <StatGrid className="mb-5">
+        <StatCard label="Distributors" value={total ?? null} onClick={() => setShow(null)} sub={standing} />
         <StatCard label="Tonnes this month" value={list.data ? tonnesNow : null} suffix="t" delta={tonnesSoFar ? pctChange(tonnesNow, tonnesSoFar) : null} deltaLabel="vs this point last month"
           onClick={() => pick("ordering")} active={show === "ordering"}
           sub={`${count("ordering")} distributor${count("ordering") === 1 ? "" : "s"} ordering · ${tonnesBefore.toLocaleString("en-GH", { maximumFractionDigits: 0 })} t last month`} />
-        <StatCard label="Orders in progress" value={list.data ? all.reduce((n, r) => n + r.open_orders, 0) : null} onClick={() => pick("open")} active={show === "open"}
-          sub={`for ${count("open")} distributor${count("open") === 1 ? "" : "s"}`} />
         <StatCard label={`Quiet for ${QUIET_DAYS} days`} value={list.data ? count("quiet") : null} tone={count("quiet") ? "warn" : undefined} onClick={() => pick("quiet")} active={show === "quiet"}
           sub="No order lately: worth a call" />
         {manager ? (
@@ -92,6 +98,7 @@ export default function Distributors() {
       <div className="mb-4 flex flex-wrap items-center gap-2.5">
         <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Name, code or region" />
         {manager ? <Segmented value={scope} onChange={setScope} options={[{ value: "ALL", label: "All" }, { value: "MINE", label: "Mine" }]} /> : null}
+        {q && list.data && total !== undefined ? <span className="text-[12.5px] text-muted tabular" aria-live="polite">{list.data.length} of {total}</span> : null}
       </div>
       <DataTable columns={cols} data={rows} loading={list.isLoading} getRowId={(r) => r.id} onRowClick={(r) => router.push(`/sales/distributors/${r.id}`)} empty="No distributors match." />
     </>
