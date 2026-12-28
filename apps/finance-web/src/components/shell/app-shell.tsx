@@ -269,7 +269,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
             {!portal && perms.has("FINANCE_VIEW") ? <LiveStatus /> : null}
             {portal ? <PortalTools /> : null}
             <ThemeButton />
-            <a href="/api/auth/logout" onClick={markSigningOut}
+            <a href="/api/auth/logout" onClick={(e) => markSigningOut(e)}
               className="group inline-flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-border bg-surface px-2 text-xs font-semibold text-ink shadow-sm transition-[background-color,border-color,box-shadow,transform] duration-200 hover:border-border-strong hover:bg-surface-3 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[.97] sm:px-3 sm:text-[13px]">
               <LogOut aria-hidden="true" className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
               <span>Sign Out</span>

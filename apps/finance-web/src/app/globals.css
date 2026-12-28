@@ -2434,3 +2434,14 @@ body:has(.order-modal[data-state=open]) .fixed.inset-0[data-state=open] { backgr
   .rt-foot { padding:10px 12px; }
 }
 @media(prefers-reduced-motion:reduce) { .rt-empty-art { animation:none; } .rt-paid-fill { transition:none; } }
+
+/* Signing out: shown the moment Sign Out is pressed, until the welcome page arrives. */
+.signing-out { position:fixed; inset:0; z-index:2147483647; display:grid; place-items:center; background:color-mix(in srgb,var(--bg, var(--surface)) 62%,transparent);
+  backdrop-filter:blur(6px) saturate(.9); -webkit-backdrop-filter:blur(6px) saturate(.9); animation:signing-out-in .14s ease-out both; cursor:progress; }
+.signing-out-card { display:inline-flex; align-items:center; gap:12px; padding:14px 20px; border:1px solid var(--border); border-radius:16px; background:var(--surface);
+  color:var(--ink); font-size:14px; font-weight:600; box-shadow:0 18px 40px -18px rgba(11,27,51,.35); }
+.signing-out-spin { width:18px; height:18px; flex:none; border-radius:999px; border:2px solid color-mix(in srgb,var(--accent) 22%,transparent); border-top-color:var(--accent);
+  animation:signing-out-spin .7s linear infinite; }
+@keyframes signing-out-in { from { opacity:0; } to { opacity:1; } }
+@keyframes signing-out-spin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .signing-out { animation:none; } .signing-out-spin { animation-duration:1.6s; } }

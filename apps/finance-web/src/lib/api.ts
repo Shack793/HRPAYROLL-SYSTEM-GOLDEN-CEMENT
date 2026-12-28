@@ -22,10 +22,36 @@ type Query = Record<string, string | number | boolean | null | undefined | strin
  */
 let signingOut = false;
 
-/** Marks the page as leaving through sign-out; for links that go to the sign-out address themselves. */
-export function markSigningOut() {
+type ClickLike = { button?: number; metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean };
+
+/**
+ * Marks the page as leaving through sign-out; for links that go to the sign-out address themselves. The page shows
+ * "Signing out…" at once, so the click answers before the welcome page arrives.
+ */
+export function markSigningOut(click?: ClickLike) {
   signingOut = true;
   forgetSignedInWork();
+  const elsewhere = !!click && (click.button !== 0 || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey);
+  if (!elsewhere) showSigningOut();
+}
+
+function showSigningOut() {
+  if (typeof document === "undefined" || document.getElementById("signing-out")) return;
+  const screen = document.createElement("div");
+  screen.id = "signing-out";
+  screen.className = "signing-out";
+  screen.setAttribute("role", "status");
+  screen.setAttribute("aria-live", "assertive");
+  screen.innerHTML = '<div class="signing-out-card"><span class="signing-out-spin" aria-hidden="true"></span><span>Signing out…</span></div>';
+  document.body.appendChild(screen);
+}
+
+// A page left through sign-out and later brought back by Back is loaded afresh: it asks for sign-in, it doesn't show
+// what the last person had open.
+if (typeof window !== "undefined") {
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted && signingOut) window.location.reload();
+  });
 }
 
 /** True once this page is leaving through sign-out: screens stop saving unsent work then. */

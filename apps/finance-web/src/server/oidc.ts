@@ -42,6 +42,30 @@ export function oidc(): Promise<client.Configuration> {
 
 export const redirectUri = () => `${env.appUrl}/api/auth/callback`;
 
+/**
+ * Ends the person's Keycloak session from this server, so signing out needn't send the browser through Keycloak
+ * (a second address and a fresh connection: the slowest part of signing out on a distant line). Keycloak then
+ * signs them out of the other modules too. False when it couldn't be done here; the browser goes via Keycloak then.
+ */
+export async function endKeycloakSession(refreshToken: string | undefined): Promise<boolean> {
+  if (!refreshToken) return false;
+  try {
+    const endpoint = (await oidc()).serverMetadata().end_session_endpoint;
+    if (!endpoint) return false;
+    const body = new URLSearchParams({ client_id: env.clientId, client_secret: env.clientSecret, refresh_token: refreshToken });
+    const res = await internalFetch(endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+      body: body.toString(),
+      redirect: "manual",
+      signal: AbortSignal.timeout(3000),
+    } as client.CustomFetchOptions);
+    return res.status === 204 || res.status === 200;
+  } catch {
+    return false;
+  }
+}
+
 /* -------------------------------------------------------------- the short-lived sign-in transaction */
 
 const key = () => new TextEncoder().encode(env.sessionSecret.padEnd(32, "0").slice(0, 32));
