@@ -47,6 +47,7 @@ class StockForSalesIntegrationTest {
     static final String SKU = "CEM-SALES-50";
     static final CurrentUser FINANCE = person("t-fin", "Test Finance", Roles.FINANCE_OFFICER);
     static final CurrentUser MANAGER = person("t-salesmanager", "Kwaku Mensah", Roles.SALES_MANAGER);
+    static final CurrentUser CASHIER = person("t-cashier", "Test cashier", Roles.CASHIER);
 
     @Autowired JdbcClient jdbc;
     @Autowired CustomerService customers;
@@ -56,6 +57,8 @@ class StockForSalesIntegrationTest {
     @Autowired InventoryApi inventory;
     @Autowired ReceivablesApi receivables;
     @Autowired CompanyStock companyStock;
+    @Autowired com.pms.finance.sales.internal.DistributorService distributors;
+    @Autowired com.pms.finance.sales.internal.OrderPaymentVerification paymentVerification;
     @MockitoBean StaffApi staff;
 
     UUID priceList;
@@ -152,13 +155,17 @@ class StockForSalesIntegrationTest {
 
         // a prepaid order approved and waiting for its money sets nothing aside; the verified payment does
         CustomerView prepaid = distributor("PREPAID");
-        Sales.OrderView o = as(portal(prepaid), () -> orders.create(order(prepaid, 200, "BANK_TRANSFER")));
+        CurrentUser prepaidOwner = portal(prepaid);
+        Sales.OrderView o = as(prepaidOwner, () -> orders.create(order(prepaid, 200, "BANK_TRANSFER")));
         assertThat(as(MANAGER, () -> orders.approve(o.id(), null)).order().status()).isEqualTo("CREDIT_HOLD");
         assertThat(line().free()).isEqualByComparingTo(start.free());
         assertThat(line().awaitingPayment()).isEqualByComparingTo(start.awaitingPayment().add(new BigDecimal("200")));
-        // 200 bags x 75.00 + 20% = 18,000.00
-        as(FINANCE, () -> receivables.recordReceipt(new ReceivablesApi.RecordReceipt(prepaid.id(), "MTN_MOMO", new BigDecimal("18000.00"), null,
-                null, null, null, "MP-ST-" + Ids.newToken().substring(0, 6), null, OffsetDateTime.now(), null, List.of(), null, null)));
+        // 200 bags x 75.00 + 20% = 18,000.00, reported for the order and confirmed by the cashier
+        UUID notice = (UUID) as(prepaidOwner, () -> distributors.paymentNotice(o.id(), new com.pms.finance.sales.internal.DistributorService.NoticeInput(
+                new BigDecimal("18000.00"), "BANK_TRANSFER", "BT-ST-" + Ids.newToken().substring(0, 6), java.time.LocalDate.now()),
+                "proof.pdf", "application/pdf", "%PDF-1.4 test proof".getBytes(java.nio.charset.StandardCharsets.US_ASCII))).get("id");
+        as(CASHIER, () -> paymentVerification.decide(notice, new com.pms.finance.sales.internal.OrderPaymentVerification.Decision(
+                "CONFIRMED", new BigDecimal("18000.00"), "BANK_TRANSFER", null, "Found on the statement")));
         waitFor(() -> "CONFIRMED".equals(orders.get(o.id()).status()));
         assertThat(line().promised()).isEqualByComparingTo(start.promised().add(new BigDecimal("200")));
         assertThat(line().free()).isEqualByComparingTo(start.free().subtract(new BigDecimal("200")));

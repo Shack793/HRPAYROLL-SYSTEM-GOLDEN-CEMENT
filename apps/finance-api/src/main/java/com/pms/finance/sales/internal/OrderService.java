@@ -556,7 +556,8 @@ public class OrderService {
         if (covers && !"WALLET".equals(o.paymentMethod())) {
             jdbc.sql("UPDATE sales.orders SET payment_method = 'WALLET', updated_at = now() WHERE id = :id").param("id", id).update();
         }
-        OrderView after = reserve(get(id));
+        // The distributor chose to pay from the wallet: what is free in it counts for this order now.
+        OrderView after = reserve(get(id), free);
         BigDecimal left = paymentAmount(id);
         BigDecimal used = due.subtract(left).max(BigDecimal.ZERO);
         if (used.signum() <= 0 && "CREDIT_HOLD".equals(after.status())) {
@@ -742,14 +743,26 @@ public class OrderService {
     }
 
     private OrderView reserve(OrderView o) {
+        return reserve(o, BigDecimal.ZERO);
+    }
+
+    /**
+     * Sets money aside for an approved order and confirms it once it is covered. {@code walletNow}: wallet money the
+     * distributor is applying to it at this moment with Pay from wallet (verified with 2FA).
+     */
+    private OrderView reserve(OrderView o, BigDecimal walletNow) {
         jdbc.sql("SELECT pg_advisory_xact_lock(hashtext(:k))").param("k","credit:"+o.customerId()).query().listOfRows();
         releaseCredit(o,"Replacing the provisional payment reservation");
         jdbc.sql("UPDATE sales.orders SET reservation_id=NULL WHERE id=:id").param("id",o.id()).update();
         LocalDate lastDay = lastDay(o);
         int hours = (int) Math.max(24, Duration.between(clock.now(),
                 lastDay.plusDays(3).atStartOfDay(clock.zone())).toHours());
-        CreditDecision d = credit.check(new CreditControlApi.CheckRequest(o.customerCode(), o.total(), o.orderNo(), true, hours, !"CREDIT".equals(o.paymentMethod())));
-        if ("APPROVED".equals(d.decision())) {
+        // Bank transfer and mobile money orders are paid by money sent for them: never by the rest of the wallet.
+        BigDecimal paidFor = paysByOwnPayments(o.paymentMethod()) ? paidFor(o.id()).add(walletNow) : null;
+        boolean unpaid = paidFor != null && paidFor.compareTo(o.total()) < 0;
+        CreditDecision d = unpaid ? null
+                : credit.check(new CreditControlApi.CheckRequest(o.customerCode(), o.total(), o.orderNo(), true, hours, !"CREDIT".equals(o.paymentMethod())));
+        if (d != null && "APPROVED".equals(d.decision())) {
             if (!"CREDIT".equals(o.paymentMethod())) startPickupWindow(o);
             jdbc.sql("UPDATE sales.orders SET reservation_id = :r, credit_reasons = :why, credit_message = NULL, updated_at = now() WHERE id = :id")
                     .param("r", d.reservationId()).param("why", String.join(",", d.reasons())).param("id", o.id()).update();
@@ -760,22 +773,50 @@ public class OrderService {
             notices.confirmed(confirmed);
             return get(o.id());
         }
-        String message = d.message();
-        if(!"CREDIT".equals(o.paymentMethod())&&d.reasons().contains("PAYMENT_REQUIRED")){
+        List<String> reasons = d == null ? List.of("PAYMENT_REQUIRED") : d.reasons();
+        String message = d == null ? o.customerName() + " must pay first: GHS " + SalesNotices.money(o.total()) + " needed, GHS "
+                + SalesNotices.money(paidFor) + " paid for this order." : d.message();
+        if(!"CREDIT".equals(o.paymentMethod())&&reasons.contains("PAYMENT_REQUIRED")){
             BigDecimal available=receipts.depositBalance(o.customerId()).subtract(credit.reservedDeposits(o.customerId())).max(BigDecimal.ZERO).min(o.total());
+            if(paidFor!=null)available=available.min(paidFor);
             if(available.signum()>0){
                 var partial=credit.check(new CreditControlApi.CheckRequest(o.customerCode(),available,o.orderNo(),true,hours,true));
                 if("APPROVED".equals(partial.decision()))jdbc.sql("UPDATE sales.orders SET reservation_id=:r WHERE id=:id").param("r",partial.reservationId()).param("id",o.id()).update();
             }
         }
         jdbc.sql("UPDATE sales.orders SET credit_reasons = :why, credit_message = :m, updated_at = now() WHERE id = :id")
-                .param("why", String.join(",", d.reasons())).param("m", message).param("id", o.id()).update();
+                .param("why", String.join(",", reasons)).param("m", message).param("id", o.id()).update();
         if (!"CREDIT_HOLD".equals(o.status())) {
-            OrderView held = move(get(o.id()), "CREDIT_HOLD", "CREDIT_HOLD", message, Map.of("reasons", d.reasons()));
+            OrderView held = move(get(o.id()), "CREDIT_HOLD", "CREDIT_HOLD", message, Map.of("reasons", reasons));
             notices.creditHold(held);
             return held;
         }
         return get(o.id());
+    }
+
+    /**
+     * Paid by a bank transfer or mobile money payment reported for the order and confirmed by the cashier. Cash is paid at
+     * the cashier onto the account (it has no payment report), so a cash order still draws on the account.
+     */
+    static boolean paysByOwnPayments(String paymentMethod) {
+        return "BANK_TRANSFER".equals(paymentMethod) || "MOMO".equals(paymentMethod);
+    }
+
+    /**
+     * What has been paid for this order: payments reported for it and confirmed by the cashier (still posted), and wallet
+     * money the distributor applied to it with Pay from wallet.
+     */
+    private BigDecimal paidFor(UUID orderId) {
+        BigDecimal confirmed = jdbc.sql("""
+                SELECT coalesce(sum(coalesce(n.verified_amount, n.amount)), 0) FROM sales.payment_notices n
+                JOIN receivables.receipts r ON r.id = n.receipt_id
+                WHERE n.order_id = :o AND n.status = 'CONFIRMED' AND r.status = 'POSTED'
+                """).param("o", orderId).query(BigDecimal.class).single();
+        BigDecimal fromWallet = jdbc.sql("""
+                SELECT coalesce(sum((data->>'amount')::numeric), 0) FROM sales.order_events
+                WHERE order_id = :o AND kind = 'WALLET_PAYMENT' AND data->>'amount' IS NOT NULL
+                """).param("o", orderId).query(BigDecimal.class).single();
+        return confirmed.add(fromWallet);
     }
 
     private void startPickupWindow(OrderView o) {

@@ -112,7 +112,8 @@ public class OrderPaymentVerification {
         audit.record("sales.payment_verified","payment_notice",id,Map.of("status",n.get("status")),Map.of("receiptId",receiptId,"amount",amount,"referenceKey",key));
         String no=db.sql("SELECT receipt_no FROM receivables.receipts WHERE id=:id").param("id",receiptId).query(String.class).single();
         if(order==null){
-            // A top-up: the receipt is in the wallet now. Orders waiting for payment are paid from it, oldest first.
+            // A top-up: the receipt is in the wallet now. Wallet and cash orders waiting for payment are paid from it, oldest first;
+            // bank transfer and mobile money orders only when the distributor chooses Pay from wallet.
             notices.topUpChecked(customerId,id,true,amount,no,note);
             return result(id);
         }

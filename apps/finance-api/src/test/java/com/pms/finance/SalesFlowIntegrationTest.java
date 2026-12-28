@@ -164,7 +164,9 @@ class SalesFlowIntegrationTest {
         assertThat(receivables.depositBalance(c.id())).isEqualByComparingTo("54000");
         var replacement=as(portal,()->orders.create(order(c,600,true)));
         as(MANAGER,()->orders.approve(replacement.id(),null));
-        assertThat(orders.get(replacement.id()).status()).isEqualTo("CONFIRMED");
+        // The freed money pays a new bank transfer order once the distributor chooses Pay from wallet.
+        assertThat(orders.get(replacement.id()).status()).isEqualTo("CREDIT_HOLD");
+        assertThat(as(portal,()->orders.payFromWallet(replacement.id())).status()).isEqualTo("CONFIRMED");
     }
 
     @Test
@@ -864,14 +866,62 @@ class SalesFlowIntegrationTest {
         assertRule(()->tellPaid(portal,o,o.total().toPlainString(),"SECOND-"+Ids.newToken()),"PAYMENT_AMOUNT_CHANGED");
     }
 
-    @Test void lockedPaymentAmountDeductsClearedAccountCreditAlreadyReserved(){
+    @Test void lockedPaymentAmountDeductsAccountCreditTheDistributorApplies(){
         var c=distributor("PREPAID");var portal=portalUser(c);
-        as(CASHIER,()->receivables.recordReceipt(new ReceivablesApi.RecordReceipt(c.id(),"BANK_TRANSFER",new BigDecimal("27000"),null,null,null,null,"CREDIT-"+Ids.newToken(),null,OffsetDateTime.now(),null,List.of(),null,null)));
+        onAccount(c,"27000");
         var o=as(portal,()->orders.create(order(c,600,true)));as(MANAGER,()->orders.approve(o.id(),null));
+        // A bank transfer order isn't paid from money on account by itself: the distributor applies it with Pay from wallet.
+        assertThat(as(portal,()->reads.detail(o.id())).paymentAmount()).isEqualByComparingTo("54000");
+        assertThat(as(portal,()->orders.payFromWallet(o.id())).status()).isEqualTo("CREDIT_HOLD");
+        assertThat(orders.get(o.id()).paymentMethod()).isEqualTo("BANK_TRANSFER");
         assertThat(as(portal,()->reads.detail(o.id())).paymentAmount()).isEqualByComparingTo("27000");
         verifyPaid(tellPaid(portal,o,"27000","BALANCE-"+Ids.newToken()),"27000");
         assertThat(orders.get(o.id()).status()).isEqualTo("CONFIRMED");
         assertThat(as(portal,()->reads.detail(o.id())).paymentAmount()).isZero();
+    }
+
+    @Test void bankTransferAndMobileMoneyOrdersWaitForTheirOwnConfirmedPaymentWhateverIsOnAccount(){
+        var c=distributor("PREPAID");var portal=portalUser(c);
+        onAccount(c,"500000");
+        for(String method:List.of("BANK_TRANSFER","MOMO")){
+            var o=as(portal,()->orders.create(withPayment(order(c,600,true),method)));
+            // Approval doesn't take the money on account: the order waits for its own payment, with no trucks issued.
+            as(MANAGER,()->orders.approve(o.id(),null));
+            assertThat(orders.get(o.id()).status()).as(method).isEqualTo("CREDIT_HOLD");
+            assertThat(orders.get(o.id()).creditReasons()).as(method).contains("PAYMENT_REQUIRED");
+            assertThat(loading.forOrder(o.id())).as(method).isEmpty();
+            assertThat(as(portal,()->reads.detail(o.id())).paymentAmount()).as(method).isEqualByComparingTo("54000");
+            // Checking again doesn't either: by staff, or by the hold checker when more money lands on the account.
+            as(MANAGER,()->orders.recheck(o.id()));
+            onAccount(c,"1000");
+            waitFor(()->jdbc.sql("SELECT count(*) FROM event_publication WHERE completion_date IS NULL AND listener_id LIKE '%SalesJobs%' AND serialized_event LIKE :c")
+                    .param("c","%"+c.id()+"%").query(Long.class).single()==0);
+            assertThat(orders.get(o.id()).status()).as(method).isEqualTo("CREDIT_HOLD");
+            // The distributor reports the payment and the cashier confirms it: now the order goes ahead.
+            UUID notice=(UUID)as(portal,()->distributors.paymentNotice(o.id(),new com.pms.finance.sales.internal.DistributorService.NoticeInput(new BigDecimal("54000"),method,method+"-"+Ids.newToken(),LocalDate.now()),
+                    "proof.pdf","application/pdf","%PDF-1.4 test proof".getBytes(java.nio.charset.StandardCharsets.US_ASCII))).get("id");
+            assertThat(orders.get(o.id()).status()).as(method).isEqualTo("CREDIT_HOLD");
+            String account="MOMO".equals(method)?"MTN_MOMO":"BANK_TRANSFER";
+            as(CASHIER,()->paymentVerification.decide(notice,new com.pms.finance.sales.internal.OrderPaymentVerification.Decision("CONFIRMED",new BigDecimal("54000"),account,null,"Found on the statement")));
+            assertThat(orders.get(o.id()).status()).as(method).isEqualTo("CONFIRMED");
+            assertThat(orders.get(o.id()).paymentMethod()).as(method).isEqualTo(method);
+            assertThat(loading.forOrder(o.id())).as(method).isNotEmpty();
+        }
+        // Money on account is used only when the distributor chooses Pay from wallet, which confirms the order at once.
+        var chosen=as(portal,()->orders.create(order(c,600,true)));
+        as(MANAGER,()->orders.approve(chosen.id(),null));
+        assertThat(orders.get(chosen.id()).status()).isEqualTo("CREDIT_HOLD");
+        var paid=as(portal,()->orders.payFromWallet(chosen.id()));
+        assertThat(paid.status()).isEqualTo("CONFIRMED");
+        assertThat(paid.paymentMethod()).isEqualTo("WALLET");
+        // A wallet order is still paid from the wallet when it is approved.
+        var walletOrder=as(portal,()->orders.create(withPayment(order(c,600,true),"WALLET")));
+        as(MANAGER,()->orders.approve(walletOrder.id(),null));
+        assertThat(orders.get(walletOrder.id()).status()).isEqualTo("CONFIRMED");
+    }
+
+    private void onAccount(CustomerView c,String amount){
+        as(CASHIER,()->receivables.recordReceipt(new ReceivablesApi.RecordReceipt(c.id(),"BANK_TRANSFER",new BigDecimal(amount),null,null,null,null,"ON-ACCOUNT-"+Ids.newToken(),null,OffsetDateTime.now(),null,List.of(),null,null)));
     }
 
     @Test void cashierVerificationPostsOneReceiptAndContinuesTheApprovedOrder(){
@@ -1038,12 +1088,15 @@ class SalesFlowIntegrationTest {
     }
 
     /** Orders paid before approval under the earlier rule: the money returns to the account and approval takes it. */
-    @Test void anOrderPaidBeforeApprovalUnderTheEarlierRuleIsConfirmedByApproval(){
+    @Test void moneyOnAccountBeforeApprovalPaysABankTransferOrderOnlyWhenTheDistributorChooses(){
         CustomerView c=distributor("PREPAID");CurrentUser portal=portalUser(c);
         var order=as(portal,()->orders.create(order(c,600,true)));
         as(CASHIER,()->receivables.recordReceipt(new ReceivablesApi.RecordReceipt(c.id(),"BANK_TRANSFER",new BigDecimal("54000"),null,null,null,null,"EARLIER-"+Ids.newToken(),null,OffsetDateTime.now(),null,List.of(),null,null)));
         assertThat(orders.get(order.id()).reservationId()).isNull();
-        assertThat(as(MANAGER,()->orders.approve(order.id(),null)).order().status()).isEqualTo("CONFIRMED");
+        assertThat(as(MANAGER,()->orders.approve(order.id(),null)).order().status()).isEqualTo("CREDIT_HOLD");
+        assertThat(credit.reserved(c.id())).isEqualByComparingTo("0");
+        assertThat(loading.forOrder(order.id())).isEmpty();
+        assertThat(as(portal,()->orders.payFromWallet(order.id())).status()).isEqualTo("CONFIRMED");
         assertThat(credit.reserved(c.id())).isEqualByComparingTo("54000");
         assertThat(loading.forOrder(order.id())).hasSize(1);
     }
