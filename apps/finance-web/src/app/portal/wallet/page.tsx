@@ -146,7 +146,7 @@ function WaitingPanel({ rows, available, onPay }: { rows: WalletWaiting[]; avail
               </div>
               <div className="wallet-row-end">
                 {pays > 0 ? (
-                  <Button variant="primary" size="sm" onClick={() => onPay({ id: w.id, orderNo: w.orderNo, total: w.total, due: w.onCredit ? w.total : w.due, walletPays: pays, onCredit: w.onCredit })}>
+                  <Button variant="primary" size="sm" onClick={() => onPay({ id: w.id, orderNo: w.orderNo, total: w.total, due: w.onCredit ? w.total : w.due, walletPays: pays, onCredit: w.onCredit, delivered: w.transportSource === "COMPANY" })}>
                     <WalletIcon />Pay {money(pays)}
                   </Button>
                 ) : (

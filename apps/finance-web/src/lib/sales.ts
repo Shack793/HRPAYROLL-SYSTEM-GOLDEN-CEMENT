@@ -303,6 +303,7 @@ export type WalletHold = {
 export type WalletWaiting = {
   id: string; orderNo: string; status: string; paymentMethod: string; total: string; tonnes: string; createdName: string | null; createdAt: string;
   scheduledDate: string | null; creditMessage: string | null; due: string; onCredit: boolean; walletPays: string; walletCovers: boolean;
+  transportSource?: "OWN" | "COMPANY";
 };
 export type WalletMove = {
   id: string; at: string; amount: string; balance: string | null; kind: "PAID_IN" | "SPENT" | "REVERSED" | "FREED" | "IN" | "OUT";

@@ -633,6 +633,7 @@ function RescheduleDialog({ open, onClose, base, detail }: { open: boolean; onCl
 
 function TrucksDialog({ open, onClose, base, detail, portal }: { open: boolean; onClose: () => void; base: string; detail: Detail; portal: boolean }) {
   const o = detail.order;
+  const company = o.transportSource === "COMPANY"; // Golden Cement's trucks: a delivery day, no 48 hours
   const slips = detail.slips.filter((s) => s.status === "ISSUED");
   const preferences = useApi<PortalPreferences>(portal ? '/api/v1/portal/preferences' : null);
   const remember = useAction((ids:string[]) => api('/api/v1/portal/preferences/preferredTrucks',{method:'PUT',body:{value:ids}}),{invalidate:['/api/v1/portal/preferences']});
@@ -691,7 +692,7 @@ function TrucksDialog({ open, onClose, base, detail, portal }: { open: boolean; 
               {portal && r.truckId ? <button type="button" className="justify-self-start text-xs text-accent-ink" disabled={remember.isPending} onClick={()=>remember.mutate([...new Set([...(preferences.data?.preferredTrucks ?? []),r.truckId])].slice(-12))}>{preferences.data?.preferredTrucks?.includes(r.truckId) ? '★ Preferred truck' : '☆ Remember this truck'}</button>:null}
               <p className="text-[12.5px] font-medium text-muted">{truckName(s)} · {qty(s.quantity, s.uom)} · <span className="font-mono">{s.slipNo}</span></p>
               <div className="grid gap-2.5 sm:grid-cols-2">
-                <Field label="Collection day" hint={s.collectBy && r.day === dayOfSlip(s) ? `Collect by ${dateTime(s.collectBy)}` : "48 hours from this day"}>
+                <Field label={company ? "Delivery day" : "Collection day"} hint={company ? undefined : s.collectBy && r.day === dayOfSlip(s) ? `Collect by ${dateTime(s.collectBy)}` : "48 hours from this day"}>
                   <NativeSelect aria-label={`Collection day for ${truckName(s)}`} value={r.day} onChange={(e) => set({ day: e.target.value, time: "" })}>
                     {r.day && !options.some((d) => d.date === r.day) ? <option value={r.day}>{shortDay(r.day)}</option> : null}
                     {options.map((d) => <option key={d.date} value={d.date}>{shortDay(d.date)}</option>)}
@@ -824,7 +825,7 @@ function WalletOffer({ detail, available, onPay }: { detail: Detail; available: 
           {all ? (onCredit ? "Paying moves it off credit and confirms it." : "Paying confirms it at once.")
             : `Pay the other ${money(due - pays)} by bank or mobile money.`}</p>
       </div>
-      <Button variant="primary" size="sm" onClick={() => onPay({ id: o.id, orderNo: o.orderNo, total: o.total, due, walletPays: pays, onCredit })}><Wallet />Pay {money(pays)} from wallet</Button>
+      <Button variant="primary" size="sm" onClick={() => onPay({ id: o.id, orderNo: o.orderNo, total: o.total, due, walletPays: pays, onCredit, delivered: o.transportSource === "COMPANY" })}><Wallet />Pay {money(pays)} from wallet</Button>
     </div>
   );
 }

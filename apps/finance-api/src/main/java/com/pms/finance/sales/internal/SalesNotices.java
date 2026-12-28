@@ -98,19 +98,66 @@ class SalesNotices {
     void confirmed(OrderView o) {
         String when = o.scheduledDate() == null ? "" : DAY.format(o.scheduledDate());
         String where = o.loadingPoint() == null ? "" : " at loading point " + o.loadingPoint();
-        String body = "Order " + o.orderNo() + " is confirmed for " + when + where + ".\n\n" + summary(o)
-                + "\n" + o.trucks() + (o.trucks() == 1 ? " loading slip has" : " loading slips have") + " been issued, one per truck."
-                + "\nAdd your trucks and drivers here, and each driver gets their slip by text: " + portal(o)
-                + "\n\nBring the loading slip (printed or on a phone) to the gate at Tsopoli.";
-        toDistributor(o, "Order " + o.orderNo() + " confirmed for " + when, body, "confirmed");
-        officer(o, "Order " + o.orderNo() + " confirmed", o.customerName() + ": " + summaryLine(o) + " for " + when + where, "confirmed");
-        sms(o, "Golden Cement: order " + o.orderNo() + " confirmed for " + when + where + ". " + o.trucks()
-                + " truck(s). Add your trucks in the portal, then each comes to the Tsopoli gate with its loading slip.", "confirmed");
+        if ("COMPANY".equals(o.transportSource())) {
+            companyDeliveryConfirmed(o, when);
+        } else {
+            String body = "Order " + o.orderNo() + " is confirmed for " + when + where + ".\n\n" + summary(o)
+                    + "\n" + o.trucks() + (o.trucks() == 1 ? " loading slip has" : " loading slips have") + " been issued, one per truck."
+                    + "\nAdd your trucks and drivers here, and each driver gets their slip by text: " + portal(o)
+                    + "\n\nBring the loading slip (printed or on a phone) to the gate at Tsopoli.";
+            toDistributor(o, "Order " + o.orderNo() + " confirmed for " + when, body, "confirmed");
+            officer(o, "Order " + o.orderNo() + " confirmed", o.customerName() + ": " + summaryLine(o) + " for " + when + where, "confirmed");
+            sms(o, "Golden Cement: order " + o.orderNo() + " confirmed for " + when + where + ". " + o.trucks()
+                    + " truck(s). Add your trucks in the portal, then each comes to the Tsopoli gate with its loading slip.", "confirmed");
+        }
         // Paid and approved, the order is cleared for loading by itself: the plant hears it now, not when sales presses anything.
         for (String to : emailsOf(Roles.WEIGHBRIDGE_OPERATOR)) {
             email(to, "Ready for loading: " + o.orderNo(), "Paid and approved: its trucks may come to the gate from " + when
                     + ". The gate checks each truck against its slip.\n" + trucks(o), o, "loading-plant");
         }
+    }
+
+    /**
+     * Delivered by Golden Cement's own trucks: the distributor has no trucks to add and nothing runs out while a load waits.
+     * Fleet is asked to book a truck and driver for each load, with its day and site.
+     */
+    private void companyDeliveryConfirmed(OrderView o, String when) {
+        toDistributor(o, "Order " + o.orderNo() + " confirmed for delivery from " + when,
+                "Order " + o.orderNo() + " is confirmed. Golden Cement trucks deliver it to your site from " + when + ".\n\n" + summary(o)
+                        + "\nWe book a truck for each load, and you get a text as each one leaves the plant. Nothing is cancelled while a load"
+                        + " waits for its truck.\nWhen the cement arrives, confirm it here: " + portal(o), "confirmed");
+        officer(o, "Order " + o.orderNo() + " confirmed", o.customerName() + ": " + summaryLine(o) + ", delivered by company trucks from " + when,
+                "confirmed");
+        sms(o, "Golden Cement: order " + o.orderNo() + " confirmed. Our trucks deliver it to your site from " + when
+                + ". You get a text as each truck leaves the plant.", "confirmed");
+        List<String> fleet = emailsOf(Roles.APPOINTMENT_OFFICER);
+        if (fleet.isEmpty()) {
+            fleet = emailsOf(Roles.OPERATIONS_SUPERVISOR); // nobody books trucks yet: their supervisor sees to it
+        }
+        String body = o.customerName() + "'s order " + o.orderNo() + " is paid and approved, to be delivered by Golden Cement trucks."
+                + "\nBook a truck and driver for each load in Fleet, Appointments (deliver finished product).\n\n" + companyLoads(o)
+                + "\nBook them here: " + link("/operations/appointments");
+        for (String to : fleet) {
+            email(to, "Book company trucks: " + o.orderNo(), body, o, "fleet-booking");
+        }
+    }
+
+    /** The loads still waiting for a company truck: number, slip, quantity, day and site. */
+    private String companyLoads(OrderView o) {
+        StringBuilder b = new StringBuilder();
+        int[] n = {0};
+        jdbc.sql("""
+                SELECT l.slip_no, l.quantity, l.uom, l.collect_on, s.name AS site, s.address
+                FROM sales.loading_slips l LEFT JOIN sales.delivery_sites s ON s.id = l.site_id
+                WHERE l.order_id = :o AND l.status = 'ISSUED' AND l.vehicle_reg IS NULL ORDER BY l.truck_seq
+                """).param("o", o.id()).query().listOfRows().forEach(r -> {
+                    LocalDate day = r.get("collect_on") instanceof java.sql.Date d ? d.toLocalDate() : r.get("collect_on") instanceof LocalDate l ? l : null;
+                    String site = r.get("site") == null ? null : r.get("site") + (r.get("address") == null ? "" : ", " + r.get("address"));
+                    b.append("  Truck ").append(++n[0]).append("  ").append(r.get("slip_no")).append(" · ")
+                            .append(qty((BigDecimal) r.get("quantity"), (String) r.get("uom")))
+                            .append(day == null ? "" : " · " + DAY.format(day)).append(site == null ? "" : " · to " + site).append('\n');
+                });
+        return b.isEmpty() ? "  (every load has a truck)\n" : b.toString();
     }
 
     void creditHold(OrderView o) {

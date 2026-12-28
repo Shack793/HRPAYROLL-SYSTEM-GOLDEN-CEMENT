@@ -822,6 +822,11 @@ public class OrderService {
     private void startPickupWindow(OrderView o) {
         if (o.fullyPaidAt() != null || "CREDIT".equals(o.paymentMethod())) return;
         var paid = clock.now();
+        if ("COMPANY".equals(o.transportSource())) {
+            // Golden Cement's trucks deliver it: the plant books them, so nothing is cancelled while a load waits for one.
+            jdbc.sql("UPDATE sales.orders SET fully_paid_at = :at WHERE id = :id AND fully_paid_at IS NULL").param("at", paid).param("id", o.id()).update();
+            return;
+        }
         int changed = jdbc.sql("UPDATE sales.orders SET fully_paid_at=:at, pickup_deadline=:due WHERE id=:id AND fully_paid_at IS NULL")
                 .param("at", paid).param("due", paid.plusHours(48)).param("id", o.id()).update();
         if (changed > 0) {
@@ -840,8 +845,16 @@ public class OrderService {
      * that is later. The order's deadline is the last of them. Returns it, or null before payment.
      */
     java.time.OffsetDateTime refreshDeadlines(UUID id) {
-        Map<String, Object> o = jdbc.sql("SELECT fully_paid_at, payment_method, pickup_expired_at FROM sales.orders WHERE id = :id")
+        Map<String, Object> o = jdbc.sql("SELECT fully_paid_at, payment_method, pickup_expired_at, transport_source FROM sales.orders WHERE id = :id")
                 .param("id", id).query().singleRow();
+        if ("COMPANY".equals(o.get("transport_source")) && o.get("pickup_expired_at") == null) {
+            // Delivered by Golden Cement's trucks: no truck of the distributor's to wait for, so no deadline (also when an
+            // order paid for with its own trucks is changed to company transport).
+            jdbc.sql("UPDATE sales.loading_slips SET collect_by = NULL WHERE order_id = :id AND status = 'ISSUED' AND collect_by IS NOT NULL")
+                    .param("id", id).update();
+            jdbc.sql("UPDATE sales.orders SET pickup_deadline = NULL WHERE id = :id AND pickup_deadline IS NOT NULL").param("id", id).update();
+            return null;
+        }
         if (o.get("fully_paid_at") == null || "CREDIT".equals(o.get("payment_method")) || o.get("pickup_expired_at") != null) return null;
         String zone = clock.zone().getId();
         jdbc.sql("""
@@ -916,7 +929,8 @@ public class OrderService {
                 .param("s", slipId).query().singleRow();
         java.time.OffsetDateTime due = s.get("collect_by") instanceof java.sql.Timestamp ts ? ts.toInstant().atOffset(java.time.ZoneOffset.UTC) : (java.time.OffsetDateTime) s.get("collect_by");
         if (!"ISSUED".equals(s.get("status")) || s.get("expired_at") != null || due == null || due.isAfter(clock.now())
-                || o.pickupExpiredAt() != null || "CREDIT".equals(o.paymentMethod()) || !PAID_AND_APPROVED.contains(o.status())) return o;
+                || o.pickupExpiredAt() != null || "CREDIT".equals(o.paymentMethod()) || "COMPANY".equals(o.transportSource())
+                || !PAID_AND_APPROVED.contains(o.status())) return o;
         long others = jdbc.sql("SELECT count(*) FROM sales.loading_slips WHERE order_id = :o AND id <> :s AND status NOT IN ('DISPATCHED','CANCELLED')")
                 .param("o", orderId).param("s", slipId).query(Long.class).single();
         if (others == 0) {
@@ -950,6 +964,7 @@ public class OrderService {
     public OrderView expirePickup(UUID id) {
         OrderView o = lock(id);
         if (o.pickupDeadline() == null || o.pickupDeadline().isAfter(clock.now()) || o.pickupExpiredAt() != null
+                || "COMPANY".equals(o.transportSource()) // Golden Cement delivers: it never runs out on the distributor
                 || !Set.of("SUBMITTED", "CREDIT_HOLD", "CONFIRMED", "LOADING").contains(o.status())) return o;
         long inFlight = jdbc.sql("SELECT count(*) FROM sales.loading_slips WHERE order_id=:o AND status IN ('WEIGHED_IN','LOADED','HELD')")
                 .param("o", id).query(Long.class).single();

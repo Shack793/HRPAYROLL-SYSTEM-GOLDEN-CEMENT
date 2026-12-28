@@ -920,6 +920,51 @@ class SalesFlowIntegrationTest {
         assertThat(orders.get(walletOrder.id()).status()).isEqualTo("CONFIRMED");
     }
 
+    @Test
+    void aCompanyDeliveryAsksFleetForTrucksAndNeverRunsOutWhileItWaits() {
+        CustomerView c = distributor("PREPAID");
+        CurrentUser portal = portalUser(c);
+        org.mockito.Mockito.when(staff.withRole(Roles.APPOINTMENT_OFFICER)).thenReturn(List.of(new StaffApi.Member("t-appt", "appt", "Test Appointments", "appt@example.test", true)));
+        as(FINANCE, () -> pricing.upsertProduct(new PricingService.ProductInput("SVC-HAUL-ZONE-A", "Delivery, Zone A (Greater Accra)", "SERVICE",
+                "TONNE", null, null, "STD", true, "PRODUCTS")));
+        jdbc.sql("""
+                INSERT INTO pricing.price_list_items (id, price_list_id, sku, uom, min_qty, unit_price, valid_from)
+                SELECT :i, :l, 'SVC-HAUL-ZONE-A', 'TONNE', 0, 50.00, '2025-01-01'
+                WHERE NOT EXISTS (SELECT 1 FROM pricing.price_list_items WHERE price_list_id = :l AND sku = 'SVC-HAUL-ZONE-A')
+                """).param("i", Ids.newId()).param("l", priceList).update();
+        UUID site = (UUID) as(portal, () -> distributors.saveSite(null, null,
+                new com.pms.finance.sales.internal.DistributorService.SiteInput("Company delivery store", "Accra", null, "Greater Accra", null, null))).get("id");
+        onAccount(c, "200000");
+        jdbc.sql("UPDATE customers.customers SET email = 'company-delivery@example.test' WHERE id = :c").param("c", c.id()).update();
+        Sales.OrderView o = as(portal, () -> orders.create(new Sales.OrderInput(null, List.of(new Sales.LineInput("CEM-SALES-50", new BigDecimal("600"))),
+                "DELIVERY", site, tomorrow, "WALLET", null, true, List.of(), null, null, "COMPANY")));
+        as(MANAGER, () -> orders.approve(o.id(), null));
+        Sales.OrderView paid = orders.get(o.id());
+        assertThat(paid.status()).isEqualTo("CONFIRMED");
+        assertThat(paid.fullyPaidAt()).isNotNull();
+        // Golden Cement's trucks deliver it: no collection deadline on the order or its trucks.
+        assertThat(paid.pickupDeadline()).isNull();
+        assertThat(jdbc.sql("SELECT count(*) FROM sales.loading_slips WHERE order_id = :o AND collect_by IS NOT NULL").param("o", o.id())
+                .query(Long.class).single()).isZero();
+        // Fleet is asked to book a truck for each load; the distributor isn't asked to add trucks.
+        Map<String, Object> fleet = jdbc.sql("SELECT recipient, subject, body FROM notifications.outbox WHERE dedupe_key LIKE :k")
+                .param("k", "order:" + o.id() + ":fleet-booking%").query().singleRow();
+        assertThat(fleet.get("recipient")).isEqualTo("appt@example.test");
+        assertThat((String) fleet.get("subject")).isEqualTo("Book company trucks: " + o.orderNo());
+        assertThat((String) fleet.get("body")).contains(loading.forOrder(o.id()).getFirst().slipNo()).contains("Company delivery store");
+        assertThat(jdbc.sql("SELECT string_agg(body, ' ') FROM notifications.outbox WHERE dedupe_key LIKE :k").param("k", "order:" + o.id() + ":confirmed%")
+                .query(String.class).single()).contains("Golden Cement trucks deliver it").doesNotContain("Add your trucks");
+
+        // An order paid before this rule still has old deadlines: they no longer cancel anything.
+        UUID slip = loading.forOrder(o.id()).getFirst().id();
+        jdbc.sql("UPDATE sales.loading_slips SET collect_by = now() - interval '1 hour' WHERE id = :s").param("s", slip).update();
+        jdbc.sql("UPDATE sales.orders SET pickup_deadline = now() - interval '1 hour' WHERE id = :o").param("o", o.id()).update();
+        orders.expireTruck(slip);
+        orders.expirePickup(o.id());
+        assertThat(orders.get(o.id()).status()).isEqualTo("CONFIRMED");
+        assertThat(loading.forOrder(o.id())).allMatch(s -> "ISSUED".equals(s.status()));
+    }
+
     private void onAccount(CustomerView c,String amount){
         as(CASHIER,()->receivables.recordReceipt(new ReceivablesApi.RecordReceipt(c.id(),"BANK_TRANSFER",new BigDecimal(amount),null,null,null,null,"ON-ACCOUNT-"+Ids.newToken(),null,OffsetDateTime.now(),null,List.of(),null,null)));
     }

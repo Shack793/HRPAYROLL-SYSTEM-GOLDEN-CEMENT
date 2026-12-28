@@ -7,7 +7,9 @@ import { api, useAction } from "@/lib/api";
 import type { OrderView } from "@/lib/sales";
 
 /** What paying an order from the wallet needs to know: the order, what is still due, and what the wallet can pay now. */
-export type WalletPayment = { id: string; orderNo: string; total: string | number; due: string | number; walletPays: string | number; onCredit?: boolean };
+export type WalletPayment = { id: string; orderNo: string; total: string | number; due: string | number; walletPays: string | number; onCredit?: boolean;
+  /** Golden Cement's trucks deliver it, so there is nothing to collect and no deadline. */
+  delivered?: boolean };
 
 /**
  * Confirms paying an approved order that is waiting for payment from the wallet's free money. When the wallet pays all
@@ -42,7 +44,7 @@ export function PayFromWalletDialog({ payment, onClose }: { payment: WalletPayme
           <p className="text-[13px] text-muted">
             {p.onCredit ? "Moves off credit to your wallet. " : ""}
             {left > 0 ? "Held for this order. It loads once the rest is verified."
-              : "Collect within 48 hours or it returns to your wallet."}
+              : p.delivered ? "Golden Cement books a truck for each load and delivers it." : "Collect within 48 hours or it returns to your wallet."}
           </p>
         </div>
       ) : null}

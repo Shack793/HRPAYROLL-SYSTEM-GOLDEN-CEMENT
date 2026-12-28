@@ -176,7 +176,7 @@ public class DistributorWallet {
     private List<Map<String, Object>> waiting(UUID c, BigDecimal available) {
         List<Map<String, Object>> rows = jdbc.sql("""
                 SELECT o.id, o.order_no, o.status, o.payment_method, o.total, o.tonnes, o.created_name, o.created_at,
-                       o.scheduled_date, o.credit_message
+                       o.scheduled_date, o.credit_message, o.transport_source
                 FROM sales.orders o
                 WHERE o.customer_id = :c AND o.status = 'CREDIT_HOLD'
                 ORDER BY o.created_at DESC
