@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Employee;
 use App\Models\PayrollEntry;
 use App\Models\Payslip;
 use App\Models\User;
+use App\Services\StaffAccessService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -13,18 +15,35 @@ use Inertia\Inertia;
 
 class PayslipController extends Controller
 {
+    private function applyEmployeeVisibilityScope($query, $user): void
+    {
+        $access = app(StaffAccessService::class);
+
+        if (! $access->hasGlobalScope($user) && ! $user->can('manage-any-payslips')) {
+            $query->whereHas('payrollEntry.payrollRun', function ($runQuery) {
+                $runQuery->whereIn('status', ['published', 'paid']);
+            });
+        }
+    }
+
     public function index(Request $request)
     {
         if (Auth::user()->can('manage-payslips')) {
-            $query = Payslip::with(['employee.employee', 'payrollEntry.payrollRun', 'creator'])->where(function ($q) {
-                if (Auth::user()->can('manage-any-payslips')) {
-                    $q->whereIn('created_by', getCompanyAndUsersId());
-                } elseif (Auth::user()->can('manage-own-payslips')) {
-                    $q->orWhere('employee_id', Auth::id());
-                } else {
-                    $q->whereRaw('1 = 0');
-                }
-            });
+            $access = app(StaffAccessService::class);
+            $user = Auth::user();
+            $companyIds = getCompanyAndUsersId();
+            $managedDepartmentIds = $access->managedDepartmentIds($user);
+            $query = Payslip::with(['employee.employee', 'payrollEntry.payrollRun', 'creator'])
+                ->whereIn('created_by', $companyIds);
+            $this->applyEmployeeVisibilityScope($query, $user);
+
+            if ($managedDepartmentIds !== null) {
+                $access->scopeByEmployee($query, $user, 'employee_id', $companyIds);
+            } elseif (! $user->can('manage-any-payslips') && $user->can('manage-own-payslips')) {
+                $query->where('employee_id', $user->id);
+            } elseif (! $user->can('manage-any-payslips')) {
+                $query->whereRaw('1 = 0');
+            }
 
             // Handle search
             if ($request->has('search') && !empty($request->search)) {
@@ -100,8 +119,15 @@ class PayslipController extends Controller
                 return $payslip;
             });
             // Get employees for filter dropdown
+            $employeeQuery = Employee::whereIn('created_by', $companyIds);
+            if ($managedDepartmentIds !== null) {
+                $employeeQuery->whereIn('department_id', $managedDepartmentIds);
+            } elseif (! $user->can('manage-any-payslips') && $user->can('manage-own-payslips')) {
+                $employeeQuery->where('user_id', $user->id);
+            }
             $employees = User::where('type', 'employee')
-                ->whereIn('created_by', getCompanyAndUsersId())
+                ->whereIn('created_by', $companyIds)
+                ->whereIn('id', $employeeQuery->pluck('user_id'))
                 ->get(['id', 'name']);
 
             return Inertia::render('hr/payslips/index', [
@@ -126,13 +152,21 @@ class PayslipController extends Controller
 
         $generatedCount = 0;
         $errors = [];
+        $access = app(StaffAccessService::class);
+        $user = Auth::user();
+        $managedDepartmentIds = $access->managedDepartmentIds($user);
 
         foreach ($validated['payroll_entry_ids'] as $entryId) {
             try {
-                $payrollEntry = PayrollEntry::whereIn('created_by', getCompanyAndUsersId())
-                    ->find($entryId);
+                $entryQuery = PayrollEntry::whereIn('created_by', getCompanyAndUsersId());
+                if ($managedDepartmentIds !== null) {
+                    $access->scopeByEmployee($entryQuery, $user, 'employee_id', getCompanyAndUsersId());
+                } elseif (! $user->can('manage-any-payslips') && $user->can('manage-own-payslips')) {
+                    $entryQuery->where('employee_id', $user->id);
+                }
+                $payrollEntry = $entryQuery->with('payrollRun')->find($entryId);
 
-                if (!$payrollEntry) {
+                if (!$payrollEntry || !in_array($payrollEntry->payrollRun?->status, ['completed', 'published', 'paid'], true)) {
                     continue;
                 }
 
@@ -205,19 +239,32 @@ class PayslipController extends Controller
     public function download($payslipId)
     {
         try {
-            $payslip = Payslip::with(['employee', 'payrollEntry.payrollRun', 'payrollEntry.employee.employee'])
+            $access = app(StaffAccessService::class);
+            $user = Auth::user();
+            $companyIds = getCompanyAndUsersId();
+            $query = Payslip::with(['employee', 'payrollEntry.payrollRun', 'payrollEntry.employee.employee'])
                 ->where('id', $payslipId)
-                ->whereIn('created_by', getCompanyAndUsersId())
-                ->when(!Auth::user()->can('manage-any-payslips'), function ($q) {
-                    $q->where('employee_id', Auth::id());
-                })
-                ->first();
+                ->whereIn('created_by', $companyIds);
+
+            if ($access->managedDepartmentIds($user) !== null) {
+                $access->scopeByEmployee($query, $user, 'employee_id', $companyIds);
+            } elseif (! $user->can('manage-any-payslips')) {
+                $query->where('employee_id', $user->id);
+            }
+
+            $payslip = $query->first();
 
             if (!$payslip) {
                 return response()->json(['error' => __('Payslip not found.')], 404);
             }
 
             $payrollEntry = $payslip->payrollEntry;
+            $access = app(StaffAccessService::class);
+            if (! $access->hasGlobalScope($user) && ! $user->can('manage-any-payslips')) {
+                if (! in_array($payrollEntry?->payrollRun?->status, ['published', 'paid'], true)) {
+                    return response()->json(['error' => __('This payslip has not been published yet.')], 403);
+                }
+            }
             $companySettings = settings();
             $companyUser = User::find(getCompanyId(Auth::user()->id));
 
@@ -268,9 +315,28 @@ class PayslipController extends Controller
         ]);
 
         try {
-            $payrollEntries = PayrollEntry::where('payroll_run_id', $validated['payroll_run_id'])
+            $payrollRun = \App\Models\PayrollRun::where('id', $validated['payroll_run_id'])
                 ->whereIn('created_by', getCompanyAndUsersId())
-                ->get();
+                ->first();
+            if (! $payrollRun) {
+                return redirect()->back()->with('error', __('Payroll run not found.'));
+            }
+            if (! in_array($payrollRun->status, ['completed', 'published', 'paid'], true)) {
+                return redirect()->back()->with('error', __('Payslips can only be generated for completed, published or paid payroll runs.'));
+            }
+
+            $entryQuery = PayrollEntry::where('payroll_run_id', $validated['payroll_run_id'])
+                ->whereIn('created_by', getCompanyAndUsersId());
+            $access = app(StaffAccessService::class);
+            $user = Auth::user();
+            if ($access->managedDepartmentIds($user) !== null) {
+                $access->scopeByEmployee($entryQuery, $user, 'employee_id', getCompanyAndUsersId());
+            } elseif (! $user->can('manage-any-payslips') && $user->can('manage-own-payslips')) {
+                $entryQuery->where('employee_id', $user->id);
+            } elseif (! $user->can('manage-any-payslips')) {
+                $entryQuery->whereRaw('1 = 0');
+            }
+            $payrollEntries = $entryQuery->get();
 
             $generatedCount = 0;
 

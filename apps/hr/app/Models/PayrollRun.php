@@ -25,6 +25,10 @@ class PayrollRun extends BaseModel
         'reversed_at',
         'reversed_by',
         'reversal_reason',
+        'published_at',
+        'published_by',
+        'paid_at',
+        'paid_by',
         'created_by',
     ];
 
@@ -36,6 +40,8 @@ class PayrollRun extends BaseModel
         'total_deductions' => 'decimal:2',
         'total_net_pay' => 'decimal:2',
         'reversed_at' => 'datetime',
+        'published_at' => 'datetime',
+        'paid_at' => 'datetime',
     ];
 
     /**
@@ -67,6 +73,31 @@ class PayrollRun extends BaseModel
         return $this->belongsTo(User::class, 'reversed_by');
     }
 
+    public function publishedBy()
+    {
+        return $this->belongsTo(User::class, 'published_by');
+    }
+
+    public function paidBy()
+    {
+        return $this->belongsTo(User::class, 'paid_by');
+    }
+
+    public function isPublished(): bool
+    {
+        return in_array($this->status, ['published', 'paid'], true) || $this->published_at !== null;
+    }
+
+    public function isPaid(): bool
+    {
+        return $this->status === 'paid' || $this->paid_at !== null;
+    }
+
+    public function approvalSteps()
+    {
+        return $this->morphMany(ApprovalStep::class, 'approvable');
+    }
+
     /**
      * Calculate and update totals.
      */
@@ -85,7 +116,7 @@ class PayrollRun extends BaseModel
     /**
      * Process payroll for all eligible employees, or only the supplied employee IDs.
      */
-    public function processPayroll(?array $employeeIds = null)
+    public function processPayroll(?array $employeeIds = null, bool $finalize = true)
     {
         if ($this->status !== 'draft') {
             return false;
@@ -113,7 +144,7 @@ class PayrollRun extends BaseModel
             }
 
             $this->calculateTotals();
-            $this->status = 'completed';
+            $this->status = $finalize ? 'completed' : 'processing';
             $this->save();
 
             return true;
@@ -122,6 +153,13 @@ class PayrollRun extends BaseModel
             $this->save();
             throw $e;
         }
+    }
+
+    public function finalizeProcessing(): void
+    {
+        $this->calculateTotals();
+        $this->status = 'completed';
+        $this->save();
     }
 
     /**

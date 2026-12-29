@@ -1,25 +1,36 @@
 // pages/hr/payroll-runs/show.tsx
 import { PageTemplate, type PageAction } from '@/components/page-template';
 import { usePage, router } from '@inertiajs/react';
-import { AlertTriangle, ArrowLeft, Download, Users, DollarSign, Calendar, TrendingDown, TrendingUp, Clock, ChevronDown, ChevronUp, Trash2, FileText, RotateCcw, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Download, Users, DollarSign, Calendar, TrendingDown, TrendingUp, Clock, ChevronDown, ChevronUp, Trash2, FileText, RotateCcw, X, CheckCircle, XCircle, Send, Wallet, Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from '@/components/custom-toast';
 import { CrudDeleteModal } from '@/components/CrudDeleteModal';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useBrand } from '@/contexts/BrandContext';
 import { THEME_COLORS } from '@/hooks/use-appearance';
 import AvatarImg from '@/components/avatar-img';
 
 export default function PayrollRunShow() {
   const { t } = useTranslation();
-  const { payrollRun, auth } = usePage().props as any;
+  const { payrollRun, auth, eligibleEmployees = [] } = usePage().props as any;
   const permissions = auth?.permissions || [];
+  const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<Array<string | number>>([]);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [isPublishing, setIsPublishing] = useState(false);
+  const [isMarkingPaid, setIsMarkingPaid] = useState(false);
+
+  useEffect(() => {
+    setSelectedEmployeeIds(eligibleEmployees.map((employee: any) => employee.id));
+  }, [eligibleEmployees]);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [currentEntry, setCurrentEntry] = useState<any>(null);
   const [expandedEntry, setExpandedEntry] = useState<number | null>(null);
   const [isReverseModalOpen, setIsReverseModalOpen] = useState(false);
   const [reversalReason, setReversalReason] = useState('');
   const [isReversing, setIsReversing] = useState(false);
+  const [decisionState, setDecisionState] = useState<{ action: 'approval' | 'reversal'; status: 'approved' | 'rejected' } | null>(null);
+  const [decisionComments, setDecisionComments] = useState('');
+  const [isDeciding, setIsDeciding] = useState(false);
 
   const { themeColor, customColor } = useBrand();
   const primaryColor = themeColor === 'custom' ? customColor : THEME_COLORS[themeColor as keyof typeof THEME_COLORS] ?? '#10b77f';
@@ -40,16 +51,34 @@ export default function PayrollRunShow() {
     }
   ];
 
-  if (payrollRun.status === 'completed') {
+  if (payrollRun.can_publish) {
+    pageActions.unshift({
+      label: isPublishing ? t('Publishing...') : t('Publish Payroll'),
+      icon: <Send className="h-4 w-4 mr-2" />,
+      variant: 'default',
+      onClick: () => handlePublishPayroll()
+    });
+  }
+
+  if (payrollRun.can_mark_paid) {
+    pageActions.unshift({
+      label: isMarkingPaid ? t('Saving...') : t('Mark as Paid'),
+      icon: <Wallet className="h-4 w-4 mr-2" />,
+      variant: 'default',
+      onClick: () => handleMarkPaid()
+    });
+  }
+
+  if (['completed', 'published', 'paid'].includes(payrollRun.status) && permissions.includes('create-payslips')) {
     pageActions.unshift({
       label: t('Generate Payslips'),
       icon: <Download className="h-4 w-4 mr-2" />,
-      variant: 'default',
+      variant: 'outline',
       onClick: () => handleGeneratePayslips()
     });
   }
 
-  if (['completed', 'processing'].includes(payrollRun.status) && permissions.includes('reverse-payroll-runs')) {
+  if (['completed', 'processing', 'published'].includes(payrollRun.status) && permissions.includes('reverse-payroll-runs') && !payrollRun.has_pending_reversal) {
     pageActions.unshift({
       label: t('Reverse Payroll'),
       icon: <RotateCcw className="h-4 w-4 mr-2" />,
@@ -77,6 +106,65 @@ export default function PayrollRunShow() {
     });
   };
 
+  const handleProcessPayroll = () => {
+    if (selectedEmployeeIds.length === 0) {
+      toast.error(t('Select at least one employee before running payroll.'));
+      return;
+    }
+
+    setIsProcessing(true);
+    toast.loading(t('Processing payroll...'));
+    router.post(route('hr.payroll-runs.process', payrollRun.id), { employee_ids: selectedEmployeeIds }, {
+      onSuccess: (page) => {
+        setIsProcessing(false);
+        toast.dismiss();
+        if (page.props.flash.success) toast.success(t(page.props.flash.success));
+        else if (page.props.flash.error) toast.error(t(page.props.flash.error));
+      },
+      onError: (errors) => {
+        setIsProcessing(false);
+        toast.dismiss();
+        toast.error(typeof errors === 'string' ? t(errors) : Object.values(errors).join(', '));
+      }
+    });
+  };
+
+  const handlePublishPayroll = () => {
+    setIsPublishing(true);
+    toast.loading(t('Publishing payroll...'));
+    router.post(route('hr.payroll-runs.publish', payrollRun.id), {}, {
+      onSuccess: (page) => {
+        setIsPublishing(false);
+        toast.dismiss();
+        if (page.props.flash.success) toast.success(t(page.props.flash.success));
+        else if (page.props.flash.error) toast.error(t(page.props.flash.error));
+      },
+      onError: (errors) => {
+        setIsPublishing(false);
+        toast.dismiss();
+        toast.error(typeof errors === 'string' ? t(errors) : Object.values(errors).join(', '));
+      }
+    });
+  };
+
+  const handleMarkPaid = () => {
+    setIsMarkingPaid(true);
+    toast.loading(t('Marking payroll as paid...'));
+    router.post(route('hr.payroll-runs.mark-paid'), { payroll_run_ids: [payrollRun.id] }, {
+      onSuccess: (page) => {
+        setIsMarkingPaid(false);
+        toast.dismiss();
+        if (page.props.flash.success) toast.success(t(page.props.flash.success));
+        else if (page.props.flash.error) toast.error(t(page.props.flash.error));
+      },
+      onError: (errors) => {
+        setIsMarkingPaid(false);
+        toast.dismiss();
+        toast.error(typeof errors === 'string' ? t(errors) : Object.values(errors).join(', '));
+      }
+    });
+  };
+
   const handleReversePayroll = () => {
     if (!reversalReason.trim()) {
       toast.error(t('Please provide a reason for reversing this payroll run.'));
@@ -84,7 +172,7 @@ export default function PayrollRunShow() {
     }
 
     setIsReversing(true);
-    toast.loading(t('Reversing payroll run...'));
+    toast.loading(t('Submitting reversal request...'));
     router.post(route('hr.payroll-runs.reverse', payrollRun.id), {
       reversal_reason: reversalReason
     }, {
@@ -103,6 +191,35 @@ export default function PayrollRunShow() {
         setIsReversing(false);
         toast.dismiss();
         toast.error(typeof errors === 'string' ? t(errors) : t('Failed to reverse payroll run'));
+      }
+    });
+  };
+
+  const openDecision = (action: 'approval' | 'reversal', status: 'approved' | 'rejected') => {
+    setDecisionState({ action, status });
+    setDecisionComments('');
+  };
+
+  const handleDecisionSubmit = () => {
+    if (!decisionState) return;
+    setIsDeciding(true);
+    const endpoint = decisionState.action === 'approval'
+      ? route('hr.payroll-runs.approval', payrollRun.id)
+      : route('hr.payroll-runs.reversal-approval', payrollRun.id);
+    router.post(endpoint, {
+      status: decisionState.status,
+      manager_comments: decisionComments || undefined,
+    }, {
+      onSuccess: (page) => {
+        setIsDeciding(false);
+        setDecisionState(null);
+        setDecisionComments('');
+        if (page.props.flash.success) toast.success(t(page.props.flash.success));
+        else if (page.props.flash.error) toast.error(t(page.props.flash.error));
+      },
+      onError: (errors) => {
+        setIsDeciding(false);
+        toast.error(typeof errors === 'string' ? t(errors) : Object.values(errors).join(', '));
       }
     });
   };
@@ -132,6 +249,8 @@ export default function PayrollRunShow() {
     draft:      { label: t('Draft'),      className: 'bg-muted text-foreground border border-border' },
     processing: { label: t('Processing'), className: 'bg-yellow-100 text-yellow-700 border border-yellow-300' },
     completed:  { label: t('Completed'),  className: 'bg-green-100 text-green-700 border border-green-300' },
+    published:  { label: t('Published'),  className: 'bg-blue-100 text-blue-700 border border-blue-300' },
+    paid:       { label: t('Paid'),       className: 'bg-emerald-100 text-emerald-700 border border-emerald-300' },
     cancelled:  { label: t('Cancelled'),  className: 'bg-red-100 text-red-700 border border-red-300' },
   };
 
@@ -142,6 +261,18 @@ export default function PayrollRunShow() {
     ? t('Bi-Weekly') : t('Monthly');
 
   const entries = payrollRun.payroll_entries || [];
+  const approvalSteps = payrollRun.approval_steps_payload || [];
+  const reversalSteps = payrollRun.reversal_steps_payload || [];
+  const workflowStepClass = (stepStatus: string) => {
+    const classes: Record<string, string> = {
+      pending: 'bg-yellow-50 text-yellow-700 ring-yellow-600/20',
+      waiting: 'bg-muted text-muted-foreground ring-border',
+      approved: 'bg-green-50 text-green-700 ring-green-600/20',
+      rejected: 'bg-red-50 text-red-700 ring-red-600/20',
+      skipped: 'bg-muted text-muted-foreground ring-border',
+    };
+    return classes[stepStatus] || classes.waiting;
+  };
 
 
 
@@ -241,13 +372,140 @@ export default function PayrollRunShow() {
               {freqLabel}
             </span>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            {payrollRun.published_at && (
+              <span className="text-xs text-muted-foreground">
+                {t('Published')}: {window.appSettings?.formatDateTimeSimple(payrollRun.published_at) || new Date(payrollRun.published_at).toLocaleString()}
+              </span>
+            )}
+            {payrollRun.paid_at && (
+              <span className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">
+                {t('Paid')}: {window.appSettings?.formatDateTimeSimple(payrollRun.paid_at) || new Date(payrollRun.paid_at).toLocaleString()}
+              </span>
+            )}
             <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${status.className}`}>
               {status.label}
             </span>
           </div>
         </div>
 
+
+        {/* ===== APPROVAL WORKFLOW ===== */}
+        {(approvalSteps.length > 0 || reversalSteps.length > 0) && (
+          <div className="bg-card dark:bg-card rounded-xl border border-border dark:border-border p-5 space-y-4">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h3 className="text-base font-semibold text-foreground dark:text-foreground">{t('Approval Workflow')}</h3>
+                <p className="text-xs text-muted-foreground dark:text-muted-foreground mt-0.5">
+                  {t('Department Manager approval is required before HR final approval.')}
+                </p>
+              </div>
+              {payrollRun.current_approval_stage && (
+                <span className="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 ring-1 ring-inset ring-blue-600/20">
+                  {payrollRun.current_approval_stage === 'department' ? t('Pending Department Approval') : t('Pending HR Approval')}
+                </span>
+              )}
+            </div>
+
+            {approvalSteps.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('Payroll Processing Approval')}</p>
+                <div className="divide-y divide-border rounded-lg border border-border">
+                  {approvalSteps.map((step: any) => (
+                    <div key={step.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-foreground dark:text-foreground">{step.approver || '-'}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {step.stage === 'department' ? `${t('Department')}: ${step.department || '-'}` : t('HR Approval')}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {step.comments && <span className="text-xs text-muted-foreground">{step.comments}</span>}
+                        <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${workflowStepClass(step.status)}`}>
+                          {t(step.status.charAt(0).toUpperCase() + step.status.slice(1))}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {payrollRun.status === 'processing' && (payrollRun.can_decide_approval_approve || payrollRun.can_decide_approval_reject) && (
+                  <div className="flex items-center justify-end gap-2">
+                    {payrollRun.can_decide_approval_reject && (
+                      <button
+                        type="button"
+                        onClick={() => openDecision('approval', 'rejected')}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-100"
+                      >
+                        <XCircle className="h-4 w-4" /> {t('Reject')}
+                      </button>
+                    )}
+                    {payrollRun.can_decide_approval_approve && (
+                      <button
+                        type="button"
+                        onClick={() => openDecision('approval', 'approved')}
+                        className="inline-flex items-center gap-1.5 rounded-md bg-green-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-700"
+                      >
+                        <CheckCircle className="h-4 w-4" /> {t('Approve')}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {reversalSteps.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('Payroll Reversal Request')}</p>
+                {reversalSteps.find((step: any) => step.request_note)?.request_note && (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                    <span className="font-medium">{t('Reason')}: </span>
+                    {reversalSteps.find((step: any) => step.request_note).request_note}
+                  </div>
+                )}
+                <div className="divide-y divide-border rounded-lg border border-border">
+                  {reversalSteps.map((step: any) => (
+                    <div key={step.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-foreground dark:text-foreground">{step.approver || '-'}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {step.stage === 'department' ? `${t('Department')}: ${step.department || '-'}` : t('HR Approval')}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {step.comments && <span className="text-xs text-muted-foreground">{step.comments}</span>}
+                        <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${workflowStepClass(step.status)}`}>
+                          {t(step.status.charAt(0).toUpperCase() + step.status.slice(1))}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {(payrollRun.can_decide_reversal_approve || payrollRun.can_decide_reversal_reject) && (
+                  <div className="flex items-center justify-end gap-2">
+                    {payrollRun.can_decide_reversal_reject && (
+                      <button
+                        type="button"
+                        onClick={() => openDecision('reversal', 'rejected')}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-100"
+                      >
+                        <XCircle className="h-4 w-4" /> {t('Reject Reversal')}
+                      </button>
+                    )}
+                    {payrollRun.can_decide_reversal_approve && (
+                      <button
+                        type="button"
+                        onClick={() => openDecision('reversal', 'approved')}
+                        className="inline-flex items-center gap-1.5 rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700"
+                      >
+                        <CheckCircle className="h-4 w-4" /> {t('Approve Reversal')}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* ===== FORMULA REFERENCE ===== */}
         <div className="rounded-xl border p-4" style={{ backgroundColor: `${primaryColor}10`, borderColor: `${primaryColor}30` }}>
@@ -270,6 +528,86 @@ export default function PayrollRunShow() {
             </div>
           </div>
         </div>
+
+        {/* ===== EMPLOYEE SELECTION (DRAFT) ===== */}
+        {payrollRun.status === 'draft' && (
+          <div className="bg-card dark:bg-card rounded-xl border border-border dark:border-border overflow-hidden">
+            <div className="px-6 py-4 border-b border-border dark:border-border flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-semibold text-foreground dark:text-foreground">{t('Select Employees for Payroll')}</h3>
+                <p className="text-xs text-muted-foreground dark:text-muted-foreground mt-0.5">
+                  {t('Choose the employees to include in this payroll run. Only selected employees will be processed.')}
+                </p>
+              </div>
+              {eligibleEmployees.length > 0 && (
+                <label className="inline-flex items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-border accent-primary cursor-pointer"
+                    checked={selectedEmployeeIds.length === eligibleEmployees.length}
+                    onChange={(e) => setSelectedEmployeeIds(e.target.checked ? eligibleEmployees.map((employee: any) => employee.id) : [])}
+                  />
+                  {t('Select All')}
+                </label>
+              )}
+            </div>
+
+            {eligibleEmployees.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+                <Users className="h-10 w-10 mb-2 opacity-30" />
+                <p className="text-sm">{t('No eligible employees found for payroll')}</p>
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2 p-4 max-h-80 overflow-y-auto">
+                  {eligibleEmployees.map((employee: any) => {
+                    const checked = selectedEmployeeIds.includes(employee.id);
+                    return (
+                      <label
+                        key={employee.id}
+                        className={`flex items-center gap-3 rounded-lg border px-3 py-2 cursor-pointer transition-colors ${checked ? 'border-primary/50 bg-primary/5' : 'border-border hover:bg-surface-2 dark:hover:bg-muted/40'}`}
+                      >
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 rounded border-border accent-primary cursor-pointer"
+                          checked={checked}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setSelectedEmployeeIds((prev) => [...prev, employee.id]);
+                            } else {
+                              setSelectedEmployeeIds((prev) => prev.filter((id) => id !== employee.id));
+                            }
+                          }}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium text-foreground truncate">{employee.name}</p>
+                          <p className="text-xs text-muted-foreground truncate">
+                            {[employee.employee_id, employee.department].filter(Boolean).join(' · ')}
+                          </p>
+                        </div>
+                        <span className="text-xs font-mono text-muted-foreground whitespace-nowrap">{window.appSettings?.formatCurrency(employee.base_salary)}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-6 py-4">
+                  <p className="text-sm text-muted-foreground">
+                    {selectedEmployeeIds.length} {t('of')} {eligibleEmployees.length} {t('employees selected')}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleProcessPayroll}
+                    disabled={isProcessing || selectedEmployeeIds.length === 0}
+                    className="inline-flex items-center gap-2 rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Play className="h-4 w-4" />
+                    {isProcessing ? t('Processing...') : t('Run Payroll')}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
 
         {/* ===== EMPLOYEE PAYROLL ENTRIES ===== */}
         <div className="bg-card dark:bg-card rounded-xl border border-border dark:border-border overflow-hidden">
@@ -475,9 +813,9 @@ export default function PayrollRunShow() {
                   <AlertTriangle className="h-5 w-5" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-semibold text-foreground">{t('Reverse Payroll Run')}</h2>
+                  <h2 className="text-lg font-semibold text-foreground">{t('Request Payroll Reversal')}</h2>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    {t('This will permanently delete all payroll entries and generated payslips for this run and return it to draft status.')}
+                    {t('This request must be approved by the department manager and HR before payroll entries and payslips are removed.')}
                   </p>
                 </div>
               </div>
@@ -493,7 +831,7 @@ export default function PayrollRunShow() {
 
             <div className="space-y-4 p-5">
               <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-                {t('This action cannot be undone. The salary records will remain unchanged, but all processed entries and payslips will be removed.')}
+                {t('Once approved, all processed entries and payslips for this run will be removed and the run will return to draft status.')}
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium text-foreground">{t('Reason')}</label>
@@ -524,7 +862,66 @@ export default function PayrollRunShow() {
                 disabled={isReversing || !reversalReason.trim()}
               >
                 <RotateCcw className="h-4 w-4" />
-                {isReversing ? t('Reversing...') : t('Reverse Payroll')}
+                {isReversing ? t('Submitting...') : t('Submit Reversal Request')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {decisionState && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg rounded-xl border border-border bg-card shadow-xl">
+            <div className="flex items-start justify-between border-b border-border p-5">
+              <div>
+                <h2 className="text-lg font-semibold text-foreground">
+                  {decisionState.action === 'approval'
+                    ? (decisionState.status === 'approved' ? t('Approve Payroll Run') : t('Reject Payroll Run'))
+                    : (decisionState.status === 'approved' ? t('Approve Payroll Reversal') : t('Reject Payroll Reversal'))}
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {decisionState.action === 'approval' && decisionState.status === 'rejected'
+                    ? t('The payroll run will be returned to draft status.')
+                    : decisionState.action === 'reversal' && decisionState.status === 'approved'
+                    ? t('Payroll entries and payslips will be removed and the run returned to draft status.')
+                    : t('Add an optional comment for this decision.')}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDecisionState(null)}
+                className="rounded-md p-1 text-muted-foreground hover:bg-muted"
+                disabled={isDeciding}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="p-5">
+              <textarea
+                value={decisionComments}
+                onChange={(e) => setDecisionComments(e.target.value)}
+                rows={4}
+                className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                placeholder={t('Comments (optional)')}
+                disabled={isDeciding}
+              />
+            </div>
+            <div className="flex items-center justify-end gap-3 border-t border-border p-5">
+              <button
+                type="button"
+                onClick={() => setDecisionState(null)}
+                className="rounded-md border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted"
+                disabled={isDeciding}
+              >
+                {t('Cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={handleDecisionSubmit}
+                className={`rounded-md px-4 py-2 text-sm font-medium text-white disabled:opacity-50 ${decisionState.status === 'approved' ? 'bg-green-600 hover:bg-green-700' : 'bg-red-600 hover:bg-red-700'}`}
+                disabled={isDeciding}
+              >
+                {isDeciding ? t('Saving...') : (decisionState.status === 'approved' ? t('Approve') : t('Reject'))}
               </button>
             </div>
           </div>

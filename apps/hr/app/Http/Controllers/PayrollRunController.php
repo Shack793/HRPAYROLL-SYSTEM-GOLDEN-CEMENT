@@ -2,19 +2,97 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Employee;
+use App\Models\EmployeeSalary;
 use App\Models\PayrollEntry;
 use App\Models\PayrollRun;
 use App\Models\Payslip;
+use App\Services\ApprovalWorkflowService;
+use App\Services\StaffAccessService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Carbon\Carbon;
 
 class PayrollRunController extends Controller
 {
+    private function applyRunAccessScope($query, $user): void
+    {
+        $companyIds = getCompanyAndUsersId();
+        $access = app(StaffAccessService::class);
+        $managedDepartmentIds = $access->managedDepartmentIds($user);
+
+        if ($access->hasGlobalScope($user)) {
+            $query->whereIn('created_by', $companyIds);
+        } elseif ($managedDepartmentIds !== null) {
+            $employeeIds = $access->employeeUserIdsForDepartments($managedDepartmentIds, $companyIds);
+            $query->where(function ($q) use ($employeeIds, $user) {
+                $q->where('created_by', $user->id);
+                if (! empty($employeeIds)) {
+                    $q->orWhereHas('payrollEntries', function ($entryQuery) use ($employeeIds) {
+                        $entryQuery->whereIn('employee_id', $employeeIds);
+                    });
+                }
+            });
+        } elseif ($user->can('manage-any-payroll-runs')) {
+            $query->whereIn('created_by', $companyIds);
+        } elseif ($user->can('manage-own-payroll-runs')) {
+            $query->where('created_by', $user->id);
+        } else {
+            $query->whereRaw('1 = 0');
+        }
+    }
+
+    private function departmentIdsForRun(PayrollRun $payrollRun): array
+    {
+        $employeeIds = PayrollEntry::where('payroll_run_id', $payrollRun->id)
+            ->pluck('employee_id')
+            ->unique()
+            ->values()
+            ->all();
+
+        if (empty($employeeIds)) {
+            return [];
+        }
+
+        return Employee::whereIn('user_id', $employeeIds)
+            ->whereIn('created_by', getCompanyAndUsersId())
+            ->pluck('department_id')
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    private function eligibleEmployeesQuery($user)
+    {
+        $companyIds = getCompanyAndUsersId();
+        $access = app(StaffAccessService::class);
+        $managedDepartmentIds = $access->managedDepartmentIds($user);
+        $salaryEmployeeIds = EmployeeSalary::where('is_active', true)
+            ->pluck('employee_id')
+            ->all();
+
+        return \App\Models\User::query()
+            ->with(['employee.department:id,name'])
+            ->where('type', 'employee')
+            ->whereIn('created_by', $companyIds)
+            ->whereIn('id', $salaryEmployeeIds)
+            ->whereHas('employee', function ($query) use ($managedDepartmentIds) {
+                $query->whereIn('employee_status', ['active', 'probation'])
+                    ->where('base_salary', '>', 0);
+                if ($managedDepartmentIds !== null) {
+                    $query->whereIn('department_id', $managedDepartmentIds);
+                }
+            })
+            ->orderBy('name');
+    }
+
     public function index(Request $request)
     {
         if (Auth::user()->can('manage-payroll-runs')) {
@@ -34,15 +112,8 @@ class PayrollRunController extends Controller
                 ];
             }
 
-            $query = PayrollRun::with(['creator'])->where(function ($q) {
-                if (Auth::user()->can('manage-any-payroll-runs')) {
-                    $q->whereIn('created_by', getCompanyAndUsersId());
-                } elseif (Auth::user()->can('manage-own-payroll-runs')) {
-                    $q->where('created_by', Auth::id());
-                } else {
-                    $q->whereRaw('1 = 0');
-                }
-            });
+            $query = PayrollRun::with(['creator']);
+            $this->applyRunAccessScope($query, Auth::user());
 
             // Handle search
             if ($request->has('search') && ! empty($request->search)) {
@@ -75,6 +146,8 @@ class PayrollRunController extends Controller
                 'draft'      => (int) ($counts['draft'] ?? 0),
                 'processing' => (int) ($counts['processing'] ?? 0),
                 'completed'  => (int) ($counts['completed'] ?? 0),
+                'published'  => (int) ($counts['published'] ?? 0),
+                'paid'       => (int) ($counts['paid'] ?? 0),
                 'cancelled'  => (int) ($counts['cancelled'] ?? 0),
             ];
 
@@ -98,6 +171,23 @@ class PayrollRunController extends Controller
             }
 
             $payrollRuns = $query->paginate($request->per_page ?? 10);
+            $workflow = app(ApprovalWorkflowService::class);
+            $user = Auth::user();
+            $payrollRuns->getCollection()->transform(function ($run) use ($workflow, $user) {
+                $approvalStage = $workflow->currentStage($run, 'approval');
+                $reversalStage = $workflow->currentStage($run, 'reversal');
+                $run->setAttribute('current_approval_stage', $approvalStage);
+                $run->setAttribute('has_pending_reversal', $reversalStage !== null);
+                $run->setAttribute('can_decide_approval_approve', $run->status === 'processing' && $approvalStage !== null
+                    && $workflow->canDecide($run, $user, 'approval', 'manage-payroll-runs', 'manage-payroll-runs'));
+                $run->setAttribute('can_decide_approval_reject', $run->status === 'processing' && $approvalStage !== null
+                    && $workflow->canDecide($run, $user, 'approval', 'manage-payroll-runs', 'manage-payroll-runs'));
+                $run->setAttribute('can_decide_reversal_approve', $reversalStage !== null
+                    && $workflow->canDecide($run, $user, 'reversal', 'reverse-payroll-runs', 'manage-payroll-runs'));
+                $run->setAttribute('can_decide_reversal_reject', $reversalStage !== null
+                    && $workflow->canDecide($run, $user, 'reversal', 'reverse-payroll-runs', 'manage-payroll-runs'));
+                return $run;
+            });
 
             return Inertia::render('hr/payroll-runs/index', [
                 'payrollRuns'   => $payrollRuns,
@@ -116,13 +206,30 @@ class PayrollRunController extends Controller
     public function show($payrollRunId)
     {
         if (Auth::user()->can('view-payroll-runs')) {
-            $payrollRun = PayrollRun::where('id', $payrollRunId)
+            $query = PayrollRun::where('id', $payrollRunId)
                 ->whereIn('created_by', getCompanyAndUsersId())
-                ->with(['payrollEntries.employee'])
-                ->first();
+                ->with(['payrollEntries.employee.employee']);
+            $this->applyRunAccessScope($query, Auth::user());
+            $payrollRun = $query->first();
 
             if (! $payrollRun) {
                 return redirect()->back()->with('error', __('Payroll run not found.'));
+            }
+
+            $access = app(StaffAccessService::class);
+            $user = Auth::user();
+            $managedDepartmentIds = $access->managedDepartmentIds($user);
+
+            $entries = $payrollRun->payrollEntries;
+            if ($managedDepartmentIds !== null) {
+                $employeeIds = $access->employeeUserIdsForDepartments($managedDepartmentIds, getCompanyAndUsersId());
+                $entries = $entries->whereIn('employee_id', $employeeIds)->values();
+                $payrollRun->setRelation('payrollEntries', $entries);
+                $payrollRun->setAttribute('employee_count', $entries->count());
+                $payrollRun->setAttribute('total_gross_pay', $entries->sum('gross_pay'));
+                $payrollRun->setAttribute('total_deductions', $entries->sum('total_deductions'));
+                $payrollRun->setAttribute('total_net_pay', $entries->sum('net_pay'));
+                $payrollRun->setAttribute('is_department_scoped', true);
             }
 
             // Process employee avatars
@@ -134,8 +241,45 @@ class PayrollRunController extends Controller
                 }
             }
 
+            $workflow = app(ApprovalWorkflowService::class);
+            $approvalStage = $workflow->currentStage($payrollRun, 'approval');
+            $reversalStage = $workflow->currentStage($payrollRun, 'reversal');
+            $payrollRun->setAttribute('current_approval_stage', $approvalStage);
+            $payrollRun->setAttribute('approval_steps_payload', $workflow->stepPayload($payrollRun, 'approval'));
+            $payrollRun->setAttribute('reversal_steps_payload', $workflow->stepPayload($payrollRun, 'reversal'));
+            $payrollRun->setAttribute('has_pending_reversal', $reversalStage !== null);
+            $payrollRun->setAttribute('can_decide_approval_approve', $payrollRun->status === 'processing' && $approvalStage !== null
+                && $workflow->canDecide($payrollRun, $user, 'approval', 'manage-payroll-runs', 'manage-payroll-runs'));
+            $payrollRun->setAttribute('can_decide_approval_reject', $payrollRun->status === 'processing' && $approvalStage !== null
+                && $workflow->canDecide($payrollRun, $user, 'approval', 'manage-payroll-runs', 'manage-payroll-runs'));
+            $payrollRun->setAttribute('can_decide_reversal_approve', $reversalStage !== null
+                && $workflow->canDecide($payrollRun, $user, 'reversal', 'reverse-payroll-runs', 'manage-payroll-runs'));
+            $payrollRun->setAttribute('can_decide_reversal_reject', $reversalStage !== null
+                && $workflow->canDecide($payrollRun, $user, 'reversal', 'reverse-payroll-runs', 'manage-payroll-runs'));
+            $payrollRun->setAttribute('can_publish', $payrollRun->status === 'completed' && $user->can('manage-payroll-runs'));
+            $payrollRun->setAttribute('can_mark_paid', $payrollRun->status === 'published' && $user->can('manage-payroll-runs'));
+            $payrollRun->setAttribute('can_process', $payrollRun->status === 'draft' && $user->can('process-payroll-runs'));
+
+            $eligibleEmployees = [];
+            if ($payrollRun->status === 'draft') {
+                $eligibleEmployees = $this->eligibleEmployeesQuery($user)
+                    ->get()
+                    ->map(function ($employee) {
+                        return [
+                            'id' => $employee->id,
+                            'name' => $employee->name,
+                            'employee_id' => $employee->employee?->employee_id,
+                            'department' => $employee->employee?->department?->name,
+                            'base_salary' => (float) ($employee->employee?->base_salary ?? 0),
+                        ];
+                    })
+                    ->values()
+                    ->all();
+            }
+
             return Inertia::render('hr/payroll-runs/show', [
                 'payrollRun' => $payrollRun,
+                'eligibleEmployees' => $eligibleEmployees,
             ]);
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));
@@ -178,9 +322,10 @@ class PayrollRunController extends Controller
     public function update(Request $request, $payrollRunId)
     {
         if (Auth::user()->can('edit-payroll-runs')) {
-            $payrollRun = PayrollRun::where('id', $payrollRunId)
-                ->whereIn('created_by', getCompanyAndUsersId())
-                ->first();
+            $query = PayrollRun::where('id', $payrollRunId)
+                ->whereIn('created_by', getCompanyAndUsersId());
+            $this->applyRunAccessScope($query, Auth::user());
+            $payrollRun = $query->first();
 
             if ($payrollRun) {
                 try {
@@ -215,9 +360,10 @@ class PayrollRunController extends Controller
     public function destroy($payrollRunId)
     {
         if (Auth::user()->can('delete-payroll-runs')) {
-            $payrollRun = PayrollRun::where('id', $payrollRunId)
-                ->whereIn('created_by', getCompanyAndUsersId())
-                ->first();
+            $query = PayrollRun::where('id', $payrollRunId)
+                ->whereIn('created_by', getCompanyAndUsersId());
+            $this->applyRunAccessScope($query, Auth::user());
+            $payrollRun = $query->first();
 
             if ($payrollRun) {
                 try {
@@ -240,12 +386,21 @@ class PayrollRunController extends Controller
         }
     }
 
-    public function process($payrollRunId)
+    public function process(Request $request, $payrollRunId)
     {
         if (Auth::user()->can('process-payroll-runs')) {
-            $payrollRun = PayrollRun::where('id', $payrollRunId)
-                ->whereIn('created_by', getCompanyAndUsersId())
-                ->first();
+            $validated = $request->validate([
+                'employee_ids' => 'required|array|min:1',
+                'employee_ids.*' => 'integer|exists:users,id',
+            ], [
+                'employee_ids.required' => __('Select at least one employee before running payroll.'),
+                'employee_ids.min' => __('Select at least one employee before running payroll.'),
+            ]);
+
+            $query = PayrollRun::where('id', $payrollRunId)
+                ->whereIn('created_by', getCompanyAndUsersId());
+            $this->applyRunAccessScope($query, Auth::user());
+            $payrollRun = $query->first();
 
             if ($payrollRun) {
                 try {
@@ -253,13 +408,50 @@ class PayrollRunController extends Controller
                         return redirect()->back()->with('error', __('Payroll run is not in draft status.'));
                     }
 
-                    $success = $payrollRun->processPayroll();
+                    $user = Auth::user();
+                    $eligibleIds = $this->eligibleEmployeesQuery($user)
+                        ->whereIn('id', $validated['employee_ids'])
+                        ->pluck('id')
+                        ->map(fn ($id) => (int) $id)
+                        ->all();
 
-                    if ($success) {
-                        return redirect()->back()->with('success', __('Payroll run processed successfully'));
-                    } else {
-                        return redirect()->back()->with('error', __('Failed to process payroll run'));
+                    if (empty($eligibleIds)) {
+                        return redirect()->back()->with('error', __('No eligible employees were selected for this payroll run.'));
                     }
+
+                    DB::transaction(function () use ($payrollRunId, $user, $eligibleIds) {
+                        $lockedRun = PayrollRun::whereKey($payrollRunId)->lockForUpdate()->firstOrFail();
+                        if ($lockedRun->status !== 'draft') {
+                            throw new \RuntimeException(__('Payroll run is not in draft status.'));
+                        }
+
+                        $lockedRun->approvalSteps()->where('action', 'approval')->delete();
+                        $success = $lockedRun->processPayroll($eligibleIds, false);
+                        if (! $success) {
+                            throw new \RuntimeException(__('Failed to process payroll run'));
+                        }
+
+                        $entryCount = PayrollEntry::where('payroll_run_id', $lockedRun->id)->count();
+                        if ($entryCount === 0) {
+                            throw new \RuntimeException(__('No payroll entries were generated for this run.'));
+                        }
+
+                        $departmentIds = $this->departmentIdsForRun($lockedRun);
+                        $result = app(ApprovalWorkflowService::class)->createSteps(
+                            $lockedRun,
+                            'approval',
+                            $departmentIds,
+                            $user,
+                            'manage-payroll-runs',
+                            'manage-payroll-runs'
+                        );
+
+                        if (! $result['hr_steps']) {
+                            throw new \RuntimeException(__('Configure at least one active HR approver before processing payroll runs.'));
+                        }
+                    });
+
+                    return redirect()->back()->with('success', __('Payroll run processed and sent for approval.'));
                 } catch (\Exception $e) {
                     return redirect()->back()->with('error', $e->getMessage() ?: __('Failed to process payroll run'));
                 }
@@ -269,6 +461,107 @@ class PayrollRunController extends Controller
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
+    }
+
+    public function publish($payrollRunId)
+    {
+        if (! Auth::user()->can('manage-payroll-runs')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $query = PayrollRun::where('id', $payrollRunId)
+            ->whereIn('created_by', getCompanyAndUsersId());
+        $this->applyRunAccessScope($query, Auth::user());
+        $payrollRun = $query->first();
+
+        if (! $payrollRun) {
+            return redirect()->back()->with('error', __('Payroll run not found.'));
+        }
+
+        if ($payrollRun->status !== 'completed') {
+            return redirect()->back()->with('error', __('Only completed payroll runs can be published.'));
+        }
+
+        try {
+            DB::transaction(function () use ($payrollRun) {
+                $lockedRun = PayrollRun::whereKey($payrollRun->id)->lockForUpdate()->firstOrFail();
+                if ($lockedRun->status !== 'completed') {
+                    throw new \RuntimeException(__('Only completed payroll runs can be published.'));
+                }
+
+                $lockedRun->update([
+                    'status' => 'published',
+                    'published_at' => now(),
+                    'published_by' => Auth::id(),
+                ]);
+
+                $entries = PayrollEntry::where('payroll_run_id', $lockedRun->id)
+                    ->whereIn('created_by', getCompanyAndUsersId())
+                    ->get();
+
+                foreach ($entries as $entry) {
+                    if (Payslip::where('payroll_entry_id', $entry->id)->exists()) {
+                        continue;
+                    }
+
+                    Payslip::create([
+                        'payroll_entry_id' => $entry->id,
+                        'employee_id' => $entry->employee_id,
+                        'payslip_number' => Payslip::generatePayslipNumber($entry->employee_id, $lockedRun->pay_date),
+                        'pay_period_start' => $lockedRun->pay_period_start->format('Y-m-d'),
+                        'pay_period_end' => $lockedRun->pay_period_end->format('Y-m-d'),
+                        'pay_date' => $lockedRun->pay_date->format('Y-m-d'),
+                        'status' => 'generated',
+                        'created_by' => $entry->created_by ?? creatorId(),
+                    ]);
+                }
+            });
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', $e->getMessage() ?: __('Failed to publish payroll run.'));
+        }
+
+        return redirect()->back()->with('success', __('Payroll run published successfully. Employees can now view their payslips.'));
+    }
+
+    public function markPaid(Request $request)
+    {
+        if (! Auth::user()->can('manage-payroll-runs')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $validated = $request->validate([
+            'payroll_run_ids' => 'required|array|min:1',
+            'payroll_run_ids.*' => 'integer|exists:payroll_runs,id',
+        ], [
+            'payroll_run_ids.required' => __('Select at least one published payroll run to mark as paid.'),
+            'payroll_run_ids.min' => __('Select at least one published payroll run to mark as paid.'),
+        ]);
+
+        $query = PayrollRun::whereIn('id', $validated['payroll_run_ids'])
+            ->whereIn('created_by', getCompanyAndUsersId())
+            ->where('status', 'published');
+        $this->applyRunAccessScope($query, Auth::user());
+        $runs = $query->get();
+
+        if ($runs->isEmpty()) {
+            return redirect()->back()->with('error', __('Select at least one published payroll run to mark as paid.'));
+        }
+
+        try {
+            DB::transaction(function () use ($runs) {
+                foreach ($runs as $run) {
+                    $run->update([
+                        'status' => 'paid',
+                        'paid_at' => now(),
+                        'paid_by' => Auth::id(),
+                    ]);
+                }
+            });
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', $e->getMessage() ?: __('Failed to mark payroll runs as paid.'));
+        }
+
+        return redirect()->back()->with('success', __(':count payroll run(s) marked as paid.', ['count' => $runs->count()]));
     }
 
     public function reverse(Request $request, $payrollRunId)
@@ -285,52 +578,214 @@ class PayrollRunController extends Controller
             return redirect()->back()->withErrors($validator)->withInput();
         }
 
-        $result = DB::transaction(function () use ($payrollRunId, $request) {
-            $payrollRun = PayrollRun::where('id', $payrollRunId)
-                ->whereIn('created_by', getCompanyAndUsersId())
-                ->lockForUpdate()
-                ->first();
+        try {
+            DB::transaction(function () use ($payrollRunId, $request) {
+                $query = PayrollRun::where('id', $payrollRunId)
+                    ->whereIn('created_by', getCompanyAndUsersId())
+                    ->with('payrollEntries');
+                $this->applyRunAccessScope($query, Auth::user());
+                $payrollRun = $query->lockForUpdate()->first();
 
-            if (!$payrollRun) {
-                return ['error' => __('Payroll run not found.')];
-            }
+                if (!$payrollRun) {
+                    throw new \RuntimeException(__('Payroll run not found.'));
+                }
 
-            if (!in_array($payrollRun->status, ['completed', 'processing'], true)) {
-                return ['error' => __('Only completed or processing payroll runs can be reversed.')];
-            }
+                if (!in_array($payrollRun->status, ['completed', 'processing', 'published'], true)) {
+                    throw new \RuntimeException(__('Only processing, completed or published payroll runs can be reversed.'));
+                }
 
-            $payslips = Payslip::whereHas('payrollEntry', function ($query) use ($payrollRun) {
-                $query->where('payroll_run_id', $payrollRun->id);
-            })->get();
+                $hasPendingReversal = $payrollRun->approvalSteps()
+                    ->where('action', 'reversal')
+                    ->whereIn('status', ['pending', 'waiting'])
+                    ->exists();
+                if ($hasPendingReversal) {
+                    throw new \RuntimeException(__('A reversal request is already awaiting approval for this payroll run.'));
+                }
 
-            $filePaths = $payslips->pluck('file_path')->filter()->values()->all();
+                $departmentIds = $this->departmentIdsForRun($payrollRun);
+                $result = app(ApprovalWorkflowService::class)->createSteps(
+                    $payrollRun,
+                    'reversal',
+                    $departmentIds,
+                    Auth::user(),
+                    'reverse-payroll-runs',
+                    'manage-payroll-runs',
+                    $request->reversal_reason
+                );
 
-            Payslip::whereIn('id', $payslips->pluck('id'))->delete();
-            PayrollEntry::where('payroll_run_id', $payrollRun->id)->delete();
-
-            $payrollRun->update([
-                'status' => 'draft',
-                'total_gross_pay' => 0,
-                'total_deductions' => 0,
-                'total_net_pay' => 0,
-                'employee_count' => 0,
-                'reversed_at' => now(),
-                'reversed_by' => Auth::id(),
-                'reversal_reason' => $request->reversal_reason,
-            ]);
-
-            return ['file_paths' => $filePaths];
-        });
-
-        if (isset($result['error'])) {
-            return redirect()->back()->with('error', $result['error']);
+                if (! $result['hr_steps']) {
+                    throw new \RuntimeException(__('Configure at least one active HR approver before requesting a payroll reversal.'));
+                }
+            });
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', $e->getMessage() ?: __('Failed to submit reversal request.'));
         }
 
-        foreach ($result['file_paths'] ?? [] as $filePath) {
+        return redirect()->back()->with('success', __('Payroll reversal request submitted for approval.'));
+    }
+
+    private function applyReversal(PayrollRun $payrollRun, string $reason, int $actorId): array
+    {
+        $payslips = Payslip::whereHas('payrollEntry', function ($query) use ($payrollRun) {
+            $query->where('payroll_run_id', $payrollRun->id);
+        })->get();
+
+        $filePaths = $payslips->pluck('file_path')->filter()->values()->all();
+
+        if ($payslips->isNotEmpty()) {
+            Payslip::whereIn('id', $payslips->pluck('id'))->delete();
+        }
+        PayrollEntry::where('payroll_run_id', $payrollRun->id)->delete();
+
+        $payrollRun->update([
+            'status' => 'draft',
+            'total_gross_pay' => 0,
+            'total_deductions' => 0,
+            'total_net_pay' => 0,
+            'employee_count' => 0,
+            'reversed_at' => now(),
+            'reversed_by' => $actorId,
+            'reversal_reason' => $reason,
+            'published_at' => null,
+            'published_by' => null,
+            'paid_at' => null,
+            'paid_by' => null,
+        ]);
+
+        return $filePaths;
+    }
+
+    public function decideApproval(Request $request, $payrollRunId)
+    {
+        if (! Auth::user()->can('manage-payroll-runs')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $validated = $request->validate([
+            'status' => 'required|in:approved,rejected',
+            'manager_comments' => 'nullable|string|max:2000',
+        ]);
+
+        $query = PayrollRun::where('id', $payrollRunId)
+            ->whereIn('created_by', getCompanyAndUsersId());
+        $this->applyRunAccessScope($query, Auth::user());
+        $payrollRun = $query->first();
+
+        if (! $payrollRun) {
+            return redirect()->back()->with('error', __('Payroll run not found.'));
+        }
+
+        if ($payrollRun->status !== 'processing') {
+            return redirect()->back()->with('error', __('Only processing payroll runs can be approved.'));
+        }
+
+        try {
+            $result = DB::transaction(function () use ($payrollRun, $validated) {
+                $lockedRun = PayrollRun::whereKey($payrollRun->id)->lockForUpdate()->firstOrFail();
+                $result = app(ApprovalWorkflowService::class)->decide(
+                    $lockedRun,
+                    Auth::user(),
+                    $validated['status'],
+                    $validated['manager_comments'] ?? null,
+                    'approval',
+                    'manage-payroll-runs',
+                    'manage-payroll-runs'
+                );
+
+                if ($result === 'rejected') {
+                    $lockedRun->update(['status' => 'draft']);
+                } elseif ($result === 'approved') {
+                    $lockedRun->finalizeProcessing();
+                }
+
+                return $result;
+            });
+        } catch (ValidationException $exception) {
+            return redirect()->back()->with('error', $exception->getMessage());
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', $e->getMessage() ?: __('Failed to update payroll approval.'));
+        }
+
+        $message = match ($result) {
+            'hr_pending' => __('Department approval recorded. Awaiting HR approval.'),
+            'department_pending' => __('Approval recorded. Awaiting other department approvals.'),
+            'rejected' => __('Payroll run rejected and returned to draft.'),
+            'approved' => __('Payroll run approved and completed.'),
+            default => __('Payroll approval updated.'),
+        };
+
+        return redirect()->back()->with('success', $message);
+    }
+
+    public function decideReversal(Request $request, $payrollRunId)
+    {
+        if (! Auth::user()->can('manage-payroll-runs')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $validated = $request->validate([
+            'status' => 'required|in:approved,rejected',
+            'manager_comments' => 'nullable|string|max:2000',
+        ]);
+
+        $query = PayrollRun::where('id', $payrollRunId)
+            ->whereIn('created_by', getCompanyAndUsersId());
+        $this->applyRunAccessScope($query, Auth::user());
+        $payrollRun = $query->first();
+
+        if (! $payrollRun) {
+            return redirect()->back()->with('error', __('Payroll run not found.'));
+        }
+
+        $reason = $payrollRun->approvalSteps()
+            ->where('action', 'reversal')
+            ->whereNotNull('request_note')
+            ->orderByDesc('id')
+            ->value('request_note') ?: __('Payroll reversal');
+
+        try {
+            $transactionResult = DB::transaction(function () use ($payrollRun, $validated, $reason) {
+                $lockedRun = PayrollRun::whereKey($payrollRun->id)->lockForUpdate()->firstOrFail();
+                if (! in_array($lockedRun->status, ['completed', 'processing', 'published'], true)) {
+                    throw new \RuntimeException(__('Only processing, completed or published payroll runs can be reversed.'));
+                }
+
+                $result = app(ApprovalWorkflowService::class)->decide(
+                    $lockedRun,
+                    Auth::user(),
+                    $validated['status'],
+                    $validated['manager_comments'] ?? null,
+                    'reversal',
+                    'reverse-payroll-runs',
+                    'manage-payroll-runs'
+                );
+
+                $filePaths = [];
+                if ($result === 'approved') {
+                    $filePaths = $this->applyReversal($lockedRun, $reason, (int) Auth::id());
+                }
+
+                return ['result' => $result, 'file_paths' => $filePaths];
+            });
+        } catch (ValidationException $exception) {
+            return redirect()->back()->with('error', $exception->getMessage());
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', $e->getMessage() ?: __('Failed to update payroll reversal approval.'));
+        }
+
+        foreach ($transactionResult['file_paths'] ?? [] as $filePath) {
             Storage::disk('public')->delete($filePath);
         }
 
-        return redirect()->back()->with('success', __('Payroll run reversed successfully. You can now edit and process it again.'));
+        $message = match ($transactionResult['result']) {
+            'hr_pending' => __('Department reversal approval recorded. Awaiting HR approval.'),
+            'department_pending' => __('Reversal approval recorded. Awaiting other department approvals.'),
+            'rejected' => __('Payroll reversal request rejected.'),
+            'approved' => __('Payroll run reversed successfully. You can now edit and process it again.'),
+            default => __('Payroll reversal approval updated.'),
+        };
+
+        return redirect()->back()->with('success', $message);
     }
 
     public function destroyEntry($payrollEntryId)
@@ -346,6 +801,13 @@ class PayrollRunController extends Controller
             return redirect()->back()->with('error', __('Payroll entry not found.'));
         }
 
+        $access = app(StaffAccessService::class);
+        $managedDepartmentIds = $access->managedDepartmentIds(Auth::user());
+        if ($managedDepartmentIds !== null
+            && ! $access->canAccessEmployee(Auth::user(), (int) $payrollEntry->employee_id, getCompanyAndUsersId())) {
+            return redirect()->back()->with('error', __('You may only manage payroll entries for employees in your department.'));
+        }
+
         try {
             $payrollRun = $payrollEntry->payrollRun;
 
@@ -356,7 +818,13 @@ class PayrollRunController extends Controller
 
             if ($payrollRun) {
                 $payrollRun->calculateTotals();
-                $payrollRun->update(['status' => 'draft']);
+                $payrollRun->update([
+                    'status' => 'draft',
+                    'published_at' => null,
+                    'published_by' => null,
+                    'paid_at' => null,
+                    'paid_by' => null,
+                ]);
             }
 
             return redirect()->back()->with('success', __('Payroll entry deleted successfully'));
@@ -369,7 +837,9 @@ class PayrollRunController extends Controller
     {
         if (Auth::user()->can('export-payroll-runs')) {
             try {
-                $payrollRuns = PayrollRun::whereIn('created_by', getCompanyAndUsersId())->get();
+                $query = PayrollRun::whereIn('created_by', getCompanyAndUsersId());
+                $this->applyRunAccessScope($query, Auth::user());
+                $payrollRuns = $query->get();
 
                 $fileName = 'payroll_runs_'.date('Y-m-d_His').'.csv';
                 $headers = [

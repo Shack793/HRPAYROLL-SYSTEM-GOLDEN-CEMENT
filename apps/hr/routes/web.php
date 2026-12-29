@@ -478,6 +478,7 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
         Route::middleware('permission:manage-meal-menus')->group(function () {
             Route::get('meal-menus', [MealMenuController::class, 'index'])->name('hr.meal-menus.index');
             Route::post('meal-menus', [MealMenuController::class, 'store'])->name('hr.meal-menus.store');
+            Route::post('meal-menus/schedule', [MealMenuController::class, 'schedule'])->name('hr.meal-menus.schedule');
             Route::put('meal-menus/{mealMenu}', [MealMenuController::class, 'update'])->name('hr.meal-menus.update');
             Route::put('meal-menus/{mealMenu}/toggle-status', [MealMenuController::class, 'toggleStatus'])->name('hr.meal-menus.toggle-status');
         });
@@ -1252,12 +1253,16 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
             Route::get('payroll-runs/download-template', [PayrollRunController::class, 'downloadTemplate'])->name('hr.payroll-runs.download.template');
             Route::post('payroll-runs/parse', [PayrollRunController::class, 'parseFile'])->name('hr.payroll-runs.parse');
             Route::post('payroll-runs/import', [PayrollRunController::class, 'fileImport'])->name('hr.payroll-runs.import');
+            Route::post('payroll-runs/mark-paid', [PayrollRunController::class, 'markPaid'])->middleware('permission:manage-payroll-runs')->name('hr.payroll-runs.mark-paid');
             Route::get('payroll-runs/{payrollRun}', [PayrollRunController::class, 'show'])->middleware('permission:view-payroll-runs')->name('hr.payroll-runs.show');
             Route::post('payroll-runs', [PayrollRunController::class, 'store'])->middleware('permission:create-payroll-runs')->name('hr.payroll-runs.store');
             Route::put('payroll-runs/{payrollRun}', [PayrollRunController::class, 'update'])->middleware('permission:edit-payroll-runs')->name('hr.payroll-runs.update');
             Route::delete('payroll-runs/{payrollRun}', [PayrollRunController::class, 'destroy'])->middleware('permission:delete-payroll-runs')->name('hr.payroll-runs.destroy');
             Route::post('payroll-runs/{payrollRun}/process', [PayrollRunController::class, 'process'])->middleware('permission:process-payroll-runs')->name('hr.payroll-runs.process');
+            Route::post('payroll-runs/{payrollRun}/publish', [PayrollRunController::class, 'publish'])->middleware('permission:manage-payroll-runs')->name('hr.payroll-runs.publish');
             Route::post('payroll-runs/{payrollRun}/reverse', [PayrollRunController::class, 'reverse'])->middleware('permission:reverse-payroll-runs')->name('hr.payroll-runs.reverse');
+            Route::post('payroll-runs/{payrollRun}/approval', [PayrollRunController::class, 'decideApproval'])->middleware('permission:manage-payroll-runs')->name('hr.payroll-runs.approval');
+            Route::post('payroll-runs/{payrollRun}/reversal-approval', [PayrollRunController::class, 'decideReversal'])->middleware('permission:manage-payroll-runs')->name('hr.payroll-runs.reversal-approval');
             Route::delete('payroll-entries/{payrollEntry}', [PayrollRunController::class, 'destroyEntry'])->name('hr.payroll-entries.destroy');
         });
 

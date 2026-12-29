@@ -62,6 +62,11 @@ class AttendanceRegularization extends BaseModel
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    public function approvalSteps()
+    {
+        return $this->morphMany(ApprovalStep::class, 'approvable');
+    }
+
     /**
      * Apply approved regularization to attendance record.
      */

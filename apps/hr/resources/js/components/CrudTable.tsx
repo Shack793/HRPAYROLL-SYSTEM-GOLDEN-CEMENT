@@ -41,6 +41,10 @@ interface CrudTableProps {
   };
   showActionsAsIcons?: boolean;
   showActions?: boolean;
+  selectable?: boolean;
+  selectedIds?: Array<string | number>;
+  onSelectionChange?: (ids: Array<string | number>) => void;
+  isRowSelectable?: (row: any) => boolean;
 }
 
 export function CrudTable({
@@ -56,6 +60,10 @@ export function CrudTable({
   permissions,
   entityPermissions,
   showActions = true,
+  selectable = false,
+  selectedIds = [],
+  onSelectionChange,
+  isRowSelectable,
 }: CrudTableProps) {
   const { t } = useTranslation();
   const renderSortIcon = (column: TableColumn) => {
@@ -252,11 +260,49 @@ export function CrudTable({
     }
   };
 
+  const rowSelectable = (row: any) => !isRowSelectable || isRowSelectable(row);
+  const selectableRows = selectable ? data.filter(rowSelectable) : [];
+  const allSelected = selectableRows.length > 0 && selectableRows.every((row) => selectedIds.includes(row.id));
+  const someSelected = selectableRows.some((row) => selectedIds.includes(row.id));
+
+  const toggleAllRows = () => {
+    if (!onSelectionChange) return;
+    if (allSelected) {
+      onSelectionChange(selectedIds.filter((id) => !selectableRows.some((row) => row.id === id)));
+    } else {
+      onSelectionChange(Array.from(new Set([...selectedIds, ...selectableRows.map((row) => row.id)])));
+    }
+  };
+
+  const toggleRow = (row: any) => {
+    if (!onSelectionChange || !rowSelectable(row)) return;
+    if (selectedIds.includes(row.id)) {
+      onSelectionChange(selectedIds.filter((id) => id !== row.id));
+    } else {
+      onSelectionChange([...selectedIds, row.id]);
+    }
+  };
+
   return (
     <div className="border-collapse dark:bg-card">
       <Table>
         <TableHeader>
           <TableRow className="bg-[#F0F0F1] dark:bg-muted border-b hover:!bg-[#F0F0F1] dark:hover:!bg-ink">
+            {selectable && (
+              <TableHead className="w-10 py-2.5">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 rounded border-border align-middle accent-primary cursor-pointer disabled:cursor-not-allowed"
+                  checked={allSelected}
+                  ref={(el) => {
+                    if (el) el.indeterminate = someSelected && !allSelected;
+                  }}
+                  onChange={toggleAllRows}
+                  disabled={selectableRows.length === 0}
+                  aria-label={t('Select all')}
+                />
+              </TableHead>
+            )}
             <TableHead className="w-12 py-2.5 font-semibold">#</TableHead>
             {columns.map((column) => (
               <TableHead
@@ -282,6 +328,18 @@ export function CrudTable({
           {data.length > 0 ? (
             data.map((row, index) => (
               <TableRow key={row.id || index} className="hover:bg-surface-2 dark:hover:bg-muted dark:bg-card border-b">
+                {selectable && (
+                  <TableCell className="py-2.5">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 rounded border-border align-middle accent-primary cursor-pointer disabled:cursor-not-allowed"
+                      checked={selectedIds.includes(row.id)}
+                      onChange={() => toggleRow(row)}
+                      disabled={!rowSelectable(row)}
+                      aria-label={t('Select row')}
+                    />
+                  </TableCell>
+                )}
                 <TableCell className="font-medium py-2.5">{from + index}</TableCell>
                 {columns.map((col) => (
                   <TableCell
@@ -309,7 +367,7 @@ export function CrudTable({
                 {t("No results found.")}
               </TableCell> */}
               <TableCell
-                colSpan={columns.length + (showActions && hasAnyActionPermission ? 2 : 1)}
+                colSpan={columns.length + (showActions && hasAnyActionPermission ? 2 : 1) + (selectable ? 1 : 0)}
                 className="text-muted-foreground h-24 text-center dark:text-muted-foreground"
               >
                 {t('No results found.')}

@@ -334,7 +334,7 @@ export default function AttendanceRegularizations() {
       action: 'approve',
       className: 'text-green-500',
       requiredPermission: 'approve-attendance-regularizations',
-      condition: (item: any) => item.status === 'pending'
+      condition: (item: any) => item.status === 'pending' && item.can_decide_approve
     },
     {
       label: t('Reject'),
@@ -342,7 +342,7 @@ export default function AttendanceRegularizations() {
       action: 'reject',
       className: 'text-red-500',
       requiredPermission: 'reject-attendance-regularizations',
-      condition: (item: any) => item.status === 'pending'
+      condition: (item: any) => item.status === 'pending' && item.can_decide_reject
     },
     {
       label: t('Delete'),
@@ -446,33 +446,38 @@ export default function AttendanceRegularizations() {
                     <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${statusConfig.className}`}>
                         {statusConfig.label}
                     </span>
+                    {isPending && request.current_approval_stage && (
+                        <span className="inline-flex items-center rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-600/20">
+                            {request.current_approval_stage === 'department' ? t('Department Approval') : t('HR Approval')}
+                        </span>
+                    )}
                 </div>
             </div>
           </div>
 
           {/* Action Buttons */}
           <div className="flex items-center space-x-1">
-            {isPending && hasPermission(permissions, 'approve-attendance-regularizations') && (
-              <>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleAction('approve', request)}
-                  className="h-7 w-7 p-0 text-muted-foreground"
-                  title={t('Approve Request')}
-                >
-                  <CheckCircle className="h-3.5 w-3.5" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleAction('reject', request)}
-                  className="h-7 w-7 p-0 text-muted-foreground"
-                  title={t('Reject Request')}
-                >
-                  <XCircle className="h-3.5 w-3.5" />
-                </Button>
-              </>
+            {isPending && request.can_decide_approve && hasPermission(permissions, 'approve-attendance-regularizations') && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => handleAction('approve', request)}
+                className="h-7 w-7 p-0 text-muted-foreground"
+                title={t('Approve Request')}
+              >
+                <CheckCircle className="h-3.5 w-3.5" />
+              </Button>
+            )}
+            {isPending && request.can_decide_reject && hasPermission(permissions, 'reject-attendance-regularizations') && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => handleAction('reject', request)}
+                className="h-7 w-7 p-0 text-muted-foreground"
+                title={t('Reject Request')}
+              >
+                <XCircle className="h-3.5 w-3.5" />
+              </Button>
             )}
             {hasPermission(permissions, 'view-attendance-regularizations') && (
               <Button

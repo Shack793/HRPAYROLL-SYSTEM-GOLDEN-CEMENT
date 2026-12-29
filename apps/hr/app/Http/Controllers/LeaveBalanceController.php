@@ -9,6 +9,7 @@ use App\Models\LeavePolicy;
 use App\Models\LeaveType;
 use App\Models\User;
 use App\Services\LeaveEntitlementService;
+use App\Services\StaffAccessService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
@@ -111,10 +112,14 @@ class LeaveBalanceController extends Controller
             ->get(['id', 'name', 'color', 'max_days_per_year']);
 
         // Build employee query based on permission
+        $access = app(StaffAccessService::class);
+        $user = Auth::user();
         $employeeQuery = User::whereIn('created_by', $companyIds)->where('type', 'employee')->where('status', 'active');
 
-        if (Auth::user()->can('manage-own-leave-balances') && ! Auth::user()->can('manage-any-leave-balances')) {
-            $employeeQuery->where('id', Auth::id());
+        if ($access->managedDepartmentIds($user) !== null) {
+            $access->scopeByEmployee($employeeQuery, $user, 'id', $companyIds);
+        } elseif ($user->can('manage-own-leave-balances') && ! $user->can('manage-any-leave-balances')) {
+            $employeeQuery->where('id', $user->id);
         }
 
         // Search filter
@@ -275,31 +280,31 @@ class LeaveBalanceController extends Controller
 
     private function getFilteredEmployees()
     {
-        // Get employees for filter dropdown (compatible with getFilteredEmployees logic)
-        $employeeQuery = Employee::whereIn('created_by', getCompanyAndUsersId());
+        $companyIds = getCompanyAndUsersId();
+        $access = app(StaffAccessService::class);
+        $user = Auth::user();
 
-        if (Auth::user()->can('manage-own-leave-balances') && ! Auth::user()->can('manage-any-leave-balances')) {
-            $employeeQuery->where(function ($q) {
-                $q->where('created_by', Auth::id())->orWhere('employee_id', Auth::id());
-            });
+        $employeeQuery = User::emp()
+            ->with('employee')
+            ->whereIn('created_by', $companyIds)
+            ->where('status', 'active');
+
+        if ($access->managedDepartmentIds($user) !== null) {
+            $access->scopeByEmployee($employeeQuery, $user, 'id', $companyIds);
+        } elseif ($user->can('manage-own-leave-balances') && ! $user->can('manage-any-leave-balances')) {
+            $employeeQuery->where('id', $user->id);
         }
 
-        $employees = User::emp()
-            ->with('employee')
-            ->whereIn('created_by', getCompanyAndUsersId())
-            ->where('status', 'active')
-            ->whereIn('id', $employeeQuery->pluck('user_id'))
+        return $employeeQuery
             ->select('id', 'name')
             ->get()
-            ->map(function ($user) {
+            ->map(function ($employeeUser) {
                 return [
-                    'id' => $user->id,
-                    'name' => $user->name,
-                    'employee_id' => $user->employee->employee_id ?? '',
+                    'id' => $employeeUser->id,
+                    'name' => $employeeUser->name,
+                    'employee_id' => $employeeUser->employee->employee_id ?? '',
                 ];
             });
-
-        return $employees;
     }
 
     public function adjust(Request $request, $leaveBalanceId)
@@ -319,6 +324,12 @@ class LeaveBalanceController extends Controller
 
         if (! $leaveBalance) {
             return redirect()->back()->with('error', __('Leave balance not found.'));
+        }
+
+        $access = app(StaffAccessService::class);
+        if ($access->managedDepartmentIds(Auth::user()) !== null
+            && ! $access->canAccessEmployee(Auth::user(), (int) $leaveBalance->employee_id, getCompanyAndUsersId())) {
+            return redirect()->back()->with('error', __('You may only manage leave balances for employees in your department.'));
         }
 
         try {
@@ -352,6 +363,12 @@ class LeaveBalanceController extends Controller
 
         if (! $leaveBalance) {
             return redirect()->back()->with('error', __('Leave balance not found.'));
+        }
+
+        $access = app(StaffAccessService::class);
+        if ($access->managedDepartmentIds(Auth::user()) !== null
+            && ! $access->canAccessEmployee(Auth::user(), (int) $leaveBalance->employee_id, getCompanyAndUsersId())) {
+            return redirect()->back()->with('error', __('You may only manage leave balances for employees in your department.'));
         }
 
         try {

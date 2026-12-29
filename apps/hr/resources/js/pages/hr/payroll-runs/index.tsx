@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { PageTemplate } from '@/components/page-template';
 import { usePage, router } from '@inertiajs/react';
-import { Plus, FileDown, FileUp, Calendar, LayoutGrid, FileText, Play, CheckCircle, XCircle, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Plus, FileDown, FileUp, Calendar, LayoutGrid, FileText, Play, CheckCircle, XCircle, ChevronLeft, ChevronRight, Send, Wallet } from 'lucide-react';
 import { hasPermission } from '@/utils/authorization';
 import { CrudTable } from '@/components/CrudTable';
 import { CrudFormModal } from '@/components/CrudFormModal';
@@ -28,6 +28,11 @@ export default function PayrollRuns() {
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [currentItem, setCurrentItem] = useState<any>(null);
   const [formMode, setFormMode] = useState<'create' | 'edit' | 'view'>('create');
+  const [selectedRunIds, setSelectedRunIds] = useState<Array<string | number>>([]);
+
+  useEffect(() => {
+    setSelectedRunIds([]);
+  }, [payrollRuns]);
 
   const navigateYear = (direction: 'prev' | 'next') => {
     const current = selectedDate ? new Date(selectedDate) : new Date();
@@ -139,10 +144,13 @@ export default function PayrollRuns() {
         setIsDeleteModalOpen(true);
         break;
       case 'process':
-        handleProcessPayroll(item);
+        router.get(route('hr.payroll-runs.show', item.id));
         break;
       case 'generate-payslips':
         handleGeneratePayslips(item);
+        break;
+      case 'mark-paid':
+        handleMarkPaid([item.id]);
         break;
     }
   };
@@ -243,13 +251,19 @@ export default function PayrollRuns() {
     });
   };
 
-  const handleProcessPayroll = (payrollRun: any) => {
-    if (!globalSettings?.is_demo) {
-      toast.loading(t('Processing payroll...'));
+  const handleMarkPaid = (runIds: Array<string | number>) => {
+    if (!runIds.length) {
+      toast.error(t('Select at least one published payroll run to mark as paid.'));
+      return;
     }
 
-    router.post(route('hr.payroll-runs.process', payrollRun.id), {}, {
+    if (!globalSettings?.is_demo) {
+      toast.loading(t('Marking payroll runs as paid...'));
+    }
+
+    router.post(route('hr.payroll-runs.mark-paid'), { payroll_run_ids: runIds }, {
       onSuccess: (page) => {
+        setSelectedRunIds([]);
         if (!globalSettings?.is_demo) {
           toast.dismiss();
         }
@@ -266,7 +280,7 @@ export default function PayrollRuns() {
         if (typeof errors === 'string') {
           toast.error(errors);
         } else {
-          toast.error(`Failed to process payroll: ${Object.values(errors).join(', ')}`);
+          toast.error(`Failed to mark payroll runs as paid: ${Object.values(errors).join(', ')}`);
         }
       }
     });
@@ -439,17 +453,31 @@ export default function PayrollRuns() {
     {
       key: 'status',
       label: t('Status'),
-      render: (value: string) => {
+      render: (value: string, row: any) => {
         const statusColors = {
           draft: 'bg-surface-2 text-foreground ring-gray-600/20',
           processing: 'bg-yellow-50 text-yellow-700 ring-yellow-600/20',
           completed: 'bg-green-50 text-green-700 ring-green-600/20',
+          published: 'bg-blue-50 text-blue-700 ring-blue-600/20',
+          paid: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
           cancelled: 'bg-red-50 text-red-700 ring-red-600/20'
         };
         return (
-          <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${statusColors[value as keyof typeof statusColors]}`}>
-            {t(value.charAt(0).toUpperCase() + value.slice(1))}
-          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${statusColors[value as keyof typeof statusColors]}`}>
+              {t(value.charAt(0).toUpperCase() + value.slice(1))}
+            </span>
+            {row.status === 'processing' && row.current_approval_stage && (
+              <span className="inline-flex items-center rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-600/20">
+                {row.current_approval_stage === 'department' ? t('Department Approval') : t('HR Approval')}
+              </span>
+            )}
+            {row.has_pending_reversal && (
+              <span className="inline-flex items-center rounded-md bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700 ring-1 ring-inset ring-amber-600/20">
+                {t('Reversal Pending')}
+              </span>
+            )}
+          </div>
         );
       }
     }
@@ -473,7 +501,7 @@ export default function PayrollRuns() {
       condition: (item: any) => item.status === 'draft'
     },
     {
-      label: t('Process'),
+      label: t('Select Employees & Process'),
       icon: 'Play',
       action: 'process',
       className: 'text-green-500',
@@ -486,7 +514,15 @@ export default function PayrollRuns() {
       action: 'generate-payslips',
       className: 'text-purple-500',
       requiredPermission: 'create-payslips',
-      condition: (item: any) => item.status === 'completed'
+      condition: (item: any) => ['completed', 'published', 'paid'].includes(item.status)
+    },
+    {
+      label: t('Mark as Paid'),
+      icon: 'Wallet',
+      action: 'mark-paid',
+      className: 'text-emerald-600',
+      requiredPermission: 'manage-payroll-runs',
+      condition: (item: any) => item.status === 'published'
     },
     {
       label: t('Delete'),
@@ -504,6 +540,8 @@ export default function PayrollRuns() {
     { value: 'draft', label: t('Draft'), icon: <FileText className="h-4 w-4" />, count: statusCounts.draft ?? 0 },
     { value: 'processing', label: t('Processing'), icon: <Play className="h-4 w-4" />, count: statusCounts.processing ?? 0 },
     { value: 'completed', label: t('Completed'), icon: <CheckCircle className="h-4 w-4" />, count: statusCounts.completed ?? 0 },
+    { value: 'published', label: t('Published'), icon: <Send className="h-4 w-4" />, count: statusCounts.published ?? 0 },
+    { value: 'paid', label: t('Paid'), icon: <Wallet className="h-4 w-4" />, count: statusCounts.paid ?? 0 },
     { value: 'cancelled', label: t('Cancelled'), icon: <XCircle className="h-4 w-4" />, count: statusCounts.cancelled ?? 0 },
   ];
 
@@ -598,6 +636,24 @@ export default function PayrollRuns() {
 
       {/* Content section */}
       <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
+        {hasPermission(permissions, 'manage-payroll-runs') && (
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b bg-surface-2/40 dark:bg-muted/30">
+            <p className="text-sm text-muted-foreground">
+              {selectedRunIds.length > 0
+                ? t('{{count}} published payroll run(s) selected', { count: selectedRunIds.length })
+                : t('Select published payroll runs to mark them as paid.')}
+            </p>
+            <button
+              type="button"
+              onClick={() => handleMarkPaid(selectedRunIds)}
+              disabled={selectedRunIds.length === 0}
+              className="inline-flex items-center gap-2 rounded-md bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Wallet className="h-4 w-4" />
+              {t('Mark as Paid')}
+            </button>
+          </div>
+        )}
         <CrudTable
           columns={columns}
           actions={actions}
@@ -608,6 +664,10 @@ export default function PayrollRuns() {
           sortDirection={pageFilters.sort_direction}
           onSort={handleSort}
           permissions={permissions}
+          selectable={hasPermission(permissions, 'manage-payroll-runs')}
+          selectedIds={selectedRunIds}
+          onSelectionChange={setSelectedRunIds}
+          isRowSelectable={(row: any) => row.status === 'published'}
           entityPermissions={{
             view: 'view-payroll-runs',
             create: 'create-payroll-runs',

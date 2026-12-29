@@ -35,10 +35,10 @@ class MealSelectionController extends Controller
 
         $menu = null;
         if ($validated['selection_type'] === 'menu') {
-            $menu = MealMenu::whereKey($validated['meal_menu_id'])
-                ->whereIn('created_by', getCompanyAndUsersId())
-                ->where('is_active', true)
-                ->firstOrFail();
+            $menu = MealMenu::availableForDate($serviceDate, getCompanyAndUsersId())
+                ->firstWhere('id', (int) $validated['meal_menu_id']);
+
+            abort_if(! $menu, 404);
         }
 
         $selection = MealSelection::where('employee_id', $employee->id)

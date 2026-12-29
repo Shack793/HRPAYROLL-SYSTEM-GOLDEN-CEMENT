@@ -10,6 +10,7 @@ use App\Models\Employee;
 use App\Models\LeaveApplication;
 use App\Models\Shift;
 use App\Models\User;
+use App\Services\StaffAccessService;
 use App\Services\WorkAreaNetwork;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -19,6 +20,27 @@ use Inertia\Inertia;
 
 class AttendanceRecordController extends Controller
 {
+    private function applyAccessScope($query, User $user): void
+    {
+        $companyIds = getCompanyAndUsersId();
+        $access = app(StaffAccessService::class);
+
+        if ($access->hasGlobalScope($user)) {
+            $query->whereIn('created_by', $companyIds);
+        } elseif ($access->managedDepartmentIds($user) !== null) {
+            $access->scopeByEmployee($query, $user, 'employee_id', $companyIds);
+        } elseif ($user->can('manage-any-attendance-records')) {
+            $query->whereIn('created_by', $companyIds);
+        } elseif ($user->can('manage-own-attendance-records')) {
+            $query->where(function ($own) use ($user) {
+                $own->where('created_by', $user->id)
+                    ->orWhere('employee_id', $user->id);
+            });
+        } else {
+            $query->whereRaw('1 = 0');
+        }
+    }
+
     // public function index(Request $request)
     // {
     //     if (Auth::user()->can('manage-attendance-records')) {
@@ -160,13 +182,17 @@ class AttendanceRecordController extends Controller
             $today = Carbon::today();
 
             // Build employee query
+            $access = app(StaffAccessService::class);
+            $user = Auth::user();
             $employeeQuery = User::whereIn('created_by', $companyIds)
                 ->where('type', 'employee')
                 ->where('status', 'active')
                 ->with('employee');
 
-            if (Auth::user()->can('manage-own-attendance-records') && ! Auth::user()->can('manage-any-attendance-records')) {
-                $employeeQuery->where('id', Auth::id());
+            if ($access->managedDepartmentIds($user) !== null) {
+                $access->scopeByEmployee($employeeQuery, $user, 'id', $companyIds);
+            } elseif ($user->can('manage-own-attendance-records') && ! $user->can('manage-any-attendance-records')) {
+                $employeeQuery->where('id', $user->id);
             }
 
             // Employee filter
@@ -378,12 +404,14 @@ class AttendanceRecordController extends Controller
     private function getFilteredEmployees()
     {
         // Get employees for filter dropdown (compatible with getFilteredEmployees logic)
+        $access = app(StaffAccessService::class);
+        $user = Auth::user();
         $employeeQuery = Employee::whereIn('created_by', getCompanyAndUsersId());
 
-        if (Auth::user()->can('manage-own-attendance-records') && ! Auth::user()->can('manage-any-attendance-records')) {
-            $employeeQuery->where(function ($q) {
-                $q->where('created_by', Auth::id())->orWhere('user_id', Auth::id());
-            });
+        if ($access->managedDepartmentIds($user) !== null) {
+            $employeeQuery->whereIn('department_id', $access->managedDepartmentIds($user));
+        } elseif ($user->can('manage-own-attendance-records') && ! $user->can('manage-any-attendance-records')) {
+            $employeeQuery->where('user_id', $user->id);
         }
 
         $employees = User::emp()
@@ -415,8 +443,23 @@ class AttendanceRecordController extends Controller
             'notes' => 'nullable|string',
         ]);
 
+        $access = app(StaffAccessService::class);
+        $user = Auth::user();
+        $managedDepartmentIds = $access->managedDepartmentIds($user);
+        if ($managedDepartmentIds !== null
+            && ! $access->canAccessEmployee($user, (int) $validated['employee_id'], getCompanyAndUsersId())) {
+            return redirect()->back()->with('error', __('You may only manage attendance for employees in your department.'));
+        }
+        if ($managedDepartmentIds === null
+            && ! $user->can('manage-any-attendance-records')
+            && (int) $validated['employee_id'] !== (int) $user->id) {
+            return redirect()->back()->with('error', __('You may only manage your own attendance.'));
+        }
+
         // Get employee with shift and policy
-        $employee = Employee::where('user_id', $validated['employee_id'])->first();
+        $employee = Employee::where('user_id', $validated['employee_id'])
+            ->whereIn('created_by', getCompanyAndUsersId())
+            ->first();
 
         // Get working days from settings
         $globalSettings = settings();
@@ -481,9 +524,10 @@ class AttendanceRecordController extends Controller
 
     public function update(Request $request, $attendanceRecordId)
     {
-        $attendanceRecord = AttendanceRecord::where('id', $attendanceRecordId)
-            ->whereIn('created_by', getCompanyAndUsersId())
-            ->first();
+        $recordQuery = AttendanceRecord::where('id', $attendanceRecordId)
+            ->whereIn('created_by', getCompanyAndUsersId());
+        $this->applyAccessScope($recordQuery, Auth::user());
+        $attendanceRecord = $recordQuery->first();
 
         // Get working days from settings
         $globalSettings = settings();
@@ -534,8 +578,23 @@ class AttendanceRecordController extends Controller
                     }
                 }
 
+                $access = app(StaffAccessService::class);
+                $user = Auth::user();
+                $managedDepartmentIds = $access->managedDepartmentIds($user);
+                if ($managedDepartmentIds !== null
+                    && ! $access->canAccessEmployee($user, (int) $validated['employee_id'], getCompanyAndUsersId())) {
+                    return redirect()->back()->with('error', __('You may only manage attendance for employees in your department.'));
+                }
+                if ($managedDepartmentIds === null
+                    && ! $user->can('manage-any-attendance-records')
+                    && (int) $validated['employee_id'] !== (int) $user->id) {
+                    return redirect()->back()->with('error', __('You may only manage your own attendance.'));
+                }
+
                 // Get employee with shift and policy
-                $employee = Employee::where('user_id', $validated['employee_id'])->first();
+                $employee = Employee::where('user_id', $validated['employee_id'])
+                    ->whereIn('created_by', getCompanyAndUsersId())
+                    ->first();
 
                 // Use employee's assigned shift and policy, or get defaults
                 $shift = $employee && $employee->shift_id ?
@@ -569,9 +628,10 @@ class AttendanceRecordController extends Controller
 
     public function destroy($attendanceRecordId)
     {
-        $attendanceRecord = AttendanceRecord::where('id', $attendanceRecordId)
-            ->whereIn('created_by', getCompanyAndUsersId())
-            ->first();
+        $recordQuery = AttendanceRecord::where('id', $attendanceRecordId)
+            ->whereIn('created_by', getCompanyAndUsersId());
+        $this->applyAccessScope($recordQuery, Auth::user());
+        $attendanceRecord = $recordQuery->first();
 
         if ($attendanceRecord) {
             try {
@@ -894,16 +954,8 @@ class AttendanceRecordController extends Controller
     {
         if (Auth::user()->can('export-attendance-record')) {
             try {
-                $query = AttendanceRecord::with(['employee', 'shift', 'attendancePolicy'])
-                    ->where(function ($q) {
-                        if (Auth::user()->can('manage-any-attendance-records')) {
-                            $q->whereIn('created_by', getCompanyAndUsersId());
-                        } elseif (Auth::user()->can('manage-own-attendance-records')) {
-                            $q->where('created_by', Auth::id())->orWhere('employee_id', Auth::id());
-                        } else {
-                            $q->whereRaw('1 = 0');
-                        }
-                    });
+                $query = AttendanceRecord::with(['employee', 'shift', 'attendancePolicy']);
+                $this->applyAccessScope($query, Auth::user());
 
                 // Apply employee filter
                 if ($request->filled('employee_id') && $request->employee_id !== 'all') {

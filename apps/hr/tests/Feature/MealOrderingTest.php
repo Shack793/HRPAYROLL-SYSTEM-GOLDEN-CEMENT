@@ -3,6 +3,7 @@
 use App\Models\AttendanceRecord;
 use App\Models\Employee;
 use App\Models\MealMenu;
+use App\Models\MealMenuSchedule;
 use App\Models\MealSelection;
 use App\Models\Permission;
 use App\Models\User;
@@ -227,6 +228,179 @@ test('employees cannot submit a meal choice before clocking in or select another
     ])->assertNotFound();
 
     expect(MealSelection::count())->toBe(0);
+});
+
+test('chef can schedule daily and weekly menus with default fallback to all active menus', function () {
+    [$company, $employee, $chef] = createMealOrderingUsers();
+    $jollof = MealMenu::create([
+        'name' => 'Jollof Rice',
+        'description' => 'Rice served with vegetables and chicken.',
+        'is_active' => true,
+        'created_by' => $company->id,
+        'created_by_user_id' => $chef->id,
+    ]);
+    $waakye = MealMenu::create([
+        'name' => 'Waakye',
+        'description' => 'Beans and rice with stew.',
+        'is_active' => true,
+        'created_by' => $company->id,
+        'created_by_user_id' => $chef->id,
+    ]);
+    MealMenu::create([
+        'name' => 'Banku and tilapia',
+        'description' => 'Paused menu.',
+        'is_active' => false,
+        'created_by' => $company->id,
+        'created_by_user_id' => $chef->id,
+    ]);
+    AttendanceRecord::create([
+        'employee_id' => $employee->id,
+        'date' => today()->toDateString(),
+        'clock_in' => '08:00:00',
+        'status' => 'present',
+        'created_by' => $company->id,
+    ]);
+
+    $this->actingAs($employee)
+        ->get(route('hr.my-attendance'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('dashboardData.mealSelectionRequired', true)
+            ->has('dashboardData.mealMenus', 2)
+            ->where('dashboardData.mealMenus.0.name', 'Jollof Rice')
+            ->where('dashboardData.mealMenus.1.name', 'Waakye'));
+
+    $this->actingAs($chef)
+        ->post(route('hr.meal-menus.schedule'), [
+            'date' => today()->toDateString(),
+            'scope' => 'day',
+            'meal_menu_ids' => [$waakye->id],
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    expect(MealMenuSchedule::where('schedule_scope', 'day')
+        ->whereDate('schedule_date', today()->toDateString())
+        ->pluck('meal_menu_id')
+        ->all())->toBe([$waakye->id]);
+
+    $this->actingAs($employee)
+        ->get(route('hr.my-attendance'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('dashboardData.mealMenus', 1)
+            ->where('dashboardData.mealMenus.0.name', 'Waakye'));
+
+    $this->actingAs($employee)
+        ->post(route('hr.meal-selections.store'), [
+            'selection_type' => 'menu',
+            'meal_menu_id' => $jollof->id,
+        ])
+        ->assertNotFound();
+
+    $this->actingAs($employee)
+        ->post(route('hr.meal-selections.store'), [
+            'selection_type' => 'menu',
+            'meal_menu_id' => $waakye->id,
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    $this->actingAs($chef)
+        ->post(route('hr.meal-menus.schedule'), [
+            'date' => today()->toDateString(),
+            'scope' => 'day',
+            'meal_menu_ids' => [],
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    $this->actingAs($employee)
+        ->get(route('hr.my-attendance'))
+        ->assertInertia(fn (Assert $page) => $page->has('dashboardData.mealMenus', 2));
+
+    $weekStart = today()->startOfWeek(\Carbon\Carbon::MONDAY)->toDateString();
+    $this->actingAs($chef)
+        ->post(route('hr.meal-menus.schedule'), [
+            'date' => today()->toDateString(),
+            'scope' => 'week',
+            'meal_menu_ids' => [$waakye->id],
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    expect(MealMenuSchedule::where('schedule_scope', 'week')
+        ->whereDate('schedule_date', $weekStart)
+        ->pluck('meal_menu_id')
+        ->all())->toBe([$waakye->id]);
+
+    $this->actingAs($employee)
+        ->get(route('hr.my-attendance'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('dashboardData.mealMenus', 1)
+            ->where('dashboardData.mealMenus.0.name', 'Waakye'));
+
+    $this->actingAs($chef)
+        ->post(route('hr.meal-menus.schedule'), [
+            'date' => today()->toDateString(),
+            'scope' => 'day',
+            'meal_menu_ids' => [$jollof->id],
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    $this->actingAs($employee)
+        ->get(route('hr.my-attendance'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('dashboardData.mealMenus', 1)
+            ->where('dashboardData.mealMenus.0.name', 'Jollof Rice'));
+
+    $this->actingAs($chef)
+        ->get(route('hr.meal-menus.index', ['schedule_date' => today()->toDateString()]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('hr/meal-menus/index')
+            ->where('scheduleDate', today()->toDateString())
+            ->where('dayMenuIds', [$jollof->id])
+            ->where('weekMenuIds', [$waakye->id]));
+});
+
+test('meal schedule requires permission and only accepts active company menus', function () {
+    [$company, $employee, $chef] = createMealOrderingUsers();
+    $inactiveMenu = MealMenu::create([
+        'name' => 'Paused Menu',
+        'is_active' => false,
+        'created_by' => $company->id,
+    ]);
+    $otherCompany = User::factory()->create(['type' => 'company', 'status' => 'active']);
+    $foreignMenu = MealMenu::create([
+        'name' => 'Foreign menu',
+        'is_active' => true,
+        'created_by' => $otherCompany->id,
+    ]);
+
+    $this->actingAs($employee)
+        ->post(route('hr.meal-menus.schedule'), [
+            'date' => today()->toDateString(),
+            'scope' => 'day',
+            'meal_menu_ids' => [$inactiveMenu->id],
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($chef)
+        ->post(route('hr.meal-menus.schedule'), [
+            'date' => today()->toDateString(),
+            'scope' => 'day',
+            'meal_menu_ids' => [$inactiveMenu->id],
+        ])
+        ->assertSessionHasErrors('meal_menu_ids');
+
+    $this->actingAs($chef)
+        ->post(route('hr.meal-menus.schedule'), [
+            'date' => today()->toDateString(),
+            'scope' => 'week',
+            'meal_menu_ids' => [$foreignMenu->id],
+        ])
+        ->assertSessionHasErrors('meal_menu_ids');
+
+    expect(MealMenuSchedule::count())->toBe(0);
 });
 
 test('local chef demo seeder provisions a login with employee and chef access', function () {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { router } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
-import { ChefHat, ImagePlus, Pencil, Plus, Utensils } from 'lucide-react';
+import { CalendarDays, ChefHat, ImagePlus, Pencil, Plus, Utensils } from 'lucide-react';
 import { PageTemplate } from '@/components/page-template';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,8 +26,27 @@ type MealMenu = {
   created_by_name: string | null;
 };
 
-export default function MealMenus({ menus = [] }: { menus: MealMenu[] }) {
+type MealMenusProps = {
+  menus?: MealMenu[];
+  scheduleDate?: string;
+  scheduleWeekStart?: string;
+  dayMenuIds?: number[];
+  weekMenuIds?: number[];
+};
+
+export default function MealMenus({
+  menus = [],
+  scheduleDate: initialScheduleDate = '',
+  scheduleWeekStart = '',
+  dayMenuIds = [],
+  weekMenuIds = [],
+}: MealMenusProps) {
   const { t } = useTranslation();
+  const [scheduleDate, setScheduleDate] = useState(initialScheduleDate);
+  const [scheduleScope, setScheduleScope] = useState<'day' | 'week'>('day');
+  const [selectedDayIds, setSelectedDayIds] = useState<number[]>(dayMenuIds);
+  const [selectedWeekIds, setSelectedWeekIds] = useState<number[]>(weekMenuIds);
+  const [isSavingSchedule, setIsSavingSchedule] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingMenu, setEditingMenu] = useState<MealMenu | null>(null);
   const [name, setName] = useState('');
@@ -107,10 +126,81 @@ export default function MealMenus({ menus = [] }: { menus: MealMenu[] }) {
     });
   };
 
+  const activeMenus = menus.filter((menu) => menu.is_active);
+  const selectedScheduleIds = scheduleScope === 'day' ? selectedDayIds : selectedWeekIds;
+
+  const toggleScheduleMenu = (menuId: number) => {
+    const update = (ids: number[]) => (ids.includes(menuId) ? ids.filter((id) => id !== menuId) : [...ids, menuId]);
+    if (scheduleScope === 'day') {
+      setSelectedDayIds(update);
+    } else {
+      setSelectedWeekIds(update);
+    }
+  };
+
+  const toggleAllScheduleMenus = () => {
+    const allIds = activeMenus.map((menu) => menu.id);
+    const nextIds = selectedScheduleIds.length === allIds.length ? [] : allIds;
+    if (scheduleScope === 'day') {
+      setSelectedDayIds(nextIds);
+    } else {
+      setSelectedWeekIds(nextIds);
+    }
+  };
+
+  const clearScheduleSelection = () => {
+    if (scheduleScope === 'day') {
+      setSelectedDayIds([]);
+    } else {
+      setSelectedWeekIds([]);
+    }
+  };
+
+  const handleScheduleDateChange = (value: string) => {
+    if (!value) return;
+    setScheduleDate(value);
+    router.get(route('hr.meal-menus.index'), { schedule_date: value }, {
+      preserveScroll: true,
+      preserveState: true,
+      only: ['scheduleDate', 'scheduleWeekStart', 'dayMenuIds', 'weekMenuIds'],
+      onSuccess: (page) => {
+        const props = page.props as MealMenusProps;
+        if (props.scheduleDate) setScheduleDate(props.scheduleDate);
+        setSelectedDayIds(props.dayMenuIds ?? []);
+        setSelectedWeekIds(props.weekMenuIds ?? []);
+      },
+    });
+  };
+
+  const saveSchedule = () => {
+    setIsSavingSchedule(true);
+    router.post(
+      route('hr.meal-menus.schedule'),
+      {
+        date: scheduleDate,
+        scope: scheduleScope,
+        meal_menu_ids: selectedScheduleIds,
+      },
+      {
+        preserveScroll: true,
+        onSuccess: (page) => {
+          const flash = page.props.flash as { success?: string; error?: string } | undefined;
+          if (flash?.success) toast.success(t(flash.success));
+          else if (flash?.error) toast.error(t(flash.error));
+        },
+        onError: (errors) => {
+          const message = Object.values(errors)[0];
+          toast.error(t(typeof message === 'string' ? message : 'Unable to save the menu schedule.'));
+        },
+        onFinish: () => setIsSavingSchedule(false),
+      },
+    );
+  };
+
   return (
     <PageTemplate
       title={t('Meal Menus')}
-      description={t('Build a reusable menu catalog. Active menus are offered to employees each workday after clock-in.')}
+      description={t('Build a reusable menu catalog and choose which active menus are offered each day or week.')}
       url="/hr/meal-menus"
       breadcrumbs={[
         { title: t('Dashboard'), href: route('dashboard') },
@@ -124,6 +214,108 @@ export default function MealMenus({ menus = [] }: { menus: MealMenu[] }) {
         },
       ]}
     >
+      {menus.length > 0 && (
+        <div className="mb-6 rounded-2xl border bg-card p-5 shadow-sm">
+          <div>
+            <h2 className="flex items-center gap-2 text-base font-semibold">
+              <CalendarDays className="h-5 w-5 text-emerald-600" />
+              {t('Daily & weekly menu selection')}
+            </h2>
+            <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
+              {t('Choose which active menus are offered for a day or for the whole week. A day selection overrides the week selection. If nothing is selected, all active menus are available to employees by default.')}
+            </p>
+          </div>
+          <div className="mt-4 grid gap-4 lg:grid-cols-[260px_1fr]">
+            <div className="space-y-3">
+              <div className="space-y-2">
+                <Label htmlFor="meal-schedule-date">{t('Schedule date')}</Label>
+                <Input
+                  id="meal-schedule-date"
+                  type="date"
+                  value={scheduleDate}
+                  onChange={(event) => handleScheduleDateChange(event.target.value)}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={scheduleScope === 'day' ? 'default' : 'outline'}
+                  onClick={() => setScheduleScope('day')}
+                >
+                  {t('For this day')}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={scheduleScope === 'week' ? 'default' : 'outline'}
+                  onClick={() => setScheduleScope('week')}
+                >
+                  {t('For this week')}
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {scheduleScope === 'day'
+                  ? t('Applies to {{date}}.', { date: scheduleDate })
+                  : t('Applies to the week starting {{date}}.', { date: scheduleWeekStart })}
+              </p>
+            </div>
+            <div className="rounded-xl border bg-muted/20 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium">
+                  {scheduleScope === 'day' ? t('Menus for this day') : t('Menus for this week')}
+                </p>
+                {activeMenus.length > 0 && (
+                  <button
+                    type="button"
+                    className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-300"
+                    onClick={toggleAllScheduleMenus}
+                  >
+                    {selectedScheduleIds.length === activeMenus.length ? t('Clear all') : t('Select all')}
+                  </button>
+                )}
+              </div>
+              {activeMenus.length === 0 ? (
+                <p className="mt-3 text-sm text-muted-foreground">{t('Add or activate a menu first.')}</p>
+              ) : (
+                <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                  {activeMenus.map((menu) => (
+                    <label key={menu.id} className="flex cursor-pointer items-center gap-2 rounded-lg border bg-background px-3 py-2 text-sm">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 rounded"
+                        checked={selectedScheduleIds.includes(menu.id)}
+                        onChange={() => toggleScheduleMenu(menu.id)}
+                      />
+                      <span>{menu.name}</span>
+                    </label>
+                  ))}
+                </div>
+              )}
+              <p className="mt-3 text-xs text-muted-foreground">
+                {selectedScheduleIds.length === 0
+                  ? t('Nothing selected here. Employees will fall back to the week selection or all active menus.')
+                  : t('{{count}} menu(s) selected.', { count: selectedScheduleIds.length })}
+              </p>
+              <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={selectedScheduleIds.length === 0 || isSavingSchedule}
+                  onClick={clearScheduleSelection}
+                >
+                  {t('Clear selection')}
+                </Button>
+                <Button type="button" size="sm" disabled={isSavingSchedule} onClick={saveSchedule}>
+                  {isSavingSchedule ? t('Saving...') : t('Save schedule')}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {menus.length === 0 ? (
         <div className="rounded-2xl border border-dashed bg-card px-6 py-16 text-center">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
@@ -154,7 +346,7 @@ export default function MealMenus({ menus = [] }: { menus: MealMenu[] }) {
                     ? 'bg-emerald-600 text-white'
                     : 'bg-background/90 text-muted-foreground'
                 }`}>
-                  {menu.is_active ? t('Available daily') : t('Paused')}
+                  {menu.is_active ? t('Active') : t('Paused')}
                 </span>
               </div>
               <div className="space-y-3 p-5">
@@ -227,7 +419,7 @@ export default function MealMenus({ menus = [] }: { menus: MealMenu[] }) {
             </div>
             <label className="flex items-center gap-3 rounded-lg border p-3 text-sm">
               <input type="checkbox" checked={isActive} onChange={(event) => setIsActive(event.target.checked)} className="h-4 w-4 rounded" />
-              <span>{t('Available to employees each day')}</span>
+              <span>{t('Active in the menu catalog')}</span>
             </label>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>{t('Cancel')}</Button>

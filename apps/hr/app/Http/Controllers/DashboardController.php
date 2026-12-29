@@ -449,7 +449,7 @@ class DashboardController extends Controller
             $payrollRunsThisMonth = 3;
         } else {
             $totalPayrollThisMonth = PayrollRun::whereIn('created_by', $companyUserIds)
-                ->where('status', 'completed')
+                ->whereIn('status', ['completed', 'published', 'paid'])
                 ->whereMonth('pay_date', now()->month)
                 ->whereYear('pay_date', now()->year)
                 ->sum('total_net_pay') ?? 0;
@@ -690,7 +690,7 @@ class DashboardController extends Controller
             $payrollTrend = [];
             for ($i = 1; $i <= 12; $i++) {
                 $net = PayrollRun::whereIn('created_by', $companyUserIds)
-                    ->where('status', 'completed')
+                    ->whereIn('status', ['completed', 'published', 'paid'])
                     ->whereMonth('pay_date', $i)
                     ->whereYear('pay_date', $payrollYear)
                     ->sum('total_net_pay') ?? 0;
@@ -893,10 +893,7 @@ class DashboardController extends Controller
         $todayAttendance = AttendanceRecord::where('employee_id', $user->id)
             ->where('date', \Carbon\Carbon::today())
             ->first();
-        $mealMenus = MealMenu::whereIn('created_by', $companyUserIds)
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->get()
+        $mealMenus = MealMenu::availableForDate(\Carbon\Carbon::today(), $companyUserIds)
             ->map(fn (MealMenu $menu) => [
                 'id' => $menu->id,
                 'name' => $menu->name,

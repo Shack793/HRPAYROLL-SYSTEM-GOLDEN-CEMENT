@@ -9,6 +9,7 @@ use App\Models\LeaveApplication;
 use App\Models\PayrollRun;
 use App\Models\SalaryComponent;
 use App\Models\User;
+use App\Services\StaffAccessService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -16,15 +17,45 @@ use Inertia\Inertia;
 
 class EmployeeSalaryController extends Controller
 {
+    private function applySalaryAccessScope($query, User $user): void
+    {
+        $companyIds = getCompanyAndUsersId();
+        $access = app(StaffAccessService::class);
+        $managedDepartmentIds = $access->managedDepartmentIds($user);
+
+        if ($access->hasGlobalScope($user)) {
+            $query->whereIn('created_by', $companyIds);
+        } elseif ($managedDepartmentIds !== null) {
+            $access->scopeByEmployee($query, $user, 'employee_id', $companyIds);
+        } elseif ($user->can('manage-any-employee-salaries')) {
+            $query->whereIn('created_by', $companyIds);
+        } elseif ($user->can('manage-own-employee-salaries')) {
+            $query->where(function ($own) use ($user) {
+                $own->where('created_by', $user->id)
+                    ->orWhere('employee_id', $user->id);
+            });
+        } else {
+            $query->whereRaw('1 = 0');
+        }
+    }
+
     public function index(Request $request)
     {
         if (Auth::user()->can('manage-employee-salaries')) {
+            $access = app(StaffAccessService::class);
+            $user = Auth::user();
+            $managedDepartmentIds = $access->managedDepartmentIds($user);
+
             // Auto-create salary records for employees who don't have one
             $companyEmployees = User::with('employee')
                 ->where('type', 'employee')
                 ->whereIn('created_by', getCompanyAndUsersId())
                 ->where('status', 'active')
                 ->get();
+            if ($managedDepartmentIds !== null) {
+                $companyEmployees = $companyEmployees->filter(fn (User $employee) => $employee->employee
+                    && in_array((int) $employee->employee->department_id, $managedDepartmentIds, true))->values();
+            }
             // if (Auth::user()->can('manage-any-employee-salaries')) {
             //     foreach ($companyEmployees as $employee) {
             //         $exists = EmployeeSalary::where('employee_id', $employee->id)->exists();
@@ -103,15 +134,9 @@ class EmployeeSalaryController extends Controller
                 }
             }
 
-            $query = EmployeeSalary::with(['employee.employee', 'creator'])->where(function ($q) {
-                if (Auth::user()->can('manage-any-employee-salaries')) {
-                    $q->whereIn('created_by', getCompanyAndUsersId());
-                } elseif (Auth::user()->can('manage-own-employee-salaries')) {
-                    $q->where('created_by', Auth::id())->orWhere('employee_id', Auth::id())->where('is_active', 1);
-                } else {
-                    $q->whereRaw('1 = 0');
-                }
-            });
+            $query = EmployeeSalary::with(['employee.employee', 'creator'])
+                ->whereIn('created_by', getCompanyAndUsersId());
+            $this->applySalaryAccessScope($query, $user);
 
             // Handle search
             if ($request->has('search') && !empty($request->search)) {
@@ -212,12 +237,14 @@ class EmployeeSalaryController extends Controller
     private function getFilteredEmployees()
     {
         // Get employees for filter dropdown (compatible with getFilteredEmployees logic)
+        $access = app(StaffAccessService::class);
+        $user = Auth::user();
         $employeeQuery = Employee::whereIn('created_by', getCompanyAndUsersId());
 
-        if (Auth::user()->can('manage-own-employee-salaries') && !Auth::user()->can('manage-any-employee-salaries')) {
-            $employeeQuery->where(function ($q) {
-                $q->where('created_by', Auth::id())->orWhere('user_id', Auth::id());
-            });
+        if ($access->managedDepartmentIds($user) !== null) {
+            $employeeQuery->whereIn('department_id', $access->managedDepartmentIds($user));
+        } elseif ($user->can('manage-own-employee-salaries') && !$user->can('manage-any-employee-salaries')) {
+            $employeeQuery->where('user_id', $user->id);
         }
 
         $employees = User::emp()
@@ -248,6 +275,19 @@ class EmployeeSalaryController extends Controller
         ]);
         $this->ensureSingleGraduatedTaxComponent($validated['components'] ?? []);
 
+        $access = app(StaffAccessService::class);
+        $user = Auth::user();
+        $managedDepartmentIds = $access->managedDepartmentIds($user);
+        if ($managedDepartmentIds !== null
+            && ! $access->canAccessEmployee($user, (int) $validated['employee_id'], getCompanyAndUsersId())) {
+            return redirect()->back()->with('error', __('You may only manage salaries for employees in your department.'));
+        }
+        if ($managedDepartmentIds === null
+            && ! $user->can('manage-any-employee-salaries')
+            && (int) $validated['employee_id'] !== (int) $user->id) {
+            return redirect()->back()->with('error', __('You may only manage your own salary.'));
+        }
+
         // Check if employee already has salary
         $exists = EmployeeSalary::where('employee_id', $validated['employee_id'])
             ->whereIn('created_by', getCompanyAndUsersId())
@@ -269,9 +309,10 @@ class EmployeeSalaryController extends Controller
 
     public function update(Request $request, $employeeSalaryId)
     {
-        $employeeSalary = EmployeeSalary::where('id', $employeeSalaryId)
-            ->whereIn('created_by', getCompanyAndUsersId())
-            ->first();
+        $query = EmployeeSalary::where('id', $employeeSalaryId)
+            ->whereIn('created_by', getCompanyAndUsersId());
+        $this->applySalaryAccessScope($query, Auth::user());
+        $employeeSalary = $query->first();
 
         if ($employeeSalary) {
             try {
@@ -284,6 +325,14 @@ class EmployeeSalaryController extends Controller
                     'notes' => 'nullable|string',
                 ]);
                 $this->ensureSingleGraduatedTaxComponent($validated['components'] ?? []);
+
+                $access = app(StaffAccessService::class);
+                $user = Auth::user();
+                $managedDepartmentIds = $access->managedDepartmentIds($user);
+                if ($managedDepartmentIds !== null
+                    && ! $access->canAccessEmployee($user, (int) $validated['employee_id'], getCompanyAndUsersId())) {
+                    return redirect()->back()->with('error', __('You may only manage salaries for employees in your department.'));
+                }
 
                 $employeeSalary->update($validated);
 
@@ -298,9 +347,10 @@ class EmployeeSalaryController extends Controller
 
     public function destroy($employeeSalaryId)
     {
-        $employeeSalary = EmployeeSalary::where('id', $employeeSalaryId)
-            ->whereIn('created_by', getCompanyAndUsersId())
-            ->first();
+        $query = EmployeeSalary::where('id', $employeeSalaryId)
+            ->whereIn('created_by', getCompanyAndUsersId());
+        $this->applySalaryAccessScope($query, Auth::user());
+        $employeeSalary = $query->first();
 
         if ($employeeSalary) {
             try {
@@ -316,9 +366,10 @@ class EmployeeSalaryController extends Controller
 
     public function toggleStatus($employeeSalaryId)
     {
-        $employeeSalary = EmployeeSalary::where('id', $employeeSalaryId)
-            ->whereIn('created_by', getCompanyAndUsersId())
-            ->first();
+        $query = EmployeeSalary::where('id', $employeeSalaryId)
+            ->whereIn('created_by', getCompanyAndUsersId());
+        $this->applySalaryAccessScope($query, Auth::user());
+        $employeeSalary = $query->first();
 
         if ($employeeSalary) {
             try {
@@ -343,17 +394,11 @@ class EmployeeSalaryController extends Controller
                 //     ->with('employee')
                 //     ->first();
 
-                $employeeSalary = EmployeeSalary::with(['employee'])
-                ->where('id',$employeeSalaryId)
-                ->where(function ($q) {
-                    if (Auth::user()->can('manage-any-employee-salaries')) {
-                        $q->whereIn('created_by', getCompanyAndUsersId());
-                    } elseif (Auth::user()->can('manage-own-employee-salaries')) {
-                        $q->where('created_by', Auth::id())->orWhere('employee_id', Auth::id())->where('is_active', 1);
-                    } else {
-                        $q->whereRaw('1 = 0');
-                    }
-                })->first();
+                $salaryQuery = EmployeeSalary::with(['employee'])
+                    ->where('id', $employeeSalaryId)
+                    ->whereIn('created_by', getCompanyAndUsersId());
+                $this->applySalaryAccessScope($salaryQuery, Auth::user());
+                $employeeSalary = $salaryQuery->first();
 
                 if (!$employeeSalary) {
                     return redirect()->route('hr.employee-salaries.index')
@@ -394,15 +439,11 @@ class EmployeeSalaryController extends Controller
     public function getPayrollCalculation($employeeSalaryId, $payrollRunId)
     {
         try {
-            $employeeSalary = EmployeeSalary::where('id', $employeeSalaryId)
+            $salaryQuery = EmployeeSalary::where('id', $employeeSalaryId)
                 ->whereIn('created_by', getCompanyAndUsersId())
-                ->when(!Auth::user()->can('manage-any-employee-salaries'), function ($q) {
-                    $q->where(function ($own) {
-                        $own->where('created_by', Auth::id())->orWhere('employee_id', Auth::id());
-                    });
-                })
-                ->with('employee')
-                ->first();
+                ->with('employee');
+            $this->applySalaryAccessScope($salaryQuery, Auth::user());
+            $employeeSalary = $salaryQuery->first();
 
             $payrollRun = \App\Models\PayrollRun::where('id', $payrollRunId)
                 ->whereIn('created_by', getCompanyAndUsersId())

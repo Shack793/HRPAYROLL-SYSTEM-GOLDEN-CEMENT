@@ -6,24 +6,47 @@ use App\Models\AttendanceRegularization;
 use App\Models\AttendanceRecord;
 use App\Models\Employee;
 use App\Models\User;
+use App\Services\ApprovalWorkflowService;
+use App\Services\StaffAccessService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 
 class AttendanceRegularizationController extends Controller
 {
+    private function applyAccessScope($query, User $user): void
+    {
+        $companyIds = getCompanyAndUsersId();
+        $access = app(StaffAccessService::class);
+
+        if ($access->hasGlobalScope($user)) {
+            $query->whereIn('created_by', $companyIds);
+        } elseif ($access->managedDepartmentIds($user) !== null) {
+            $access->scopeByEmployee($query, $user, 'employee_id', $companyIds);
+        } elseif ($user->can('manage-any-attendance-regularizations')) {
+            $query->whereIn('created_by', $companyIds);
+        } elseif ($user->can('manage-own-attendance-regularizations')) {
+            $query->where(function ($own) use ($user) {
+                $own->where('created_by', $user->id)
+                    ->orWhere('employee_id', $user->id)
+                    ->orWhere('approved_by', $user->id);
+            });
+        } else {
+            $query->whereRaw('1 = 0');
+        }
+    }
+
     public function index(Request $request)
     {
         if (Auth::user()->can('manage-attendance-regularizations')) {
-            $query = AttendanceRegularization::with(['employee.employee', 'attendanceRecord', 'approver', 'creator'])->where(function ($q) {
-                if (Auth::user()->can('manage-any-attendance-regularizations')) {
-                    $q->whereIn('created_by',  getCompanyAndUsersId());
-                } elseif (Auth::user()->can('manage-own-attendance-regularizations')) {
-                    $q->where('created_by', Auth::id())->orWhere('employee_id', Auth::id())->orWhere('approved_by', Auth::id());
-                } else {
-                    $q->whereRaw('1 = 0');
-                }
-            });
+            $access = app(StaffAccessService::class);
+            $user = Auth::user();
+            $workflow = app(ApprovalWorkflowService::class);
+
+            $query = AttendanceRegularization::with(['employee.employee', 'attendanceRecord', 'approver', 'creator', 'approvalSteps.approver', 'approvalSteps.department'])
+                ->whereIn('created_by', getCompanyAndUsersId());
+            $this->applyAccessScope($query, $user);
 
             // Handle search
             if ($request->has('search') && !empty($request->search)) {
@@ -77,38 +100,48 @@ class AttendanceRegularizationController extends Controller
             $regularizations = $query->paginate($request->per_page ?? 9);
 
             // Load avatar dynamically — same pattern as AttendanceRecordController
-            $regularizations->getCollection()->transform(function ($record) {
+            $regularizations->getCollection()->transform(function ($record) use ($workflow, $user) {
                 if ($record->employee) {
                     $rawAvatar = $record->employee->getRawOriginal('avatar');
                     $record->employee->avatar = check_file($rawAvatar)
                         ? get_file($rawAvatar)
                         : get_file('avatars/avatar.png');
                 }
+
+                $currentStage = $workflow->currentStage($record);
+                $hasSteps = $record->approvalSteps->isNotEmpty();
+                $record->setAttribute('current_approval_stage', $currentStage);
+                $record->setAttribute('approval_steps_payload', $workflow->stepPayload($record));
+                $record->setAttribute('can_decide', $record->status === 'pending'
+                    && $hasSteps
+                    && ($workflow->canDecide($record, $user, 'approval', 'approve-attendance-regularizations', 'approve-attendance-regularizations')
+                        || $workflow->canDecide($record, $user, 'approval', 'reject-attendance-regularizations', 'reject-attendance-regularizations')));
+                $record->setAttribute('can_decide_approve', $record->status === 'pending'
+                    && $hasSteps
+                    && $workflow->canDecide($record, $user, 'approval', 'approve-attendance-regularizations', 'approve-attendance-regularizations'));
+                $record->setAttribute('can_decide_reject', $record->status === 'pending'
+                    && $hasSteps
+                    && $workflow->canDecide($record, $user, 'approval', 'reject-attendance-regularizations', 'reject-attendance-regularizations'));
+
                 return $record;
             });
 
-            $employees = User::where('type', 'employee')
-                ->whereIn('created_by', getCompanyAndUsersId())
-                ->get(['id', 'name']);
+            $employees = $this->getFilteredEmployees();
 
             // Get attendance records for form dropdown
-            $attendanceRecords = AttendanceRecord::whereIn('created_by', getCompanyAndUsersId())
+            $attendanceRecordsQuery = AttendanceRecord::whereIn('created_by', getCompanyAndUsersId())
                 ->with('employee')
                 ->orderBy('date', 'desc')
-                ->take(50)
-                ->get();
+                ->take(50);
+            if ($access->managedDepartmentIds($user) !== null) {
+                $access->scopeByEmployee($attendanceRecordsQuery, $user, 'employee_id', getCompanyAndUsersId());
+            } elseif ($user->can('manage-own-attendance-regularizations') && ! $user->can('manage-any-attendance-regularizations')) {
+                $attendanceRecordsQuery->where('employee_id', $user->id);
+            }
+            $attendanceRecords = $attendanceRecordsQuery->get();
 
-            $companyUserIds = getCompanyAndUsersId();
-
-            $statsQuery = AttendanceRegularization::where(function ($q) {
-                if (Auth::user()->can('manage-any-attendance-regularizations')) {
-                    $q->whereIn('created_by', getCompanyAndUsersId());
-                } elseif (Auth::user()->can('manage-own-attendance-regularizations')) {
-                    $q->where('created_by', Auth::id())->orWhere('employee_id', Auth::id())->orWhere('approved_by', Auth::id());
-                } else {
-                    $q->whereRaw('1 = 0');
-                }
-            });
+            $statsQuery = AttendanceRegularization::whereIn('created_by', getCompanyAndUsersId());
+            $this->applyAccessScope($statsQuery, $user);
 
             $summaryStats = [
                 'total'    => (clone $statsQuery)->count(),
@@ -132,12 +165,14 @@ class AttendanceRegularizationController extends Controller
     private function getFilteredEmployees()
     {
         // Get employees for filter dropdown (compatible with getFilteredEmployees logic)
+        $access = app(StaffAccessService::class);
+        $user = Auth::user();
         $employeeQuery = Employee::whereIn('created_by', getCompanyAndUsersId());
 
-        if (Auth::user()->can('manage-own-attendance-regularizations') && !Auth::user()->can('manage-any-attendance-regularizations')) {
-            $employeeQuery->where(function ($q) {
-                $q->where('created_by', Auth::id())->orWhere('user_id', Auth::id());
-            });
+        if ($access->managedDepartmentIds($user) !== null) {
+            $employeeQuery->whereIn('department_id', $access->managedDepartmentIds($user));
+        } elseif ($user->can('manage-own-attendance-regularizations') && !$user->can('manage-any-attendance-regularizations')) {
+            $employeeQuery->where('user_id', $user->id);
         }
 
         $employees = User::emp()
@@ -169,26 +204,73 @@ class AttendanceRegularizationController extends Controller
 
         $validated['created_by'] = creatorId();
 
+        $companyIds = getCompanyAndUsersId();
+        $user = Auth::user();
+        $access = app(StaffAccessService::class);
+        $managedDepartmentIds = $access->managedDepartmentIds($user);
+
+        if ($managedDepartmentIds !== null && ! $access->canAccessEmployee($user, (int) $validated['employee_id'], $companyIds)) {
+            return redirect()->back()->with('error', __('You may only submit requests for employees in your department.'));
+        }
+        if ($managedDepartmentIds === null
+            && ! $user->can('manage-any-attendance-regularizations')
+            && (int) $validated['employee_id'] !== (int) $user->id) {
+            return redirect()->back()->with('error', __('You can only submit a regularization request for yourself.'));
+        }
+
         // Get attendance record to populate original times and date
-        $attendanceRecord = AttendanceRecord::find($validated['attendance_record_id']);
+        $attendanceRecord = AttendanceRecord::where('id', $validated['attendance_record_id'])
+            ->whereIn('created_by', $companyIds)
+            ->first();
         if (!$attendanceRecord) {
             return redirect()->back()->with('error', __('Attendance record not found.'));
+        }
+        if ((int) $attendanceRecord->employee_id !== (int) $validated['employee_id']) {
+            return redirect()->back()->with('error', __('The attendance record does not belong to the selected employee.'));
+        }
+
+        $employeeRecord = Employee::where('user_id', $validated['employee_id'])
+            ->whereIn('created_by', $companyIds)
+            ->first();
+        if (! $employeeRecord || ! $employeeRecord->department_id) {
+            return redirect()->back()->with('error', __('The selected employee has no department assignment.'));
         }
 
         $validated['date'] = $attendanceRecord->date;
         $validated['original_clock_in'] = $attendanceRecord->clock_in;
         $validated['original_clock_out'] = $attendanceRecord->clock_out;
+        $validated['status'] = 'pending';
 
         // Check if regularization already exists for this record
         $exists = AttendanceRegularization::where('attendance_record_id', $validated['attendance_record_id'])
-            ->whereIn('created_by', getCompanyAndUsersId())
+            ->whereIn('created_by', $companyIds)
             ->exists();
 
         if ($exists) {
             return redirect()->back()->with('error', __('Regularization request already exists for this attendance record.'));
         }
 
-        AttendanceRegularization::create($validated);
+        try {
+            DB::transaction(function () use ($validated, $user, $employeeRecord) {
+                $regularization = AttendanceRegularization::create($validated);
+                $result = app(ApprovalWorkflowService::class)->createSteps(
+                    $regularization,
+                    'approval',
+                    [(int) $employeeRecord->department_id],
+                    $user,
+                    'approve-attendance-regularizations',
+                    'approve-attendance-regularizations',
+                    null,
+                    [(int) $validated['employee_id']]
+                );
+
+                if (! $result['hr_steps']) {
+                    throw new \RuntimeException(__('Configure at least one active HR approver before accepting regularization requests.'));
+                }
+            });
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', $e->getMessage() ?: __('Failed to create regularization request.'));
+        }
 
         return redirect()->back()->with('success', __('Regularization request created successfully.'));
     }
@@ -201,21 +283,17 @@ class AttendanceRegularizationController extends Controller
 
         $query = AttendanceRegularization::where('id', $regularizationId)
             ->whereIn('created_by', getCompanyAndUsersId());
-
-        if (!Auth::user()->can('manage-any-attendance-regularizations')) {
-            $query->where(function ($q) {
-                $q->where('created_by', Auth::id())
-                    ->orWhere('employee_id', Auth::id());
-            });
-        }
-
+        $this->applyAccessScope($query, Auth::user());
         $regularization = $query->first();
 
         if ($regularization) {
             try {
-                // Only allow updates if status is pending
+                // Only allow updates if status is pending and no approval decision has been made
                 if ($regularization->status !== 'pending') {
                     return redirect()->back()->with('error', __('Cannot update processed regularization request.'));
+                }
+                if ($regularization->approvalSteps()->whereIn('status', ['approved', 'rejected'])->exists()) {
+                    return redirect()->back()->with('error', __('Cannot update a regularization request after an approval decision has been made.'));
                 }
 
                 $validated = $request->validate([
@@ -226,8 +304,20 @@ class AttendanceRegularizationController extends Controller
                     'reason' => 'required|string',
                 ]);
 
-                if (!Auth::user()->can('manage-any-attendance-regularizations') && (int) $validated['employee_id'] !== (int) Auth::id()) {
+                $access = app(StaffAccessService::class);
+                $user = Auth::user();
+                $managedDepartmentIds = $access->managedDepartmentIds($user);
+                if ($managedDepartmentIds !== null
+                    && ! $access->canAccessEmployee($user, (int) $validated['employee_id'], getCompanyAndUsersId())) {
+                    return redirect()->back()->with('error', __('You may only submit requests for employees in your department.'));
+                }
+                if ($managedDepartmentIds === null
+                    && ! $user->can('manage-any-attendance-regularizations')
+                    && (int) $validated['employee_id'] !== (int) $user->id) {
                     return redirect()->back()->with('error', __('You can only submit a regularization request for yourself.'));
+                }
+                if ((int) $validated['employee_id'] !== (int) $regularization->employee_id) {
+                    return redirect()->back()->with('error', __('The employee on a regularization request cannot be changed.'));
                 }
 
                 $regularization->update($validated);
@@ -249,14 +339,7 @@ class AttendanceRegularizationController extends Controller
 
         $query = AttendanceRegularization::where('id', $regularizationId)
             ->whereIn('created_by', getCompanyAndUsersId());
-
-        if (!Auth::user()->can('manage-any-attendance-regularizations')) {
-            $query->where(function ($q) {
-                $q->where('created_by', Auth::id())
-                    ->orWhere('employee_id', Auth::id());
-            });
-        }
-
+        $this->applyAccessScope($query, Auth::user());
         $regularization = $query->first();
 
         if ($regularization) {
@@ -264,6 +347,9 @@ class AttendanceRegularizationController extends Controller
                 // Only allow deletion if status is pending
                 if ($regularization->status !== 'pending') {
                     return redirect()->back()->with('error', __('Cannot delete processed regularization request.'));
+                }
+                if ($regularization->approvalSteps()->whereIn('status', ['approved', 'rejected'])->exists()) {
+                    return redirect()->back()->with('error', __('Cannot delete a regularization request after an approval decision has been made.'));
                 }
 
                 $regularization->delete();
@@ -291,9 +377,10 @@ class AttendanceRegularizationController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
-        $regularization = AttendanceRegularization::where('id', $regularizationId)
-            ->whereIn('created_by', getCompanyAndUsersId())
-            ->first();
+        $query = AttendanceRegularization::where('id', $regularizationId)
+            ->whereIn('created_by', getCompanyAndUsersId());
+        $this->applyAccessScope($query, Auth::user());
+        $regularization = $query->first();
 
         if ($regularization) {
             try {
@@ -301,19 +388,69 @@ class AttendanceRegularizationController extends Controller
                     return redirect()->back()->with('error', __('This regularization request has already been processed.'));
                 }
 
-                $regularization->update([
-                    'status' => $validated['status'],
-                    'manager_comments' => $validated['manager_comments'],
-                    'approved_by' => Auth::id(),
-                    'approved_at' => now(),
-                ]);
+                $workflow = app(ApprovalWorkflowService::class);
+                $hasSteps = $regularization->approvalSteps()->exists();
 
-                // Apply changes to attendance record if approved
-                if ($validated['status'] === 'approved') {
-                    $regularization->applyToAttendanceRecord();
+                if (! $hasSteps) {
+                    if (! app(StaffAccessService::class)->hasGlobalScope(Auth::user())) {
+                        return redirect()->back()->with('error', __('Only HR or a company administrator may decide legacy regularization requests.'));
+                    }
+
+                    $regularization->update([
+                        'status' => $validated['status'],
+                        'manager_comments' => $validated['manager_comments'],
+                        'approved_by' => Auth::id(),
+                        'approved_at' => now(),
+                    ]);
+                    if ($validated['status'] === 'approved') {
+                        $regularization->applyToAttendanceRecord();
+                    }
+
+                    return redirect()->back()->with('success', __('Regularization request status updated successfully'));
                 }
 
-                return redirect()->back()->with('success', __('Regularization request status updated successfully'));
+                $result = DB::transaction(function () use ($workflow, $regularization, $validated, $permission) {
+                    $result = $workflow->decide(
+                        $regularization,
+                        Auth::user(),
+                        $validated['status'],
+                        $validated['manager_comments'] ?? null,
+                        'approval',
+                        $permission,
+                        $permission
+                    );
+
+                    if ($result === 'rejected') {
+                        $regularization->update([
+                            'status' => 'rejected',
+                            'manager_comments' => $validated['manager_comments'],
+                            'approved_by' => Auth::id(),
+                            'approved_at' => now(),
+                        ]);
+                    } elseif ($result === 'approved') {
+                        $regularization->update([
+                            'status' => 'approved',
+                            'manager_comments' => $validated['manager_comments'],
+                            'approved_by' => Auth::id(),
+                            'approved_at' => now(),
+                        ]);
+                        $regularization->refresh()->applyToAttendanceRecord();
+                    } else {
+                        $regularization->update([
+                            'manager_comments' => $validated['manager_comments'],
+                        ]);
+                    }
+
+                    return $result;
+                });
+
+                $message = match ($result) {
+                    'hr_pending' => __('Department approval recorded. Awaiting HR approval.'),
+                    'department_pending' => __('Approval recorded. Awaiting other department approvals.'),
+                    default => __('Regularization request status updated successfully'),
+                };
+
+                return redirect()->back()->with('success', $message);
             } catch (\Exception $e) {
                 return redirect()->back()->with('error', $e->getMessage() ?: __('Failed to update regularization request status'));
             }
@@ -325,8 +462,16 @@ class AttendanceRegularizationController extends Controller
     public function getEmployeeAttendance($employeeId)
     {
         try {
+            $access = app(StaffAccessService::class);
+            $user = Auth::user();
+            if ($access->managedDepartmentIds($user) !== null
+                && ! $access->canAccessEmployee($user, (int) $employeeId, getCompanyAndUsersId())) {
+                return response()->json(['error' => __('You do not have access to this employee.')], 403);
+            }
+
             // Get attendance records for the last 30 days
             $query = AttendanceRecord::where('employee_id', $employeeId)
+                ->whereIn('created_by', getCompanyAndUsersId())
                 ->with('employee')
                 ->orderBy('date', 'desc');
 

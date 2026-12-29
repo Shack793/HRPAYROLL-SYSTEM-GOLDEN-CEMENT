@@ -108,7 +108,9 @@ export function AppSidebar() {
             items.push({ title: t('Dashboard'), href: route('dashboard'), icon: LayoutGrid, group: t('Overview') });
         }
         if (hasPermission(permissions, 'manage-dashboard') && hasPermission(permissions, 'clock-in-out')) {
-            items.push({ title: t('My Attendance'), href: route('hr.my-attendance'), icon: Clock, group: t('Overview') });
+            const isHrOrManager = auth?.roles?.some((role: string) => ['company', 'hr', 'manager'].includes(role))
+                || ['company', 'hr'].includes(auth.user?.type);
+            items.push({ title: isHrOrManager ? t('Employee Dashboard') : t('My Attendance'), href: route('hr.my-attendance'), icon: Clock, group: t('Overview') });
         }
         if (hasPermission(permissions, 'manage-hr-documents') || auth.user?.type === 'employee') {
             items.push({ title: t('Resources'), href: route('hr.resources.index'), icon: FileText, group: t('Overview') });
