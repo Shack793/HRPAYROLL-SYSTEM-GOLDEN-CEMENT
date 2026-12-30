@@ -145,6 +145,9 @@ release() {
   # gc3's own settings come from the live release, not from git.
   remote "set -e; rm -r $rel/src/infra/3in1; cp -a $ROOT/current/src/infra/3in1 $rel/src/infra/3in1
           printf 'PREVIOUS=%s\nSERVICES=\"%s\"\nCOMMIT=%s\n' $prev '$*' $sha > $rel/release.env"
+  # Keycloak (user keycloak, group root) reads realm-pms.json from the live release every time it starts, a server
+  # reboot included. Copied as gnsw the file loses its root group, and Keycloak then can't start: no one can sign in.
+  as_root "chgrp root $rel/src/infra/3in1/realm-pms.json && chmod 640 $rel/src/infra/3in1/realm-pms.json"
   if [ -n "${GC3_SETTINGS_EDIT:-}" ]; then
     echo "== changing gc3's settings for this release (the live release keeps its own)"
     printf '%s\n' "$GC3_SETTINGS_EDIT" | "${SSH[@]}" "cd $rel/src/infra/3in1 && sh -se"
