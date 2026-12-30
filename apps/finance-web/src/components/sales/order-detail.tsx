@@ -19,7 +19,7 @@ import { SpecialPricePanel } from "@/components/sales/special-price";
 import { desksOf, truckChats } from "@/lib/chat";
 import {
   changeNote, type Decision, eventNote, eventTitle, longDay, type OrderDetail as Detail, PAYMENT_LABEL, priced, qty, shortDay, SLIP_META, type SlipView, type Truck as TruckRow, truckCount,
-  type OrderInvoice, type WalletSummary,
+  type OrderInvoice, paidButHeld, type WalletSummary,
 } from "@/lib/sales";
 import { ChangeRows, ChangesSinceApproval, Checks, OrderBadge, Progress, SlipBadge } from "./bits";
 import { kg, leftUnweighed, WeighbridgeSection, weighedFull } from "./weights";
@@ -95,7 +95,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
           <Link href={backHref} className="mb-2 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-muted hover:text-fg"><ArrowLeft className="size-3.5" />{backHref === "/portal/team/dashboard" ? "Dashboard" : backHref === "/portal/team/orders" ? "Retailer orders" : "Orders"}</Link>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="font-mono text-[24px] font-semibold tracking-tight text-ink">{o.orderNo}</h1>
-            <OrderBadge status={o.status} review={o.reviewStatus} portal={portal} />
+            <OrderBadge status={o.status} review={o.reviewStatus} portal={portal} paidHeld={paidButHeld(o)} />
             {o.channel === "OFFICER" ? <Badge tone="neutral" dot={false}>Taken by {o.createdName}</Badge> : null}
             {portal && !retailer && o.reviewStatus ? <Badge tone="accent" dot={false}>Retailer · {o.createdName}</Badge> : null}
           </div>
@@ -144,7 +144,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
         onReceived={() => setReceivedReview(true)} onOverride={() => setDialog("override")}
         onTrucks={() => setDialog("trucks")} onClaim={() => setDialog("claim")} busy={act.isPending} />
 
-      {portal ? <OrderJourney status={o.status} events={events} review={o.reviewStatus} /> : null}
+      {portal ? <OrderJourney status={o.status} events={events} review={o.reviewStatus} paidHeld={paidButHeld(o)} /> : null}
       <PickupWindow order={o} slips={slips} portal={portal} retailer={retailer} />
       {portal && can.confirmReceipt ? <div className="portal-panel mb-6 flex flex-wrap items-center justify-between gap-4"><div><p className="text-lg font-semibold text-ink">Has your delivery arrived?</p><p className="mt-1 text-xs text-muted">Confirm, or report missing or damaged bags.</p></div><div className="flex flex-wrap gap-2"><Button variant="primary" loading={act.isPending} onClick={() => setReceivedReview(true)}><PackageCheck />Confirm receipt</Button>{can.claim ? <Button onClick={() => setDialog('claim')}>Report an issue</Button> : null}</div></div> : null}
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -319,6 +319,10 @@ function Banners({ detail, portal, retailer = false, onPay, onRecheck, onReceive
   const out: React.ReactNode[] = [];
   if (o.status === "CREDIT_HOLD" && retailer) {
     out.push(box("warn", <HandCoins />, `Approved: waiting for ${o.customerName}`, `Golden Cement loads it once ${o.customerName}'s account covers it. Nothing for you to do.`));
+  } else if (paidButHeld(o)) {
+    // Paid in full: the only thing left is Accounts releasing the account hold.
+    out.push(box("warn", <HandCoins />, portal ? "Paid: waiting for Accounts" : "Paid, but the account is on hold", o.creditMessage ?? "",
+      can.recheck ? <Button size="sm" loading={busy} onClick={onRecheck}><RefreshCw />Check again</Button> : null));
   } else if (o.status === "CREDIT_HOLD") {
     out.push(box("bad", <HandCoins />, portal ? "Approved: payment needed before loading" : "Approved, waiting for payment or credit",
       <>{o.creditMessage}{portal && ["BANK_TRANSFER", "MOMO", "WALLET"].includes(o.paymentMethod) ? " Pay any outstanding balance against your pro-forma and report the reference. Once the cashier verifies sufficient payment, we confirm the order and send your loading slips." : ""}</>,

@@ -5,7 +5,8 @@ import { ArrowRight, Check as CheckIcon, CircleAlert, OctagonX, PencilLine } fro
 import * as React from "react";
 import { type Amendment, type Check, CHECK_LABEL, type OrderStatus, SLIP_META, type SlipStatus, STATUS_META, STEPS, stepOf } from "@/lib/sales";
 
-export function OrderBadge({ status, portal = false, className, review }: { status: OrderStatus; portal?: boolean; className?: string; review?: string | null }) {
+export function OrderBadge({ status, portal = false, className, review, paidHeld = false }: { status: OrderStatus; portal?: boolean; className?: string; review?: string | null; paidHeld?: boolean }) {
+  if (paidHeld && status === "CREDIT_HOLD") return <Badge tone="warn" className={className}>{portal ? "Paid: with Accounts" : "Paid, account on hold"}</Badge>;
   // A retailer's order the distributor hasn't approved yet is a draft to everyone else; say where it is.
   if (portal && ["DRAFT", "RETURNED"].includes(status) && review === "PENDING") return <Badge tone="warn" className={className}>Waiting for approval</Badge>;
   if (portal && status === "DRAFT" && review === "DECLINED") return <Badge tone="bad" className={className}>Declined</Badge>;

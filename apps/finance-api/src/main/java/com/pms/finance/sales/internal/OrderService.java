@@ -775,7 +775,10 @@ public class OrderService {
         }
         List<String> reasons = d == null ? List.of("PAYMENT_REQUIRED") : d.reasons();
         String message = d == null ? o.customerName() + " must pay first: GHS " + SalesNotices.money(o.total()) + " needed, GHS "
-                + SalesNotices.money(paidFor) + " paid for this order." : d.message();
+                + SalesNotices.money(paidFor) + " paid for this order."
+                : reasons.contains("ON_HOLD") && !reasons.contains("PAYMENT_REQUIRED") && !"CREDIT".equals(o.paymentMethod())
+                ? "Paid in full, but Accounts has put " + o.customerName() + "'s account on hold. The order is confirmed as soon as they release it."
+                : d.message();
         if(!"CREDIT".equals(o.paymentMethod())&&reasons.contains("PAYMENT_REQUIRED")){
             BigDecimal available=receipts.depositBalance(o.customerId()).subtract(credit.reservedDeposits(o.customerId())).max(BigDecimal.ZERO).min(o.total());
             if(paidFor!=null)available=available.min(paidFor);

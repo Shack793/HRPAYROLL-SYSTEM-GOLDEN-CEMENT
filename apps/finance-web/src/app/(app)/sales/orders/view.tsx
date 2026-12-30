@@ -10,7 +10,7 @@ import { OrderBadge } from "@/components/sales/bits";
 import { DateRange, SearchBox } from "@/components/toolbar";
 import { type Paged, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
-import { type OrderView, shortDay, truckCount } from "@/lib/sales";
+import { type OrderView, paidButHeld, shortDay, truckCount } from "@/lib/sales";
 
 type Summary = {
   byStatus: { status: string; orders: number; tonnes: string; value: string }[];
@@ -50,7 +50,7 @@ export default function SalesOrders() {
     { id: "day", header: "Day", cell: ({ row: { original: o } }) => <div><p className="font-medium text-fg">{shortDay(o.scheduledDate ?? o.requestedDate)}</p><p className="text-[11.5px] text-faint">{o.collection === "DELIVERY" ? "Delivery" : "Pickup"}{o.loadingPoint ? ` · point ${o.loadingPoint}` : ""}</p></div> },
     { id: "load", header: "Load", cell: ({ row: { original: o } }) => <span className="text-muted">{toNumber(o.tonnes).toLocaleString("en-GH")} t · {truckCount(o.trucks)}</span> },
     { accessorKey: "total", header: "Total", meta: { align: "right" }, cell: ({ row: { original: o } }) => <span className="font-semibold tabular">{money(o.total)}</span> },
-    { accessorKey: "status", header: "Status", cell: ({ row: { original: o } }) => <OrderBadge status={o.status} /> },
+    { accessorKey: "status", header: "Status", cell: ({ row: { original: o } }) => <OrderBadge status={o.status} paidHeld={paidButHeld(o)} /> },
   ], []);
   return (
     <>

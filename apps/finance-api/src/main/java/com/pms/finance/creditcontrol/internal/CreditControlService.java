@@ -84,8 +84,9 @@ public class CreditControlService implements CreditControlApi, ApprovalHandler {
         if (!c.active()) {
             reasons.add("ACCOUNT_BLOCKED");
         }
-        long holds = jdbc.sql("SELECT count(*) FROM creditcontrol.holds WHERE customer_id = :c AND active")
-                .param("c", c.id()).query(Long.class).single();
+        // An automatic hold for overdue invoices stops credit, not cement paid for up front. A hold finance places stops both.
+        long holds = jdbc.sql("SELECT count(*) FROM creditcontrol.holds WHERE customer_id = :c AND active AND (NOT :deposits OR reason <> 'OVERDUE')")
+                .param("c", c.id()).param("deposits", fromDeposits).query(Long.class).single();
         if (holds > 0) {
             reasons.add("ON_HOLD");
         }

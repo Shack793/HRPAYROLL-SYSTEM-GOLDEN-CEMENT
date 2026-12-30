@@ -796,6 +796,7 @@ class SalesFlowIntegrationTest {
     /* ------------------------------------------------------------ helpers */
 
     @Autowired com.pms.finance.sales.internal.OrderPaymentVerification paymentVerification;
+    @Autowired com.pms.finance.creditcontrol.internal.CreditControlService creditService;
     @Autowired com.pms.finance.documents.DocumentsApi documents;
     @Autowired com.pms.finance.portal.internal.PortalService accountPortal;
     @Autowired com.pms.finance.ledger.LedgerApi ledger;
@@ -963,6 +964,45 @@ class SalesFlowIntegrationTest {
         orders.expirePickup(o.id());
         assertThat(orders.get(o.id()).status()).isEqualTo("CONFIRMED");
         assertThat(loading.forOrder(o.id())).allMatch(s -> "ISSUED".equals(s.status()));
+    }
+
+    /** Tema Depot, 30 Dec: an order paid in full sat on "payment needed" because an invoice was 31 days overdue. */
+    @Test void anOverdueHoldStopsCreditNotAnOrderPaidInFullWhileAHoldAccountsPlacesStopsBoth(){
+        var c=distributor("ACCOUNT");var portal=portalUser(c);
+        UUID overdue=as(FINANCE,()->creditService.placeHold(c.id(),"OVERDUE","Oldest invoice 31 days overdue"));
+        // On credit, the overdue hold still stops the order.
+        var onCredit=as(portal,()->orders.create(order(c,600,true)));
+        as(MANAGER,()->orders.approve(onCredit.id(),null));
+        assertThat(orders.get(onCredit.id()).status()).isEqualTo("CREDIT_HOLD");
+        // Paid in full by bank transfer, it goes ahead once the cashier confirms the payment.
+        var paid=as(portal,()->orders.create(withPayment(order(c,600,true),"BANK_TRANSFER")));
+        as(MANAGER,()->orders.approve(paid.id(),null));
+        assertThat(orders.get(paid.id()).creditReasons()).contains("PAYMENT_REQUIRED");
+        payAndConfirm(portal,paid.id());
+        assertThat(orders.get(paid.id()).status()).isEqualTo("CONFIRMED");
+        assertThat(loading.forOrder(paid.id())).isNotEmpty();
+        // Releasing the hold checks the credit order again straight away.
+        as(FINANCE,()->{creditService.releaseHold(overdue,"Overdue invoice paid");return null;});
+        waitFor(()->"CONFIRMED".equals(orders.get(onCredit.id()).status()));
+        // A hold Accounts places stops a paid order too, and says it is paid; releasing it confirms the order.
+        UUID manual=as(FINANCE,()->creditService.placeHold(c.id(),"MANUAL","Account under review"));
+        var second=as(portal,()->orders.create(withPayment(order(c,600,true),"BANK_TRANSFER")));
+        as(MANAGER,()->orders.approve(second.id(),null));
+        payAndConfirm(portal,second.id());
+        var held=orders.get(second.id());
+        assertThat(held.status()).isEqualTo("CREDIT_HOLD");
+        assertThat(held.creditReasons()).contains("ON_HOLD").doesNotContain("PAYMENT_REQUIRED");
+        assertThat(held.creditMessage()).startsWith("Paid in full, but Accounts has put");
+        assertThat(loading.forOrder(second.id())).isEmpty();
+        as(FINANCE,()->{creditService.releaseHold(manual,"Review done");return null;});
+        waitFor(()->"CONFIRMED".equals(orders.get(second.id()).status()));
+    }
+
+    private void payAndConfirm(CurrentUser portal,UUID orderId){
+        BigDecimal total=orders.get(orderId).total();
+        UUID notice=(UUID)as(portal,()->distributors.paymentNotice(orderId,new com.pms.finance.sales.internal.DistributorService.NoticeInput(total,"BANK_TRANSFER","BT-"+Ids.newToken(),LocalDate.now()),
+                "proof.pdf","application/pdf","%PDF-1.4 test proof".getBytes(java.nio.charset.StandardCharsets.US_ASCII))).get("id");
+        as(CASHIER,()->paymentVerification.decide(notice,new com.pms.finance.sales.internal.OrderPaymentVerification.Decision("CONFIRMED",total,"BANK_TRANSFER",null,"Found on the statement")));
     }
 
     private void onAccount(CustomerView c,String amount){

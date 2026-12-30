@@ -210,7 +210,7 @@ const FOLD_AFTER = 4;
  * The order's way from sending to delivery. Each step reached shows its day; choosing one lists what happened in it, newest
  * first, with an order's changes laid out as before and after. An order that left the way (cancelled, not accepted) says why.
  */
-export function OrderJourney({ status, events, review }: { status: OrderStatus; events: EventView[]; review?: string | null }) {
+export function OrderJourney({ status, events, review, paidHeld = false }: { status: OrderStatus; events: EventView[]; review?: string | null; paidHeld?: boolean }) {
   const at = stepOf(status);
   const ended = at === null;
   const [selected, setSelected] = React.useState<number | null>(null);
@@ -230,7 +230,7 @@ export function OrderJourney({ status, events, review }: { status: OrderStatus; 
   const state = active === null ? null : done(active) ? "Done" : active === at ? "Now" : ended ? "Not reached" : "Not yet";
 
   return <section className="portal-journey" aria-label="Order journey">
-    <div className="portal-section-head"><div><p className="portal-eyebrow">From our plant to your business</p><h2>Your order journey</h2></div><OrderBadge status={status} review={review} portal /></div>
+    <div className="portal-section-head"><div><p className="portal-eyebrow">From our plant to your business</p><h2>Your order journey</h2></div><OrderBadge status={status} review={review} paidHeld={paidHeld} portal /></div>
     <div className={cn("portal-journey-steps", ended && "is-ended")}>{STEPS.map((s, i) => {
       const isDone = done(i), isNow = i === at;
       // The way to the next step is filled once the order has been there.

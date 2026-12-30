@@ -155,6 +155,13 @@ export const STATUS_META: Record<OrderStatus, { label: string; tone: Tone; porta
   CANCELLED: { label: "Cancelled", tone: "neutral" },
 };
 
+/** Paid for in full, but held because Accounts put the account on hold: there is nothing more to pay. */
+export function paidButHeld(o: { status: string; paymentMethod?: string | null; creditReasons?: string | null }) {
+  if (o.status !== "CREDIT_HOLD" || !o.creditReasons || o.paymentMethod === "CREDIT") return false;
+  const why = o.creditReasons.split(",");
+  return why.includes("ON_HOLD") && !why.includes("PAYMENT_REQUIRED");
+}
+
 export const SLIP_META: Record<SlipStatus, { label: string; tone: Tone }> = {
   ISSUED: { label: "Booked", tone: "neutral" },
   WEIGHED_IN: { label: "On the weighbridge", tone: "accent" },

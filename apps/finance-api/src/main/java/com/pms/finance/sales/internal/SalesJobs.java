@@ -106,6 +106,14 @@ class SalesJobs {
         recheckCustomer(e.customerId());
     }
 
+    /** Accounts released a hold: the customer's held orders are checked again at once, not at the next quarter hour. */
+    @ApplicationModuleListener
+    void holdReleased(com.pms.finance.creditcontrol.CreditControlApi.CreditStatusChanged e) {
+        if ("RELEASED".equals(e.status())) {
+            recheckCustomer(e.customerId());
+        }
+    }
+
     /** Finance approved a credit override: the held order it names can go ahead. */
     @ApplicationModuleListener
     void override(ApprovalEvents.Decided e) {
