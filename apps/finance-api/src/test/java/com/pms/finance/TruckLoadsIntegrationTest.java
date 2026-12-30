@@ -77,6 +77,17 @@ class TruckLoadsIntegrationTest {
                     """).param("i", Ids.newId()).param("j", Ids.newId()).param("l", id).update();
             return id;
         });
+        // A truckload is cheaper than a single bag or tonne, as on the distributors' price list.
+        jdbc.sql("""
+                INSERT INTO pricing.price_list_items (id, price_list_id, sku, uom, min_qty, unit_price, valid_from)
+                SELECT :i, :l, 'CEM-TL-50', 'BAG', 800, 97.50, '2025-01-01'
+                WHERE NOT EXISTS (SELECT 1 FROM pricing.price_list_items WHERE price_list_id = :l AND sku = 'CEM-TL-50' AND min_qty = 800)
+                """).param("i", Ids.newId()).param("l", priceList).update();
+        jdbc.sql("""
+                INSERT INTO pricing.price_list_items (id, price_list_id, sku, uom, min_qty, unit_price, valid_from)
+                SELECT :i, :l, 'CEM-TL-BULK', 'TONNE', 30, 1450.00, '2025-01-01'
+                WHERE NOT EXISTS (SELECT 1 FROM pricing.price_list_items WHERE price_list_id = :l AND sku = 'CEM-TL-BULK' AND min_qty = 30)
+                """).param("i", Ids.newId()).param("l", priceList).update();
         when(staff.withRole(anyString())).thenReturn(List.of());
     }
 
@@ -134,6 +145,20 @@ class TruckLoadsIntegrationTest {
         assertThat(bags.leastPerTruck()).isEqualByComparingTo("800");
         assertThat(bags.loadSizes()).isNull();
         assertThat(bulk.loadSizes()).extracting(BigDecimal::stripTrailingZeros).extracting(BigDecimal::toPlainString).containsExactly("30", "50");
+    }
+
+    /** 30 Dec: the order screen showed 80.00 a bag while the review charged 78.50, the price from 800 bags. */
+    @Test
+    void theCatalogShowsThePriceOfATruckloadTheOrderWillGetNotOfOneBag() {
+        CustomerView c = distributor();
+        List<Sales.CatalogItem> catalog = orders.catalog(c.id());
+        Sales.CatalogItem bags = catalog.stream().filter(i -> i.sku().equals("CEM-TL-50")).findFirst().orElseThrow();
+        Sales.CatalogItem bulk = catalog.stream().filter(i -> i.sku().equals("CEM-TL-BULK")).findFirst().orElseThrow();
+        assertThat(bags.unitPrice()).isEqualByComparingTo("97.50");
+        assertThat(bulk.unitPrice()).isEqualByComparingTo("1450.00");
+        assertThat(quote(c, 800).lines().getFirst().unitPrice()).isEqualByComparingTo(bags.unitPrice());
+        assertThat(quote(c, 1000).lines().getFirst().unitPrice()).isEqualByComparingTo(bags.unitPrice());
+        assertThat(quoteBulk(c, 30, null).lines().getFirst().unitPrice()).isEqualByComparingTo(bulk.unitPrice());
     }
 
     @Test

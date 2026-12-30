@@ -329,10 +329,10 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
           ) : (
             <div className="order-catalog grid gap-3 sm:grid-cols-2">
               {catalog.data.map((c) => c.uom === "BAG" ? (
-                <BagCard key={c.sku} item={c} bags={amounts[c.sku] ?? 0} plan={plans[c.sku]} priced={c.unitPrice != null}
+                <BagCard key={c.sku} item={c} bags={amounts[c.sku] ?? 0} plan={plans[c.sku]} priced={c.unitPrice != null} quoted={quotedFor(quote.data, c.sku)}
                   onChange={(n) => setAmounts((a) => ({ ...a, [c.sku]: n }))} />
               ) : (
-                <BulkCard key={c.sku} item={c} counts={tankers[c.sku] ?? {}} priced={c.unitPrice != null}
+                <BulkCard key={c.sku} item={c} counts={tankers[c.sku] ?? {}} priced={c.unitPrice != null} quoted={quotedFor(quote.data, c.sku)}
                   onChange={(size, n) => setTankers((t) => ({ ...t, [c.sku]: { ...(t[c.sku] ?? {}), [size]: n } }))} />
               ))}
             </div>
@@ -599,15 +599,28 @@ function StepTitle({ id, n, title, hint }: { id: string; n: number; title: strin
   );
 }
 
+/** What the order's price check gave one product: the price that will be charged, quantity breaks included. */
+type Quoted = { quantity: number; unitPrice: string; total: number };
+function quotedFor(priced: Priced | undefined, sku: string): Quoted | undefined {
+  const lines = priced?.lines.filter((l) => l.sku === sku && l.kind === "PRODUCT") ?? [];
+  if (!lines.length) return undefined;
+  return { quantity: lines.reduce((a, l) => a + toNumber(l.quantity), 0), unitPrice: lines[0].unitPrice,
+    total: lines.reduce((a, l) => a + toNumber(l.net) + toNumber(l.tax), 0) };
+}
+
 /** Bagged cement: type the bags; the split over trucks shows as you type. */
-function BagCard({ item, bags, plan, priced = true, onChange }: { item: CatalogItem; bags: number; plan: BagPlan | undefined; priced?: boolean; onChange: (n: number) => void }) {
+function BagCard({ item, bags, plan, priced = true, quoted, onChange }: { item: CatalogItem; bags: number; plan: BagPlan | undefined; priced?: boolean; quoted?: Quoted; onChange: (n: number) => void }) {
   const least = Math.round(toNumber(item.leastPerTruck ?? item.perTruck));
   const most = Math.round(toNumber(item.perTruck));
   const kg = toNumber(item.kgPerUnit ?? 50);
   const [text, setText] = React.useState(bags ? bags.toLocaleString("en-GH") : "");
   React.useEffect(() => { setText((t) => (Number(t.replace(/[^\d]/g, "")) === bags ? t : bags ? bags.toLocaleString("en-GH") : "")); }, [bags]);
   const loads = plan?.ok ? plan.loads : [];
+  // Once the order is priced for these bags, show that price, so the card and the review always agree.
+  const live = quoted && quoted.quantity === bags ? quoted : undefined;
+  const unitPrice = live?.unitPrice ?? item.unitPrice;
   const unitValue = toNumber(item.unitPrice) * (1 + toNumber(item.taxRate));
+  const estimate = live ? live.total : unitValue * bags;
   const set = (n: number) => { setText(n ? n.toLocaleString("en-GH") : ""); onChange(n); };
   const inputId = `bags-${item.sku}`;
   return (
@@ -619,7 +632,7 @@ function BagCard({ item, bags, plan, priced = true, onChange }: { item: CatalogI
           <p className="mt-0.5 font-semibold leading-snug text-ink">{item.name}</p>
           <StockBadge word={item.stock} />
         </div>
-        {priced ? <span className="shrink-0 text-right text-[13px] text-muted"><span className="block font-semibold text-fg tabular">{money(item.unitPrice)}</span>a bag</span> : null}
+        {priced ? <span className="shrink-0 text-right text-[13px] text-muted"><span className="block font-semibold text-fg tabular">{money(unitPrice)}</span>a bag</span> : null}
       </div>
       <div className="grid gap-2 border-t border-border pt-3">
         <label htmlFor={inputId} className="flex items-baseline justify-between text-[12.5px] text-muted">
@@ -654,7 +667,7 @@ function BagCard({ item, bags, plan, priced = true, onChange }: { item: CatalogI
               <div className="flex items-start justify-between gap-2">
                 <span className="text-fg"><span className="flex items-center gap-1.5 font-medium"><Truck className="size-3.5 text-accent" />{truckCount(loads.length)}</span>
                   <span className="text-muted">{loadsText(loads, "bags")} · {number(bags * kg / 1000)} t</span></span>
-                {priced ? <span className="text-right text-muted">≈ <span className="font-medium text-fg">{money(unitValue * bags, { decimals: false })}</span></span> : null}
+                {priced ? <span className="text-right text-muted">≈ <span className="font-medium text-fg">{money(estimate, { decimals: false })}</span></span> : null}
               </div>
             )}
         </div>
@@ -664,13 +677,16 @@ function BagCard({ item, bags, plan, priced = true, onChange }: { item: CatalogI
 }
 
 /** Bulk cement: how many tankers of each size. */
-function BulkCard({ item, counts, priced = true, onChange }: { item: CatalogItem; counts: Record<string, number>; priced?: boolean; onChange: (size: string, n: number) => void }) {
+function BulkCard({ item, counts, priced = true, quoted, onChange }: { item: CatalogItem; counts: Record<string, number>; priced?: boolean; quoted?: Quoted; onChange: (size: string, n: number) => void }) {
   const sizes = sizesOf(item);
   // Sizes no longer offered stay visible on an order made before, so it can be changed.
   const earlier = Object.keys(counts).map(Number).filter((t) => counts[String(t)] > 0 && !sizes.includes(t));
   const loads = tankerLoads(counts);
   const tonnes = loads.reduce((a, b) => a + b, 0);
+  const live = quoted && quoted.quantity === tonnes ? quoted : undefined;
+  const unitPrice = live?.unitPrice ?? item.unitPrice;
   const unitValue = toNumber(item.unitPrice) * (1 + toNumber(item.taxRate));
+  const estimate = live ? live.total : unitValue * tonnes;
   return (
     <div data-selected={tonnes > 0} className={cn("portal-product grid gap-3 rounded-xl border bg-surface p-4 shadow-card transition-[border,box-shadow]", tonnes > 0 ? "border-accent ring-2 ring-accent/15" : "border-border")}>
       <BulkTanker loaded={tonnes > 0} />
@@ -680,7 +696,7 @@ function BulkCard({ item, counts, priced = true, onChange }: { item: CatalogItem
           <p className="mt-0.5 font-semibold leading-snug text-ink">{item.name}</p>
           <StockBadge word={item.stock} />
         </div>
-        {priced ? <span className="shrink-0 text-right text-[13px] text-muted"><span className="block font-semibold text-fg tabular">{money(item.unitPrice)}</span>a tonne</span>
+        {priced ? <span className="shrink-0 text-right text-[13px] text-muted"><span className="block font-semibold text-fg tabular">{money(unitPrice)}</span>a tonne</span>
           : <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-violet-soft text-violet"><Factory className="size-4" /></span>}
       </div>
       <div className="grid gap-2 border-t border-border pt-3">
@@ -698,7 +714,7 @@ function BulkCard({ item, counts, priced = true, onChange }: { item: CatalogItem
         <div aria-live="polite" className="flex min-h-[20px] items-start justify-between gap-2 text-[12.5px]">
           {tonnes ? <>
             <span className="text-fg"><span className="font-medium">{number(tonnes)} t</span> <span className="text-muted">· {truckCount(loads.length)}</span></span>
-            {priced ? <span className="text-muted">≈ <span className="font-medium text-fg">{money(unitValue * tonnes, { decimals: false })}</span></span> : null}
+            {priced ? <span className="text-muted">≈ <span className="font-medium text-fg">{money(estimate, { decimals: false })}</span></span> : null}
           </> : <span className="text-faint">Tankers of {sizes.map((t) => `${number(t)} t`).join(" or ")}.</span>}
         </div>
       </div>

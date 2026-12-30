@@ -163,9 +163,11 @@ public class OrderService {
             if (!p.active() || !orderable(p)) {
                 continue;
             }
-            pricing.tryQuote(customerId, p.sku(), p.baseUom(), BigDecimal.ONE, today).ifPresent(q -> {
+            boolean bulk = "CEMENT_BULK".equals(p.category());
+            // Priced at the least one truck carries, the smallest order there is: a price list's break for a truckload
+            // (e.g. 80.00 a bag, 78.50 from 800 bags) then shows the price the order will actually get.
+            pricing.tryQuote(customerId, p.sku(), p.baseUom(), truckLoads.leastPerTruck(bulk), today).ifPresent(q -> {
                 BigDecimal rate = pricing.tax(q.taxCode(), new BigDecimal("100.00")).totalTax().divide(new BigDecimal("100"), 4, RoundingMode.HALF_UP);
-                boolean bulk = "CEMENT_BULK".equals(p.category());
                 out.add(new CatalogItem(p.sku(), p.name(), p.category(), p.baseUom(), p.kgPerUnit(), q.unitPrice(), q.taxCode(), rate,
                         perTruck(p), q.priceListCode(), inStock.get(p.sku()), truckLoads.leastPerTruck(bulk), bulk ? truckLoads.rules().tankers() : null));
             });
