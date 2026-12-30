@@ -648,9 +648,12 @@ public class OrderService {
         BigDecimal truck=slipTonnes==null?null:share(o,slipTonnes);
         boolean onAccount="CREDIT".equals(o.paymentMethod());
         BigDecimal limit=onAccount?position.limit():null,headroom=onAccount?position.available():null;
-        if(!position.active()||position.onHold()){
+        // The same rule as the credit check: an automatic hold for overdue invoices stops trucks on credit, not trucks paid for.
+        if(!position.active()||(onAccount?position.onHold():position.stopsPaidOrders())){
             return new LoadingApi.Payment(o.paymentMethod(),"ON_HOLD",false,o.total(),truck,needed,null,BigDecimal.ZERO,verified,awaiting,waiting,limit,headroom,paid,
-                    "The distributor account is blocked or on hold.");
+                    !position.active()?"The distributor account is blocked."
+                    :position.stopsPaidOrders()?"Finance put the distributor account on hold."
+                    :"The distributor account is on credit hold: an invoice is overdue.");
         }
         if(onAccount){
             return new LoadingApi.Payment(o.paymentMethod(),"ON_CREDIT",true,o.total(),truck,needed,null,BigDecimal.ZERO,verified,awaiting,waiting,limit,headroom,paid,null);

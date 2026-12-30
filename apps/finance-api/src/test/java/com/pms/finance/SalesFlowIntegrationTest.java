@@ -967,7 +967,7 @@ class SalesFlowIntegrationTest {
     }
 
     /** Tema Depot, 30 Dec: an order paid in full sat on "payment needed" because an invoice was 31 days overdue. */
-    @Test void anOverdueHoldStopsCreditNotAnOrderPaidInFullWhileAHoldAccountsPlacesStopsBoth(){
+    @Test void anOverdueHoldStopsCreditNotAnOrderPaidInFullOrItsTrucksWhileAHoldFinancePlacesStopsBoth(){
         var c=distributor("ACCOUNT");var portal=portalUser(c);
         UUID overdue=as(FINANCE,()->creditService.placeHold(c.id(),"OVERDUE","Oldest invoice 31 days overdue"));
         // On credit, the overdue hold still stops the order.
@@ -981,11 +981,23 @@ class SalesFlowIntegrationTest {
         payAndConfirm(portal,paid.id());
         assertThat(orders.get(paid.id()).status()).isEqualTo("CONFIRMED");
         assertThat(loading.forOrder(paid.id())).isNotEmpty();
+        // The gate, the weighbridge and the loading bay let its trucks through too.
+        String paidSlip=loading.forOrder(paid.id()).getFirst().slipNo();
+        assertThat(loading.gate(paidSlip).payment().cleared()).isTrue();
         // Releasing the hold checks the credit order again straight away.
         as(FINANCE,()->{creditService.releaseHold(overdue,"Overdue invoice paid");return null;});
         waitFor(()->"CONFIRMED".equals(orders.get(onCredit.id()).status()));
+        // Back on an overdue hold: the credit order's trucks wait at the gate, the paid order's don't.
+        UUID again=as(FINANCE,()->creditService.placeHold(c.id(),"OVERDUE","Oldest invoice 46 days overdue"));
+        var creditGate=loading.gate(loading.forOrder(onCredit.id()).getFirst().slipNo());
+        assertThat(creditGate.payment().cleared()).isFalse();
+        assertThat(creditGate.payment().message()).contains("overdue");
+        assertThat(loading.gate(paidSlip).payment().cleared()).isTrue();
+        as(FINANCE,()->{creditService.releaseHold(again,"Paid");return null;});
         // A hold Accounts places stops a paid order too, and says it is paid; releasing it confirms the order.
         UUID manual=as(FINANCE,()->creditService.placeHold(c.id(),"MANUAL","Account under review"));
+        assertThat(loading.gate(paidSlip).payment().cleared()).isFalse();
+        assertThat(loading.gate(paidSlip).payment().message()).isEqualTo("Finance put the distributor account on hold.");
         var second=as(portal,()->orders.create(withPayment(order(c,600,true),"BANK_TRANSFER")));
         as(MANAGER,()->orders.approve(second.id(),null));
         payAndConfirm(portal,second.id());
@@ -996,6 +1008,7 @@ class SalesFlowIntegrationTest {
         assertThat(loading.forOrder(second.id())).isEmpty();
         as(FINANCE,()->{creditService.releaseHold(manual,"Review done");return null;});
         waitFor(()->"CONFIRMED".equals(orders.get(second.id()).status()));
+        assertThat(loading.gate(paidSlip).payment().cleared()).isTrue();
     }
 
     private void payAndConfirm(CurrentUser portal,UUID orderId){

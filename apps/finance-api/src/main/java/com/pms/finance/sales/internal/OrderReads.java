@@ -369,7 +369,10 @@ public class OrderReads {
             out.add(new Check("account", "stop", "Account not active."));
         }
         if (p.onHold()) {
-            out.add(new Check("hold", "stop", "Finance put this account on credit hold."));
+            // An automatic hold for overdue invoices stops credit only: an order paid in full still goes ahead.
+            boolean stops = p.stopsPaidOrders() || "CREDIT".equals(o.paymentMethod());
+            String why = p.stopsPaidOrders() ? "Finance put this account on hold." : "On credit hold: an invoice is overdue.";
+            out.add(new Check("hold", stops ? "stop" : "warn", stops ? why : why + " Paid in full, this order still goes ahead."));
         }
         if ("CREDIT".equals(o.paymentMethod())) {
             if ("CREDIT_HOLD".equals(o.status()) || p.available().compareTo(need) < 0) {

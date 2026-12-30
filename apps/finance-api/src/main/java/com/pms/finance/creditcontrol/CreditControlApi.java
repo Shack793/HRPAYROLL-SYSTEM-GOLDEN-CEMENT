@@ -47,8 +47,17 @@ public interface CreditControlApi {
      * @param limit     the credit limit, or for prepaid and cash accounts the money paid in
      * @param available what a new order can use now
      */
+    /** @param holds why the account is on hold: OVERDUE (automatic, for invoices overdue too long) or MANUAL (placed by finance) */
     record Position(UUID customerId, String accountType, BigDecimal limit, BigDecimal exposure, BigDecimal reserved,
-                    BigDecimal available, BigDecimal overdue, int oldestOverdueDays, boolean onHold, boolean active) {
+                    BigDecimal available, BigDecimal overdue, int oldestOverdueDays, boolean onHold, boolean active, List<String> holds) {
+
+        /**
+         * A hold that stops orders paid in full as well as credit: any but the automatic one for overdue invoices, which
+         * stops credit only.
+         */
+        public boolean stopsPaidOrders() {
+            return holds != null && holds.stream().anyMatch(r -> !"OVERDUE".equals(r));
+        }
     }
 
     /**

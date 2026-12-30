@@ -120,6 +120,8 @@ export type Priced = { lines: PricedLine[]; net: string; tax: string; total: str
 export type Position = {
   customerId: string; accountType: string; limit: string; exposure: string; reserved: string; available: string; overdue: string;
   oldestOverdueDays: number; onHold: boolean; active: boolean;
+  /** Why it is on hold: OVERDUE (automatic) stops credit only; MANUAL (placed by finance) stops every order. */
+  holds?: string[];
 };
 /** A delivery order: where one truck goes. */
 export type LoadSite = { sku: string; loadIndex: number; siteId: string; siteName?: string | null };

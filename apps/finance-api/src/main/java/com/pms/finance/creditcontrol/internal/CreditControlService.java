@@ -211,17 +211,18 @@ public class CreditControlService implements CreditControlApi, ApprovalHandler {
     public Position position(UUID customerId) {
         CustomerView c = customers.get(customerId);
         BigDecimal reserved = reserved(customerId, c.prepaid() || c.cash() ? DEPOSIT : CREDIT);
-        boolean onHold = jdbc.sql("SELECT count(*) FROM creditcontrol.holds WHERE customer_id = :c AND active")
-                .param("c", customerId).query(Long.class).single() > 0;
+        List<String> holds = jdbc.sql("SELECT DISTINCT reason FROM creditcontrol.holds WHERE customer_id = :c AND active ORDER BY reason")
+                .param("c", customerId).query(String.class).list();
+        boolean onHold = !holds.isEmpty();
         BillingApi.Exposure e = billing.exposure(customerId, clock.today());
         if (c.prepaid() || c.cash()) {
             BigDecimal deposits = receivables.depositBalance(customerId);
             return new Position(customerId, c.accountType(), Amounts.money(deposits), Amounts.money(reserved), Amounts.money(reserved),
-                    Amounts.money(deposits.subtract(reserved)), e.overdueBalance(), e.oldestOverdueDays(), onHold, c.active());
+                    Amounts.money(deposits.subtract(reserved)), e.overdueBalance(), e.oldestOverdueDays(), onHold, c.active(), holds);
         }
         BigDecimal exposure = e.openBalance().add(e.unbilledEstimate()).add(reserved);
         return new Position(customerId, c.accountType(), c.creditLimit(), Amounts.money(exposure), Amounts.money(reserved),
-                Amounts.money(c.creditLimit().subtract(exposure)), e.overdueBalance(), e.oldestOverdueDays(), onHold, c.active());
+                Amounts.money(c.creditLimit().subtract(exposure)), e.overdueBalance(), e.oldestOverdueDays(), onHold, c.active(), holds);
     }
 
     @Override

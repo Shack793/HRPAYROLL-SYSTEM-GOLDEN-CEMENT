@@ -44,7 +44,9 @@ export function CreditPanel({ position, overdue = 0 }: { position: Position; ove
     <div className="portal-credit-bar" aria-hidden="true"><span style={{ width: `${available/scale*100}%`, background:'var(--accent)' }} /><span style={{ width:`${reserved/scale*100}%`, background:'var(--gold-2)' }} /><span style={{ width:`${used/scale*100}%`, background:'var(--muted)' }} /></div>
     <div className="portal-credit-legend"><span><i style={{ background:'var(--accent)' }} />Available</span><span><i style={{ background:'var(--gold-2)' }} />Reserved {money(reserved)}</span>{account ? <span><i style={{ background:'var(--muted)' }} />Used {money(used)}</span> : null}</div>
     {overdue > 0 ? <Link href="/portal/account" className="mt-4 flex items-start gap-2 rounded-xl bg-bad-soft p-3 text-xs text-bad"><CircleAlert className="size-4 shrink-0" />{money(overdue)} overdue · Review invoices</Link> : null}
-    {position.onHold ? <p className="mt-4 rounded-xl bg-warn-soft p-3 text-xs text-warn">On credit hold. Call your sales officer.</p> : null}
+    {position.onHold ? <p className="mt-4 rounded-xl bg-warn-soft p-3 text-xs text-warn">{(position.holds ?? []).every((h) => h === "OVERDUE")
+      ? "On credit hold: an invoice is overdue. Orders paid in full still go ahead."
+      : "On hold. Call your sales officer."}</p> : null}
     <div className="mt-5 border-t border-border pt-4"><Field label="Try an order value (GH₵)"><Input type="number" min="0" inputMode="decimal" placeholder="Enter an order value" value={amount} onChange={e => setAmount(e.target.value)} /></Field><p className={`mt-2 text-xs ${preview > available ? 'text-warn' : 'text-muted'}`} aria-live="polite">{preview > available ? `${money(preview-available)} short` : `${money(available-preview)} left`}</p></div>
   </section>;
 }
