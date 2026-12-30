@@ -98,7 +98,7 @@ class SalesDocumentControlsIntegrationTest {
 
     @AfterEach
     void restore() {
-        as(CurrentUser.system("Test cleanup"), () -> settings.update(SettingKey.SALES_AUTO_APPROVE_OWN_ORDERS.key(), "true"));
+        as(CurrentUser.system("Test cleanup"), () -> settings.update(SettingKey.SALES_AUTO_APPROVE_OWN_ORDERS.key(), "false"));
     }
 
     /* ================================================================ automatic approval */

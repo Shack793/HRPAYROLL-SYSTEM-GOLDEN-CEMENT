@@ -76,7 +76,7 @@ class SalesFlowIntegrationTest {
     LocalDate tomorrow = LocalDate.now().plusDays(1);
 
     @org.junit.jupiter.api.AfterEach void restoreAutoApproval() {
-        as(CurrentUser.system("Test cleanup"), () -> autoApproval.update(com.pms.finance.platform.settings.SettingKey.SALES_AUTO_APPROVE_OWN_ORDERS.key(), "true"));
+        as(CurrentUser.system("Test cleanup"), () -> autoApproval.update(com.pms.finance.platform.settings.SettingKey.SALES_AUTO_APPROVE_OWN_ORDERS.key(), "false"));
     }
 
     @Autowired com.pms.finance.platform.settings.SettingsService autoApproval;

@@ -376,8 +376,8 @@ public class OrderService {
     static final String AUTO_APPROVAL_NOTE = "Approved automatically: list prices, within the credit limit, nothing overdue";
 
     /**
-     * Sales controls, section 5: a standard order is approved by the system when it's within the limit. Only a
-     * distributor's own order qualifies: one sales staff placed for them, a special price, an account on hold or overdue,
+     * Sales controls, section 5, only when switched on in Settings (off by default, so the sales manager sees every
+     * order): a standard order is approved by the system when it's within the limit. Only a distributor's own order qualifies: one sales staff placed for them, a special price, an account on hold or overdue,
      * or a credit order beyond what the account has available goes to the sales manager.
      */
     private boolean autoApprovable(OrderView o) {

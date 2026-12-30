@@ -118,7 +118,7 @@ class RegistrationsIntegrationTest {
                     .satisfies(l -> assertThat(l.unitPrice()).as(category).isEqualByComparingTo(prices.get(category)));
         });
         } finally {
-            as(CurrentUser.system("Test cleanup"), () -> settings.update(SettingKey.SALES_AUTO_APPROVE_OWN_ORDERS.key(), "true"));
+            as(CurrentUser.system("Test cleanup"), () -> settings.update(SettingKey.SALES_AUTO_APPROVE_OWN_ORDERS.key(), "false"));
         }
     }
 
