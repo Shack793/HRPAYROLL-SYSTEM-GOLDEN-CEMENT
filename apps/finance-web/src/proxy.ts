@@ -32,13 +32,17 @@ export function proxy(request: NextRequest) {
     }
 
     const nonce = btoa(crypto.randomUUID());
+    // eMeet calls go straight to the video server: its socket address and the same host over http(s).
+    const meet = (process.env.MEET_LIVEKIT_URL ?? (dev ? 'ws://localhost:7880' : '')).trim().replace(/\/$/, '');
+    const meetOrigins = /^wss?:\/\/[^\s/]+$/.test(meet) ? ` ${meet} ${meet.replace(/^ws/, 'http')}` : '';
     const csp = [
         "default-src 'self'",
         `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`,
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data: blob:",
         "font-src 'self' data:",
-        `connect-src 'self'${dev ? ' ws: wss:' : ''}`,
+        `connect-src 'self'${dev ? ' ws: wss:' : ''}${meetOrigins}`,
+        "media-src 'self' blob: mediastream:",
         "frame-src 'self'",
         "frame-ancestors 'none'",
         "form-action 'self'",

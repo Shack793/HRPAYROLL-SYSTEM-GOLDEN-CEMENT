@@ -1,0 +1,26 @@
+# eMeet's video server for local development only. Start it with:
+#   livekit-server --config infra/livekit/livekit.dev.yaml
+# The key and secret match finance-api's local defaults (meet.livekit.* in application.yml). Never use them on a server.
+port: 7880
+bind_addresses:
+  - 127.0.0.1
+rtc:
+  tcp_port: 7881
+  port_range_start: 50000
+  port_range_end: 50100
+  # Media goes over this computer's network address: browsers never send
+  # call media to 127.0.0.1, so a loopback-only server connects and then
+  # drops everyone after 15 seconds. Restart the server if the address changes.
+  use_external_ip: false
+keys:
+  devkey: golden-cement-local-emeet-secret-not-for-servers
+room:
+  # An empty room closes 20 seconds after the last person leaves, which tells finance-api the meeting is over.
+  empty_timeout: 300
+  departure_timeout: 20
+webhook:
+  api_key: devkey
+  urls:
+    - http://127.0.0.1:8080/api/v1/public/meet/livekit
+logging:
+  level: info

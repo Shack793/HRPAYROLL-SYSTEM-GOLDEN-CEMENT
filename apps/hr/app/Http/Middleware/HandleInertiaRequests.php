@@ -176,6 +176,8 @@ class HandleInertiaRequests extends Middleware
                 'enabled' => RequireSharedSignIn::enabled(),
                 'accountUrl' => RequireSharedSignIn::accountUrl(),
                 'staffUrl' => RequireSharedSignIn::enabled() ? PortalRouter::financeUrl().'/staff' : null,
+                'webmailUrl' => RequireSharedSignIn::enabled() ? preg_replace('#/finance/?$#', '/webmail', PortalRouter::financeUrl()) : null,
+                'emeetUrl' => RequireSharedSignIn::enabled() ? preg_replace('#/finance/?$#', '/emeet', PortalRouter::financeUrl()) : null,
             ],
         ];
     }

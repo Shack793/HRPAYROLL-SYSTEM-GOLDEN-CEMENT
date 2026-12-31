@@ -1,0 +1,7 @@
+# Optional overlay for infra/docker-compose.prod.yml. Paths resolve relative to infra/ (the base compose file).
+services:
+  finance-api:
+    env_file: ./mail/api.env
+    networks: [internal, monitoring, mail-egress]
+networks:
+  mail-egress: {}

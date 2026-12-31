@@ -15,6 +15,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // welcome page: it would only bring them back here.
   if (!staff) redirect(await homeAddress());
   // HR & Payroll runs beside this app on the same host (/hr), so its link is the shared home plus hr/.
-  const hrUrl = hasHrRole(me.roles) ? new URL("hr/dashboard", env.moduleChooserUrl).toString() : undefined;
+  const hrUrl = hasHrRole(me.roles) ? new URL("hr/dashboard", env.hrUrl).toString() : undefined;
   return <AppShell me={me} hrUrl={hrUrl}>{children}</AppShell>;
 }

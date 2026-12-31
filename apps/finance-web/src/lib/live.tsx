@@ -18,7 +18,7 @@ const LiveContext = React.createContext<LiveState>({ connected: false, activity:
 /** A personal event from the stream (a chat message, someone typing), or "reconnected" after the stream was lost. */
 export type LiveListener = (event: string, data: Record<string, unknown>) => void;
 const listeners = new Set<LiveListener>();
-const PERSONAL = ["chat.message", "chat.read", "chat.typing"];
+const PERSONAL = ["chat.message", "chat.read", "chat.typing", "meet"];
 
 /** Calls {@code listener} for every personal event while the component is mounted. */
 export function useLiveEvents(listener: LiveListener) {

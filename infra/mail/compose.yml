@@ -1,0 +1,30 @@
+# Independent Ghana mail VPS; no Gambia accounts, keys or domains are reused.
+name: golden-cement-ghana-mail
+services:
+  mailserver:
+    build: .
+    image: golden-cement-ghana-mail:18.1.2
+    hostname: ${MAIL_HOSTNAME:?Set MAIL_HOSTNAME in .env}
+    env_file: mailserver.env
+    environment:
+      WEBMAIL_DOMAIN: ${MAIL_DOMAIN:?Set MAIL_DOMAIN in .env}
+    ports:
+      - "25:25"
+      - "587:587"
+      - "993:993"
+    volumes:
+      - ./data/mail:/var/mail
+      - ./data/state:/var/mail-state
+      - ./data/logs:/var/log/mail
+      - ./config:/tmp/docker-mailserver
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - /etc/localtime:/etc/localtime:ro
+    cap_add: [NET_ADMIN]
+    restart: unless-stopped
+    stop_grace_period: 1m
+    healthcheck:
+      test: ["CMD", "dms-healthcheck"]
+      interval: 30s
+      timeout: 10s
+      start_period: 120s
+      retries: 5

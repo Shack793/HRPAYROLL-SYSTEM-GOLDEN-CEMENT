@@ -19,6 +19,7 @@ import { NAV, type NavGroup } from "./nav";
 import { PortalTools, PortalMobileNav } from "@/components/portal/tools";
 import { SecondFactorPrompt } from "@/components/second-factor-prompt";
 import { ChatNotifier } from "@/components/chat/notifier";
+import { MeetRinger } from "@/components/meet/meet-ringer";
 import { ChatWidget } from "@/components/chat/widget";
 
 export function AppShell({ me, children, portal = false, hrUrl }: { me: Me; children: React.ReactNode; portal?: boolean; hrUrl?: string }) {
@@ -86,7 +87,11 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
     undefined, { refetchInterval: 120_000 });
   const purchasing = useApi<{ toApprove: number; toBuy: number; mineReturned: number }>(!portal && canAccessPage(me, "/procurement/requisitions") ? "/api/v1/procurement/summary" : null,
     undefined, { refetchInterval: 120_000 });
+  const mail = useApi<{ unread: number }>(!portal && canAccessPage(me, "/webmail") ? "/api/v1/mail/summary" : null, undefined, { refetchInterval: 60_000 });
+  const meet = useApi<{ liveNow: number; invitations: number }>(!portal && canAccessPage(me, "/emeet") ? "/api/v1/meet/summary" : null, undefined, { refetchInterval: 60_000 });
   const badges: Record<string, number | undefined> = {
+    mail: mail.data?.unread,
+    meet: meet.data ? meet.data.invitations + meet.data.liveNow : undefined,
     approvals: counts.data?.awaitingMe,
     unbilled: unbilled.data?.unbilled,
     bank: cc.data?.attention?.bank_lines,
@@ -282,6 +287,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} items={commandItems} onSearch={portal ? undefined : search} />
       {portal ? <PortalMobileNav /> : null}
       <ChatNotifier portal={portal} />
+      {!portal && canAccessPage(me, "/emeet") ? <MeetRinger /> : null}
       <ChatWidget portal={portal} />
       <IdleGuard />
     </div>

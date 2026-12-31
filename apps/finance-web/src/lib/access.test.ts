@@ -201,3 +201,39 @@ describe("role-scoped workspace access", () => {
     expect(canReviewRequest(viewer([], ["finance_manager"]), "unknown")).toBe(false);
   });
 });
+
+
+describe("staff webmail", () => {
+  it("opens for HR employees and managers without finance permissions", () => {
+    for (const role of ["employee", "hr_manager", "hr_admin", "hr_officer", "receptionist"]) {
+      expect(canAccessPage(viewer([], [role]), "/webmail")).toBe(true);
+    }
+    expect(canAccessPage(viewer(["OPERATIONS_VIEW"], ["driver"]), "/webmail")).toBe(true);
+    expect(canAccessPage(viewer(["FINANCE_VIEW"], ["finance_manager"]), "/webmail")).toBe(true);
+    expect(homeFor(viewer(["FINANCE_VIEW"]))).not.toBe("/webmail");
+  });
+  it("excludes portal accounts and people with no staff access", () => {
+    expect(canAccessPage(viewer(["PORTAL_SELF"], ["distributor"]), "/webmail")).toBe(false);
+    expect(canAccessPage(viewer(["PORTAL_SELF"], ["employee"]), "/webmail")).toBe(false);
+    expect(canAccessPage(viewer([], []), "/webmail")).toBe(false);
+  });
+});
+
+describe("eMeet", () => {
+  it("opens the list and every meeting room for the same staff as My MailBox", () => {
+    for (const role of ["employee", "hr_manager", "hr_officer", "receptionist"]) {
+      expect(canAccessPage(viewer([], [role]), "/emeet")).toBe(true);
+      expect(canAccessPage(viewer([], [role]), "/emeet/bcd-fghj-kmn")).toBe(true);
+    }
+    expect(canAccessPage(viewer(["FINANCE_VIEW"], ["finance_manager"]), "/emeet/bcd-fghj-kmn")).toBe(true);
+    expect(canAccessPage(viewer(["OPERATIONS_VIEW"], ["driver"]), "/emeet")).toBe(true);
+    expect(homeFor(viewer(["FINANCE_VIEW"]))).not.toBe("/emeet");
+  });
+  it("keeps distributors, retailers and people with no staff access out", () => {
+    for (const path of ["/emeet", "/emeet/bcd-fghj-kmn"]) {
+      expect(canAccessPage(viewer(["PORTAL_SELF"], ["distributor"]), path)).toBe(false);
+      expect(canAccessPage(viewer(["PORTAL_SELF"], ["employee"]), path)).toBe(false);
+      expect(canAccessPage(viewer([], []), path)).toBe(false);
+    }
+  });
+});

@@ -14,6 +14,7 @@ tunnel's copy again. A port's visibility is Private by default (your GitHub sign
 """
 import json
 import os
+import shutil
 from pathlib import Path
 import signal
 import socket
@@ -34,14 +35,43 @@ LOCAL_BACKCHANNEL_URLS = {
 }
 
 
+def local_hr_port():
+    """HR's port on this computer: HR_PORT, else the port of the web app's HR_URL (its .env.local), else 8000.
+
+    A computer where another program already holds 8000 sets HR_URL=http://localhost:8010/ for the web app, and HR
+    then starts there, so the web app's HR links and HR itself agree."""
+    if os.environ.get("HR_PORT"):
+        return int(os.environ["HR_PORT"])
+    url = os.environ.get("HR_URL", "")
+    env_file = ROOT / "apps/finance-web/.env.local"
+    if not url and env_file.exists():
+        for line in env_file.read_text().splitlines():
+            if line.startswith("HR_URL="):
+                url = line.split("=", 1)[1].strip().strip("'\"")
+    parts = urlsplit(url) if url else None
+    if parts and parts.hostname in ("localhost", "127.0.0.1") and parts.port:
+        return parts.port
+    return 8000
+
+
 def services(public):
     """(name, port, health address, command, folder, environment, start-up timeout), in start order."""
     # The API's database follows PGPORT_LOCAL (as scripts/dev-postgres.sh does) unless FINANCE_DB_URL says otherwise.
     db_env = {} if os.environ.get("FINANCE_DB_URL") or not os.environ.get("PGPORT_LOCAL") else {
         "FINANCE_DB_URL": f"jdbc:postgresql://127.0.0.1:{os.environ['PGPORT_LOCAL']}/finance"}
+    hr_port = local_hr_port()
+    # HR's forked PHP workers crash on macOS when the database driver looks for Kerberos tickets on its first
+    # connection (it reads system settings, which a forked process can't). The local database never uses Kerberos.
+    no_kerberos = {"PGGSSENCMODE": "disable"}
+    hr_env = {**no_kerberos} if hr_port == 8000 else {**no_kerberos,
+        "HR_PORT": str(hr_port), "APP_URL": f"http://localhost:{hr_port}",
+        "KEYCLOAK_REDIRECT_URI": f"http://localhost:{hr_port}/hr/sso/keycloak/callback"}
     found = [
         ("mail", 8025, "http://127.0.0.1:8025/", ["bash", "scripts/dev-mail.sh"], ROOT, {}, 150),
         ("keycloak", 8180, f"{KEYCLOAK}/realms/pms/.well-known/openid-configuration", ["bash", "scripts/dev-keycloak.sh"], ROOT, {}, 150),
+        # eMeet's video server, on computers that have it (brew install livekit). It reports joins and leaves to the API.
+        *([("video", 7880, "http://127.0.0.1:7880/", ["livekit-server", "--config", "infra/livekit/livekit.dev.yaml"],
+            ROOT, {}, 60)] if shutil.which("livekit-server") else []),
         # Copies of compiled classes that iCloud makes ("X 2.class") would give the API two main classes and two of
         # each migration, so they are removed before it starts.
         # With a tunnel copy the API also accepts tokens issued for the tunnel's address (see ExtraIssuersConfig).
@@ -54,7 +84,7 @@ def services(public):
          ["bash", "-c", "find apps/finance-web/.next \\( -name '* [0-9]' -o -name '* [0-9].*' \\) -prune -exec rm -rf {} + 2>/dev/null;"
                         " exec npm run dev"], ROOT, {}, 150),
         # The first start installs HR's packages and builds its front end, so it gets longer.
-        ("hr", 8000, "http://localhost:8000/up", ["bash", "scripts/dev-hr.sh"], ROOT, {}, 900),
+        ("hr", hr_port, f"http://localhost:{hr_port}/up", ["bash", "scripts/dev-hr.sh"], ROOT, hr_env, 900),
     ]
     if public:
         found += [
@@ -71,7 +101,7 @@ def services(public):
               "OIDC_INTERNAL_URL": KEYCLOAK, "REDIS_URL": "redis://127.0.0.1:6390", "NEXT_DIST_DIR": ".next-tunnel"}, 900),
             # HR for the tunnel: same code, data and sessions; browsers are sent to the public address, while its
             # own calls to Keycloak go to localhost on behalf of that address.
-            ("hr-tunnel", 8001, "http://localhost:8001/up", ["bash", "scripts/dev-hr.sh"], ROOT, {
+            ("hr-tunnel", 8001, "http://localhost:8001/up", ["bash", "scripts/dev-hr.sh"], ROOT, {**no_kerberos,
                 "HR_PORT": "8001", "APP_URL": public, "KEYCLOAK_BASE_URL": public, "KEYCLOAK_INTERNAL_URL": KEYCLOAK,
                 "KEYCLOAK_REDIRECT_URI": f"{public}/hr/sso/keycloak/callback",
                 "FINANCE_LOCAL_APP_URL": f"{public}/finance", "PLANT_LOCAL_APP_URL": f"{public}/operations",
@@ -233,7 +263,8 @@ def main():
         print(f"Golden Cement SmartProSys is ready on http://localhost:3000 and at {public} (VS Code Ports panel: "
               f"port {GATEWAY_PORT}). Stop the tunnel copy: python3 scripts/dev-stack.py", flush=True)
     else:
-        print("Golden Cement SmartProSys is ready: sign in at http://localhost:3000 or http://localhost:8000", flush=True)
+        print(f"Golden Cement SmartProSys is ready: sign in at http://localhost:3000 or http://localhost:{local_hr_port()}",
+              flush=True)
     return 0
 
 

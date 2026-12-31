@@ -1,0 +1,4 @@
+{
+  "url": "https://YOUR_APP_HOST/api/v1/public/mail/receive",
+  "token": "REPLACE_WITH_A_RANDOM_SECRET_OF_AT_LEAST_32_CHARACTERS"
+}

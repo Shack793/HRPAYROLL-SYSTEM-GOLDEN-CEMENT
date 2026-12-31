@@ -1,10 +1,10 @@
-import { BadgeCheck, BadgePercent, TrendingUp, BellRing, BookCheck, BookOpen, Boxes, Briefcase, Building, CalendarCheck, ChartColumn, ChartSpline, ClipboardCheck, ClipboardList, Coins, DoorOpen, EyeOff, Factory, FileCheck2, FileInput, FilePen, FileText, FlaskConical, Fuel, Gauge, HandCoins, Handshake, HardHat, Inbox, Landmark, LayoutDashboard, Leaf, ListChecks, MapPinned, MessageSquareWarning, Navigation, NotebookPen, PackageCheck, PackageOpen, PackageSearch, PencilLine, PiggyBank, Receipt, ReceiptText, Recycle, Route, Scale, ScrollText, Settings, ShieldCheck, Ship, Siren, Store, Sun, Tags, Target, TestTubes, TriangleAlert, Truck, Undo2, UserCog, UserPlus, Users, Wallet, Warehouse, Weight } from "lucide-react";
+import { BadgeCheck, BadgePercent, TrendingUp, BellRing, BookCheck, BookOpen, Boxes, Briefcase, Building, CalendarCheck, ChartColumn, ChartSpline, ClipboardCheck, ClipboardList, Coins, DoorOpen, EyeOff, Factory, FileCheck2, FileInput, FilePen, FileText, FlaskConical, Fuel, Gauge, HandCoins, Handshake, HardHat, Inbox, Landmark, LayoutDashboard, Leaf, ListChecks, MapPinned, MessageSquareWarning, Navigation, NotebookPen, PackageCheck, PackageOpen, PackageSearch, PencilLine, PiggyBank, Receipt, ReceiptText, Recycle, Route, Scale, ScrollText, Settings, ShieldCheck, Ship, Siren, Store, Sun, Tags, Target, TestTubes, TriangleAlert, Truck, Undo2, UserCog, UserPlus, Users, Video, Wallet, Warehouse, Weight } from "lucide-react";
 import type * as React from "react";
 
 export type NavItem = {
   href: string; label: string; icon: React.ReactNode;
   badge?: "approvals" | "unbilled" | "bank" | "orders" | "held" | "claims" | "complaints" | "applications" | "notices" | "needs" | "retailerOrders" | "stockLow"
-    | "fleet" | "supply" | "hse" | "lab" | "corporate" | "planning" | "procurement";
+    | "fleet" | "supply" | "hse" | "lab" | "corporate" | "planning" | "procurement" | "mail" | "meet";
   /** Shown in the menu only to people with one of these permissions (the page itself may admit more). */
   menuFor?: string[];
   /** Hidden from the menu for people with one of these permissions. */
@@ -13,6 +13,13 @@ export type NavItem = {
 export type NavGroup = { label: string; items: NavItem[] };
 
 export const NAV: NavGroup[] = [
+  {
+    label: "Communication",
+    items: [
+      { href: "/webmail", label: "My MailBox", icon: <Inbox />, badge: "mail" },
+      { href: "/emeet", label: "eMeet", icon: <Video />, badge: "meet" },
+    ],
+  },
   {
     label: "Overview",
     items: [

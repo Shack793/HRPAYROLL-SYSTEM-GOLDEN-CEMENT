@@ -45,6 +45,13 @@ const config: NextConfig = {
                 ],
             },
             {
+                // An eMeet call needs the camera, the microphone and screen sharing; everywhere else they stay off.
+                source: '/emeet/:code',
+                headers: [
+                    { key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), display-capture=(self), speaker-selection=(self), fullscreen=(self), geolocation=(self), payment=(), usb=()' },
+                ],
+            },
+            {
                 // The plant scene beside the registration form: framed by this app only, sandboxed without same-origin
                 // access, so its own files must be loadable from the frame's opaque origin.
                 source: '/plant-scene/:path*',

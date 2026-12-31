@@ -19,7 +19,7 @@ export async function homeAddress(): Promise<string> {
   const permissions = me.permissions ?? [];
   if (isStaff(permissions)) return homeFor(me);
   if (permissions.includes("PORTAL_SELF")) return permissions.includes("PORTAL_ACCOUNT") ? "/portal" : "/portal/retailer";
-  if ((me.roles ?? []).some((role) => HR_ROLES.includes(role))) return new URL("hr/portal/login", env.moduleChooserUrl).toString();
+  if ((me.roles ?? []).some((role) => HR_ROLES.includes(role))) return new URL("hr/portal/login", env.hrUrl).toString();
   return "/unavailable?reason=no-access";
 }
 

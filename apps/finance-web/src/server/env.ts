@@ -31,6 +31,9 @@ const moduleChooserUrl = value("MODULE_CHOOSER_URL")
 export const env = {
   appUrl,
   moduleChooserUrl: new URL(moduleChooserUrl).toString(),
+  // HR & Payroll's own address. In production it sits at /hr beside this app, so it is the module address; a
+  // development machine can run HR on another port (HR_URL=http://localhost:8010/).
+  hrUrl: new URL(value("HR_URL") ?? moduleChooserUrl).toString(),
   apiUrl: required("FINANCE_API_URL", "http://localhost:8080").replace(/\/$/, ""),
   issuer: required("OIDC_ISSUER", "http://localhost:8180/realms/pms"),
   // Where this server reaches Keycloak when browsers use another address, the one in OIDC_ISSUER (a tunnel).

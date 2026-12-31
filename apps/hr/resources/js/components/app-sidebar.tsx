@@ -7,7 +7,7 @@ import { useSidebarSettings } from '@/contexts/SidebarContext';
 import { useBrand } from '@/contexts/BrandContext';
 import { type NavItem } from '@/types';
 import { Link, usePage, router } from '@inertiajs/react';
-import { BookOpen, Folder, LayoutGrid, ShoppingBag, Users, Tag, FileIcon, Settings, BarChart, BarChart2, Barcode, FileText, Briefcase, CheckSquare, Calendar, CreditCard, Ticket, Gift, DollarSign, MessageSquare, CalendarDays, Palette, Image, Mail, Mail as VCard, ChevronDown, Building2, Globe, Clock, Timer, Coins, Fingerprint, RefreshCw, UserPlus, Package, Search, X, LogOut, User, HelpCircle, ChevronRight, Factory, UserCheck, BadgeCheck, ChefHat, Utensils, ClipboardList } from 'lucide-react';
+import { BookOpen, Folder, LayoutGrid, ShoppingBag, Users, Tag, FileIcon, Settings, BarChart, BarChart2, Barcode, FileText, Briefcase, CheckSquare, Calendar, CreditCard, Ticket, Gift, DollarSign, MessageSquare, CalendarDays, Palette, Image, Mail, Mail as VCard, ChevronDown, Building2, Globe, Clock, Timer, Coins, Fingerprint, RefreshCw, UserPlus, Package, Search, X, LogOut, User, HelpCircle, ChevronRight, Factory, UserCheck, BadgeCheck, ChefHat, Utensils, ClipboardList, Video } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import AppLogo from './app-logo';
@@ -407,13 +407,17 @@ export function AppSidebar() {
     };
 
     // Other Golden Cement modules this person may open (full page load: they are separate apps).
-    const moduleNavItems: any[] = ((modules as { key: string; label: string; url: string }[] | undefined) ?? []).map((module) => ({
+    const moduleNavItems: any[] = [
+        ...(sharedSignIn && sso?.webmailUrl ? [{ title: t('My MailBox'), href: sso.webmailUrl, icon: Mail, group: t('My Workspace'), external: true }] : []),
+        ...(sharedSignIn && sso?.emeetUrl ? [{ title: t('eMeet'), href: sso.emeetUrl, icon: Video, group: t('My Workspace'), external: true }] : []),
+        ...((modules as { key: string; label: string; url: string }[] | undefined) ?? []).map((module) => ({
         title: module.label,
         href: module.url,
         icon: module.key === 'plant' ? Factory : module.key === 'corporate' ? BadgeCheck : Coins,
         group: t('My Workspace'),
         external: true,
-    }));
+    })),
+    ];
 
     const mainNavItems = [
         ...moduleNavItems,

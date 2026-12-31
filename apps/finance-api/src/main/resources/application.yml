@@ -42,6 +42,17 @@ spring:
   mail:
     host: ${MAIL_HOST:localhost}
     port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${MAIL_AUTH:false}
+      mail.smtp.starttls.enable: ${MAIL_STARTTLS:false}
+      mail.smtp.starttls.required: ${MAIL_STARTTLS:false}
+      mail.smtp.ssl.enable: ${MAIL_SSL:false}
+      mail.smtp.ssl.checkserveridentity: true
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 15000
+      mail.smtp.writetimeout: 15000
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}
@@ -112,6 +123,28 @@ logging:
     org.springframework.modulith: INFO
     com.pms.finance: INFO
 
+# Staff webmail uses the application's staff identity and PostgreSQL, plus SMTP submission and a private IMAPS inbox.
+webmail:
+  domain: ${WEBMAIL_DOMAIN:golden-cement.invalid}
+  delivery-enabled: ${WEBMAIL_DELIVERY_ENABLED:false}
+  smtp-tls: ${MAIL_STARTTLS:true}
+  smtp-ssl: ${MAIL_SSL:false}
+  ingress-token: ${WEBMAIL_INGRESS_TOKEN:}
+  imap-host: ${WEBMAIL_IMAP_HOST:}
+  imap-port: ${WEBMAIL_IMAP_PORT:993}
+  imap-user: ${WEBMAIL_IMAP_USER:}
+  imap-password: ${WEBMAIL_IMAP_PASSWORD:}
+  imap-folder: ${WEBMAIL_IMAP_FOLDER:INBOX}
+
+# eMeet video calls run on a LiveKit server. url is what browsers connect to (wss:// in production); api-url is how
+# this API reaches it. eMeet stays switched off until all four are set and the secret is at least 32 characters.
+meet:
+  livekit:
+    url: ${MEET_LIVEKIT_URL:ws://localhost:7880}
+    api-url: ${MEET_LIVEKIT_API_URL:http://127.0.0.1:7880}
+    key: ${MEET_LIVEKIT_KEY:devkey}
+    secret: ${MEET_LIVEKIT_SECRET:golden-cement-local-emeet-secret-not-for-servers}
+
 ---
 spring:
   config:
@@ -153,6 +186,13 @@ finance:
   identity:
     # No default in production: the secret must come from the secret store.
     client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET}
+# No local video server in production: eMeet is off until the server's own address, key and secret are set.
+meet:
+  livekit:
+    url: ${MEET_LIVEKIT_URL:}
+    api-url: ${MEET_LIVEKIT_API_URL:}
+    key: ${MEET_LIVEKIT_KEY:}
+    secret: ${MEET_LIVEKIT_SECRET:}
 springdoc:
   api-docs:
     enabled: false

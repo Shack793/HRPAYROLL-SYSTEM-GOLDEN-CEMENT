@@ -131,7 +131,7 @@ export function isStaff(permissions: readonly string[] | null | undefined): bool
   return (permissions ?? []).some((p) => STAFF_PERMISSIONS.includes(p));
 }
 /** Pages that belong to the person rather than to a job: reachable, but never anyone's landing page. */
-const PERSONAL_PAGES = ["/profile", "/messages", "/procurement/requisitions"];
+const PERSONAL_PAGES = ["/webmail", "/emeet", "/profile", "/messages", "/procurement/requisitions"];
 
 const pagePaths = Object.keys(PAGE_ACCESS).sort((a, b) => b.length - a.length);
 
@@ -153,8 +153,18 @@ export function canReviewApprovals(me: Viewer): boolean {
 export function canRequestApprovals(me: Viewer): boolean {
   return hasAnyPermission(me, REQUEST_PERMISSIONS);
 }
+export function canAccessWebmail(me: Viewer): boolean {
+  if (me.permissions?.includes("PORTAL_SELF")) return false;
+  return isStaff(me.permissions) || (me.roles ?? []).some(role => ["hr_admin", "hr_officer", "hr_manager", "receptionist", "employee"].includes(role));
+}
+/** eMeet video meetings: the same people as My MailBox (staff, never distributors or retailers). */
+export function canAccessEmeet(me: Viewer): boolean {
+  return canAccessWebmail(me);
+}
 export function canAccessPage(me: Viewer, href: string): boolean {
   const path = href.split(/[?#]/)[0];
+  if (path === "/webmail") return canAccessWebmail(me);
+  if (path === "/emeet" || path.startsWith("/emeet/")) return canAccessEmeet(me);
   const route = pagePaths.find(route => path === route || (route !== "/finance" && path.startsWith(`${route}/`)));
   if (!route) return false;
   if (route === "/finance/approvals" && canReviewApprovals(me)) return true;

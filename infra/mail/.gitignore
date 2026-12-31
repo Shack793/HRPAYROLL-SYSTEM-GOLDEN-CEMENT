@@ -1,0 +1,6 @@
+.env
+mailserver.env
+api.env
+data/
+config/
+__pycache__/

@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "7.0.8",
+    "@livekit/components-react": "^2.9.26",
     "@pms/api-client": "0.1.0",
     "@pms/ui": "0.1.0",
     "@tanstack/react-query": "5.108.4",
@@ -20,6 +21,7 @@
     "ioredis": "6.1.0",
     "jose": "6.2.18",
     "leaflet": "1.9.4",
+    "livekit-client": "^2.26.3",
     "next": "16.4.6",
     "nuqs": "2.10.3",
     "openid-client": "6.9.1",
