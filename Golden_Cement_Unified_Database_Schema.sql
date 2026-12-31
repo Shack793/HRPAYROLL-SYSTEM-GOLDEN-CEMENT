@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict xZqVmx3V5lt4VlJQdgLDVJLl2p2S8kMGxxiJACUcC2iHp1mKiRQi7TFLyR3usAi
+\restrict 4eAYFG84PpxxJs0qyAVbC0E9Zlfg8c7AXxJNj4HruESPbaNX3XoNPYmJ1Bm5GrF
 
 -- Dumped from database version 16.15 (Homebrew)
 -- Dumped by pg_dump version 16.15 (Homebrew)
@@ -1009,6 +1009,7 @@ CREATE TABLE approvals.policies (
     active boolean DEFAULT true NOT NULL,
     approvals_required integer DEFAULT 1 NOT NULL,
     co_signer_role text,
+    alt_role text,
     CONSTRAINT policies_approvals_required_check CHECK (((approvals_required >= 1) AND (approvals_required <= 3))),
     CONSTRAINT policies_check CHECK (((max_amount IS NULL) OR (max_amount > min_amount)))
 );
@@ -1043,6 +1044,7 @@ CREATE TABLE approvals.requests (
     decision_note text,
     approvals_required integer DEFAULT 1 NOT NULL,
     co_signer_role text,
+    alt_role text,
     CONSTRAINT requests_check CHECK (((status = 'PENDING'::text) OR (decided_at IS NOT NULL))),
     CONSTRAINT requests_status_check CHECK ((status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text, 'CANCELLED'::text])))
 );
@@ -1105,7 +1107,14 @@ CREATE TABLE banking.statement_imports (
     lines_total integer NOT NULL,
     imported_by text,
     imported_name text,
-    imported_at timestamp with time zone DEFAULT now() NOT NULL
+    imported_at timestamp with time zone DEFAULT now() NOT NULL,
+    review_status text,
+    review_request_id uuid,
+    submitted_name text,
+    submitted_at timestamp with time zone,
+    reviewed_name text,
+    reviewed_at timestamp with time zone,
+    review_note text
 );
 
 
@@ -1817,6 +1826,7 @@ CREATE TABLE costing.production_output (
     source_ref text,
     entry_id uuid,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    overhead_in_cost boolean DEFAULT false NOT NULL,
     CONSTRAINT production_output_tonnes_check CHECK ((tonnes > (0)::numeric))
 );
 
@@ -1855,6 +1865,22 @@ CREATE TABLE creditcontrol.checks (
     requested_by text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT checks_decision_check CHECK ((decision = ANY (ARRAY['APPROVED'::text, 'HOLD'::text, 'REJECTED'::text])))
+);
+
+
+--
+-- Name: hold_releases; Type: TABLE; Schema: creditcontrol; Owner: -
+--
+
+CREATE TABLE creditcontrol.hold_releases (
+    id uuid NOT NULL,
+    hold_id uuid NOT NULL,
+    reason text NOT NULL,
+    status text DEFAULT 'REQUESTED'::text NOT NULL,
+    approval_request_id uuid,
+    requested_by text NOT NULL,
+    requested_name text NOT NULL,
+    requested_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 
@@ -2788,6 +2814,48 @@ CREATE SEQUENCE hr.announcements_id_seq
 --
 
 ALTER SEQUENCE hr.announcements_id_seq OWNED BY hr.announcements.id;
+
+
+--
+-- Name: approval_steps; Type: TABLE; Schema: hr; Owner: -
+--
+
+CREATE TABLE hr.approval_steps (
+    id bigint NOT NULL,
+    approvable_type character varying(255) NOT NULL,
+    approvable_id bigint NOT NULL,
+    company_id bigint,
+    department_id bigint,
+    action character varying(20) DEFAULT 'approval'::character varying NOT NULL,
+    stage character varying(20) NOT NULL,
+    approver_id bigint,
+    status character varying(20) DEFAULT 'pending'::character varying NOT NULL,
+    requested_by bigint,
+    request_note text,
+    comments text,
+    decided_at timestamp(0) without time zone,
+    created_at timestamp(0) without time zone,
+    updated_at timestamp(0) without time zone
+);
+
+
+--
+-- Name: approval_steps_id_seq; Type: SEQUENCE; Schema: hr; Owner: -
+--
+
+CREATE SEQUENCE hr.approval_steps_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: approval_steps_id_seq; Type: SEQUENCE OWNED BY; Schema: hr; Owner: -
+--
+
+ALTER SEQUENCE hr.approval_steps_id_seq OWNED BY hr.approval_steps.id;
 
 
 --
@@ -5801,6 +5869,41 @@ ALTER SEQUENCE hr.login_histories_id_seq OWNED BY hr.login_histories.id;
 
 
 --
+-- Name: meal_menu_schedules; Type: TABLE; Schema: hr; Owner: -
+--
+
+CREATE TABLE hr.meal_menu_schedules (
+    id bigint NOT NULL,
+    meal_menu_id bigint NOT NULL,
+    schedule_scope character varying(10) NOT NULL,
+    schedule_date date NOT NULL,
+    created_by bigint NOT NULL,
+    created_by_user_id bigint,
+    created_at timestamp(0) without time zone,
+    updated_at timestamp(0) without time zone
+);
+
+
+--
+-- Name: meal_menu_schedules_id_seq; Type: SEQUENCE; Schema: hr; Owner: -
+--
+
+CREATE SEQUENCE hr.meal_menu_schedules_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: meal_menu_schedules_id_seq; Type: SEQUENCE OWNED BY; Schema: hr; Owner: -
+--
+
+ALTER SEQUENCE hr.meal_menu_schedules_id_seq OWNED BY hr.meal_menu_schedules.id;
+
+
+--
 -- Name: meal_menus; Type: TABLE; Schema: hr; Owner: -
 --
 
@@ -6558,8 +6661,11 @@ CREATE TABLE hr.payroll_runs (
     reversed_at timestamp(0) without time zone,
     reversed_by bigint,
     reversal_reason text,
-    CONSTRAINT payroll_runs_payroll_frequency_check CHECK (((payroll_frequency)::text = ANY ((ARRAY['weekly'::character varying, 'biweekly'::character varying, 'monthly'::character varying])::text[]))),
-    CONSTRAINT payroll_runs_status_check CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'processing'::character varying, 'completed'::character varying, 'cancelled'::character varying])::text[])))
+    published_at timestamp(0) without time zone,
+    published_by bigint,
+    paid_at timestamp(0) without time zone,
+    paid_by bigint,
+    CONSTRAINT payroll_runs_payroll_frequency_check CHECK (((payroll_frequency)::text = ANY ((ARRAY['weekly'::character varying, 'biweekly'::character varying, 'monthly'::character varying])::text[])))
 );
 
 
@@ -6872,7 +6978,8 @@ CREATE TABLE hr.roles (
     description text,
     created_by bigint,
     created_at timestamp(0) without time zone,
-    updated_at timestamp(0) without time zone
+    updated_at timestamp(0) without time zone,
+    department_ids json
 );
 
 
@@ -12237,6 +12344,13 @@ ALTER TABLE ONLY hr.announcements ALTER COLUMN id SET DEFAULT nextval('hr.announ
 
 
 --
+-- Name: approval_steps id; Type: DEFAULT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.approval_steps ALTER COLUMN id SET DEFAULT nextval('hr.approval_steps_id_seq'::regclass);
+
+
+--
 -- Name: asset_assignments id; Type: DEFAULT; Schema: hr; Owner: -
 --
 
@@ -12759,6 +12873,13 @@ ALTER TABLE ONLY hr.leave_workflow_settings ALTER COLUMN id SET DEFAULT nextval(
 --
 
 ALTER TABLE ONLY hr.login_histories ALTER COLUMN id SET DEFAULT nextval('hr.login_histories_id_seq'::regclass);
+
+
+--
+-- Name: meal_menu_schedules id; Type: DEFAULT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.meal_menu_schedules ALTER COLUMN id SET DEFAULT nextval('hr.meal_menu_schedules_id_seq'::regclass);
 
 
 --
@@ -13540,6 +13661,14 @@ ALTER TABLE ONLY creditcontrol.checks
 
 
 --
+-- Name: hold_releases hold_releases_pkey; Type: CONSTRAINT; Schema: creditcontrol; Owner: -
+--
+
+ALTER TABLE ONLY creditcontrol.hold_releases
+    ADD CONSTRAINT hold_releases_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: holds holds_pkey; Type: CONSTRAINT; Schema: creditcontrol; Owner: -
 --
 
@@ -13897,6 +14026,14 @@ ALTER TABLE ONLY hr.announcement_views
 
 ALTER TABLE ONLY hr.announcements
     ADD CONSTRAINT announcements_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: approval_steps approval_steps_pkey; Type: CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.approval_steps
+    ADD CONSTRAINT approval_steps_pkey PRIMARY KEY (id);
 
 
 --
@@ -14657,6 +14794,22 @@ ALTER TABLE ONLY hr.leave_workflow_settings
 
 ALTER TABLE ONLY hr.login_histories
     ADD CONSTRAINT login_histories_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: meal_menu_schedules meal_menu_schedules_pkey; Type: CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.meal_menu_schedules
+    ADD CONSTRAINT meal_menu_schedules_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: meal_menu_schedules meal_menu_schedules_unique; Type: CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.meal_menu_schedules
+    ADD CONSTRAINT meal_menu_schedules_unique UNIQUE (meal_menu_id, schedule_scope, schedule_date);
 
 
 --
@@ -17519,6 +17672,13 @@ CREATE INDEX ix_checks_customer ON creditcontrol.checks USING btree (customer_id
 
 
 --
+-- Name: ix_hold_releases_hold; Type: INDEX; Schema: creditcontrol; Owner: -
+--
+
+CREATE INDEX ix_hold_releases_hold ON creditcontrol.hold_releases USING btree (hold_id);
+
+
+--
 -- Name: ix_holds_active; Type: INDEX; Schema: creditcontrol; Owner: -
 --
 
@@ -17820,6 +17980,13 @@ CREATE UNIQUE INDEX ux_trip_routes_live ON fleet.trip_routes USING btree (appoin
 
 
 --
+-- Name: approval_steps_lookup_index; Type: INDEX; Schema: hr; Owner: -
+--
+
+CREATE INDEX approval_steps_lookup_index ON hr.approval_steps USING btree (approvable_type, approvable_id, action, status);
+
+
+--
 -- Name: attendance_breaks_attendance_record_id_resumed_at_index; Type: INDEX; Schema: hr; Owner: -
 --
 
@@ -17880,6 +18047,13 @@ CREATE INDEX jobs_queue_index ON hr.jobs USING btree (queue);
 --
 
 CREATE INDEX keycloak_sessions_sid_index ON hr.keycloak_sessions USING btree (sid);
+
+
+--
+-- Name: meal_menu_schedules_lookup; Type: INDEX; Schema: hr; Owner: -
+--
+
+CREATE INDEX meal_menu_schedules_lookup ON hr.meal_menu_schedules USING btree (created_by, schedule_scope, schedule_date);
 
 
 --
@@ -20208,6 +20382,14 @@ ALTER TABLE ONLY creditcontrol.checks
 
 
 --
+-- Name: hold_releases hold_releases_hold_id_fkey; Type: FK CONSTRAINT; Schema: creditcontrol; Owner: -
+--
+
+ALTER TABLE ONLY creditcontrol.hold_releases
+    ADD CONSTRAINT hold_releases_hold_id_fkey FOREIGN KEY (hold_id) REFERENCES creditcontrol.holds(id);
+
+
+--
 -- Name: holds holds_customer_id_fkey; Type: FK CONSTRAINT; Schema: creditcontrol; Owner: -
 --
 
@@ -20589,6 +20771,30 @@ ALTER TABLE ONLY hr.announcement_views
 
 ALTER TABLE ONLY hr.announcements
     ADD CONSTRAINT announcements_created_by_foreign FOREIGN KEY (created_by) REFERENCES hr.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: approval_steps approval_steps_approver_id_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.approval_steps
+    ADD CONSTRAINT approval_steps_approver_id_foreign FOREIGN KEY (approver_id) REFERENCES hr.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: approval_steps approval_steps_department_id_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.approval_steps
+    ADD CONSTRAINT approval_steps_department_id_foreign FOREIGN KEY (department_id) REFERENCES hr.departments(id) ON DELETE SET NULL;
+
+
+--
+-- Name: approval_steps approval_steps_requested_by_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.approval_steps
+    ADD CONSTRAINT approval_steps_requested_by_foreign FOREIGN KEY (requested_by) REFERENCES hr.users(id) ON DELETE SET NULL;
 
 
 --
@@ -21949,6 +22155,30 @@ ALTER TABLE ONLY hr.login_histories
 
 ALTER TABLE ONLY hr.login_histories
     ADD CONSTRAINT login_histories_user_id_foreign FOREIGN KEY (user_id) REFERENCES hr.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: meal_menu_schedules meal_menu_schedules_created_by_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.meal_menu_schedules
+    ADD CONSTRAINT meal_menu_schedules_created_by_foreign FOREIGN KEY (created_by) REFERENCES hr.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: meal_menu_schedules meal_menu_schedules_created_by_user_id_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.meal_menu_schedules
+    ADD CONSTRAINT meal_menu_schedules_created_by_user_id_foreign FOREIGN KEY (created_by_user_id) REFERENCES hr.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: meal_menu_schedules meal_menu_schedules_meal_menu_id_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.meal_menu_schedules
+    ADD CONSTRAINT meal_menu_schedules_meal_menu_id_foreign FOREIGN KEY (meal_menu_id) REFERENCES hr.meal_menus(id) ON DELETE CASCADE;
 
 
 --
@@ -24083,5 +24313,5 @@ ALTER TABLE ONLY weighbridge.tickets
 -- PostgreSQL database dump complete
 --
 
-\unrestrict xZqVmx3V5lt4VlJQdgLDVJLl2p2S8kMGxxiJACUcC2iHp1mKiRQi7TFLyR3usAi
+\unrestrict 4eAYFG84PpxxJs0qyAVbC0E9Zlfg8c7AXxJNj4HruESPbaNX3XoNPYmJ1Bm5GrF
 
