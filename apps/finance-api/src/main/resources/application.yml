@@ -127,7 +127,12 @@ logging:
 webmail:
   domain: ${WEBMAIL_DOMAIN:golden-cement.invalid}
   delivery-enabled: ${WEBMAIL_DELIVERY_ENABLED:false}
-  smtp-tls: ${MAIL_STARTTLS:true}
+  # Staff mail's own SMTP sign-in (webmail-service@<mail domain> on the comms server); blank means the spring.mail ones.
+  smtp-host: ${WEBMAIL_SMTP_HOST:${spring.mail.host}}
+  smtp-port: ${WEBMAIL_SMTP_PORT:${spring.mail.port}}
+  smtp-username: ${WEBMAIL_SMTP_USERNAME:${spring.mail.username}}
+  smtp-password: ${WEBMAIL_SMTP_PASSWORD:${spring.mail.password}}
+  smtp-tls: ${WEBMAIL_SMTP_STARTTLS:${MAIL_STARTTLS:true}}
   smtp-ssl: ${MAIL_SSL:false}
   ingress-token: ${WEBMAIL_INGRESS_TOKEN:}
   imap-host: ${WEBMAIL_IMAP_HOST:}

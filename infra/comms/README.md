@@ -8,9 +8,10 @@ One VPS runs three containers from `compose.yml`, deployed to `/opt/golden-cemen
 | livekit | eMeet's video server; reports joins and leaves to finance-api | 7881/tcp, 3478/udp, 30000-40000/udp, 50000-60000/udp |
 | mailserver | Docker Mailserver (Postfix, Dovecot, Rspamd, ClamAV) built from `../mail` | 25 (everyone), 587 (the app server only) |
 
-Until the company has a domain, the names use sslip.io (`meet.<ip>.sslip.io`, `mail.<ip>.sslip.io`, mail domain
-`<ip>.sslip.io`, with the IP's dots as dashes). Staff mail between colleagues works inside the app; external sending
-stays off (`WEBMAIL_DELIVERY_ENABLED=false`) because there are no SPF, DKIM or DMARC records for that name.
+Names (since 31 Dec 2026): eMeet `meet.goldencementghana.com`, mail server `mail.goldencementghana.com`, mail domain
+`staff.goldencementghana.com` (staff My MailBox, `no-reply@`, `hr@`, `webmail-service@`). The company's own email
+(`name@goldencementghana.com`) stays on Microsoft 365, so this server only ever handles the `staff.` subdomain; never
+point the main domain's MX here. The DNS records are listed under "Domain" below.
 
 ## Access
 
@@ -49,18 +50,34 @@ that can do nothing else), so new mailboxes start receiving within five minutes.
 `~/.ssh/comms_aliases` on gc3; here it sits in `/home/smartprosys/.ssh/authorized_keys` as
 `from="169.58.166.26",command="/opt/golden-cement-comms/comms/receive-aliases.sh",restrict ssh-ed25519 … gc3-comms-aliases`.
 
-## When the domain arrives
+## Domain
 
-1. Contabo panel: set the IP's reverse DNS (PTR) to `mail.<domain>`.
-2. DNS: `mail` A record to the server's IP; `@` MX `10 mail.<domain>.`; `@` TXT `v=spf1 mx -all` (merge with any
-   existing SPF); `_dmarc` TXT `v=DMARC1; p=none; rua=mailto:postmaster@<domain>`; the DKIM TXT record from step 4.
-   If the domain already has mail elsewhere (for example Microsoft 365), use a subdomain for staff mail instead of
-   moving the MX.
-3. `.env`: set `MAIL_HOSTNAME`, `MAIL_DOMAIN` (and `MEET_HOSTNAME` if eMeet moves too), then `sudo sh render.sh`,
-   `docker compose up -d caddy`, and create `webmail-service@<domain>` as above.
-4. `docker compose exec mailserver setup config dkim domain <domain>` and publish the record it prints.
-5. gc3: new `WEBMAIL_DOMAIN`; then point `MAIL_HOST/MAIL_PORT/MAIL_USERNAME/MAIL_PASSWORD` at this server
-   (`587`, STARTTLS) and set `WEBMAIL_DELIVERY_ENABLED=true`. Staff addresses follow the new domain automatically.
-6. Send to an outside address and check SPF, DKIM and DMARC pass in the received headers.
+DNS at the registrar (Hostinger), next to Microsoft 365's records, which stay untouched:
+
+| Type | Name | Value |
+|---|---|---|
+| A | `mail` | the server's IP |
+| A | `meet` | the server's IP |
+| MX | `staff` | `10 mail.goldencementghana.com` |
+| TXT | `staff` | `v=spf1 ip4:<server IP> -all` |
+| TXT | `mail._domainkey.staff` | the DKIM record: `docker exec golden-cement-comms-mailserver-1 cat /tmp/docker-mailserver/rspamd/dkim/staff.goldencementghana.com-mail.public.dns.txt` |
+
+The main domain keeps a single SPF record and a single DMARC record (Microsoft 365's); a second one of either breaks
+company email. Reverse DNS (PTR) for the IP is `mail.goldencementghana.com`, set in the Contabo panel.
+
+DKIM is signed by Rspamd. `setup config dkim ... domain staff.goldencementghana.com` writes
+`mail-config/rspamd/override.d/dkim_signing.conf` with `use_esld = true`, which signs as the parent domain and finds no
+key; it is set to `use_esld = false` so mail is signed as `staff.goldencementghana.com`. `check_pubkey = true` means
+nothing is signed until the DNS record matches.
+
+To change the names: set `MEET_HOSTNAME`, `MAIL_HOSTNAME`, `MAIL_DOMAIN` in `.env`, `sudo sh render.sh`,
+`docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile` (wait for both certificates),
+`sudo docker compose up -d mailserver`, `docker compose restart livekit`; create `webmail-service@`, `no-reply@` and
+`hr@` on the new domain, then on gc3 change `WEBMAIL_DOMAIN`, `MEET_LIVEKIT_URL`, `MEET_LIVEKIT_API_URL` and move the
+automatic mailbox addresses (`UPDATE mail.mailboxes SET email = split_part(email,'@',1) || '@<new domain>' WHERE automatic`).
+
+gc3 sends staff mail to outside addresses through this server as `webmail-service@staff.goldencementghana.com`
+(`WEBMAIL_SMTP_HOST/PORT/USERNAME/PASSWORD/STARTTLS`, port 587); `WEBMAIL_DELIVERY_ENABLED=true` switches it on once
+SPF, DKIM and the PTR check out. Check SPF, DKIM and DMARC pass in a received message's headers.
 
 Back up `data/` (mail state) and `.env` with the database.

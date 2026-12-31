@@ -21,8 +21,10 @@ public class MailDelivery {
     private final JavaMailSenderImpl sender;
     private final TransactionTemplate transactions;
     public MailDelivery(JdbcClient jdbc, WebmailService mail, PlatformTransactionManager transactionManager,
-        @Value("${spring.mail.host:localhost}") String host, @Value("${spring.mail.port:1025}") int port,
-        @Value("${spring.mail.username:}") String user, @Value("${spring.mail.password:}") String password,
+        // Staff mail has its own sign-in on the mail server (webmail-service@ the mail domain), separate from the
+        // system's notification emails; each falls back to the shared spring.mail settings when not set.
+        @Value("${webmail.smtp-host:${spring.mail.host:localhost}}") String host, @Value("${webmail.smtp-port:${spring.mail.port:1025}}") int port,
+        @Value("${webmail.smtp-username:${spring.mail.username:}}") String user, @Value("${webmail.smtp-password:${spring.mail.password:}}") String password,
         @Value("${webmail.smtp-tls:true}") boolean tls, @Value("${webmail.smtp-ssl:false}") boolean ssl) {
         this.jdbc=jdbc; this.mail=mail; this.sender=new JavaMailSenderImpl();
         this.transactions=new TransactionTemplate(transactionManager);
