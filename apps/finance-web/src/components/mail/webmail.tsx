@@ -256,7 +256,7 @@ export function Webmail() {
       {compose ? <MailComposer initial={compose} mailbox={box} people={people} domainConfigured={summary.data?.domainConfigured ?? false} deliveryEnabled={summary.data?.deliveryEnabled ?? false}
         onClose={() => setCompose(null)}
         onSaved={() => { void qc.invalidateQueries({ predicate: (query) => query.queryKey[0] === `${ROOT}/summary` || query.queryKey[0] === `${ROOT}/messages` }); }}
-        onSent={(id) => { setCompose(null); void setFolder("OUTBOX"); void setSelected(id); setPage(0); void refresh(); toast.success(summary.data?.deliveryEnabled ? "Message on its way" : "Message queued"); }} /> : null}
+        onSent={(id) => { setCompose(null); void setFolder("OUTBOX"); void setSelected(id); setPage(0); void refresh(); toast.success("Message on its way"); }} /> : null}
     </div>
   );
 }

@@ -37,18 +37,26 @@ public class MailDelivery {
     }
     record Pending(UUID id, String ownerId, String sender, String recipients, String cc, String subject, String body, int attempts) {}
     record Attachment(String filename, String contentType, byte[] data) {}
-    @Scheduled(fixedDelay=15000,initialDelay=15000)
+    @Scheduled(fixedDelay=5000,initialDelay=15000)
     @SchedulerLock(name="webmail.deliver",lockAtMostFor="15m")
     public void deliver() {
-        if (!mail.deliveryEnabled()) return;
+        // Mail between colleagues is always delivered inside the app. Only outside addresses wait until delivery is
+        // switched on (a company domain and its mail server); until then those messages stay in the Outbox.
+        boolean outside=mail.deliveryEnabled();
         List<Pending> due=jdbc.sql("""
-            SELECT id,owner_id,sender,recipients,cc,subject,body,attempts FROM mail.messages
-            WHERE status='QUEUED' AND next_attempt_at<=now() ORDER BY created_at LIMIT 1
-            """).query(Pending.class).list();
+            SELECT m.id,m.owner_id,m.sender,m.recipients,m.cc,m.subject,m.body,m.attempts FROM mail.messages m
+            WHERE m.status='QUEUED' AND m.next_attempt_at<=now()
+              AND (:outside OR EXISTS(SELECT 1 FROM mail.delivery_recipients r JOIN mail.mailboxes b ON b.email=r.recipient
+                                      WHERE r.message_id=m.id AND NOT r.delivered))
+            ORDER BY m.created_at LIMIT 20
+            """).param("outside",outside).query(Pending.class).list();
         for (Pending p:due) {
             try {
-                List<String> recipients=jdbc.sql("SELECT recipient FROM mail.delivery_recipients WHERE message_id=:id AND NOT delivered ORDER BY recipient LIMIT 10")
-                    .param("id",p.id()).query(String.class).list();
+                List<String> recipients=jdbc.sql("""
+                    SELECT r.recipient FROM mail.delivery_recipients r WHERE r.message_id=:id AND NOT r.delivered
+                      AND (:outside OR EXISTS(SELECT 1 FROM mail.mailboxes b WHERE b.email=r.recipient))
+                    ORDER BY r.recipient LIMIT 10
+                    """).param("id",p.id()).param("outside",outside).query(String.class).list();
                 for(String recipient:recipients) {
                     transactions.executeWithoutResult(tx -> {
                         String state=jdbc.sql("SELECT status FROM mail.messages WHERE id=:id FOR UPDATE").param("id",p.id()).query(String.class).single();

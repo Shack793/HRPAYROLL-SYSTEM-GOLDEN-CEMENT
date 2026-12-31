@@ -1247,8 +1247,8 @@ export function MailComposer({
                 <div className={styles.alert} data-tone="warn">
                   <CircleDot />
                   <span>
-                    <strong>Delivery is paused.</strong> Messages you send wait
-                    in the Outbox until it’s back on.
+                    <strong>Colleagues only for now.</strong> Mail to other
+                    addresses waits in the Outbox until outside email is on.
                   </span>
                 </div>
               )}
@@ -1399,11 +1399,7 @@ export function MailComposer({
                 }
               >
                 <Send />
-                {committing
-                  ? "Working…"
-                  : deliveryEnabled
-                    ? "Send"
-                    : "Queue"}
+                {committing ? "Working…" : "Send"}
                 <kbd aria-hidden>⌘↵</kbd>
               </Button>
             </footer>
