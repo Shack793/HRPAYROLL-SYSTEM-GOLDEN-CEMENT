@@ -471,15 +471,15 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
         });
 
         Route::middleware('permission:manage-own-visitors')->group(function () {
-            Route::get('my-visitors', [VisitorLogController::class, 'myVisitors'])->name('hr.my-visitors.index');
-            Route::post('my-visitors', [VisitorLogController::class, 'storeMyVisitor'])->name('hr.my-visitors.store');
+Route::get('my-visitors', [VisitorLogController::class, 'myVisitors'])->name('hr.my-visitors.index');
         });
 
         Route::middleware('permission:manage-meal-menus')->group(function () {
             Route::get('meal-menus', [MealMenuController::class, 'index'])->name('hr.meal-menus.index');
             Route::post('meal-menus', [MealMenuController::class, 'store'])->name('hr.meal-menus.store');
-            Route::post('meal-menus/schedule', [MealMenuController::class, 'schedule'])->name('hr.meal-menus.schedule');
-            Route::put('meal-menus/{mealMenu}', [MealMenuController::class, 'update'])->name('hr.meal-menus.update');
+Route::post('meal-menus/schedule', [MealMenuController::class, 'schedule'])->name('hr.meal-menus.schedule');
+Route::delete('meal-menus/schedule', [MealMenuController::class, 'destroySchedule'])->name('hr.meal-menus.schedule.destroy');
+Route::put('meal-menus/{mealMenu}', [MealMenuController::class, 'update'])->name('hr.meal-menus.update');
             Route::put('meal-menus/{mealMenu}/toggle-status', [MealMenuController::class, 'toggleStatus'])->name('hr.meal-menus.toggle-status');
         });
 

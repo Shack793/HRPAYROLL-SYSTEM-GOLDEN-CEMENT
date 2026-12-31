@@ -16,6 +16,7 @@ class CalendarController extends Controller
     {
         $user = auth()->user();
         $isEmployee = $user->type === 'employee' || $user->hasRole('employee');
+        $employeeDepartmentId = $user->employee?->department_id ? (int) $user->employee->department_id : null;
 
         if ($user->type === 'employee') {
             if (! $user->hasPermissionTo('view-calendar')) {
@@ -159,11 +160,21 @@ class CalendarController extends Controller
         } else {
             // Get meetings
             $meetings = Meeting::query()
-                ->when($user->hasRole('employee'), function ($query) use ($user) {
-                    $query->where('organizer_id', $user->id)
-                        ->orWhereHas('attendees', function ($q) use ($user) {
-                            $q->where('user_id', $user->id);
-                        });
+                ->when($isEmployee, function ($query) use ($user, $employeeDepartmentId) {
+                    $query->where(function ($q) use ($user, $employeeDepartmentId) {
+                        $q->where('organizer_id', $user->id)
+                            ->orWhereHas('attendees', function ($attendee) use ($user) {
+                                $attendee->where('user_id', $user->id);
+                            });
+
+                        if ($employeeDepartmentId) {
+                            $q->orWhereHas('organizer.employee', function ($employee) use ($employeeDepartmentId) {
+                                $employee->where('department_id', $employeeDepartmentId);
+                            })->orWhereHas('attendees.user.employee', function ($employee) use ($employeeDepartmentId) {
+                                $employee->where('department_id', $employeeDepartmentId);
+                            });
+                        }
+                    });
                 }, function ($query) use ($companyUserIds) {
                     $query->whereIn('created_by', $companyUserIds);
                 })
@@ -202,7 +213,17 @@ class CalendarController extends Controller
             // Get leave applications
             $leaves = LeaveApplication::whereIn('created_by', $companyUserIds)
                 ->where('status', 'approved')
-                ->when($isEmployee, fn ($query) => $query->where('employee_id', $user->id))
+                ->when($isEmployee, function ($query) use ($user, $employeeDepartmentId) {
+                    $query->where(function ($q) use ($user, $employeeDepartmentId) {
+                        $q->where('employee_id', $user->id);
+
+                        if ($employeeDepartmentId) {
+                            $q->orWhereHas('employee.employee', function ($employee) use ($employeeDepartmentId) {
+                                $employee->where('department_id', $employeeDepartmentId);
+                            });
+                        }
+                    });
+                })
                 ->with(['employee', 'leaveType'])
                 ->get()
                 ->map(function ($leave) {
@@ -224,7 +245,15 @@ class CalendarController extends Controller
         // Get birthdays
         $year = now()->year;
         $birthdays = Employee::whereIn('created_by', $companyUserIds)
-            ->when($isEmployee, fn ($query) => $query->where('user_id', $user->id))
+            ->when($isEmployee, function ($query) use ($user, $employeeDepartmentId) {
+                $query->where(function ($q) use ($user, $employeeDepartmentId) {
+                    $q->where('user_id', $user->id);
+
+                    if ($employeeDepartmentId) {
+                        $q->orWhere('department_id', $employeeDepartmentId);
+                    }
+                });
+            })
             ->whereNotNull('date_of_birth')
             ->with('user')
             ->get()

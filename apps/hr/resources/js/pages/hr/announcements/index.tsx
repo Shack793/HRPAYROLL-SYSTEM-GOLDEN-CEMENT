@@ -750,9 +750,9 @@ export default function Announcements() {
         }}
         initialData={currentItem ? {
           ...currentItem,
-          department_ids: currentItem.departments?.[0]?.id?.toString() || '',
-          branch_ids: currentItem.branches?.[0]?.id?.toString() || '',
-          is_company_wide: currentItem.is_company_wide ?? true
+          department_ids: (currentItem.departments || []).map((dept: any) => dept.id.toString()),
+          branch_ids: (currentItem.branches || []).map((branch: any) => branch.id.toString()),
+          is_company_wide: Boolean(currentItem.is_company_wide)
         } : null}
         title={
           formMode === 'create'

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\MealMenuSchedule;
 use App\Models\MealSelection;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -33,9 +34,28 @@ class MyMealSubmissionController extends Controller
         $submissions = $query->paginate($validated['per_page'] ?? 25)->withQueryString();
         $submissions->getCollection()->transform($row);
 
+        $scheduledMenus = MealMenuSchedule::whereIn('created_by', getCompanyAndUsersId())
+            ->whereDate('schedule_date', '>=', Carbon::today()->toDateString())
+            ->with('menu:id,name')
+            ->orderBy('schedule_date')
+            ->orderBy('id')
+            ->get()
+            ->groupBy(fn (MealMenuSchedule $schedule) => $schedule->schedule_date->toDateString())
+            ->map(fn ($group, $date) => [
+                'date' => $date,
+                'menus' => $group
+                    ->map(fn (MealMenuSchedule $schedule) => $schedule->menu?->name)
+                    ->filter()
+                    ->unique()
+                    ->values()
+                    ->all(),
+            ])
+            ->values();
+
         return Inertia::render('hr/meal-menus/my-submissions', [
             'submissions' => $submissions,
             'today' => $today ? $row($today) : null,
+            'scheduledMenus' => $scheduledMenus,
         ]);
     }
 }

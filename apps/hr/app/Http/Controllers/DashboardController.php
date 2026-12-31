@@ -390,38 +390,57 @@ class DashboardController extends Controller
             ->whereDate('date', today())
             ->get();
 
-        $presentTodayIds = $todayAttendance
-            ->filter(function ($record) {
-                if (in_array($record->status, ['present', 'half_day'], true)) {
-                    return true;
-                }
+        $attendanceByEmployee = $todayAttendance->groupBy(fn ($record) => (int) $record->employee_id);
+        $isUnavailableRecord = fn ($record) => in_array($record->status, ['on_leave', 'holiday'], true)
+            || $record->is_holiday
+            || $record->is_weekend;
 
-                return !empty($record->clock_in) && !in_array($record->status, ['on_leave', 'holiday'], true);
-            })
+        $holidayTodayIds = $todayAttendance
+            ->filter(fn ($record) => $isUnavailableRecord($record))
             ->pluck('employee_id')
             ->map(fn ($id) => (int) $id)
             ->unique();
 
-        $unavailableIds = $todayAttendance
-            ->filter(fn ($record) => $record->status === 'holiday' || $record->is_holiday || $record->is_weekend)
-            ->pluck('employee_id')
-            ->map(fn ($id) => (int) $id)
-            ->unique()
-            ->merge($onLeaveTodayIds)
-            ->unique();
+        $unavailableIds = $onLeaveTodayIds->merge($holidayTodayIds)->unique();
 
         if ($isWorkingDay) {
-            $presentToday = $presentTodayIds->intersect($expectedTodayIds)->count();
-            $absentToday = $expectedTodayIds
-                ->reject(fn ($id) => $presentTodayIds->contains($id) || $unavailableIds->contains($id))
-                ->count();
-            $attendanceRate = $expectedTodayIds->count() > 0
-                ? round(($presentToday / $expectedTodayIds->count()) * 100, 1)
+            $eligibleTodayIds = $expectedTodayIds->reject(fn ($id) => $unavailableIds->contains($id))->values();
+            $presentTodayIds = collect();
+            $presentTodayPoints = 0.0;
+
+            foreach ($eligibleTodayIds as $employeeId) {
+                $records = $attendanceByEmployee->get($employeeId, collect());
+                $weight = 0.0;
+
+                foreach ($records as $record) {
+                    if ($isUnavailableRecord($record)) {
+                        continue;
+                    }
+
+                    if ($record->status === 'present') {
+                        $weight = max($weight, 1.0);
+                    } elseif ($record->status === 'half_day') {
+                        $weight = max($weight, 0.5);
+                    } elseif (!empty($record->clock_in) && $record->status !== 'absent') {
+                        $weight = max($weight, 1.0);
+                    }
+                }
+
+                if ($weight > 0) {
+                    $presentTodayIds->push($employeeId);
+                    $presentTodayPoints += $weight;
+                }
+            }
+
+            $presentToday = $presentTodayIds->count();
+            $absentToday = $eligibleTodayIds->count() - $presentToday;
+            $attendanceRate = $eligibleTodayIds->count() > 0
+                ? round(($presentTodayPoints / $eligibleTodayIds->count()) * 100, 1)
                 : 0;
         } else {
             $presentToday = 0;
             $absentToday = 0;
-            $attendanceRate = 0;
+            $attendanceRate = null;
         }
 
         $onProbation = Employee::whereIn('created_by', $companyUserIds)

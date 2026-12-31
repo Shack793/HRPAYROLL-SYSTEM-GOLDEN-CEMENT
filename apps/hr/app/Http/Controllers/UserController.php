@@ -395,7 +395,7 @@ class UserController extends BaseController
                 'name' => $request->name,
                 'email' => $request->email,
                 'password' => Hash::make($request->password),
-                'created_by' => creatorId(),
+                'created_by' => $created_by,
                 'lang' => $userLang,
             ]);
 

@@ -92,9 +92,9 @@ class HrTypeController extends Controller
         }
 
         $exists = HrType::where('category', $request->category)
-            ->where('name', $request->name)
             ->whereIn('created_by', getCompanyAndUsersId())
-            ->exists();
+            ->get(['name'])
+            ->contains(fn ($type) => mb_strtolower(trim((string) $type->name)) === mb_strtolower(trim((string) $request->name)));
 
         if ($exists) {
             return redirect()->back()->with('error', __('This type already exists for the selected category.'));
@@ -137,10 +137,10 @@ class HrTypeController extends Controller
         }
 
         $exists = HrType::where('category', $request->category)
-            ->where('name', $request->name)
             ->whereIn('created_by', getCompanyAndUsersId())
             ->where('id', '!=', $hrType->id)
-            ->exists();
+            ->get(['name'])
+            ->contains(fn ($type) => mb_strtolower(trim((string) $type->name)) === mb_strtolower(trim((string) $request->name)));
 
         if ($exists) {
             return redirect()->back()->with('error', __('This type already exists for the selected category.'));

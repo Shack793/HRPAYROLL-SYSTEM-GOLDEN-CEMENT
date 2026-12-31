@@ -5,6 +5,7 @@ interface DropdownField {
     name: string;
     label: string;
     required?: boolean;
+    multiple?: boolean;
     options?: { value: string; label: string }[];
     dependencies?: Record<string, { value: string; label: string }[]>;
     apiEndpoint?: string;
@@ -14,8 +15,8 @@ interface DropdownField {
 
 interface DependentDropdownProps {
     fields: DropdownField[];
-    values: Record<string, string>;
-    onChange: (fieldName: string, value: string, formData?: any, additionalData?: any) => void;
+    values: Record<string, any>;
+    onChange: (fieldName: string, value: string | string[], formData?: any, additionalData?: any) => void;
     disabled?: boolean;
     errors?: Record<string, string>;
 }
@@ -36,17 +37,20 @@ export default function DependentDropdown({ fields, values, onChange, disabled =
     });
     const [loading, setLoading] = useState<Record<string, boolean>>({});
 
+    const hasValue = (value: any) => Array.isArray(value) ? value.length > 0 : Boolean(value);
+    const valueToString = (value: any) => Array.isArray(value) ? value.join(',') : String(value ?? '');
+
     // Load options from API
-    const loadOptionsFromAPI = async (field: DropdownField, parentValue?: string) => {
+    const loadOptionsFromAPI = async (field: DropdownField, parentValue?: any) => {
         if (!field.apiEndpoint) return [];
 
         setLoading((prev) => ({ ...prev, [field.name]: true }));
 
         try {
             let endpoint = field.apiEndpoint;
-            if (parentValue) {
+            if (hasValue(parentValue)) {
                 // Replace placeholder with actual value - sanitize parentValue
-                const sanitizedValue = encodeURIComponent(String(parentValue));
+                const sanitizedValue = encodeURIComponent(valueToString(parentValue));
                 const parentFieldName = fields[fields.indexOf(field) - 1]?.name;
                 if (parentFieldName) {
                     endpoint = endpoint.replace(`{${parentFieldName}}`, sanitizedValue);
@@ -97,7 +101,7 @@ export default function DependentDropdown({ fields, values, onChange, disabled =
                     const parentField = fields[index - 1];
                     const parentValue = values[parentField.name];
 
-                    if (parentValue) {
+                    if (hasValue(parentValue)) {
                         if (field.apiEndpoint) {
                             newAvailableOptions[field.name] = await loadOptionsFromAPI(field, parentValue);
                         } else if (field.dependencies) {
@@ -117,21 +121,23 @@ export default function DependentDropdown({ fields, values, onChange, disabled =
         loadAllOptions();
     }, [fields]);
 
-    const handleFieldChange = async (fieldName: string, value: string, fieldIndex: number) => {
+    const handleFieldChange = async (fieldName: string, value: string | string[], fieldIndex: number) => {
         // Clear all dependent fields when parent changes
         fields.slice(fieldIndex + 1).forEach((dependentField) => {
-            onChange(dependentField.name, '');
+            onChange(dependentField.name, dependentField.multiple ? [] : '');
         });
 
         // Get selected field info for the callback
         const currentField = fields.find((f) => f.name === fieldName);
         const currentFieldOptions = availableOptions[fieldName] || currentField?.options || [];
-        const selectedItem = currentFieldOptions.find((opt) => String(opt.value) === String(value));
-        const selectedInfo = selectedItem ? { id: value, name: selectedItem.label } : null;
+        const selectedItem = Array.isArray(value)
+            ? currentFieldOptions.find((opt) => String(opt.value) === String(value[0]))
+            : currentFieldOptions.find((opt) => String(opt.value) === String(value));
+        const selectedInfo = selectedItem ? { id: selectedItem.value, name: selectedItem.label } : null;
 
         // Load options for the next dependent field immediately
         const nextField = fields[fieldIndex + 1];
-        if (nextField && value) {
+        if (nextField && hasValue(value)) {
             if (nextField.apiEndpoint) {
                 const options = await loadOptionsFromAPI(nextField, value);
                 setAvailableOptions((prev) => ({
@@ -150,7 +156,8 @@ export default function DependentDropdown({ fields, values, onChange, disabled =
                 onChange(fieldName, value, { selectedInfo, loadedOptions: options });
                 return;
             } else if (nextField.dependencies) {
-                const dependentOptions = nextField.dependencies[value] || [];
+                const dependencyKey = Array.isArray(value) ? String(value[0]) : String(value);
+                const dependentOptions = nextField.dependencies[dependencyKey] || [];
                 setAvailableOptions((prev) => ({
                     ...prev,
                     [nextField.name]: dependentOptions,
@@ -179,10 +186,15 @@ export default function DependentDropdown({ fields, values, onChange, disabled =
             {fields.map((field, index) => {
                 const isFirstField = index === 0;
                 const parentField = isFirstField ? null : fields[index - 1];
-                const isDisabled = disabled || (!isFirstField && !values[parentField!.name]);
+                const parentValue = parentField ? values[parentField.name] : null;
+                const isDisabled = disabled || (!isFirstField && !hasValue(parentValue));
                 const fieldOptions = availableOptions[field.name] || [];
                 const isLoading = loading[field.name];
                 const hasError = !!errors[field.name];
+                const currentValue = values[field.name];
+                const selectValue = field.multiple
+                    ? (Array.isArray(currentValue) ? currentValue.map(String) : [])
+                    : String(currentValue || '');
 
                 return (
                     <div key={field.name} className="space-y-2">
@@ -190,17 +202,31 @@ export default function DependentDropdown({ fields, values, onChange, disabled =
                             {field.label} {field.required && <span className="text-red-500">*</span>}
                         </label>
                         <select
-                            value={values[field.name] || ''}
-                            onChange={(e) => handleFieldChange(field.name, e.target.value, index)}
+                            multiple={field.multiple}
+                            size={field.multiple ? 4 : undefined}
+                            value={selectValue}
+                            onChange={(e) => {
+                                if (field.multiple) {
+                                    handleFieldChange(
+                                        field.name,
+                                        Array.from(e.target.selectedOptions).map((option) => option.value),
+                                        index
+                                    );
+                                } else {
+                                    handleFieldChange(field.name, e.target.value, index);
+                                }
+                            }}
                             disabled={isDisabled || isLoading || field.disabled}
-                            className={`flex h-10 w-full items-center justify-between rounded-md border bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer ${hasError ? 'border-red-500' : 'border-input'}`}
+                            className={`flex ${field.multiple ? 'min-h-24' : 'h-10'} w-full items-center justify-between rounded-md border bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer ${hasError ? 'border-red-500' : 'border-input'}`}
                         >
-                            <option
-                                value=""
-                                className="relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none text-muted-foreground"
-                            >
-                                {isLoading ? 'Loading...' : `Select ${field.label.toLowerCase()}`}
-                            </option>
+                            {!field.multiple && (
+                                <option
+                                    value=""
+                                    className="relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none text-muted-foreground"
+                                >
+                                    {isLoading ? 'Loading...' : `Select ${field.label.toLowerCase()}`}
+                                </option>
+                            )}
                             {fieldOptions.map((option) => (
                                 <option
                                     key={option.value}

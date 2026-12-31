@@ -135,20 +135,25 @@ export default function RolesCreate() {
                             <p className="text-sm text-muted-foreground">{t('No departments configured yet.')}</p>
                         ) : (
                             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-                                {departments.map((department: any) => (
-                                    <label key={department.id} className="flex items-center gap-2 text-sm cursor-pointer">
-                                        <input
-                                            type="checkbox"
-                                            checked={departmentIds.includes(Number(department.id))}
-                                            onChange={(e) => {
-                                                const id = Number(department.id);
-                                                setDepartmentIds((prev) => e.target.checked ? [...prev, id] : prev.filter((item) => item !== id));
-                                            }}
-                                            className="h-4 w-4 rounded border-border"
-                                        />
-                                        <span>{department.name}</span>
-                                    </label>
-                                ))}
+                                {departments.map((department: any) => {
+                                    const groupIds: number[] = (department.department_ids?.length ? department.department_ids : [department.id]).map(Number);
+                                    const allSelected = groupIds.every((id) => departmentIds.includes(id));
+                                    return (
+                                        <label key={department.id} className="flex items-center gap-2 text-sm cursor-pointer">
+                                            <input
+                                                type="checkbox"
+                                                checked={allSelected}
+                                                onChange={(e) => {
+                                                    setDepartmentIds((prev) => e.target.checked
+                                                        ? Array.from(new Set([...prev, ...groupIds]))
+                                                        : prev.filter((item) => !groupIds.includes(item)));
+                                                }}
+                                                className="h-4 w-4 rounded border-border"
+                                            />
+                                            <span>{department.name}</span>
+                                        </label>
+                                    );
+                                })}
                             </div>
                         )}
                     </CardContent>

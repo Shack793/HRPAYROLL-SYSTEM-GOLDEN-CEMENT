@@ -44,7 +44,6 @@ class MealMenu extends BaseModel
 
         $dayMenuIds = MealMenuSchedule::query()
             ->whereIn('created_by', $companyIds)
-            ->where('schedule_scope', 'day')
             ->whereDate('schedule_date', $day->toDateString())
             ->pluck('meal_menu_id')
             ->unique()
@@ -52,22 +51,6 @@ class MealMenu extends BaseModel
 
         if ($dayMenuIds->isNotEmpty()) {
             $menus = $activeMenus()->whereIn('id', $dayMenuIds)->get();
-            if ($menus->isNotEmpty()) {
-                return $menus;
-            }
-        }
-
-        $weekStart = $day->copy()->startOfWeek(Carbon::MONDAY)->toDateString();
-        $weekMenuIds = MealMenuSchedule::query()
-            ->whereIn('created_by', $companyIds)
-            ->where('schedule_scope', 'week')
-            ->whereDate('schedule_date', $weekStart)
-            ->pluck('meal_menu_id')
-            ->unique()
-            ->values();
-
-        if ($weekMenuIds->isNotEmpty()) {
-            $menus = $activeMenus()->whereIn('id', $weekMenuIds)->get();
             if ($menus->isNotEmpty()) {
                 return $menus;
             }

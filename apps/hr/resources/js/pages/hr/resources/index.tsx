@@ -20,10 +20,10 @@ type Resource = {
 
 export default function EmployeeResources() {
   const { t } = useTranslation();
-  const { resources = [], roles = [], departments = [], canManage, maxFileSizeMb } = usePage().props as {
+  const { resources = [], roles = [], departments = [], canManage, maxFileSizeMb } = usePage().props as unknown as {
     resources: Resource[];
     roles: Array<{ name: string; label: string }>;
-    departments: Array<{ id: number; name: string }>;
+    departments: Array<{ id: number; name: string; department_ids?: number[] }>;
     canManage: boolean;
     maxFileSizeMb: number;
   };
@@ -104,22 +104,26 @@ export default function EmployeeResources() {
                     <p className="text-xs text-muted-foreground">{t('No departments have been created yet. Add departments under Settings to make them available here.')}</p>
                   ) : (
                     <div className="flex flex-wrap gap-3">
-                      {departments.map((department) => (
-                        <label key={department.id} className="flex items-center gap-2 text-sm">
-                          <input
-                            type="checkbox"
-                            checked={departmentIds.includes(String(department.id))}
-                            onChange={(event) =>
-                              setDepartmentIds((current) =>
-                                event.target.checked
-                                  ? [...current, String(department.id)]
-                                  : current.filter((value) => value !== String(department.id)),
-                              )
-                            }
-                          />
-                          {department.name}
-                        </label>
-                      ))}
+                      {departments.map((department) => {
+                        const groupIds = (department.department_ids?.length ? department.department_ids : [department.id]).map(String);
+                        const allSelected = groupIds.every((id) => departmentIds.includes(id));
+                        return (
+                          <label key={department.id} className="flex items-center gap-2 text-sm">
+                            <input
+                              type="checkbox"
+                              checked={allSelected}
+                              onChange={(event) =>
+                                setDepartmentIds((current) =>
+                                  event.target.checked
+                                    ? Array.from(new Set([...current, ...groupIds]))
+                                    : current.filter((value) => !groupIds.includes(value)),
+                                )
+                              }
+                            />
+                            {department.name}
+                          </label>
+                        );
+                      })}
                     </div>
                   )}
                 </fieldset>

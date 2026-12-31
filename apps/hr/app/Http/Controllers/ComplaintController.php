@@ -161,7 +161,9 @@ class ComplaintController extends Controller
                 ->category('complaint')
                 ->whereIn('created_by', getCompanyAndUsersId())
                 ->orderBy('name')
-                ->get(['id', 'name']);
+                ->get(['id', 'name'])
+                ->unique(fn ($type) => mb_strtolower(trim((string) $type->name)))
+                ->values();
 
             return Inertia::render('hr/complaints/index', [
                 'complaints' => $complaints,
@@ -227,7 +229,9 @@ class ComplaintController extends Controller
             ->category('complaint')
             ->whereIn('created_by', getCompanyAndUsersId())
             ->orderBy('name')
-            ->get(['id', 'name']);
+            ->get(['id', 'name'])
+            ->unique(fn ($type) => mb_strtolower(trim((string) $type->name)))
+            ->values();
 
         $againstEmployees = User::emp()
             ->with('employee')
@@ -304,6 +308,18 @@ class ComplaintController extends Controller
         $complaintTypeName = $complaintType?->name ?? $request->complaint_type;
         if (!$complaintTypeName) {
             return redirect()->back()->withErrors(['complaint_type_id' => __('Complaint type is required')])->withInput();
+        }
+
+        $recentDuplicate = Complaint::where('employee_id', Auth::id())
+            ->where('subject', $request->subject)
+            ->whereDate('complaint_date', $request->complaint_date)
+            ->where('complaint_type_id', $complaintType?->id)
+            ->where('complaint_type', $complaintTypeName)
+            ->where('created_at', '>=', now()->subSeconds(15))
+            ->exists();
+
+        if ($recentDuplicate) {
+            return redirect()->back()->with('success', __('Ticket submitted successfully'));
         }
 
         $hrUser = User::whereIn('created_by', getCompanyAndUsersId())

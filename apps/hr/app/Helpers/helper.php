@@ -2178,3 +2178,30 @@ if (!function_exists('get_seo_setting')) {
             ];
         }
     }
+
+if (!function_exists('getCompanyDepartmentGroups')) {
+    /**
+     * Company departments grouped by name so branch duplicates appear once.
+     * Each group carries every department id sharing that name.
+     */
+    function getCompanyDepartmentGroups(): array
+    {
+        return \App\Models\Department::whereIn('created_by', getCompanyAndUsersId())
+            ->orderBy('name')
+            ->orderBy('id')
+            ->get(['id', 'name'])
+            ->groupBy(fn ($department) => mb_strtolower(trim((string) $department->name)))
+            ->map(function ($group) {
+                $first = $group->first();
+
+                return [
+                    'id' => (int) $first->id,
+                    'name' => $first->name,
+                    'department_ids' => $group->pluck('id')->map(fn ($id) => (int) $id)->values()->all(),
+                ];
+            })
+            ->sortBy(fn ($group) => mb_strtolower((string) $group['name']))
+            ->values()
+            ->all();
+    }
+}

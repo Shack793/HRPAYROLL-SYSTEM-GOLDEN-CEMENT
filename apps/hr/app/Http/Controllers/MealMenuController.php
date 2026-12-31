@@ -22,7 +22,6 @@ class MealMenuController extends Controller
         ]);
         $companyIds = getCompanyAndUsersId();
         $scheduleDate = Carbon::parse($validated['schedule_date'] ?? Carbon::today()->toDateString());
-        $scheduleWeekStart = $scheduleDate->copy()->startOfWeek(Carbon::MONDAY);
 
         $menus = MealMenu::whereIn('created_by', $companyIds)
             ->with('creator:id,name')
@@ -39,43 +38,84 @@ class MealMenuController extends Controller
             ]);
 
         $dayMenuIds = MealMenuSchedule::whereIn('created_by', $companyIds)
-            ->where('schedule_scope', 'day')
             ->whereDate('schedule_date', $scheduleDate->toDateString())
             ->pluck('meal_menu_id')
             ->map(fn ($id) => (int) $id)
             ->unique()
             ->values();
 
-        $weekMenuIds = MealMenuSchedule::whereIn('created_by', $companyIds)
-            ->where('schedule_scope', 'week')
-            ->whereDate('schedule_date', $scheduleWeekStart->toDateString())
-            ->pluck('meal_menu_id')
-            ->map(fn ($id) => (int) $id)
-            ->unique()
+        $schedules = MealMenuSchedule::whereIn('created_by', $companyIds)
+            ->with('menu:id,name,is_active')
+            ->orderBy('schedule_date')
+            ->orderBy('id')
+            ->get()
+            ->groupBy(fn (MealMenuSchedule $schedule) => $schedule->schedule_date->toDateString())
+            ->map(fn ($group, $date) => [
+                'date' => $date,
+                'menus' => $group
+                    ->map(fn (MealMenuSchedule $schedule) => [
+                        'id' => $schedule->menu?->id,
+                        'name' => $schedule->menu?->name ?? __('Unavailable menu'),
+                        'is_active' => (bool) $schedule->menu?->is_active,
+                    ])
+                    ->filter(fn ($menu) => $menu['id'] !== null)
+                    ->unique('id')
+                    ->values()
+                    ->all(),
+            ])
             ->values();
 
         return Inertia::render('hr/meal-menus/index', [
             'menus' => $menus,
             'scheduleDate' => $scheduleDate->toDateString(),
-            'scheduleWeekStart' => $scheduleWeekStart->toDateString(),
             'dayMenuIds' => $dayMenuIds,
-            'weekMenuIds' => $weekMenuIds,
+            'schedules' => $schedules,
         ]);
     }
 
     public function schedule(Request $request)
     {
         $validated = $request->validate([
-            'date' => 'required|date_format:Y-m-d',
-            'scope' => 'required|in:day,week',
+            'date' => 'nullable|date_format:Y-m-d',
+            'dates' => 'nullable|array|min:1|max:366',
+            'dates.*' => 'date_format:Y-m-d',
+            'start_date' => 'nullable|date_format:Y-m-d',
+            'end_date' => 'nullable|date_format:Y-m-d|after_or_equal:start_date',
             'meal_menu_ids' => 'nullable|array',
             'meal_menu_ids.*' => 'integer|distinct',
         ]);
         $companyIds = getCompanyAndUsersId();
-        $date = Carbon::createFromFormat('Y-m-d', $validated['date'])->startOfDay();
-        $scheduleDate = $validated['scope'] === 'week'
-            ? $date->copy()->startOfWeek(Carbon::MONDAY)->toDateString()
-            : $date->toDateString();
+        $dates = collect();
+
+        if (! empty($validated['dates'])) {
+            $dates = collect($validated['dates']);
+        } elseif (! empty($validated['start_date'])) {
+            $start = Carbon::createFromFormat('Y-m-d', $validated['start_date'])->startOfDay();
+            $end = Carbon::createFromFormat('Y-m-d', $validated['end_date'] ?? $validated['start_date'])->startOfDay();
+            for ($day = $start->copy(); $day->lte($end); $day->addDay()) {
+                $dates->push($day->toDateString());
+            }
+        } elseif (! empty($validated['date'])) {
+            $dates->push($validated['date']);
+        }
+
+        $dates = $dates
+            ->map(fn ($date) => Carbon::parse($date)->toDateString())
+            ->unique()
+            ->sort()
+            ->values();
+
+        if ($dates->isEmpty()) {
+            throw ValidationException::withMessages([
+                'dates' => __('Select at least one date to schedule.'),
+            ]);
+        }
+
+        if ($dates->count() > 366) {
+            throw ValidationException::withMessages([
+                'dates' => __('You can schedule at most 366 days at once.'),
+            ]);
+        }
 
         $menuIds = collect($validated['meal_menu_ids'] ?? [])
             ->map(fn ($id) => (int) $id)
@@ -95,32 +135,51 @@ class MealMenuController extends Controller
             }
         }
 
-        DB::transaction(function () use ($companyIds, $scheduleDate, $validated, $menuIds) {
-            MealMenuSchedule::whereIn('created_by', $companyIds)
-                ->where('schedule_scope', $validated['scope'])
-                ->whereDate('schedule_date', $scheduleDate)
-                ->delete();
+        DB::transaction(function () use ($companyIds, $dates, $menuIds) {
+            foreach ($dates as $scheduleDate) {
+                MealMenuSchedule::whereIn('created_by', $companyIds)
+                    ->whereDate('schedule_date', $scheduleDate)
+                    ->delete();
+            }
 
-            foreach ($menuIds as $menuId) {
-                MealMenuSchedule::create([
-                    'meal_menu_id' => $menuId,
-                    'schedule_scope' => $validated['scope'],
-                    'schedule_date' => $scheduleDate,
-                    'created_by' => creatorId(),
-                    'created_by_user_id' => Auth::id(),
-                ]);
+            foreach ($dates as $scheduleDate) {
+                foreach ($menuIds as $menuId) {
+                    MealMenuSchedule::create([
+                        'meal_menu_id' => $menuId,
+                        'schedule_date' => $scheduleDate,
+                        'created_by' => creatorId(),
+                        'created_by_user_id' => Auth::id(),
+                    ]);
+                }
             }
         });
 
         if ($menuIds->isEmpty()) {
-            $message = __('Schedule cleared. All active menus are available by default.');
-        } elseif ($validated['scope'] === 'week') {
-            $message = __('Weekly menu selection saved for the week of :date.', ['date' => $scheduleDate]);
+            $message = __('Menu schedule cleared for :count day(s). All active menus are available by default.', ['count' => $dates->count()]);
+        } elseif ($dates->count() === 1) {
+            $message = __('Menu selection saved for :date.', ['date' => $dates->first()]);
         } else {
-            $message = __('Menu selection saved for :date.', ['date' => $scheduleDate]);
+            $message = __('Menu selection saved for :count days (:start to :end).', [
+                'count' => $dates->count(),
+                'start' => $dates->first(),
+                'end' => $dates->last(),
+            ]);
         }
 
         return redirect()->back()->with('success', $message);
+    }
+
+    public function destroySchedule(Request $request)
+    {
+        $validated = $request->validate([
+            'date' => 'required|date_format:Y-m-d',
+        ]);
+
+        MealMenuSchedule::whereIn('created_by', getCompanyAndUsersId())
+            ->whereDate('schedule_date', $validated['date'])
+            ->delete();
+
+        return redirect()->back()->with('success', __('Menu schedule removed for :date.', ['date' => $validated['date']]));
     }
 
     public function store(Request $request)

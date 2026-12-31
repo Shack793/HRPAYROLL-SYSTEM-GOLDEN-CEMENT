@@ -29,7 +29,7 @@ interface CompanyDashboardData {
     newEmployeesThisMonth: number;
     jobPostsThisMonth: number;
     candidatesThisMonth: number;
-    attendanceRate: number;
+    attendanceRate: number | null;
     presentToday: number;
     absentToday: number;
     onProbation: number;
@@ -397,9 +397,14 @@ export default function Dashboard({ dashboardData }: { dashboardData: CompanyDas
                   </div>
                 </div>
                 <p className="text-violet-700 dark:text-violet-400 text-xs mb-1">{t('Attendance Rate')}</p>
-                <p className="text-violet-900 dark:text-violet-100 text-2xl font-bold tracking-tight">{stats.attendanceRate}%</p>
+                <p
+                  className="text-violet-900 dark:text-violet-100 text-2xl font-bold tracking-tight"
+                  title={t('Present employees divided by employees expected to work today, excluding approved leave and holidays. Half days count as 0.5.')}
+                >
+                  {stats.attendanceRate == null ? '—' : `${stats.attendanceRate}%`}
+                </p>
                 <div className="mt-2 h-1 w-full rounded-full bg-violet-100 dark:bg-violet-900/40">
-                  <div className="h-1 rounded-full bg-violet-500 transition-all duration-1000 ease-out" style={{ width: mounted ? `${Math.min(stats.attendanceRate, 100)}%` : '0%' }} />
+                  <div className="h-1 rounded-full bg-violet-500 transition-all duration-1000 ease-out" style={{ width: mounted && stats.attendanceRate != null ? `${Math.min(stats.attendanceRate, 100)}%` : '0%' }} />
                 </div>
               </CardContent>
             </Card>

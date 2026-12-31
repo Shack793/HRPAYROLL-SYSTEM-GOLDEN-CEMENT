@@ -16,15 +16,7 @@ class RoleController extends BaseController
     public function index(Request $request)
     {
         if (Auth::user()->can('manage-roles')) {
-            $query = Role::with(['permissions', 'creator'])->where(function ($q) {
-                if (Auth::user()->can('manage-any-roles')) {
-                    $q->whereIn('created_by', getCompanyAndUsersId());
-                } elseif (Auth::user()->can('manage-own-roles')) {
-                    $q->where('created_by', Auth::id());
-                } else {
-                    $q->whereRaw('1 = 0');
-                }
-            });
+            $query = Role::with(['permissions', 'creator'])->whereIn('created_by', getCompanyAndUsersId());
 
 
 
@@ -122,9 +114,7 @@ class RoleController extends BaseController
 
     private function getDepartments()
     {
-        return Department::whereIn('created_by', getCompanyAndUsersId())
-            ->orderBy('name')
-            ->get(['id', 'name']);
+        return getCompanyDepartmentGroups();
     }
 
     private function normalizeDepartmentIds(array $departmentIds): array
@@ -257,7 +247,7 @@ class RoleController extends BaseController
                 $role->description = $request->description;
                 $departmentIds = $this->normalizeDepartmentIds($request->input('department_ids', []));
                 $role->department_ids = !empty($departmentIds) ? $departmentIds : null;
-                $role->created_by = Auth::id();
+                $role->created_by = getCompanyId(Auth::id()) ?? Auth::id();
                 $role->guard_name = 'web';
                 $role->save();
 
