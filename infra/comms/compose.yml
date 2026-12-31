@@ -1,0 +1,60 @@
+# Golden Cement's communications server: eMeet video (LiveKit) and staff mail (Docker Mailserver), with Caddy
+# getting and renewing the certificates for both. Deployed to /opt/golden-cement-comms on the mail VPS.
+# Settings and secrets live in .env next to this file on the server (see .env.example); render.sh writes
+# Caddyfile and livekit.yaml from them.
+name: golden-cement-comms
+services:
+  caddy:
+    image: caddy:2
+    # Host networking: LiveKit and Caddy share 127.0.0.1, and the firewall (ufw) sees their ports directly.
+    network_mode: host
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+
+  livekit:
+    image: livekit/livekit-server:v1.14.1
+    network_mode: host
+    command: ["--config", "/etc/livekit.yaml"]
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
+    restart: unless-stopped
+
+  mailserver:
+    build: ../mail
+    image: golden-cement-ghana-mail:18.1.2
+    hostname: ${MAIL_HOSTNAME:?Set MAIL_HOSTNAME in .env}
+    env_file: mailserver.env
+    environment:
+      WEBMAIL_DOMAIN: ${MAIL_DOMAIN:?Set MAIL_DOMAIN in .env}
+      # Caddy's certificate for the mail hostname, read straight from Caddy's storage; renewals are picked up.
+      SSL_TYPE: manual
+      SSL_CERT_PATH: /caddy-data/caddy/certificates/acme-v02.api.letsencrypt.org-directory/${MAIL_HOSTNAME}/${MAIL_HOSTNAME}.crt
+      SSL_KEY_PATH: /caddy-data/caddy/certificates/acme-v02.api.letsencrypt.org-directory/${MAIL_HOSTNAME}/${MAIL_HOSTNAME}.key
+    ports:
+      - "25:25"
+      # Submission only from the app server (firewall.sh); IPv4 only, so the firewall sees every connection.
+      # IMAP isn't published: incoming mail goes to the app through the bridge, not through a mailbox.
+      - "0.0.0.0:587:587"
+    volumes:
+      - ./data/mail:/var/mail
+      - ./data/state:/var/mail-state
+      - ./data/logs:/var/log/mail
+      - ./mail-config:/tmp/docker-mailserver
+      - caddy-data:/caddy-data:ro
+      - /etc/localtime:/etc/localtime:ro
+    cap_add: [NET_ADMIN]
+    restart: unless-stopped
+    stop_grace_period: 1m
+    healthcheck:
+      test: ["CMD", "dms-healthcheck"]
+      interval: 30s
+      timeout: 10s
+      start_period: 120s
+      retries: 5
+
+volumes:
+  caddy-data: {}
+  caddy-config: {}

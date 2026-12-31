@@ -87,11 +87,20 @@ services:
       MAIL_HOST: mailpit
       MAIL_PORT: "1025"
       MANAGEMENT_PORT: "9090"
+      WEBMAIL_DOMAIN: ${WEBMAIL_DOMAIN:-golden-cement.invalid}
+      WEBMAIL_DELIVERY_ENABLED: ${WEBMAIL_DELIVERY_ENABLED:-false}
+      WEBMAIL_INGRESS_TOKEN: ${WEBMAIL_INGRESS_TOKEN:-}
+      MEET_LIVEKIT_URL: ${MEET_LIVEKIT_URL:-}
+      MEET_LIVEKIT_API_URL: ${MEET_LIVEKIT_API_URL:-}
+      MEET_LIVEKIT_KEY: ${MEET_LIVEKIT_KEY:-}
+      MEET_LIVEKIT_SECRET: ${MEET_LIVEKIT_SECRET:-}
       FINANCE_SEED_DEMODATA: "true"
       FINANCE_SEED_LIVETRAFFIC: "false"
       FINANCE_SECURITY_REQUIREMFA: "false"
       FINANCE_SECURITY_REQUIRESTEPUP: "false"
     volumes: [documents:/var/lib/finance/documents]
+    # Only nginx uses it, for the comms server's calls: video meeting reports and incoming mail.
+    ports: ["127.0.0.1:${FINANCE_API_PORT:-3324}:8080"]
     healthcheck: { disable: true }
     depends_on:
       postgres: { condition: service_healthy }
@@ -111,6 +120,7 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       SITE_LABEL: ${SITE_LABEL:-Golden Cement 3-in-1 test}
       STAFF_TEST_SITE: "true"
+      MEET_LIVEKIT_URL: ${MEET_LIVEKIT_URL:-}
     ports: ["127.0.0.1:${FINANCE_PORT:-3323}:3000"]
     depends_on: [finance-api, redis]
     restart: unless-stopped
