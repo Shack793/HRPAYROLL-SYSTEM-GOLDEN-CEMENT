@@ -27,4 +27,12 @@ class ReservedAddressTest {
         assertThat(NotificationService.reserved("info@nicktcscangambia.gm")).isFalse();
         assertThat(NotificationService.reserved("ops@examples.com")).isFalse();
     }
+
+    @Test
+    void messageIdsUseTheSendersDomain() {
+        String id = NotificationService.messageId("No-Reply@Staff.GoldenCementGhana.com");
+        assertThat(id).matches("<[0-9a-f-]{36}@staff\\.goldencementghana\\.com>");
+        assertThat(NotificationService.messageId("no-reply@staff.goldencementghana.com")).isNotEqualTo(id);
+        assertThat(NotificationService.messageId("finance")).endsWith("@localhost>");
+    }
 }

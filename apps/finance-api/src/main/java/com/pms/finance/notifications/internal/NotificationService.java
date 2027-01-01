@@ -205,6 +205,14 @@ public class NotificationService implements NotificationsApi {
                 : domain.equals(o.replaceFirst("^@", "")) || domain.endsWith("." + o.replaceFirst("^@", "")));
     }
 
+    /** A unique Message-ID on the sender address's domain. */
+    static String messageId(String from) {
+        String f = from == null ? "" : from.trim().toLowerCase(Locale.ROOT);
+        int at = f.lastIndexOf('@');
+        String domain = at > 0 && at < f.length() - 1 ? f.substring(at + 1) : "localhost";
+        return "<" + java.util.UUID.randomUUID() + "@" + domain + ">";
+    }
+
     private static List<String> channels(boolean email, boolean text) {
         return email && text ? List.of("EMAIL", "SMS") : email ? List.of("EMAIL") : List.of("SMS");
     }
@@ -236,9 +244,14 @@ public class NotificationService implements NotificationsApi {
             String replyTo = settings.text(SettingKey.COMPANY_EMAIL);
             String from = !fromAddress.isEmpty() ? fromAddress : replyTo == null || replyTo.isBlank() ? "finance@localhost" : replyTo.trim();
             helper.setFrom(new InternetAddress(from, company == null || company.isBlank() ? null : company, "UTF-8"));
-            if (replyTo != null && !replyTo.isBlank() && !replyTo.trim().equalsIgnoreCase(from)) {
+            // Replies go to the company e-mail, unless it's a placeholder that can't receive: Gmail and others count a
+            // reply address on a fake domain against the message.
+            if (replyTo != null && !replyTo.isBlank() && !replyTo.trim().equalsIgnoreCase(from) && !reserved(replyTo)) {
                 helper.setReplyTo(replyTo.trim());
             }
+            // Message-ID on the sender's own domain, not the container's name (Spring keeps one set here): a mismatch
+            // is one of the things spam filters score.
+            message.setHeader("Message-ID", messageId(from));
             helper.setTo(p.recipient());
             helper.setSubject(p.subject() == null ? company : p.subject());
             if (html != null) {
