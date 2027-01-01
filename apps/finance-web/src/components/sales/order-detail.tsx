@@ -6,7 +6,7 @@ import {
 } from "@pms/ui";
 import {
   ArrowLeft, Ban, CalendarClock, CheckCheck, CircleAlert, Copy, FileText, HandCoins, MessageSquareWarning, PackageCheck, Pencil, RefreshCw, Send,
-  ShieldQuestion, Truck, Undo2, X, Factory, Clock3, Store, Wallet, MapPin,
+  ShieldQuestion, Truck, Undo2, X, Factory, Clock3, Store, Wallet, MapPin, Package,
 } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
@@ -87,25 +87,12 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
   const documentApproved = ["APPROVED", "CREDIT_HOLD", "CONFIRMED", "LOADING", "DISPATCHED", "DELIVERED", "CLOSED"].includes(o.status)
     || (o.status === "CANCELLED" && events.some((e) => e.kind === "APPROVED"));
   const toDistributor = retailer; // a retailer's order always goes to their distributor first
-
-  return (
-    <div className="grid gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <Link href={backHref} className="mb-2 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-muted hover:text-fg"><ArrowLeft className="size-3.5" />{backHref === "/portal/team/dashboard" ? "Dashboard" : backHref === "/portal/team/orders" ? "Retailer orders" : "Orders"}</Link>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-mono text-[24px] font-semibold tracking-tight text-ink">{o.orderNo}</h1>
-            <OrderBadge status={o.status} review={o.reviewStatus} portal={portal} paidHeld={paidButHeld(o)} />
-            {o.channel === "OFFICER" ? <Badge tone="neutral" dot={false}>Taken by {o.createdName}</Badge> : null}
-            {portal && !retailer && o.reviewStatus ? <Badge tone="accent" dot={false}>Retailer · {o.createdName}</Badge> : null}
-          </div>
-          <p className="mt-1 text-[13.5px] text-muted">
-            {!portal ? <><Link href={`/sales/distributors/${o.customerId}`} className="font-medium text-fg hover:text-accent">{o.customerName}</Link> <span className="font-mono text-[12px] text-faint">{o.customerCode}</span> · </> : null}
-            {o.collection === "DELIVERY" ? "Delivery" : "Pickup"} {spreadOut(q.data.loadDays) ? daysRange((q.data.loadDays ?? []).map((d) => d.day)) : longDay(o.scheduledDate ?? o.requestedDate)}
-            {o.scheduledDate && o.scheduledDate !== o.requestedDate ? <span className="text-faint"> (asked for {shortDay(o.requestedDate)})</span> : null}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+  const backLabel = backHref === "/portal/team/dashboard" ? "Dashboard" : backHref === "/portal/team/orders" ? "Retailer orders" : "Orders";
+  // A distributor with money to pay sees one panel: what is due, and every way to pay it.
+  const showDue = portal && !retailer && !paidButHeld(o) && (o.status === "CREDIT_HOLD" || can.payNotice);
+  const walletAvailable = portal && can.payFromWallet && walletSummary.data ? toNumber(walletSummary.data.available) : null;
+  const actions = (
+    <>
           {portal && !retailer && o.status !== "DRAFT" ? <MessageButton portal label="Message Sales" target={{ toType: "DESK", toKey: "SALES", topicType: "ORDER", topicId: o.id }} /> : null}
           {!portal && o.status !== "DRAFT" && (chatDesks.includes("SALES") || chatDesks.includes("ACCOUNTS")) ? (
             <MessageButton label="Message distributor" target={{ toType: "CUSTOMER", toKey: o.customerId, asDesk: chatDesks.includes("SALES") ? "SALES" : "ACCOUNTS", topicType: "ORDER", topicId: o.id }} />
@@ -125,10 +112,33 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
               <Button variant="primary" onClick={() => setDialog("approve")}><CheckCheck />{q.data.amendment ? "Approve again" : "Approve"}</Button>
             </>
           ) : null}
-        </div>
-      </div>
+    </>
+  );
 
-      {!slips.some(s=>s.status!=='CANCELLED') && !!q.data.plannedTrucks?.length ? <Card className="p-5"><h2 className="mb-3 text-sm font-semibold">Selected trucks</h2><div className="grid gap-3 sm:grid-cols-2">{q.data.plannedTrucks.map(t=><div key={`${t.sku}:${t.loadIndex}`} className="rounded-xl border border-border bg-surface-2 p-3"><p className="flex items-center gap-2 font-semibold"><Truck className="size-4 text-accent"/>{t.vehicleReg}</p><p className="mt-1 text-xs text-muted">{lines.find(l=>l.sku===t.sku)?.description??t.sku} · Load {t.loadIndex}</p><p className="mt-1 text-xs">{t.driverName??'Driver to be assigned'}{t.driverPhone?` · ${t.driverPhone}`:''}</p></div>)}</div></Card>:null}
+  return (
+    <div className="grid gap-6">
+      {portal ? <OrderHero detail={q.data} backHref={backHref} backLabel={backLabel} showMoney={showMoney} retailer={retailer} actions={actions} /> : (
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <Link href={backHref} className="mb-2 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-muted hover:text-fg"><ArrowLeft className="size-3.5" />{backLabel}</Link>
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="font-mono text-[24px] font-semibold tracking-tight text-ink">{o.orderNo}</h1>
+              <OrderBadge status={o.status} review={o.reviewStatus} portal={portal} paidHeld={paidButHeld(o)} />
+              {o.channel === "OFFICER" ? <Badge tone="neutral" dot={false}>Taken by {o.createdName}</Badge> : null}
+              {portal && !retailer && o.reviewStatus ? <Badge tone="accent" dot={false}>Retailer · {o.createdName}</Badge> : null}
+            </div>
+            <p className="mt-1 text-[13.5px] text-muted">
+              {!portal ? <><Link href={`/sales/distributors/${o.customerId}`} className="font-medium text-fg hover:text-accent">{o.customerName}</Link> <span className="font-mono text-[12px] text-faint">{o.customerCode}</span> · </> : null}
+              {o.collection === "DELIVERY" ? "Delivery" : "Pickup"} {spreadOut(q.data.loadDays) ? daysRange((q.data.loadDays ?? []).map((d) => d.day)) : longDay(o.scheduledDate ?? o.requestedDate)}
+              {o.scheduledDate && o.scheduledDate !== o.requestedDate ? <span className="text-faint"> (asked for {shortDay(o.requestedDate)})</span> : null}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {actions}
+          </div>
+        </div>
+      )}
+
       {q.data.amendment && !["APPROVED", "REJECTED", "CANCELLED"].includes(o.status) ? (
         <ChangesSinceApproval amendment={q.data.amendment}
           title={portal ? "Your changes are waiting for the sales manager" : can.approve ? "Changed after you approved it" : "Changed after approval"}
@@ -138,9 +148,11 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
       {!portal ? <Card className="p-5"><Progress status={o.status} /></Card> : null}
 
       {portal && !retailer && o.paymentMethod !== "CREDIT" && o.status === "SUBMITTED" ? <div className="rounded-xl border border-accent/20 bg-accent/5 p-4"><p className="font-semibold">Waiting for sales manager approval</p><p className="text-sm text-muted">Don’t pay yet. Once approved, pay against your pro-forma.</p></div> : null}
-      {portal && can.payNotice && o.status !== "CREDIT_HOLD" ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/20 bg-accent/5 p-4"><div><p className="font-semibold">Your order is approved</p><p className="text-sm text-muted">Paid against your pro-forma? Send the transaction reference.</p></div><Button variant="primary" onClick={()=>setDialog("pay")}><HandCoins />I've paid</Button></div> : null}
-      {portal && can.payFromWallet && walletSummary.data ? <WalletOffer detail={q.data} available={toNumber(walletSummary.data.available)} onPay={setWalletPay} /> : null}
-      <Banners detail={q.data} portal={portal} retailer={retailer} onPay={() => setDialog("pay")} onRecheck={() => act.mutate({ path: "recheck", ok: "Checked again" })}
+      {showDue ? <PaymentDue detail={q.data} wallet={walletAvailable} onWallet={setWalletPay} onPaid={() => setDialog("pay")}
+        onRecheck={() => act.mutate({ path: "recheck", ok: "Checked again" })} busy={act.isPending} /> : null}
+      {!showDue && portal && can.payNotice && o.status !== "CREDIT_HOLD" ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/20 bg-accent/5 p-4"><div><p className="font-semibold">Your order is approved</p><p className="text-sm text-muted">Paid against your pro-forma? Send the transaction reference.</p></div><Button variant="primary" onClick={()=>setDialog("pay")}><HandCoins />I've paid</Button></div> : null}
+      {!showDue && portal && can.payFromWallet && walletSummary.data ? <WalletOffer detail={q.data} available={toNumber(walletSummary.data.available)} onPay={setWalletPay} /> : null}
+      <Banners detail={q.data} portal={portal} retailer={retailer} hidePayment={showDue} onPay={() => setDialog("pay")} onRecheck={() => act.mutate({ path: "recheck", ok: "Checked again" })}
         onReceived={() => setReceivedReview(true)} onOverride={() => setDialog("override")}
         onTrucks={() => setDialog("trucks")} onClaim={() => setDialog("claim")} busy={act.isPending} />
 
@@ -163,7 +175,20 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
           </Section>
 
           <Section title={`Trucks · ${openSlips.length || o.trucks}`} actions={can.assignTrucks ? <Button size="sm" onClick={() => setDialog("trucks")}><Truck />{openSlips.some((s) => s.status === "ISSUED" && !s.vehicleReg) ? "Add trucks and drivers" : "Change trucks and days"}</Button> : null}>
-            {!openSlips.length ? (
+            {!openSlips.length && q.data.plannedTrucks?.length ? (
+              <div className="grid gap-2.5 md:grid-cols-2">
+                {q.data.plannedTrucks.map((t, i) => (
+                  <div key={`${t.sku}:${t.loadIndex}`} className="order-planned-truck">
+                    <span className="order-planned-truck-icon" aria-hidden><Truck /></span>
+                    <div className="min-w-0">
+                      <p className="font-mono text-[14px] font-semibold tracking-wide text-ink">{t.vehicleReg}</p>
+                      <p className="truncate text-[12px] text-muted">Truck {i + 1} · {lines.find((l) => l.sku === t.sku)?.description ?? t.sku}</p>
+                      <p className="text-[12px] text-fg/80">{t.driverName ?? "Driver to be assigned"}{t.driverPhone ? ` · ${t.driverPhone}` : ""}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : !openSlips.length ? (
               <p className="rounded-xl border border-dashed border-border-strong p-4 text-[13px] text-muted">
                 {["DRAFT", "SUBMITTED", "RETURNED", "APPROVED", "CREDIT_HOLD"].includes(o.status)
                   ? `${truckCount(o.trucks)}. Each gets a loading slip once the order is confirmed.` : "No trucks."}
@@ -224,9 +249,11 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
             </Card>
           ) : null}
           <Card className="p-5">
+            {portal ? <p className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Details</p> : null}
             <dl className="grid gap-3.5 text-[13px]">
-              {showMoney ? <Fact k="Total">{<span className="text-[18px] font-semibold tabular text-ink">{money(o.total)}</span>}</Fact> : null}
-              <Fact k="Load">{toNumber(o.tonnes).toLocaleString("en-GH")} t · {truckCount(o.trucks)}</Fact>
+              {/* The portal's header already shows the total and the load. */}
+              {showMoney && !portal ? <Fact k="Total">{<span className="text-[18px] font-semibold tabular text-ink">{money(o.total)}</span>}</Fact> : null}
+              {!portal ? <Fact k="Load">{toNumber(o.tonnes).toLocaleString("en-GH")} t · {truckCount(o.trucks)}</Fact> : null}
               <Fact k={o.collection === "DELIVERY" ? "Deliver to" : "Collect from"}>{o.collection === "DELIVERY" ? (
                 truckSiteNames(q.data).length > 1
                   ? <>{new Set(truckSiteNames(q.data)).size} sites<span className="block text-[12px] text-muted">{truckSiteNames(q.data).map((n, i) => `Truck ${i + 1} ${n}`).join(" · ")}</span></>
@@ -301,8 +328,8 @@ function Fact({ k, children }: { k: string; children: React.ReactNode }) {
 }
 
 /** The one thing that needs doing now, in plain words. */
-function Banners({ detail, portal, retailer = false, onPay, onRecheck, onReceived, onOverride, onTrucks, onClaim, busy }: {
-  detail: Detail; portal: boolean; retailer?: boolean; onPay: () => void; onRecheck: () => void; onReceived: () => void; onOverride: () => void; onTrucks: () => void;
+function Banners({ detail, portal, retailer = false, hidePayment = false, onPay, onRecheck, onReceived, onOverride, onTrucks, onClaim, busy }: {
+  detail: Detail; portal: boolean; retailer?: boolean; hidePayment?: boolean; onPay: () => void; onRecheck: () => void; onReceived: () => void; onOverride: () => void; onTrucks: () => void;
   onClaim: () => void; busy: boolean;
 }) {
   const { order: o, can, slips } = detail;
@@ -312,7 +339,7 @@ function Banners({ detail, portal, retailer = false, onPay, onRecheck, onReceive
     <div className={cn("flex flex-wrap items-center gap-4 rounded-xl border p-4",
       tone === "bad" ? "border-bad/30 bg-bad-soft" : tone === "warn" ? "border-warn/30 bg-warn-soft" : tone === "good" ? "border-good/30 bg-good-soft" : tone === "violet" ? "border-violet/30 bg-violet-soft" : "border-accent/30 bg-accent-soft")}>
       <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface/70 [&_svg]:size-[18px]">{icon}</span>
-      <div className="min-w-0 flex-1"><p className="font-semibold text-ink">{title}</p><div className="text-[13px] text-fg/80">{body}</div></div>
+      <div className="min-w-0 flex-1"><p className="font-semibold text-ink">{title}</p>{body ? <div className="text-[13px] text-fg/80">{body}</div> : null}</div>
       {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
     </div>
   );
@@ -323,9 +350,9 @@ function Banners({ detail, portal, retailer = false, onPay, onRecheck, onReceive
     // Paid in full: the only thing left is Accounts releasing the account hold.
     out.push(box("warn", <HandCoins />, portal ? "Paid: waiting for Accounts" : "Paid, but the account is on hold", o.creditMessage ?? "",
       can.recheck ? <Button size="sm" loading={busy} onClick={onRecheck}><RefreshCw />Check again</Button> : null));
-  } else if (o.status === "CREDIT_HOLD") {
+  } else if (o.status === "CREDIT_HOLD" && !hidePayment) {
     out.push(box("bad", <HandCoins />, portal ? "Approved: payment needed before loading" : "Approved, waiting for payment or credit",
-      <>{o.creditMessage}{portal && ["BANK_TRANSFER", "MOMO", "WALLET"].includes(o.paymentMethod) ? " Pay any outstanding balance against your pro-forma and report the reference. Once the cashier verifies sufficient payment, we confirm the order and send your loading slips." : ""}</>,
+      null,
       <>
         {can.payNotice ? <Button size="sm" variant="primary" onClick={onPay}><HandCoins />I've paid</Button> : null}
         {can.askOverride ? <Button size="sm" onClick={onOverride}><ShieldQuestion />Ask finance for an override</Button> : null}
@@ -788,11 +815,11 @@ function PayDialog({ open, onClose, detail }: { open: boolean; onClose: () => vo
     <Dialog open={open} onOpenChange={(v) => !v && onClose()} title="Tell us about your payment" description="The cashier verifies it. Loading slips follow."
       footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!ref.trim() || !files.length || toNumber(amount) <= 0} loading={save.isPending} onClick={() => save.mutate(undefined)}><HandCoins />Send</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Amount paid (GH₵)" hint="Fixed to the outstanding order amount"><Input inputMode="decimal" value={groupDigits(amount)} readOnly aria-readonly="true" /></Field>
+        <Field label="Amount paid (GH₵)"><Input inputMode="decimal" value={groupDigits(amount)} readOnly aria-readonly="true" /></Field>
         {chooses
           ? <Field label="How" hint="The rest of a wallet order"><NativeSelect value={picked} onChange={(e) => setPicked(e.target.value)}><option value="BANK_TRANSFER">{PAYMENT_LABEL.BANK_TRANSFER}</option><option value="MOMO">{PAYMENT_LABEL.MOMO}</option></NativeSelect></Field>
-          : <Field label="How" hint="Payment method selected on your order"><Input value={PAYMENT_LABEL[method] ?? method} readOnly aria-readonly="true" /></Field>}
-        <Field label="Payment reference number" hint="From the bank slip or the MoMo message"><Input value={ref} onChange={(e) => setRef(e.target.value)} /></Field>
+          : <Field label="How"><Input value={PAYMENT_LABEL[method] ?? method} readOnly aria-readonly="true" /></Field>}
+        <Field label="Payment reference number"><Input value={ref} onChange={(e) => setRef(e.target.value)} /></Field>
         <Field label="Paid on"><Input type="date" value={paidOn} max={today()} onChange={(e) => setPaidOn(e.target.value)} /></Field>
         <div className="sm:col-span-2">
           <FileDrop label="Payment proof (required)" files={files} onChange={setFiles} rules={PAYMENT_PROOF_RULES} busy={save.isPending} progress={paymentProgress}
@@ -805,7 +832,7 @@ function PayDialog({ open, onClose, detail }: { open: boolean; onClose: () => vo
 
 /** An event's note: an order's changes as before and after, anything else as written. */
 function EventNote({ e }: { e: Detail["events"][number] }) {
-  const note = eventNote(e);
+  const note = e.kind === "CREDIT_HOLD" ? null : eventNote(e);
   const change = e.kind === "CHANGED" ? changeNote(note) : null;
   if (change) return <>{change.lead ? <p className="text-[12.5px] text-muted">{change.lead}</p> : null}<ChangeRows changes={change.changes} compact stacked className="my-1.5 gap-2" /></>;
   return note ? <p className="text-[12.5px] text-muted">{note}</p> : null;
@@ -831,5 +858,87 @@ function WalletOffer({ detail, available, onPay }: { detail: Detail; available: 
       </div>
       <Button variant="primary" size="sm" onClick={() => onPay({ id: o.id, orderNo: o.orderNo, total: o.total, due, walletPays: pays, onCredit, delivered: o.transportSource === "COMPANY" })}><Wallet />Pay {money(pays)} from wallet</Button>
     </div>
+  );
+}
+
+/** The portal's order header: number and status, where and when, then the four figures a distributor looks for. */
+function OrderHero({ detail, backHref, backLabel, showMoney, retailer, actions }: {
+  detail: Detail; backHref: string; backLabel: string; showMoney: boolean; retailer: boolean; actions: React.ReactNode;
+}) {
+  const o = detail.order;
+  const products = detail.lines.filter((l) => l.kind === "PRODUCT");
+  const bags = products.filter((l) => l.uom === "BAG").reduce((n, l) => n + toNumber(l.quantity), 0);
+  const bulk = products.filter((l) => l.uom !== "BAG").reduce((n, l) => n + toNumber(l.tonnes), 0);
+  const cement = [bags ? qty(String(bags), "BAG") : null, bulk ? `${bulk.toLocaleString("en-GH")} t bulk` : null].filter(Boolean).join(" · ") || "None";
+  const open = detail.slips.filter((s) => s.status !== "CANCELLED");
+  const regs = (open.length ? open.map((s) => s.vehicleReg) : (detail.plannedTrucks ?? []).map((t) => t.vehicleReg)).filter(Boolean) as string[];
+  const sites = truckSiteNames(detail);
+  const place = o.collection === "DELIVERY" ? (sites.length > 1 ? `${new Set(sites).size} sites` : o.siteName) : null;
+  const when = spreadOut(detail.loadDays) ? daysRange((detail.loadDays ?? []).map((d) => d.day)) : longDay(o.scheduledDate ?? o.requestedDate);
+  return (
+    <header className="order-hero">
+      <div className="order-hero-top">
+        <div className="min-w-0">
+          <Link href={backHref} className="order-hero-back"><ArrowLeft className="size-3.5" />{backLabel}</Link>
+          <div className="order-hero-title">
+            <h1>{o.orderNo}</h1>
+            <OrderBadge status={o.status} review={o.reviewStatus} portal paidHeld={paidButHeld(o)} />
+            {o.channel === "OFFICER" ? <Badge tone="neutral" dot={false}>Taken by {o.createdName}</Badge> : null}
+            {!retailer && o.reviewStatus ? <Badge tone="accent" dot={false}>Retailer · {o.createdName}</Badge> : null}
+          </div>
+          <p className="order-hero-sub">
+            {o.collection === "DELIVERY" ? <Truck /> : <Factory />}
+            <span>{o.collection === "DELIVERY" ? "Delivery" : "Pickup"} {when}</span>
+            {o.scheduledDate && o.scheduledDate !== o.requestedDate ? <span className="text-faint">(asked for {shortDay(o.requestedDate)})</span> : null}
+            {place ? <><span aria-hidden className="text-faint">·</span><MapPin /><span>{place}</span></> : null}
+          </p>
+        </div>
+        <div className="order-hero-actions">{actions}</div>
+      </div>
+      <dl className="order-hero-stats">
+        {showMoney ? <HeroStat icon={<Wallet />} k="Total" v={money(o.total)} sub={`${money(o.tax)} VAT and levies`} /> : null}
+        <HeroStat icon={<Package />} k="Cement" v={cement} sub={`${toNumber(o.tonnes).toLocaleString("en-GH")} t`} />
+        <HeroStat icon={<Truck />} k="Trucks" v={truckCount(open.length || o.trucks)}
+          sub={regs.length ? regs.join(", ") : o.transportSource === "COMPANY" ? "Golden Cement vehicles" : "Assign later"} />
+        <HeroStat icon={<HandCoins />} k={retailer ? "Paid by" : "Payment"} v={retailer ? o.customerName : PAYMENT_LABEL[o.paymentMethod] ?? o.paymentMethod} />
+      </dl>
+    </header>
+  );
+}
+
+function HeroStat({ icon, k, v, sub }: { icon: React.ReactNode; k: string; v: React.ReactNode; sub?: React.ReactNode }) {
+  return (
+    <div className="order-hero-stat">
+      <span className="order-hero-stat-icon" aria-hidden>{icon}</span>
+      <div className="min-w-0"><dt>{k}</dt><dd>{v}</dd>{sub ? <dd className="order-hero-stat-sub">{sub}</dd> : null}</div>
+    </div>
+  );
+}
+
+/** What the distributor still has to pay for this order, and every way to pay it: wallet, bank or mobile money. */
+function PaymentDue({ detail, wallet, onWallet, onPaid, onRecheck, busy }: {
+  detail: Detail; wallet: number | null; onWallet: (p: WalletPayment) => void; onPaid: () => void; onRecheck: () => void; busy: boolean;
+}) {
+  const o = detail.order;
+  const onCredit = o.paymentMethod === "CREDIT";
+  const total = toNumber(o.total);
+  const due = !onCredit && detail.paymentAmount != null ? toNumber(detail.paymentAmount) : total;
+  const pays = wallet == null ? 0 : onCredit ? (wallet >= total ? total : 0) : Math.min(wallet, due);
+  return (
+    <section className="order-due" aria-label="Payment needed">
+      <span className="order-due-icon" aria-hidden><HandCoins /></span>
+      <div className="min-w-0 flex-1">
+        <p className="order-due-label">Payment needed</p>
+        <p className="order-due-amount">{money(due)}</p>
+        {wallet != null ? <p className="order-due-wallet"><Wallet />{money(wallet)} in your wallet
+          {pays > 0 && pays < due ? <span> · pay the other {money(due - pays)} by bank or mobile money</span> : null}</p> : null}
+      </div>
+      <div className="order-due-actions">
+        {pays > 0 ? <Button variant="primary" onClick={() => onWallet({ id: o.id, orderNo: o.orderNo, total: o.total, due, walletPays: pays, onCredit, delivered: o.transportSource === "COMPANY" })}>
+          <Wallet />Pay {money(pays)} from wallet</Button> : null}
+        {detail.can.payNotice ? <Button variant={pays > 0 ? "secondary" : "primary"} onClick={onPaid}><HandCoins />I've paid</Button> : null}
+        {detail.can.recheck ? <Button variant="ghost" loading={busy} onClick={onRecheck}><RefreshCw />Check again</Button> : null}
+      </div>
+    </section>
   );
 }

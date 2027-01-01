@@ -65,13 +65,17 @@ test("a Golden Cement delivery is confirmed by the distributor, truck by truck",
 
 test("trucks on one delivery order can go to different sites", async ({ page }) => {
   await page.route("**/api/bff/api/v1/portal/sites", (r) => r.request().method() === "GET" ? r.fulfill({ json: SITES }) : r.fallback());
+  // Delivery means company vehicles: enough free trucks for both loads, whatever the local fleet is doing.
+  await page.route("**/api/bff/api/v1/portal/company-vehicles", (r) => r.fulfill({ json: [
+    { regNo: "GC 2001-26", kind: "FLATBED", capacityT: "50" }, { regNo: "GC 2002-26", kind: "FLATBED", capacityT: "50" },
+  ] }));
   await login(page, "portal", "/portal/order");
   const bags = page.getByRole("textbox", { name: /^Bags/ });
   await expect(bags.first()).toBeVisible();
   if ((await bags.count()) > 1) { await bags.nth(0).fill("1000"); await bags.nth(1).fill("1000"); }
   else await bags.first().fill("2000");
 
-  await page.getByRole("tab", { name: /Deliver to a site/ }).click();
+  await page.getByRole("button", { name: /Use company vehicles/ }).click();
   await expect(page.getByRole("tab", { name: "Same site for all trucks" })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("tab", { name: "A site for each truck" }).click();
   const first = page.getByRole("combobox", { name: "Delivery site for Truck 1" });

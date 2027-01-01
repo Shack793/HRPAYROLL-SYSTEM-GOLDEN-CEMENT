@@ -265,7 +265,8 @@ export function OrderJourney({ status, events, review, paidHeld = false }: { sta
 
 function JourneyEvent({ e }: { e: EventView }) {
   const Icon = EVENT_ICON[e.kind] ?? Check;
-  const note = eventNote(e);
+  // "X must pay first: GHS … needed" repeats the payment panel above the journey.
+  const note = e.kind === "CREDIT_HOLD" ? null : eventNote(e);
   const change = e.kind === "CHANGED" ? changeNote(note) : null;
   const tone = BAD_EVENTS.has(e.kind) ? "is-bad" : WARN_EVENTS.has(e.kind) ? "is-warn" : "";
   return <li className="portal-stage-event">

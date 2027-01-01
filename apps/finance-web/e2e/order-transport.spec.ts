@@ -16,18 +16,19 @@ test('distributor without vehicles is prompted for company transport and the req
   await expect(page.getByText('No vehicles saved on your account')).toBeVisible();
   await page.getByRole('textbox', { name: /^Bags/ }).first().fill('1000');
   await page.getByRole('button', { name: 'Use company vehicles', exact: true }).click();
-  await expect(page.getByRole('button', { name: /Use company vehicles Request/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /Use company vehicles Golden Cement delivers/ })).toHaveAttribute('aria-pressed', 'true');
   const freeTrucks = page.getByRole('list', { name: 'Free company trucks' });
   await expect(freeTrucks).toContainText('GC 1000-26');
   await expect(freeTrucks).toContainText('Flatbed · 50 t');
   await expect(page.getByText('1 of 1 load covered by free trucks')).toBeVisible();
   await expect(page.getByText('Every load has a free truck.', { exact: false })).toBeVisible();
-  await expect(page.getByRole('tab', { name: /Deliver to a site/ })).toHaveAttribute('aria-selected', 'true');
+  // Company vehicles deliver, so the order becomes a delivery and the sites appear.
+  await expect(page.getByRole('radiogroup', { name: 'Delivery site' })).toBeVisible();
   await expect(page.getByText('No vehicles saved on your account')).toHaveCount(0);
   await expect(page.locator('select[aria-label^="Truck for"]')).toHaveCount(0);
   await expect.poll(async () => page.evaluate(() => Object.values(localStorage).some(v => v.includes('"transportSource":"COMPANY"')))).toBe(true);
   await page.reload();
-  await expect(page.getByRole('button', { name: /Use company vehicles Request/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /Use company vehicles Golden Cement delivers/ })).toHaveAttribute('aria-pressed', 'true');
   available = [];
   await page.reload();
   await expect(page.getByText('0 trucks free now')).toBeVisible();
@@ -37,7 +38,7 @@ test('distributor without vehicles is prompted for company transport and the req
   available = [{ regNo: 'GC 1000-26', kind: 'FLATBED', capacityT: '50' }];
   await page.reload();
   await page.setViewportSize({ width: 390, height: 900 });
-  await page.getByRole('button', { name: /Use company vehicles Request/ }).click();
+  await page.getByRole('button', { name: /Use company vehicles Golden Cement delivers/ }).click();
   await page.getByRole('navigation', { name: 'Order sections' }).getByRole('button', { name: /Schedule/ }).click();
   await expect(page.locator('.order-section-when')).toBeInViewport();
   await expect(page.getByRole('complementary', { name: 'Order summary' })).toHaveCount(0);

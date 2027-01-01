@@ -28,6 +28,16 @@ type Mode = "portal" | "staff";
  * Builds an order by the truckload: products, pickup or delivery, the day (with how busy the plant
  * is), how it will be paid, and a summary priced by the server as you go.
  */
+type TransportOption = readonly ['OWN' | 'COMPANY', string, string];
+const TRANSPORT_PORTAL: readonly TransportOption[] = [
+  ['OWN', 'Use my own vehicles', 'Your trucks collect from the plant. Choose them now or later.'],
+  ['COMPANY', 'Use company vehicles', 'Golden Cement delivers to your site.'],
+];
+const TRANSPORT_STAFF: readonly TransportOption[] = [
+  ['OWN', "Distributor's own trucks", 'Their trucks collect from the plant.'],
+  ['COMPANY', 'Company vehicles', 'Golden Cement delivers to their site.'],
+];
+
 export function OrderForm({ mode, customerId, edit, from, start = null, accountType, position, onCustomerChange, customers, retailer = null }: {
   mode: Mode;
   customerId: string | null;
@@ -199,7 +209,8 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
   const vehicleChoicesValid=mode!=='portal'||transportSource==='COMPANY'||plannedTrucks.length===new Set(plannedTrucks.map(s=>s.truckId)).size && loadSlots.every(s=>!chosenVehicles[s.key]||fleet.data?.some(t=>t.id===chosenVehicles[s.key]&&eligible(s,t)));
   const companyCapacity = [...matchLoads(loadSlots.map((slot, i) => ({ key: slot.key, n: i + 1, name: slot.name, load: "", kind: slot.kind, tonnes: slot.tonnes })),
     companyVehicles.data ?? []).values()].every((v) => !!v);
-  const chooseTransport = (source: 'OWN' | 'COMPANY') => { setTransportSource(source); if (source === 'COMPANY') setCollection('DELIVERY'); };
+  // Own trucks collect from the plant; company vehicles deliver to a site (and the order carries the haulage charge).
+  const chooseTransport = (source: 'OWN' | 'COMPANY') => { setTransportSource(source); setCollection(source === 'COMPANY' ? 'DELIVERY' : 'PICKUP'); };
   React.useEffect(() => { if (transportSource === 'COMPANY') setCollection('DELIVERY'); }, [transportSource]);
   // Trucks on different days: each truck's day, the first being the order's day. One truck, or one day: everything on {date}.
   const eachDay = perTruck && loadSlots.length > 1;
@@ -281,14 +292,14 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
     return {
       key: slot.key, n: i + 1, sku: slot.sku, product: slot.name, load: qty(slot.quantity, slot.uom), tonnes: slot.tonnes, bulk: slot.kind === "TANKER",
       day: shortDay(eachDay ? dayOfSlot(slot.key) : firstDay), atPlant: collection === "PICKUP",
-      place: collection === "PICKUP" ? "Collect at Tsopoli" : siteName(eachSite ? siteOfSlot(slot.key) : siteId),
+      place: collection === "PICKUP" ? "Own truck collects" : siteName(eachSite ? siteOfSlot(slot.key) : siteId),
       vehicle: company ? "Golden Cement truck" : registration ?? "Truck to assign later", registration, company,
     };
   });
   const readySteps: ReadyStep[] = [
     { id: "what", label: "Products", icon: PackageOpen, detail: `${lines.length} ${lines.length === 1 ? "product" : "products"}${quote.data ? ` · ${number(quote.data.tonnes)} t` : ""}` },
     { id: "where", label: "Transport", icon: Truck, detail: transportSource === "COMPANY" ? `Company vehicles · ${eachSite ? `${truckSites.length} sites` : siteName(mainSite)}`
-      : collection === "PICKUP" ? "Collect at Tsopoli" : `Delivery · ${eachSite ? `${truckSites.length} sites` : siteName(mainSite)}` },
+      : collection === "PICKUP" ? "Own trucks collect" : `Delivery · ${eachSite ? `${truckSites.length} sites` : siteName(mainSite)}` },
     { id: "when", label: "Schedule", icon: CalendarDays, detail: eachDay ? daysRange(truckDays.map((d) => d.day)) : shortDay(firstDay) },
     { id: "pay", label: retailer ? "Paid by" : "Payment", icon: Wallet, detail: retailer ? retailer.distributor : PAYMENT_LABEL[payment] ?? "Choose how to pay" },
   ];
@@ -340,11 +351,10 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
         </section>
 
         <section onClickCapture={() => markVisited('where')} onChangeCapture={() => markVisited('where')} aria-labelledby="where" className="order-section order-section-where grid gap-3">
-          <StepTitle id="where" n={2} title="Pickup or delivery?" />
-          <Segmented value={collection} onChange={(v) => { setCollection(v); if (v === 'PICKUP') setTransportSource('OWN'); }} options={[
-            { value: "PICKUP", label: <span className="inline-flex items-center gap-1.5"><Factory className="size-3.5" />Collect at Tsopoli</span> },
-            { value: "DELIVERY", label: <span className="inline-flex items-center gap-1.5"><Truck className="size-3.5" />Deliver to a site</span> },
-          ]} />
+          <StepTitle id="where" n={2} title="Transport" />
+          <div className="order-transport-options grid gap-3 sm:grid-cols-2" role="group" aria-label="Transport">{(mode === 'portal' ? TRANSPORT_PORTAL : TRANSPORT_STAFF).map(([value,title,description]) => <button type="button" key={value} aria-pressed={transportSource === value} onClick={() => chooseTransport(value)} className={cn('rounded-xl border p-4 text-left transition-colors', transportSource === value ? 'border-accent bg-accent/5' : 'border-border bg-surface hover:bg-surface-2')}><span className="block text-sm font-semibold text-ink">{title}</span><span className="mt-1 block text-xs text-muted">{description}</span></button>)}</div>
+          {mode === 'portal' ? transportSource === 'OWN' && fleet.data?.length === 0 ? <div className="mb-4 rounded-xl border border-border bg-surface-2 p-4"><p className="text-sm font-medium text-ink">No vehicles saved on your account</p><p className="mt-1 text-xs text-muted">Use available company vehicles for delivery, or add your own vehicle.</p><Button className="mt-3" size="sm" onClick={() => chooseTransport('COMPANY')}>Use company vehicles</Button></div> : null : null}
+          {collection === "DELIVERY" ? <p className="-mb-1 text-[13px] font-semibold text-ink">Deliver to</p> : null}
           {collection === "PICKUP" ? null : !sites.data ? <Skeleton className="h-20" /> : sites.data.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border-strong p-4 text-[13px] text-muted">
               No delivery sites yet. {mode === "portal" ? <Link href="/portal/trucks?tab=sites" className="font-medium text-accent hover:underline">Add a site</Link> : "Add one on the distributor's page."}
@@ -381,18 +391,8 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
             )}
             </>
           )}
-          {mode!=='portal'?(
-            <div className="mt-5 flex items-start gap-3 border-t border-border pt-5 text-[13px] text-muted">
-              <Truck className="mt-0.5 size-4 shrink-0 text-accent"/>
-              <p><span className="font-semibold text-ink">{transportSource === 'COMPANY' ? 'Company vehicles requested. Dispatch confirms the vehicle and schedule.' : 'The distributor brings their own trucks.'}</span></p>
-            </div>
-          ):<div className="mt-5 border-t border-border pt-5">
+          {mode !== 'portal' ? (transportSource === 'COMPANY' ? <p className="text-[13px] text-muted">Dispatch confirms the vehicle and schedule.</p> : null) : <div className="mt-2 border-t border-border pt-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-sm font-semibold"><Truck className="size-4 text-accent"/>Trucks to load</h3>{mode==='portal'?<Link className="text-xs font-medium text-accent hover:underline" href="/portal/trucks">Manage trucks</Link>:null}</div>
-            <div className="order-transport-options mb-4 grid gap-3 sm:grid-cols-2" role="group" aria-label="Transport provider">{([
-              ['OWN', 'Use my own vehicles', 'Choose your saved distributor trucks, or assign them later.'],
-              ['COMPANY', 'Use company vehicles', 'Request Golden Cement transport to your delivery site.'],
-            ] as const).map(([value,title,description]) => <button type="button" key={value} aria-pressed={transportSource === value} onClick={() => chooseTransport(value)} className={cn('rounded-xl border p-4 text-left transition-colors', transportSource === value ? 'border-accent bg-accent/5' : 'border-border bg-surface hover:bg-surface-2')}><span className="block text-sm font-semibold text-ink">{title}</span><span className="mt-1 block text-xs text-muted">{description}</span></button>)}</div>
-            {transportSource === 'OWN' && fleet.data?.length === 0 ? <div className="mb-4 rounded-xl border border-border bg-surface-2 p-4"><p className="text-sm font-medium text-ink">No vehicles saved on your account</p><p className="mt-1 text-xs text-muted">Use available company vehicles for delivery, or add your own vehicle.</p><Button className="mt-3" size="sm" onClick={() => chooseTransport('COMPANY')}>Use company vehicles</Button></div> : null}
             {transportSource === 'COMPANY' ? <CompanyTransportPanel vehicles={companyVehicles} siteName={collection === "DELIVERY" ? (eachSite ? `${truckSites.length} sites` : sites.data?.find((x) => x.id === mainSite)?.name ?? null) : null}
               loads={loadSlots.map((slot, i) => ({ key: slot.key, n: i + 1, name: slot.name, load: qty(slot.quantity, slot.uom), kind: slot.kind, tonnes: slot.tonnes }))}
               onUseOwn={() => chooseTransport("OWN")} onAdjustLoads={() => focusSection("what")} onChooseSite={() => focusSection("where")} /> : <>
@@ -568,7 +568,7 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
             </div>
           </div>
         </Card>
-        {lines.length ? <div className="order-summary-plan"><div><Truck /><span>{transportSource === 'COMPANY' ? 'Company transport' : collection === 'PICKUP' ? 'Collect at Tsopoli' : 'Your delivery vehicles'}</span></div>{collection === 'DELIVERY' && mainSite ? <div><MapPin /><span>{eachSite ? `${truckSites.length} delivery destinations` : sites.data?.find(s => s.id === mainSite)?.name}</span></div> : null}</div> : null}
+        {lines.length ? <div className="order-summary-plan"><div><Truck /><span>{transportSource === 'COMPANY' ? 'Company transport' : collection === 'PICKUP' ? 'Own vehicles' : 'Your delivery vehicles'}</span></div>{collection === 'DELIVERY' && mainSite ? <div><MapPin /><span>{eachSite ? `${truckSites.length} delivery destinations` : sites.data?.find(s => s.id === mainSite)?.name}</span></div> : null}</div> : null}
         {firstDay ? <p className="mt-3 flex items-center justify-center gap-1.5 text-[12px] text-faint"><CalendarDays className="size-3.5" />{eachDay ? daysRange(truckDays.map((d) => d.day)) : shortDay(firstDay)}</p> : null}
       </aside> : null}
       {mode === "portal" ? <>
@@ -578,7 +578,7 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
         <OrderReviewDialog open={review} onOpenChange={(open) => { if (open) setReview(true); else keepEditing(); }} onKeepEditing={keepEditing} onJump={jumpTo}
           sendsTo={toDistributor ? `Sends to ${retailer!.distributor} for approval.` : "Sends to the sales manager for approval."}
           quote={quote.data} priced={priced} trucks={reviewTrucks}
-          transport={transportSource === "COMPANY" ? "Company vehicles" : collection === "PICKUP" ? "Collect at Tsopoli" : "Your delivery vehicles"}
+          transport={transportSource === "COMPANY" ? "Company vehicles" : collection === "PICKUP" ? "Own vehicles" : "Your delivery vehicles"}
           payment={retailer ? { code: null, label: retailer.distributor } : { code: payment || null, label: PAYMENT_LABEL[payment] ?? "Choose how to pay" }}
           paymentLabel={retailer ? "Paid by" : "Payment"} notes={notes.trim()}
           canSend={reviewReady} sending={save.isPending} onSend={() => save.mutate(!edit || ["DRAFT", "RETURNED"].includes(edit.order.status))} />
