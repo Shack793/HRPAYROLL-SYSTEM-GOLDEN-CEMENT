@@ -171,18 +171,34 @@ class StaffServiceTest {
     }
 
     @Test
-    void createsStaffWithATemporaryPasswordThatMustBeChanged() {
+    void createsStaffAndEmailsThemALinkToChooseTheirOwnPassword() {
         StaffService.Created created = asAdmin(() -> staff.create(input("ama.owusu", List.of(Roles.CASHIER), null, true)));
         assertThat(created.member().roles()).containsExactlyInAnyOrder(Roles.CASHIER, Roles.EMPLOYEE);
         assertThat(created.member().type()).isEqualTo("STAFF");
         assertThat(created.member().status()).isEqualTo("SETUP_PENDING");
-        assertThat(created.temporaryPassword()).hasSize(16);
+        assertThat(created.invitationSent()).isTrue();
+        assertThat(created.temporaryPassword()).isNull();
         FakeDirectory.Entry e = directory.byUsername("ama.owusu");
         assertThat(e.person.requiredActions()).containsExactly("UPDATE_PASSWORD", "CONFIGURE_TOTP");
+        assertThat(e.password).isNull();
+        assertThat(directory.emailed).containsExactly(e.person.id());
+        ArgumentCaptor<Object> after = ArgumentCaptor.forClass(Object.class);
+        verify(audit).record(eq("staff.created"), eq("user"), eq(e.person.id()), any(), after.capture());
+        assertThat(after.getValue().toString()).contains("invitationEmailed=true");
+    }
+
+    @Test
+    void givesATemporaryPasswordWhenTheSetPasswordEmailCantBeSent() {
+        directory.failEmails = true;
+        StaffService.Created created = asAdmin(() -> staff.create(input("kojo.mensah", List.of(Roles.CASHIER), null, false)));
+        assertThat(created.invitationSent()).isFalse();
+        assertThat(created.temporaryPassword()).hasSize(16);
+        FakeDirectory.Entry e = directory.byUsername("kojo.mensah");
+        assertThat(e.password).isEqualTo(created.temporaryPassword());
         assertThat(e.temporary).isTrue();
         ArgumentCaptor<Object> after = ArgumentCaptor.forClass(Object.class);
         verify(audit).record(eq("staff.created"), eq("user"), eq(e.person.id()), any(), after.capture());
-        assertThat(after.getValue().toString()).doesNotContain(created.temporaryPassword());
+        assertThat(after.getValue().toString()).doesNotContain(created.temporaryPassword()).contains("invitationEmailed=false");
     }
 
     @Test
@@ -356,6 +372,7 @@ class StaffServiceTest {
         final Map<String, Entry> entries = new LinkedHashMap<>();
         final List<String> signedOut = new ArrayList<>();
         final List<String> emailed = new ArrayList<>();
+        boolean failEmails;
 
         String add(String username, Set<String> roles, boolean enabled) {
             String id = UUID.randomUUID().toString();
@@ -393,7 +410,12 @@ class StaffServiceTest {
         @Override public void deleteCredential(String id, String credentialId) { }
         @Override public List<Session> sessions(String id) { return List.of(); }
         @Override public void signOut(String id) { signedOut.add(id); }
-        @Override public void sendActionsEmail(String id, List<String> actions, int lifespanSeconds) { emailed.add(id); }
+        @Override public void sendActionsEmail(String id, List<String> actions, int lifespanSeconds) {
+            if (failEmails) {
+                throw new IllegalStateException("mail server unreachable");
+            }
+            emailed.add(id);
+        }
         @Override public Lockout lockout(String id) { return new Lockout(false, 0, null, null); }
         @Override public void unlock(String id) { }
         @Override public List<SignInEvent> events(Collection<String> types, Instant since, int max) { return List.of(); }

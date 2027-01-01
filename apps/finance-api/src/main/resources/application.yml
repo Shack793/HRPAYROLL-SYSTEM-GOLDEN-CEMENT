@@ -90,6 +90,14 @@ finance:
   base-currency: GHS
   time-zone: Africa/Accra
   public-base-url: ${FINANCE_PUBLIC_URL:http://localhost:3000}
+  mail:
+    # The sender for every e-mail (an account on the mail server); empty uses the company e-mail in Settings.
+    # Replies go to the company e-mail.
+    from: ${MAIL_FROM:}
+    # A test site e-mails only these addresses or domains (comma-separated); the rest wait in the outbox as HELD.
+    only-to: ${MAIL_ONLY_TO:}
+    # Sending real mail: hold demo addresses on reserved test domains (example.com, .example, .test, .local ...).
+    hold-test-addresses: ${MAIL_HOLD_TEST_ADDRESSES:false}
   security:
     require-step-up: ${FINANCE_REQUIRE_STEP_UP:false}
     require-mfa: ${FINANCE_REQUIRE_MFA:false}

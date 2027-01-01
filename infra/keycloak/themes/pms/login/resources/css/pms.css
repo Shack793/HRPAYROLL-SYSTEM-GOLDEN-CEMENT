@@ -285,3 +285,16 @@ body.pms {
 .pms-setup-manual[open] { padding: 12px 14px; border: 1px dashed color-mix(in srgb, var(--accent) 40%, var(--border)); border-radius: 14px; background: var(--surface-2); }
 .pms-enrollment-dialog .pms-btn { height: 36px; border-radius: 8px; font-size: 13px; }
 .pms-enrollment-dialog .pms-box input { height: 38px; border-radius: 8px; font-size: 14px; }
+
+/* The emailed set-up link's first page: the steps ahead, numbered. */
+.pms-steps { margin: 0; padding: 0; list-style: none; counter-reset: pms-step; display: grid; gap: 10px; }
+.pms-steps li {
+  counter-increment: pms-step; display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; font-weight: 600;
+}
+.pms-steps li::before {
+  content: counter(pms-step); flex: none; width: 26px; height: 26px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-size: 13px;
+}
+/* A link styled as the main button keeps the button's colours over the page's link colour. */
+.pms a.pms-btn-primary, .pms a.pms-btn-primary:hover { color: var(--accent-fg); }

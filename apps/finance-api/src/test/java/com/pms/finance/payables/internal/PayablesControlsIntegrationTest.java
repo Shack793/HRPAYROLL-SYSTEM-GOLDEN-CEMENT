@@ -276,6 +276,8 @@ class PayablesControlsIntegrationTest {
         assertThat(as(EXECUTIVE, () -> approvals.decide(request, true, "Second signature")).status()).isEqualTo("APPROVED");
         assertThat(jdbc.sql("SELECT approved_name FROM payables.payment_runs WHERE id = :r").param("r", run).query(String.class).single())
                 .isEqualTo("Test Finance Manager and Test Executive");
+        jdbc.sql("UPDATE payables.suppliers SET email = 'accounts@supplier.example', bank_name = 'GCB Bank', bank_account = '1021130009876' WHERE id = :s")
+                .param("s", s).update();
         as(OFFICER, () -> {
             payables.confirmPayout((UUID) item.get("id"), "PAY-" + tag(), null);
             return null;
@@ -283,6 +285,14 @@ class PayablesControlsIntegrationTest {
         Map<String, Object> paid = payables.bill(b);
         assertThat(paid.get("status")).isEqualTo("PAID");
         assertThat((BigDecimal) paid.get("wht_withheld")).isEqualByComparingTo("270.00");
+        // The supplier is e-mailed a remittance advice: what was paid, the tax kept back, and the account only by its last digits.
+        Map<String, Object> remit = awaitRow("SELECT recipient, subject, template, html, body FROM notifications.outbox"
+                + " WHERE related_type = 'supplier_payment' AND related_id = :i", (UUID) item.get("id"));
+        assertThat(remit.get("recipient")).isEqualTo("accounts@supplier.example");
+        assertThat(remit.get("template")).isEqualTo("remit");
+        assertThat((String) remit.get("subject")).startsWith("Remittance advice: GH₵ ");
+        assertThat((String) remit.get("html")).contains("Withholding tax kept back for GRA").contains("••••9876").doesNotContain("1021130009876");
+        assertThat((String) remit.get("body")).contains("Withholding tax kept back for GRA: GH₵ 270.00");
         assertTieOutUnchanged(tieBefore);
 
         // a co-signer alone cannot finish a run: an approver signs too
@@ -709,6 +719,26 @@ class PayablesControlsIntegrationTest {
         List<PayablesApi.SubLedgerTie> after = accruals.tieOut(clock.today());
         for (int i = 0; i < before.size(); i++) {
             assertThat(after.get(i).difference()).as(after.get(i).area()).isEqualByComparingTo(before.get(i).difference());
+        }
+    }
+
+    /** A row written by a background listener, waited for up to 15 seconds. */
+    private Map<String, Object> awaitRow(String sql, UUID id) {
+        long until = System.currentTimeMillis() + 15_000;
+        while (true) {
+            List<Map<String, Object>> rows = jdbc.sql(sql).param("i", id).query().listOfRows();
+            if (!rows.isEmpty()) {
+                return rows.getFirst();
+            }
+            if (System.currentTimeMillis() > until) {
+                throw new AssertionError("no row within 15 s: " + sql);
+            }
+            try {
+                Thread.sleep(100);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError(e);
+            }
         }
     }
 

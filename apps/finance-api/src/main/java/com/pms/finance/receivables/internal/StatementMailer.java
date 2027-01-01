@@ -38,15 +38,17 @@ public class StatementMailer {
     private final SettingsService settings;
     private final FinanceClock clock;
     private final FinanceProperties properties;
+    private final ReceivablesDocuments documents;
 
     public StatementMailer(JdbcClient jdbc, ReceivablesQueries queries, NotificationsApi notifications, SettingsService settings,
-                           FinanceClock clock, FinanceProperties properties) {
+                           FinanceClock clock, FinanceProperties properties, ReceivablesDocuments documents) {
         this.jdbc = jdbc;
         this.queries = queries;
         this.notifications = notifications;
         this.settings = settings;
         this.clock = clock;
         this.properties = properties;
+        this.documents = documents;
     }
 
     @Scheduled(cron = "0 15 7 * * *", zone = "Africa/Accra")
@@ -84,9 +86,20 @@ public class StatementMailer {
                 if (st.lines().isEmpty() && st.closing().signum() == 0) {
                     continue;
                 }
-                notifications.queue(NotificationsApi.Message.email((String) c.get("email"),
-                        "Statement of account, " + period(from, to), body(st, from, to, Boolean.TRUE.equals(c.get("portal"))),
-                        "customer", id, "statement:" + id + ":" + from + ":" + to));
+                boolean portal = Boolean.TRUE.equals(c.get("portal"));
+                String subject = "Statement of account, " + period(from, to);
+                String dedupe = "statement:" + id + ":" + from + ":" + to;
+                String to1 = (String) c.get("email");
+                try {
+                    String file = "Statement " + st.customer().code() + " " + from + (from.equals(to) ? "" : " to " + to) + ".pdf";
+                    notifications.queue(new NotificationsApi.Email(to1, subject, "statement", model(st, from, to, portal, file),
+                            List.of(NotificationsApi.Attachment.pdf(file, documents.statementPdf(id, from, to))),
+                            "customer", id, dedupe));
+                } catch (RuntimeException e) {
+                    // The statement PDF couldn't be made: the words alone still go, as before.
+                    log.warn("Statement PDF for {} not made ({}); sending the e-mail without it", st.customer().name(), e.getMessage());
+                    notifications.queue(NotificationsApi.Message.email(to1, subject, body(st, from, to, portal), "customer", id, dedupe));
+                }
                 sent++;
             }
         }
@@ -102,6 +115,56 @@ public class StatementMailer {
             due.add("MONTHLY");
         }
         return due;
+    }
+
+    /** What the designed statement e-mail shows: the four totals, how old the balance is, and the attached PDF. */
+    private Map<String, Object> model(ReceivablesQueries.Statement st, LocalDate from, LocalDate to, boolean portal, String file) {
+        BigDecimal invoiced = st.lines().stream().map(ReceivablesQueries.StatementLine::debit).filter(java.util.Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal received = st.lines().stream().map(ReceivablesQueries.StatementLine::credit).filter(java.util.Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        String[][] buckets = {{"current", "Current", "#1e8e5a"}, {"d30", "1–30 days", "#c9a227"}, {"d60", "31–60 days", "#d9822b"},
+                {"d90", "61–90 days", "#c8553d"}, {"over90", "Over 90 days", "#a61b1b"}};
+        BigDecimal owed = BigDecimal.ZERO;
+        for (String[] b : buckets) {
+            BigDecimal v = st.ageing() == null ? null : st.ageing().get(b[0]);
+            if (v != null && v.signum() > 0) {
+                owed = owed.add(v);
+            }
+        }
+        List<Map<String, Object>> ageing = new java.util.ArrayList<>();
+        for (String[] b : buckets) {
+            BigDecimal v = st.ageing() == null ? null : st.ageing().get(b[0]);
+            if (v != null && v.signum() > 0 && owed.signum() > 0) {
+                int pct = Math.max(3, v.multiply(BigDecimal.valueOf(100)).divide(owed, 0, java.math.RoundingMode.HALF_UP).intValue());
+                Map<String, Object> row = new java.util.LinkedHashMap<>();
+                row.put("label", b[1]);
+                row.put("amount", v);
+                row.put("percent", Math.min(100, pct));
+                row.put("color", b[2]);
+                ageing.add(row);
+            }
+        }
+        boolean overdue = st.overdue() != null && st.overdue().signum() > 0;
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("tone", overdue ? "warn" : "gold");
+        m.put("pill", "Statement");
+        m.put("account", st.customer().name());
+        m.put("accountCode", st.customer().code());
+        m.put("period", period(from, to));
+        m.put("opening", st.opening());
+        m.put("invoiced", invoiced);
+        m.put("received", received);
+        m.put("closing", st.closing());
+        m.put("ageing", ageing);
+        m.put("overdue", st.overdue());
+        m.put("attachment", file);
+        m.put("portal", portal);
+        m.put("accountUrl", properties.publicBaseUrl() + "/portal/account");
+        m.put("preheader", (st.closing().signum() > 0 ? "Balance GH₵ " + Amounts.moneyText(st.closing()) : "Nothing owed")
+                + (overdue ? ", GH₵ " + Amounts.moneyText(st.overdue()) + " overdue" : "") + ". Statement attached.");
+        m.put("text", body(st, from, to, portal));
+        return m;
     }
 
     private String body(ReceivablesQueries.Statement st, LocalDate from, LocalDate to, boolean portal) {

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{email/_layout :: page(~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <div class="icon">i</div>
+  <p class="kicker">Delivery to confirm</p>
+  <h1>Your cement was delivered: please confirm it</h1>
+  <p>Truck <b th:text="${truck}">GT</b> delivered <b th:text="${loaded}">600 bags</b> for order <b th:text="${orderNo}">ORD</b><th:block th:if="${receivedBy != null}">, received by <b th:text="${receivedBy}">name</b></th:block>. Check it and confirm, or tell us what was short or broken.</p>
+  <table th:replace="~{email/_blocks :: facts(${facts})}"></table>
+  <div class="btns">
+    <a class="btn p" th:href="${orderUrl}">Confirm the delivery</a>
+    <a class="btn s" th:href="${orderUrl}">Report a problem</a>
+  </div>
+  <div class="note blue"><b>Your invoice follows your confirmation</b>If you don't confirm by <th:block th:text="${invoiceBy}">date</th:block>, it is invoiced without it. Report short or broken bags before then.</div>
+</th:block>
+</body>
+</html>

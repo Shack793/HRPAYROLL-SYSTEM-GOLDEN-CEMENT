@@ -21,7 +21,7 @@ type Member = {
   activeSessions: number; lastActive: string | null; you: boolean;
   lastSignIn: string | null; pendingRoles: string[]; pendingRequestNo: string | null;
 };
-type Created = { member: Member; temporaryPassword: string };
+type Created = { member: Member; temporaryPassword: string | null; invitationSent: boolean };
 type RoleInfo = { name: string; label: string; description: string; kind: "STAFF" | "DISTRIBUTOR"; permissions: string[] };
 type Detail = {
   member: Member;
@@ -319,12 +319,14 @@ function MemberForm({ state, onClose, roles, onCreated }: {
       <Dialog open={!!state} onOpenChange={(o) => !o && onClose()} title={`${created.member.name} can now sign in`}
         footer={<><Button onClick={() => { onClose(); onCreated(created.member.id); }}>Open their account</Button><Button variant="primary" onClick={onClose}>Done</Button></>}>
         <div className="grid gap-4">
-          <p className="text-[13.5px] text-muted">Give them their username and this temporary password in person or by phone. It is shown only once; at first sign-in they choose their own{created.member.requiredActions.includes("CONFIGURE_TOTP") ? " and set up an authenticator app" : ""}.</p>
+          {created.invitationSent || !created.temporaryPassword
+            ? <p className="text-[13.5px] text-muted">We emailed <b className="text-fg">{created.member.email}</b> a link to choose their own password{created.member.requiredActions.includes("CONFIGURE_TOTP") ? " and set up an authenticator app" : ""}. It works for 3 days. No email? Use Reset password on their account.</p>
+            : <p className="text-[13.5px] text-muted">The email couldn&apos;t be sent. Give them their username and this temporary password in person or by phone. It is shown only once; at first sign-in they choose their own{created.member.requiredActions.includes("CONFIGURE_TOTP") ? " and set up an authenticator app" : ""}.</p>}
           <dl className="grid gap-3 rounded-xl border border-border bg-surface-2 p-4">
             <div className="flex items-center justify-between gap-3"><dt className="text-[12.5px] text-muted">Username</dt><dd className="font-mono text-[14px] text-fg">{created.member.username}</dd></div>
-            <div className="flex items-center justify-between gap-3"><dt className="text-[12.5px] text-muted">Temporary password</dt>
+            {created.temporaryPassword && <div className="flex items-center justify-between gap-3"><dt className="text-[12.5px] text-muted">Temporary password</dt>
               <dd className="flex items-center gap-2"><span className="font-mono text-[15px] font-semibold tracking-wide text-ink">{created.temporaryPassword}</span>
-                <Button size="icon-sm" variant="ghost" aria-label="Copy password" onClick={() => { navigator.clipboard.writeText(created.temporaryPassword); toast.success("Copied"); }}><Copy /></Button></dd></div>
+                <Button size="icon-sm" variant="ghost" aria-label="Copy password" onClick={() => { navigator.clipboard.writeText(created.temporaryPassword ?? ""); toast.success("Copied"); }}><Copy /></Button></dd></div>}
           </dl>
         </div>
       </Dialog>
@@ -334,7 +336,7 @@ function MemberForm({ state, onClose, roles, onCreated }: {
   return (
     <Dialog open={!!state} onOpenChange={(o) => !o && onClose()} className="max-w-2xl"
       title={editing ? `Edit ${editing.name}` : customer ? "Add a distributor login" : "Add a staff member"}
-      description={editing ? undefined : customer ? "A portal sign-in for one distributor." : "They change the password at first sign-in."}
+      description={editing ? undefined : customer ? "A portal sign-in for one distributor." : "We email them a link to choose their password."}
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!valid} loading={save.isPending} onClick={() => save.mutate(undefined)}>{editing ? "Save" : "Create account"}</Button></>}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="First name"><Input autoFocus value={f.firstName} onChange={set("firstName")} /></Field>

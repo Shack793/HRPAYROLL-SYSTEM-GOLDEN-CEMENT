@@ -49,9 +49,11 @@ class SalesNotices {
     private final SettingsService settings;
     private final FinanceProperties properties;
     private final LiveHub live;
+    private final CustomerMail mail;
+    private final PortalEmails portalEmails;
 
     SalesNotices(JdbcClient jdbc, NotificationsApi notifications, StaffApi staff, CustomersApi customers,
-                 SettingsService settings, FinanceProperties properties, LiveHub live) {
+                 SettingsService settings, FinanceProperties properties, LiveHub live, CustomerMail mail, PortalEmails portalEmails) {
         this.jdbc = jdbc;
         this.notifications = notifications;
         this.staff = staff;
@@ -59,6 +61,8 @@ class SalesNotices {
         this.settings = settings;
         this.properties = properties;
         this.live = live;
+        this.mail = mail;
+        this.portalEmails = portalEmails;
     }
 
     /* ------------------------------------------------------------ order steps */
@@ -101,11 +105,7 @@ class SalesNotices {
         if ("COMPANY".equals(o.transportSource())) {
             companyDeliveryConfirmed(o, when);
         } else {
-            String body = "Order " + o.orderNo() + " is confirmed for " + when + where + ".\n\n" + summary(o)
-                    + "\n" + o.trucks() + (o.trucks() == 1 ? " loading slip has" : " loading slips have") + " been issued, one per truck."
-                    + "\nAdd your trucks and drivers here, and each driver gets their slip by text: " + portal(o)
-                    + "\n\nBring the loading slip (printed or on a phone) to the gate at Tsopoli.";
-            toDistributor(o, "Order " + o.orderNo() + " confirmed for " + when, body, "confirmed");
+            designed(() -> mail.confirmed(o, "confirmed"), o);
             officer(o, "Order " + o.orderNo() + " confirmed", o.customerName() + ": " + summaryLine(o) + " for " + when + where, "confirmed");
             sms(o, "Golden Cement: order " + o.orderNo() + " confirmed for " + when + where + ". " + o.trucks()
                     + " truck(s). Add your trucks in the portal, then each comes to the Tsopoli gate with its loading slip.", "confirmed");
@@ -122,10 +122,7 @@ class SalesNotices {
      * Fleet is asked to book a truck and driver for each load, with its day and site.
      */
     private void companyDeliveryConfirmed(OrderView o, String when) {
-        toDistributor(o, "Order " + o.orderNo() + " confirmed for delivery from " + when,
-                "Order " + o.orderNo() + " is confirmed. Golden Cement trucks deliver it to your site from " + when + ".\n\n" + summary(o)
-                        + "\nWe book a truck for each load, and you get a text as each one leaves the plant. Nothing is cancelled while a load"
-                        + " waits for its truck.\nWhen the cement arrives, confirm it here: " + portal(o), "confirmed");
+        designed(() -> mail.confirmed(o, "confirmed"), o);
         officer(o, "Order " + o.orderNo() + " confirmed", o.customerName() + ": " + summaryLine(o) + ", delivered by company trucks from " + when,
                 "confirmed");
         sms(o, "Golden Cement: order " + o.orderNo() + " confirmed. Our trucks deliver it to your site from " + when
@@ -169,13 +166,7 @@ class SalesNotices {
         };
         if (!"CREDIT".equals(o.paymentMethod())) {
             // Approved first, paid second: the distributor pays against the pro-forma; the invoice follows each truck out.
-            toDistributor(o, "Order " + o.orderNo() + " is approved: pay against your pro-forma",
-                    "The sales manager approved order " + o.orderNo() + ". Your pro-forma totals GHS " + money(o.total())
-                            + ". Pay any outstanding balance against it by bank transfer, bank deposit or mobile money, quoting " + o.orderNo() + " as the reference.\n\n" + msg
-                            + "\n\nThen tell us in the portal with the payment reference (\"I've paid\"). As soon as the cashier verifies it,"
-                            + " the order is confirmed and you get your loading slips. Your invoice is issued "
-                            + ("DELIVERY".equals(o.collection()) ? "once you confirm each Golden Cement delivery." : "as each truck leaves the plant.")
-                            + "\n\nPro-forma and order: " + portal(o), "credit-hold");
+            designed(() -> mail.proforma(o, "credit-hold"), o);
         } else {
             toDistributor(o, "Order " + o.orderNo() + " is approved: payment needed",
                     "Order " + o.orderNo() + " is approved, but we can't load it yet.\n\n" + msg + "\n\n" + how
@@ -276,6 +267,7 @@ class SalesNotices {
     /** A Golden Cement truck's driver recorded the delivery at the distributor's site: they confirm it, and it is invoiced then. */
     void deliveryToConfirm(OrderView o, Sales.SlipView s, String receivedBy, String invoiceBy) {
         String truck = s.vehicleReg() != null ? s.vehicleReg() : s.slipNo();
+        designed(() -> mail.deliveryToConfirm(o, s, receivedBy, invoiceBy), o);
         sms(o, "Golden Cement: truck " + truck + " delivered " + qty(s.bagsLoaded() != null && "BAG".equals(s.uom()) ? s.bagsLoaded() : s.quantity(), s.uom())
                 + " for order " + o.orderNo() + (receivedBy == null ? "" : ", received by " + receivedBy) + ". Confirm the delivery: " + portal(o)
                 + ". It's invoiced then, or automatically on " + invoiceBy + ".", "delivery-to-confirm:" + s.slipNo());
@@ -357,8 +349,7 @@ class SalesNotices {
 
     /** The distributor approved, declined, handed over or cancelled a retailer's order: the retailer hears about it. */
     void retailerOrderChanged(UUID customerId, UUID orderId, String orderNo, String retailerId, String step, String text) {
-        String to = jdbc.sql("SELECT email FROM sales.distributor_users WHERE customer_id = :c AND user_id = :u AND active")
-                .param("c", customerId).param("u", retailerId).query(String.class).optional().orElse(null);
+        String to = portalEmails.ofUser(customerId, retailerId).orElse(null);
         if (to == null) {
             return;
         }
@@ -368,9 +359,7 @@ class SalesNotices {
 
     void retailerBilling(UUID customer, String retailer, UUID subject, String step, String title, String text, boolean toOwners) {
         String destination = link("/portal/retailer-billing");
-        List<String> recipients = toOwners ? List.copyOf(distributorEmails(customer)) : jdbc.sql(
-                "SELECT email FROM sales.distributor_users WHERE customer_id=:c AND user_id=:u AND active AND deleted_at IS NULL")
-                .param("c",customer).param("u",retailer).query(String.class).list();
+        List<String> recipients = toOwners ? List.copyOf(distributorEmails(customer)) : portalEmails.ofUser(customer, retailer).stream().toList();
         for (String to : recipients) send(Message.email(to,title,text+"\n\nOpen your trade account: "+destination+sign(customer),
                 "retailer_billing",subject,"retailer-billing:"+subject+":"+step+":"+to));
     }
@@ -389,7 +378,10 @@ class SalesNotices {
     void paymentChecked(OrderView o,UUID noticeId,boolean found,BigDecimal amount,String receiptNo,String note){
         String subject=found?"Payment verified for "+o.orderNo():"Payment needs checking for "+o.orderNo();
         String body=found?"Accounts verified GHS "+money(amount)+". Receipt "+receiptNo+".\n\n"+("CONFIRMED".equals(o.status())?"Your order is confirmed and loading slips are ready.":"SUBMITTED".equals(o.status())?"Payment is recorded. Your order is awaiting the sales manager's approval.":"Your payment is recorded. "+(o.creditMessage()==null?"Check your order for the next step.":o.creditMessage())):"Accounts could not find the payment.\n\n"+note;
-        toDistributor(o,subject,body+"\n\nView order: "+portal(o),"payment-check:"+noticeId+":"+found);
+        if (!found) {
+            // Found: the receipt e-mail tells them, with the receipt attached and what happens next.
+            toDistributor(o,subject,body+"\n\nView order: "+portal(o),"payment-check:"+noticeId+":"+found);
+        }
         officer(o,subject,body,"payment-check:"+noticeId+":"+found);
         if (found && Set.of("CONFIRMED", "LOADING").contains(o.status())) {
             String instruction = "Payment confirmed for " + o.orderNo() + ". Receipt " + receiptNo
@@ -426,6 +418,9 @@ class SalesNotices {
                 ? "Accounts found your payment of GHS " + money(amount) + " (receipt " + receiptNo + "). It's in your wallet now and pays for your next order."
                 : "Accounts couldn't find your top-up payment." + (note == null || note.isBlank() ? "" : "\n\n" + note))
                 + "\n\nOpen your wallet: " + link("/portal/wallet") + sign();
+        if (found) {
+            return; // the receipt e-mail tells them, with the receipt attached
+        }
         for (String to : distributorEmails(customerId)) {
             send(Message.email(to, subject, body, "payment_notice", noticeId, "topup-check:" + noticeId + ":" + found + ":" + to.toLowerCase(Locale.ROOT)));
         }
@@ -546,6 +541,18 @@ class SalesNotices {
 
     /* ------------------------------------------------------------ helpers */
 
+    /** A designed customer e-mail; demo seeding sends nothing, and a problem building it never stops the order. */
+    private void designed(Runnable r, OrderView o) {
+        if (SeedFlag.active()) {
+            return;
+        }
+        try {
+            r.run();
+        } catch (RuntimeException e) {
+            log.warn("Designed e-mail for {} not queued: {}", o.orderNo(), e.getMessage());
+        }
+    }
+
     /** Every message goes out through here. Demo seeding sends nothing. */
     private void send(Message m) {
         if (SeedFlag.active() || m.recipient() == null || m.recipient().isBlank()) {
@@ -581,15 +588,16 @@ class SalesNotices {
 
     /** The account's email plus every active owner. */
     Set<String> distributorEmails(UUID customerId) {
+        if (mail != null) {
+            return mail.recipients(customerId);
+        }
         Set<String> out = new LinkedHashSet<>();
         CustomerView c = customers.get(customerId);
         if (c.email() != null && !c.email().isBlank()) {
             out.add(c.email().trim().toLowerCase(Locale.ROOT));
         }
         // Retailers buy from the distributor's stock: Golden Cement's orders are the owners' business only.
-        jdbc.sql("SELECT email FROM sales.distributor_users WHERE customer_id = :c AND active AND access = 'OWNER'")
-                .param("c", customerId).query(String.class).list()
-                .forEach(e -> out.add(e.trim().toLowerCase(Locale.ROOT)));
+        out.addAll(portalEmails.of(customerId, List.of("OWNER")));
         return out;
     }
 

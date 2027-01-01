@@ -185,7 +185,7 @@ public class StaffService {
         }
         Names names = names(in.firstName(), in.lastName(), in.email());
         List<String> roles = validRoles(in.roles(), in.customerId());
-        String password = in.password() == null || in.password().isBlank() ? Passwords.temporary() : in.password();
+        boolean given = in.password() != null && !in.password().isBlank();
         List<String> actions = new ArrayList<>(List.of("UPDATE_PASSWORD"));
         if (in.requireTwoFactor()) {
             actions.add("CONFIGURE_TOTP");
@@ -194,11 +194,29 @@ public class StaffService {
         if (in.customerId() != null) {
             attributes.put(CUSTOMER_ATTRIBUTE, List.of(in.customerId().toString()));
         }
-        String id = directory.create(new NewPerson(username, names.first(), names.last(), names.email(), true, actions, attributes, password, true));
+        String id = directory.create(new NewPerson(username, names.first(), names.last(), names.email(), true, actions, attributes,
+                given ? in.password() : null, given));
         directory.grant(id, roles);
-        audit.record("staff.created", "user", id, null, snapshot(username, names, roles, in.customerId(), true, actions));
+        // No password typed: they get an e-mail link to choose their own, valid for three days. If the e-mail can't be
+        // sent, a temporary password is made instead, for the administrator to hand over.
+        String password = given ? in.password() : null;
+        boolean invited = false;
+        if (!given) {
+            try {
+                directory.sendActionsEmail(id, actions, StaffApiAdapter.INVITE_SECONDS);
+                invited = true;
+            } catch (RuntimeException e) {
+                org.slf4j.LoggerFactory.getLogger(StaffService.class)
+                        .warn("Set-password e-mail to {} could not be sent ({}); giving a temporary password instead", username, e.getMessage());
+                password = Passwords.temporary();
+                directory.setPassword(id, password, true);
+            }
+        }
+        Map<String, Object> after = new LinkedHashMap<>(snapshot(username, names, roles, in.customerId(), true, actions));
+        after.put("invitationEmailed", invited);
+        audit.record("staff.created", "user", id, null, after);
         auditPrivileged(id, username, List.of(), roles);
-        return new Created(detail(id).member(), password);
+        return new Created(detail(id).member(), password, invited);
     }
 
     public StaffMember update(String id, UpdateInput in) {
@@ -678,7 +696,8 @@ public class StaffService {
     public record UpdateInput(String firstName, String lastName, String email, List<String> roles, UUID customerId) {
     }
 
-    public record Created(StaffMember member, String temporaryPassword) {
+    /** {@code temporaryPassword} is set only when no set-password e-mail went ({@code invitationSent} false). */
+    public record Created(StaffMember member, String temporaryPassword, boolean invitationSent) {
     }
 
     public record PasswordReset(String temporaryPassword) {

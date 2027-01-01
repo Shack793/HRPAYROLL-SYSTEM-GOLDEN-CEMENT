@@ -4,6 +4,7 @@
   "displayName": "Golden Cement Ghana Ltd.",
   "displayNameHtml": "<strong>Golden Cement</strong> Ghana Ltd.",
   "loginTheme": "pms",
+  "emailTheme": "pms",
   "sslRequired": "all",
   "registrationAllowed": false,
   "loginWithEmailAllowed": true,

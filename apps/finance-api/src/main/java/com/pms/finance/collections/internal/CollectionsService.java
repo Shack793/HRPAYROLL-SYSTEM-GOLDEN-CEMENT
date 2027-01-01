@@ -3,6 +3,7 @@ package com.pms.finance.collections.internal;
 import com.pms.finance.notifications.NotificationsApi;
 import com.pms.finance.platform.Amounts;
 import com.pms.finance.platform.FinanceClock;
+import com.pms.finance.platform.FinanceProperties;
 import com.pms.finance.platform.Ids;
 import com.pms.finance.platform.audit.AuditService;
 import com.pms.finance.platform.error.BusinessRuleException;
@@ -38,10 +39,12 @@ public class CollectionsService {
     private final NotificationsApi notifications;
     private final SettingsService settings;
     private final AuditService audit;
+    private final FinanceProperties properties;
     private final FinanceClock clock;
 
     public CollectionsService(JdbcClient jdbc, NotificationsApi notifications, SettingsService settings, AuditService audit,
-                              FinanceClock clock) {
+                              FinanceClock clock, FinanceProperties properties) {
+        this.properties = properties;
         this.jdbc = jdbc;
         this.notifications = notifications;
         this.settings = settings;
@@ -66,7 +69,7 @@ public class CollectionsService {
         String company = settings.text(SettingKey.COMPANY_NAME);
         String bank = settings.text(SettingKey.COMPANY_BANK_DETAILS);
         List<Map<String, Object>> due = jdbc.sql("""
-                SELECT p.id AS policy_id, p.channel, p.message, p.days_after_due, i.id AS invoice_id, i.invoice_no, i.due_date,
+                SELECT p.id AS policy_id, p.channel, p.message, p.days_after_due, i.id AS invoice_id, i.invoice_no, i.due_date, i.kind,
                        i.total - i.paid_total - i.credited_total - i.written_off_total AS balance,
                        c.id AS customer_id, c.name, c.email, c.phone
                 FROM collections.reminder_policies p
@@ -92,8 +95,29 @@ public class CollectionsService {
             UUID invoiceId = (UUID) r.get("invoice_id");
             UUID policyId = (UUID) r.get("policy_id");
             if (!"SMS".equals(channel) && r.get("email") != null) {
-                notifications.queue(NotificationsApi.Message.email((String) r.get("email"), "Payment reminder: " + r.get("invoice_no"),
-                        text, "invoice", invoiceId, "reminder:email:" + invoiceId + ":" + policyId));
+                String no = (String) r.get("invoice_no");
+                LocalDate dueDate = r.get("due_date") instanceof java.sql.Date d ? d.toLocalDate() : (LocalDate) r.get("due_date");
+                // Negative before the due date: the first reminder goes a few days early.
+                long days = java.time.temporal.ChronoUnit.DAYS.between(dueDate, today);
+                Map<String, Object> model = new java.util.LinkedHashMap<>();
+                model.put("tone", days > 0 ? "warn" : "gold");
+                model.put("pill", "Reminder");
+                model.put("account", r.get("name"));
+                model.put("invoiceNo", no);
+                model.put("paragraphs", java.util.Arrays.stream(text.split("\\n\\s*\\n")).map(String::strip)
+                        .filter(x -> !x.isEmpty()).toList());
+                model.put("balance", r.get("balance"));
+                model.put("dueDate", dueDate);
+                model.put("daysOverdue", days);
+                model.put("attachment", no + ".pdf");
+                model.put("accountUrl", properties.publicBaseUrl() + "/portal/account");
+                model.put("preheader", "GH₵ " + Amounts.moneyText((BigDecimal) r.get("balance")) + " on " + no + " is "
+                        + (days > 1 ? days + " days overdue." : days == 1 ? "1 day overdue." : days == 0 ? "due today." : "due on " + dueDate + "."));
+                model.put("text", text);
+                String docType = "DEBIT_NOTE".equals(r.get("kind")) ? "DEBIT_NOTE" : "INVOICE";
+                notifications.queue(new NotificationsApi.Email((String) r.get("email"), "Payment reminder: " + no, "reminder", model,
+                        List.of(NotificationsApi.Attachment.document(docType, invoiceId, no + ".pdf")),
+                        "invoice", invoiceId, "reminder:email:" + invoiceId + ":" + policyId));
             }
             if (!"EMAIL".equals(channel) && r.get("phone") != null) {
                 notifications.queue(NotificationsApi.Message.sms((String) r.get("phone"), text, "invoice", invoiceId,

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{email/_layout :: page(~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <div class="icon">✓</div>
+  <p class="kicker">Order approved</p>
+  <h1 th:text="'Order ' + ${orderNo} + ' is approved'">Order approved</h1>
+  <p>Our sales manager approved your order. Pay against the attached pro-forma and we'll confirm it and send your loading slips.</p>
+
+  <div class="amount"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+    <tr><td class="l">To pay</td><td align="right"><span class="chip">Pro-forma</span></td></tr>
+    <tr><td colspan="2"><div class="v" th:text="${fmt.money(toPay)}">GH₵ 0.00</div>
+      <div class="s" th:if="${toPay.compareTo(total) != 0}" th:text="'Order total ' + ${fmt.money(total)} + '; the rest is already on your account'">rest</div></td></tr>
+  </table></div>
+
+  <p class="sect">Your order</p>
+  <table role="presentation" class="lines" width="100%" cellpadding="0" cellspacing="0">
+    <tr th:each="l : ${lines}"><td class="d"><th:block th:text="${l.description}">Cement</th:block><small th:text="${l.detail}">detail</small></td><td class="a" th:text="${fmt.money(l.amount)}">0.00</td></tr>
+    <tr class="grand"><td>Order total</td><td class="a" th:text="${fmt.money(total)}">0.00</td></tr>
+  </table>
+
+  <table th:replace="~{email/_blocks :: payto(${orderNo})}"></table>
+
+  <p class="sect">What to do</p>
+  <table role="presentation" class="steps" width="100%" cellpadding="0" cellspacing="0">
+    <tr><td width="26"><div class="num">1</div></td><td class="tx">Pay <b th:text="${fmt.money(toPay)}">GH₵</b> by bank transfer, bank deposit or mobile money, quoting <span class="ref" th:text="${orderNo}">ORD</span>.</td></tr>
+    <tr><td width="26"><div class="num">2</div></td><td class="tx">Tell us in the portal with your payment reference (<b>I've paid</b>).</td></tr>
+    <tr><td width="26"><div class="num">3</div></td><td class="tx">When our cashier finds the money, the order is confirmed and you get your loading slips.</td></tr>
+    <tr><td width="26"><div class="num">4</div></td><td class="tx" th:text="${delivery ? 'Your invoice follows once you confirm each Golden Cement delivery.' : 'Your invoice follows as each truck leaves the plant.'}">Invoice.</td></tr>
+  </table>
+
+  <table th:replace="~{email/_blocks :: attach(${attachment}, 'Pro-forma invoice: pay against this')}"></table>
+  <div class="btns"><a class="btn p" th:href="${orderUrl}">Tell us you've paid</a></div>
+  <div class="note" th:if="${creditNote != null}" th:text="${creditNote}">note</div>
+</th:block>
+</body>
+</html>

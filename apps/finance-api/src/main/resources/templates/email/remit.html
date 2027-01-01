@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{email/_layout :: page(~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <div class="icon">✓</div>
+  <p class="kicker">Remittance advice</p>
+  <h1 th:text="'We have paid you ' + ${fmt.money(paid)}">Paid</h1>
+  <p>Dear <b th:text="${account}">supplier</b>, we've paid the <th:block th:text="${#lists.size(lines) == 1 ? 'bill below' : #lists.size(lines) + ' bills below'}">bills</th:block><th:block th:if="${method != null}"> by <th:block th:text="${method}">bank transfer</th:block></th:block>.</p>
+  <div class="amount"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+    <tr><td class="l">Paid to you</td><td align="right"><span class="chip">Paid</span></td></tr>
+    <tr><td colspan="2"><div class="v" th:text="${fmt.money(paid)}">GH₵</div><div class="s" th:text="${fmt.day(paidOn)}">date</div></td></tr>
+  </table></div>
+  <p class="sect">What we paid</p>
+  <table role="presentation" class="lines" width="100%" cellpadding="0" cellspacing="0">
+    <tr th:each="l : ${lines}"><td class="d"><th:block th:text="${l.label}">Bill</th:block><small th:text="${l.detail}">detail</small></td><td class="a" th:text="${fmt.money(l.amount)}">0.00</td></tr>
+    <tr class="tot" th:if="${withheld != null and withheld.signum() > 0}"><td>Withholding tax kept back for GRA</td><td class="a" th:text="${fmt.money(withheld.negate())}">0.00</td></tr>
+    <tr class="grand"><td>Paid to you</td><td class="a" th:text="${fmt.money(paid)}">0.00</td></tr>
+  </table>
+  <p class="sect">Details</p>
+  <table th:replace="~{email/_blocks :: facts(${facts})}"></table>
+  <div class="note" th:if="${withheld != null and withheld.signum() > 0}"><b>Withholding tax</b>We paid the tax we kept back to GRA on your behalf. Ask accounts for the withholding tax certificate.</div>
+</th:block>
+</body>
+</html>

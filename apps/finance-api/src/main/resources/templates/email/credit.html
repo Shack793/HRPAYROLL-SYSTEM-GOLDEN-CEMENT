@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{email/_layout :: page(~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <div class="icon">✓</div>
+  <p class="kicker">Credit note</p>
+  <h1 th:text="'Credit note ' + ${creditNoteNo}">Credit note</h1>
+  <p>We've credited your account<th:block th:if="${invoiceNo != null}"> against invoice <b th:text="${invoiceNo}">INV</b></th:block>. The credit note is attached.</p>
+  <div class="amount"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+    <tr><td class="l">Credited</td><td align="right"><span class="chip" th:text="${reason}">Credit</span></td></tr>
+    <tr><td colspan="2"><div class="v" th:text="${fmt.money(total)}">GH₵</div><div class="s">It reduces what you owe, or stays on your account for your next order.</div></td></tr>
+  </table></div>
+  <table th:replace="~{email/_blocks :: facts(${facts})}"></table>
+  <table th:replace="~{email/_blocks :: attach(${attachment}, 'Your credit note')}"></table>
+  <div class="btns"><a class="btn p" th:href="${accountUrl}">See your account</a></div>
+</th:block>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{email/_layout :: page(~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <div class="icon">₵</div>
+  <p class="kicker" th:text="${kind == 'DEBIT_NOTE' ? 'Debit note' : 'Tax invoice'}">Tax invoice</p>
+  <h1 th:text="${(kind == 'DEBIT_NOTE' ? 'Debit note ' : 'Invoice ') + invoiceNo}">Invoice</h1>
+  <p th:if="${truck != null}">Truck <b th:text="${truck}">GT-1234-24</b> left Tsopoli with <b th:text="${loaded}">600 bags</b><th:block th:if="${orderNo != null}"> for order <b th:text="${orderNo}">ORD</b></th:block>. Your invoice is attached.</p>
+  <p th:if="${truck == null and delivered}">Your delivery<th:block th:if="${orderNo != null}"> for order <b th:text="${orderNo}">ORD</b></th:block> is confirmed. Your invoice is attached.</p>
+  <p th:if="${truck == null and !delivered}">Your <th:block th:text="${kind == 'DEBIT_NOTE' ? 'debit note' : 'invoice'}">invoice</th:block> is attached.</p>
+
+  <div class="amount"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+    <tr><td class="l">Total</td><td align="right"><span class="chip" th:text="${settled ? 'Paid' : 'Due ' + fmt.date(dueDate)}">Due</span></td></tr>
+    <tr><td colspan="2"><div class="v" th:text="${fmt.money(total)}">GH₵ 0.00</div>
+      <div class="s" th:text="${settled ? 'Settled from money already on your account.' : (balance != null and balance.signum() > 0 and balance.compareTo(total) < 0 ? fmt.money(balance) + ' still to pay, by ' + fmt.day(dueDate) : 'Please pay by ' + fmt.day(dueDate))}">Please pay</div></td></tr>
+  </table></div>
+
+  <p class="sect">What you bought</p>
+  <table role="presentation" class="lines" width="100%" cellpadding="0" cellspacing="0">
+    <tr th:each="l : ${lines}"><td class="d"><th:block th:text="${l.description}">Cement</th:block><small th:text="${l.detail}">600 bags × GH₵ 78.00</small></td><td class="a" th:text="${fmt.money(l.amount)}">0.00</td></tr>
+    <tr class="tot"><td>Before tax</td><td class="a" th:text="${fmt.money(subtotal)}">0.00</td></tr>
+    <tr class="tot" th:each="t : ${taxes}"><td th:text="${t.label}">VAT</td><td class="a" th:text="${fmt.money(t.amount)}">0.00</td></tr>
+    <tr class="grand"><td>Total</td><td class="a" th:text="${fmt.money(total)}">0.00</td></tr>
+  </table>
+
+  <p class="sect">Details</p>
+  <table th:replace="~{email/_blocks :: facts(${facts})}"></table>
+
+  <table th:replace="~{email/_blocks :: attach(${attachment}, 'Your copy, with its verification code')}"></table>
+
+  <div class="btns">
+    <a class="btn p" th:href="${accountUrl}">See your account</a>
+    <a class="btn s" th:if="${verifyUrl != null}" th:href="${verifyUrl}">Check it's genuine</a>
+  </div>
+
+  <th:block th:if="${!settled}">
+    <table th:replace="~{email/_blocks :: payto(${invoiceNo})}"></table>
+  </th:block>
+  <div class="note green" th:if="${settled}"><b>Nothing to pay.</b>This invoice was settled from money already on your account.</div>
+</th:block>
+</body>
+</html>

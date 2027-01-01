@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{email/_layout :: page(~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <div class="icon">G</div>
+  <p class="kicker">Statement of account</p>
+  <h1 th:text="'Your statement for ' + ${period}">Your statement</h1>
+  <p>Dear <b th:text="${account}">customer</b>, here is your account with us for <th:block th:text="${period}">period</th:block>. The full statement is attached.</p>
+
+  <table role="presentation" class="tiles" width="100%" cellpadding="0" cellspacing="0">
+    <tr><td class="tc"><div class="tile"><div class="l">Opening</div><div class="v" th:text="${fmt.money(opening)}">0</div></div></td>
+        <td class="tc"><div class="tile"><div class="l">Invoiced</div><div class="v" th:text="${fmt.money(invoiced)}">0</div></div></td></tr>
+    <tr><td class="tc"><div class="tile"><div class="l">Paid &amp; credited</div><div class="v" th:text="${fmt.money(received)}">0</div></div></td>
+        <td class="tc"><div class="tile gold"><div class="l" th:text="${closing.signum() < 0 ? 'In your favour' : 'You owe'}">Closing</div><div class="v" th:text="${fmt.money(closing.abs())}">0</div></div></td></tr>
+  </table>
+
+  <th:block th:if="${!#lists.isEmpty(ageing)}">
+    <p class="sect">How old it is</p>
+    <table role="presentation" class="age" width="100%" cellpadding="0" cellspacing="0">
+      <tr th:each="a : ${ageing}"><td class="al" th:text="${a.label}">Current</td>
+        <td class="ab"><div class="bar"><div class="fill" th:style="'width:' + ${a.percent} + '%;background:' + ${a.color}"></div></div></td>
+        <td class="aa" th:text="${fmt.money(a.amount)}">0</td></tr>
+    </table>
+  </th:block>
+
+  <div class="note warn" th:if="${overdue != null and overdue.signum() > 0}"><b th:text="${fmt.money(overdue)} + ' is overdue'">Overdue</b>Please pay it now, quoting your account name, or call accounts if something is wrong.</div>
+
+  <table th:replace="~{email/_blocks :: attach(${attachment}, 'Every invoice, payment and credit in the period')}"></table>
+  <div class="btns"><a class="btn p" th:href="${accountUrl}" th:text="${portal ? 'See your account' : 'Open the portal'}">See your account</a></div>
+  <th:block th:if="${closing.signum() > 0}"><table th:replace="~{email/_blocks :: payto(${accountCode})}"></table></th:block>
+</th:block>
+</body>
+</html>

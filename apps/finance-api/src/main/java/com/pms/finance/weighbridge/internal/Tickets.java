@@ -1943,7 +1943,7 @@ public class Tickets {
     private void notInClosedMonth(OffsetDateTime at) {
         java.time.LocalDate day = at.atZoneSameInstant(clock.zone()).toLocalDate();
         if (day.withDayOfMonth(1).isBefore(clock.today().withDayOfMonth(1))
-                && jdbc.sql("SELECT count(*) FROM ledger.fiscal_periods WHERE start_date <= :d AND end_date >= :d AND status = 'CLOSED'")
+                && jdbc.sql("SELECT count(*) FROM ledger.fiscal_periods WHERE starts_on <= :d AND ends_on >= :d AND status = 'CLOSED'")
                         .param("d", day).query(Long.class).single() > 0) {
             throw new BusinessRuleException("PERIOD_CLOSED", day.getMonth().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.UK)
                     + " " + day.getYear() + " is closed: a weighing can't be dated into it. Log it with today's time.");

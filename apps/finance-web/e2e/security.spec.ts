@@ -231,7 +231,7 @@ test("forgot password e-mails a reset link (development mail goes to Mailpit)", 
   await expect.poll(async () => {
     const list = await (await request.get(`${MAILPIT}/api/v1/messages`)).json();
     return list.messages?.find((m: { To: { Address: string }[]; Subject: string }) => m.To[0]?.Address === "officer@pms.local")?.Subject ?? "";
-  }, { timeout: 15_000 }).toBe("Reset password");
+  }, { timeout: 15_000 }).toBe("Reset your Golden Cement password");
   const list = await (await request.get(`${MAILPIT}/api/v1/messages`)).json();
   const message = await (await request.get(`${MAILPIT}/api/v1/message/${list.messages[0].ID}`)).json();
   expect(message.Text).toMatch(/http:\/\/localhost:8180\/realms\/pms\/login-actions\/action-token\?key=/);

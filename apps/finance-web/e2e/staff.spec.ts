@@ -20,6 +20,12 @@ function row(page: Page, text: string) {
   return page.locator("tbody tr").filter({ hasText: text });
 }
 
+// The list pages at 15 people and test runs leave accounts behind, so narrow it to the person first.
+async function find(page: Page, text: string) {
+  await page.getByPlaceholder("Name, username, email or distributor").fill(text);
+  await expect(row(page, text)).toHaveCount(1);
+}
+
 async function rowAction(page: Page, name: string, action: string) {
   await row(page, name).getByRole("button", { name: `Actions for ${name}` }).click();
   await page.getByRole("menuitem", { name: action }).click();
@@ -54,7 +60,7 @@ test("an administrator creates, edits, suspends, reactivates, resets and deletes
   await openStaff(page);
   await expect(page.locator("#desktop-sidebar").getByRole("link", { name: "Manage Staff" })).toBeVisible();
 
-  // Create: a cashier, username suggested from the name, temporary password shown once.
+  // Create: a cashier, username suggested from the name; they are emailed a link to choose their password.
   await page.getByRole("button", { name: "Add staff member" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("First name").fill(first);
@@ -65,24 +71,40 @@ test("an administrator creates, edits, suspends, reactivates, resets and deletes
   await dialog.getByText("Require an authenticator app").click();
   await dialog.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("heading", { name: `${first} ${last} can now sign in` })).toBeVisible();
-  const temporary = (await page.locator("dd span.font-mono").first().innerText()).trim();
-  expect(temporary).toMatch(/^.{16}$/);
+  await expect(page.getByRole("dialog")).toContainText(`We emailed ${username}@pms.local a link`);
   await page.getByRole("button", { name: "Done" }).click();
+  await find(page, username);
   await expect(row(page, username)).toContainText("Needs setup");
 
-  // The new person signs in with it and must choose their own password.
+  // The new person opens the emailed link (development mail goes to Mailpit), chooses a password, then signs in.
   {
+    const MAILPIT = process.env.MAILPIT_URL ?? "http://localhost:8025";
+    let link = "";
+    await expect.poll(async () => {
+      const list = await (await page.request.get(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${username}@pms.local`)}`)).json();
+      const id = list.messages?.[0]?.ID;
+      if (!id) return "";
+      const message = await (await page.request.get(`${MAILPIT}/api/v1/message/${id}`)).json();
+      expect(message.Subject).toBe("Your Golden Cement sign-in: set your password");
+      link = message.Text.match(/https?:\/\/\S+login-actions\/action-token\?key=\S+/)?.[0] ?? "";
+      return link;
+    }, { timeout: 20_000 }).not.toBe("");
     const { context, page: them } = await freshContext(browser);
-    await signIn(them, username, temporary);
+    await them.goto(link);
+    // Keycloak first lists what the link is for, then opens the password form.
+    await them.getByRole("link", { name: "Continue" }).click();
     await them.locator("#password-new").fill(NEW_PASSWORD);
     await them.locator("#password-confirm").fill(NEW_PASSWORD);
     await them.locator("input[type=submit], button[type=submit]").first().click();
+    await expect(them.getByText("Your password is set. You can sign in now.")).toBeVisible();
+    await signIn(them, username, NEW_PASSWORD);
     await them.waitForURL((u) => u.origin === "http://localhost:3000" && u.pathname === "/finance/receivables/receipts");
     await context.close();
   }
 
   // Edit: add a second role.
   await page.reload();
+  await find(page, username);
   await rowAction(page, `${first} ${last}`, "Edit details");
   await page.getByRole("dialog").getByText("Auditor", { exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
@@ -128,7 +150,7 @@ test("an administrator creates, edits, suspends, reactivates, resets and deletes
 
   // It is all in the audit trail.
   await page.goto("/finance/audit?entity=user");
-  await expect(page.getByText("staff.deleted").first()).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Staff deleted", exact: true }).first()).toBeVisible();
 });
 
 test("administrators can't suspend or delete themselves, and customer logins link to a customer", async ({ page }) => {

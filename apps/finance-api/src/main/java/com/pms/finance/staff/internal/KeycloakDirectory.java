@@ -162,7 +162,12 @@ class KeycloakDirectory implements IdentityDirectory {
 
     @Override
     public void sendActionsEmail(String id, List<String> actions, int lifespanSeconds) {
-        send("PUT", "/users/" + id + "/execute-actions-email?lifespan=" + lifespanSeconds, actions);
+        // Through the web app's client, so the page after the last step links back to the PMS, not Keycloak's account page.
+        try {
+            send("PUT", "/users/" + id + "/execute-actions-email?client_id=finance-web&lifespan=" + lifespanSeconds, actions);
+        } catch (RuntimeException e) {
+            send("PUT", "/users/" + id + "/execute-actions-email?lifespan=" + lifespanSeconds, actions);
+        }
     }
 
     @Override

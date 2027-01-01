@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<table th:fragment="attach(name, what)" role="presentation" class="attach" width="100%" cellpadding="0" cellspacing="0"><tr>
+  <td width="52"><div class="pdf">PDF</div></td>
+  <td class="at"><b th:text="${name}">document.pdf</b><span th:text="${what}">Attached</span></td>
+  <td align="right" class="last hide-sm"><span class="att">Attached</span></td>
+</tr></table>
+
+<table th:fragment="payto(reference)" th:if="${co.bank != null or co.momo != null}" role="presentation" class="payto" width="100%" cellpadding="0" cellspacing="0">
+  <tr><td colspan="2" class="h">How to pay</td></tr>
+  <tr th:if="${co.bank != null}"><td class="k">Bank transfer or deposit</td><td class="v" th:text="${co.bank}">Bank</td></tr>
+  <tr th:if="${co.momo != null}"><td class="k">Mobile money</td><td class="v" th:text="${co.momo}">MoMo</td></tr>
+  <tr><td class="k">Reference</td><td class="v"><span class="ref" th:text="${reference}">REF</span></td></tr>
+</table>
+
+<table th:fragment="facts(rows)" role="presentation" class="facts" width="100%" cellpadding="0" cellspacing="0">
+  <tr th:each="f : ${rows}" th:if="${f[1] != null and f[1] != ''}"><td class="k" th:text="${f[0]}">Label</td><td class="v" th:text="${f[1]}">Value</td></tr>
+</table>
+
+</body>
+</html>

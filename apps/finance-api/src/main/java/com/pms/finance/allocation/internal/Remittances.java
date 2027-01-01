@@ -12,6 +12,7 @@ import com.pms.finance.platform.settings.SettingKey;
 import com.pms.finance.platform.settings.SettingsService;
 import com.pms.finance.receivables.ReceivablesApi;
 import com.pms.finance.receivables.ReceivablesEvents;
+import com.pms.finance.staff.StaffApi;
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.time.LocalDate;
@@ -50,11 +51,13 @@ public class Remittances implements DocumentsApi.StatusSource, DocumentsApi.Repr
     private final FinanceProperties properties;
     private final FinanceClock clock;
     private final AllocationDesk desk;
+    private final StaffApi staff;
 
     public Remittances(JdbcClient jdbc, DocumentsApi documents, NotificationsApi notifications, CustomersApi customers,
                        ReceivablesApi receivables, SettingsService settings, FinanceProperties properties,
-                       FinanceClock clock, AllocationDesk desk) {
+                       FinanceClock clock, AllocationDesk desk, StaffApi staff) {
         this.jdbc = jdbc;
+        this.staff = staff;
         this.documents = documents;
         this.notifications = notifications;
         this.customers = customers;
@@ -184,17 +187,30 @@ public class Remittances implements DocumentsApi.StatusSource, DocumentsApi.Repr
         }
     }
 
-    /** The account's e-mail plus the people the owner added who handle buying or payments. */
+    /** The account's e-mail plus the profile e-mails of the people the owner added who handle buying or payments. */
     private Set<String> emails(UUID customerId) {
         Set<String> out = new LinkedHashSet<>();
         CustomerView c = customers.get(customerId);
         if (c.email() != null && !c.email().isBlank()) {
             out.add(c.email().trim().toLowerCase(Locale.ROOT));
         }
-        jdbc.sql("SELECT email FROM sales.distributor_users WHERE customer_id = :c AND active AND access IN ('OWNER','BUYER','ACCOUNTS')")
-                .param("c", customerId).query(String.class).list().stream().filter(x -> x != null && !x.isBlank())
+        jdbc.sql("""
+                SELECT user_id, email FROM sales.distributor_users
+                WHERE customer_id = :c AND active AND deleted_at IS NULL AND access IN ('OWNER','BUYER','ACCOUNTS')
+                """).param("c", customerId).query().listOfRows().stream()
+                .map(r -> profileEmail((String) r.get("user_id"), (String) r.get("email")))
+                .filter(x -> x != null && !x.isBlank())
                 .forEach(x -> out.add(x.trim().toLowerCase(Locale.ROOT)));
         return out;
+    }
+
+    /** The e-mail on the person's profile (they can change it); the copy taken at sign-up only if the profile can't be read. */
+    private String profileEmail(String userId, String stored) {
+        try {
+            return staff.member(userId).map(StaffApi.Member::email).filter(e -> e != null && !e.isBlank()).orElse(stored);
+        } catch (RuntimeException e) {
+            return stored;
+        }
     }
 
     private void send(Message m) {

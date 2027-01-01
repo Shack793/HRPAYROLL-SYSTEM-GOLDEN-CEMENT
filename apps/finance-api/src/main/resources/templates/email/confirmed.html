@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{email/_layout :: page(~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <div class="icon">✓</div>
+  <p class="kicker">Order confirmed</p>
+  <h1 th:text="'Order ' + ${orderNo} + ' is confirmed'">Order confirmed</h1>
+  <p th:if="${company}">Golden Cement trucks deliver it to your site<th:block th:if="${from != null}"> from <b th:text="${fmt.day(from)}">day</b></th:block>. You get a text as each truck leaves the plant.</p>
+  <p th:unless="${company}"><th:block th:text="${#lists.size(trucks) == 1 ? 'Your loading slip is ready.' : 'Your ' + #lists.size(trucks) + ' loading slips are ready, one per truck.'}">ready</th:block> Add each truck and driver in the portal, and each driver gets their slip by text.</p>
+
+  <table role="presentation" class="tl" width="100%" cellpadding="0" cellspacing="0">
+    <tr class="done"><td width="14" align="center"><div class="dot"></div><div class="line"></div></td><td><div class="lab">Approved</div><div class="tm">By our sales manager</div></td></tr>
+    <tr class="done"><td width="14" align="center"><div class="dot"></div><div class="line"></div></td><td><div class="lab" th:text="${paid ? 'Paid' : 'Cleared on credit'}">Paid</div><div class="tm" th:text="${paid ? 'Payment verified by accounts' : 'Within your credit limit'}">verified</div></td></tr>
+    <tr class="now"><td width="14" align="center"><div class="dot"></div><div class="line"></div></td><td><div class="lab" th:text="${company ? 'Trucks being booked' : 'Loading slips issued'}">Loading slips</div><div class="tm" th:text="${company ? 'We book a truck for each load' : 'Add your trucks in the portal'}">now</div></td></tr>
+    <tr class="next"><td width="14" align="center"><div class="dot"></div><div class="line"></div></td><td><div class="lab" th:text="${company ? 'Delivered to your site' : 'Trucks collect at Tsopoli'}">collect</div><div class="tm" th:text="${company ? 'Confirm each delivery in the portal' : 'Bring each slip to the gate'}">gate</div></td></tr>
+    <tr class="next"><td width="14" align="center"><div class="dot"></div></td><td><div class="lab">Invoiced</div><div class="tm" th:text="${company ? 'When you confirm each delivery' : 'As each truck leaves the plant'}">invoice</div></td></tr>
+  </table>
+
+  <p class="sect" th:text="${company ? 'Your loads' : 'Your trucks'}">Your trucks</p>
+  <table th:each="t, s : ${trucks}" role="presentation" class="truck" width="100%" cellpadding="0" cellspacing="0"><tr>
+    <td><span class="n" th:text="'TRUCK ' + ${s.count}">TRUCK 1</span><span class="plate" th:if="${t.plate != null}" th:text="${t.plate}">GT-1234-24</span>
+      <div class="tq" th:text="${t.quantity} + (${t.site != null} ? ' · to ' + ${t.site} : '')">600 bags</div></td>
+    <td align="right"><div class="day" th:text="${t.day != null ? fmt.day(t.day) : 'Day to be set'}">day</div><div class="slip" th:text="${t.slipNo}">slip</div></td>
+  </tr></table>
+
+  <div class="btns"><a class="btn p" th:href="${orderUrl}" th:text="${company ? 'Follow your order' : 'Add your trucks'}">Add your trucks</a></div>
+  <div class="note warn" th:if="${deadline != null}"><b>Collect on time</b>Each truck must come within 48 hours of its own collection day<th:block th:text="'; the last by ' + ${fmt.day(deadline)}"></th:block>. A truck that misses its time is cancelled, and its share goes back to your wallet.</div>
+  <div class="note" th:unless="${company}"><b>At the gate</b>Bring the loading slip, printed or on a phone. The gate checks each truck against its slip.</div>
+</th:block>
+</body>
+</html>

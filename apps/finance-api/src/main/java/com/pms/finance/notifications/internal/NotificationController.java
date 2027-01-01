@@ -31,6 +31,15 @@ public class NotificationController {
         return service.outbox(status == null || status.isBlank() ? null : status, page, size);
     }
 
+    /** The designed e-mail as the recipient sees it (no scripts, no outside resources). */
+    @GetMapping(value = "/outbox/{id}/html", produces = "text/html;charset=UTF-8")
+    public org.springframework.http.ResponseEntity<String> html(@PathVariable UUID id) {
+        return service.html(id).map(h -> org.springframework.http.ResponseEntity.ok()
+                        .header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:")
+                        .header("X-Content-Type-Options", "nosniff").body(h))
+                .orElse(org.springframework.http.ResponseEntity.notFound().build());
+    }
+
     @PostMapping("/outbox/{id}/retry")
     @PreAuthorize("hasAuthority('PERM_SETTINGS_EDIT')")
     public void retry(@PathVariable UUID id) {

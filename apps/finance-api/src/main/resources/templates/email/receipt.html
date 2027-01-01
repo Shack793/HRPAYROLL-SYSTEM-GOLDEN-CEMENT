@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{email/_layout :: page(~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <div class="icon">✓</div>
+  <p class="kicker">Payment received</p>
+  <h1>Thank you: we received your payment</h1>
+  <p>Receipt <b th:text="${receiptNo}">RCT</b> for <b th:text="${fmt.money(amount)}">GH₵</b> is attached<th:block th:if="${method != null}">, paid by <th:block th:text="${method}">bank transfer</th:block></th:block>.</p>
+
+  <div class="amount"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+    <tr><td class="l">Amount received</td><td align="right"><span class="chip">Received</span></td></tr>
+    <tr><td colspan="2"><div class="v" th:text="${fmt.money(amount)}">GH₵ 0.00</div><div class="s" th:text="${fmt.day(receivedOn)}">date</div></td></tr>
+  </table></div>
+
+  <th:block th:if="${!#lists.isEmpty(applied)}">
+    <p class="sect">What it paid</p>
+    <table role="presentation" class="lines" width="100%" cellpadding="0" cellspacing="0">
+      <tr th:each="a : ${applied}"><td class="d"><th:block th:text="${a.label}">Invoice</th:block><small th:text="${a.detail}">detail</small></td><td class="a" th:text="${fmt.money(a.amount)}">0.00</td></tr>
+      <tr class="tot" th:if="${onAccount != null and onAccount.signum() > 0}"><td>Kept on your account for your next order</td><td class="a" th:text="${fmt.money(onAccount)}">0.00</td></tr>
+      <tr class="grand"><td>Received</td><td class="a" th:text="${fmt.money(amount)}">0.00</td></tr>
+    </table>
+  </th:block>
+  <div class="note green" th:if="${#lists.isEmpty(applied)}"><b th:text="${fmt.money(amount)} + ' is on your account'">On account</b>It pays your next order or invoice.</div>
+
+  <p class="sect">Details</p>
+  <table th:replace="~{email/_blocks :: facts(${facts})}"></table>
+
+  <table th:replace="~{email/_blocks :: attach(${attachment}, 'Your official receipt')}"></table>
+
+  <div class="btns"><a class="btn p" th:href="${accountUrl}">See your account</a></div>
+  <div class="note" th:if="${next != null}"><b>What happens next</b><th:block th:text="${next}">next</th:block></div>
+</th:block>
+</body>
+</html>

@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{email/_layout :: page(~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <div class="icon" th:text="${daysOverdue > 0 ? '!' : '⏰'}">!</div>
+  <p class="kicker">Payment reminder</p>
+  <h1 th:text="'Invoice ' + ${invoiceNo} + (${daysOverdue > 0} ? ' is overdue' : (${daysOverdue == 0} ? ' is due today' : ' is due soon'))">Overdue</h1>
+  <p th:each="para : ${paragraphs}" th:text="${para}">message</p>
+
+  <div class="amount"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+    <tr><td class="l">Still to pay</td><td align="right"><span class="chip" th:text="${daysOverdue == 1 ? '1 day overdue' : daysOverdue > 1 ? daysOverdue + ' days overdue' : daysOverdue == 0 ? 'Due today' : daysOverdue == -1 ? 'Due tomorrow' : 'Due in ' + (-daysOverdue) + ' days'}">overdue</span></td></tr>
+    <tr><td colspan="2"><div class="v" th:text="${fmt.money(balance)}">GH₵</div><div class="s" th:text="(${daysOverdue > 0} ? 'Was due ' : 'Due ') + ${fmt.day(dueDate)}">due</div></td></tr>
+  </table></div>
+
+  <table th:replace="~{email/_blocks :: payto(${invoiceNo})}"></table>
+  <table th:replace="~{email/_blocks :: attach(${attachment}, 'A copy of the invoice')}"></table>
+  <div class="btns"><a class="btn p" th:href="${accountUrl}">See your account</a></div>
+  <div class="note"><b>Already paid?</b>Thank you. Tell us in the portal or reply to this email with your payment reference, and we'll match it.</div>
+</th:block>
+</body>
+</html>
