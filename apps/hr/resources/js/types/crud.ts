@@ -99,12 +99,15 @@ export interface FormField {
   dependentConfig?: Array<{
     name: string;
     label: string;
+    required?: boolean;
     multiple?: boolean;
+    disabled?: boolean;
+    selectFirstOption?: boolean;
     options?: { value: string | number; label: string }[];
     dependencies?: Record<string, { value: string | number; label: string }[]>;
     apiEndpoint?: string;
   }>;
-  onDependentChange?: (fieldName: string, value: string, formData: Record<string, any>) => void;
+  onDependentChange?: (fieldName: string, value: string | string[], formData: Record<string, any>) => void;
 }
 
 export interface FormConfig {

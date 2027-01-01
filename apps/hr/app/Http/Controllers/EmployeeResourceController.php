@@ -53,11 +53,7 @@ class EmployeeResourceController extends Controller
             ->values()
             ->map(fn (Role $role) => ['name' => $role->name, 'label' => $role->label ?: $role->name]);
 
-        $departments = Department::query()
-            ->whereIn('created_by', getCompanyAndUsersId())
-            ->orderBy('name')
-            ->get(['id', 'name'])
-            ->map(fn (Department $department) => ['id' => $department->id, 'name' => $department->name]);
+        $departments = getCompanyDepartmentGroups();
 
         return Inertia::render('hr/resources/index', [
             'resources' => $resources,

@@ -104,12 +104,17 @@ export default function Departments() {
   };
 
   const handleFormSubmit = (formData: any) => {
+    const payload = { ...formData };
+    if (payload.leave_approver_id === '__none__' || payload.leave_approver_id === '') {
+      payload.leave_approver_id = null;
+    }
+
     if (formMode === 'create') {
       if (!globalSettings?.is_demo) {
         toast.loading(t('Creating department...'));
       }
 
-      router.post(route('hr.departments.store'), formData, {
+      router.post(route('hr.departments.store'), payload, {
         onSuccess: (page) => {
           setIsFormModalOpen(false);
           if (!globalSettings?.is_demo) {
@@ -137,7 +142,7 @@ export default function Departments() {
         toast.loading(t('Updating department...'));
       }
 
-      router.put(route('hr.departments.update', currentItem.id), formData, {
+      router.put(route('hr.departments.update', currentItem.id), payload, {
         onSuccess: (page) => {
           setIsFormModalOpen(false);
           if (!globalSettings?.is_demo) {
@@ -460,7 +465,7 @@ export default function Departments() {
               type: 'select',
               conditional: () => canManageLeaveApprovers,
               options: [
-                { value: '', label: t('Not assigned') },
+                { value: '__none__', label: t('Not assigned') },
                 ...leaveApprovers.map((user: any) => ({ value: user.id.toString(), label: user.name }))
               ]
             },
@@ -501,3 +506,4 @@ export default function Departments() {
     </PageTemplate>
   );
 }
+

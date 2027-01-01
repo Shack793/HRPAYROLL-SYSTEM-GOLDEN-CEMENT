@@ -23,6 +23,7 @@ export default function MyTickets() {
   const [searchTerm, setSearchTerm] = useState(pageFilters.search || '');
   const [selectedStatus, setSelectedStatus] = useState(pageFilters.status || 'all');
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [viewingItem, setViewingItem] = useState<any>(null);
 
   const canCreate = hasPermission(permissions, 'create-tickets');
@@ -78,6 +79,8 @@ export default function MyTickets() {
   };
 
   const handleFormSubmit = (formData: any) => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
     if (!globalSettings?.is_demo) toast.loading(t('Submitting ticket...'));
 
     router.post(route('hr.my-tickets.store'), formData, {
@@ -97,6 +100,9 @@ export default function MyTickets() {
         } else {
           toast.error(t(`Failed to submit ticket: ${Object.values(errors).join(', ')}`));
         }
+      },
+      onFinish: () => {
+        setIsSubmitting(false);
       }
     });
   };

@@ -234,51 +234,48 @@ class AnnouncementController extends Controller
      */
     public function store(Request $request)
     {
-        $validator = Validator::make($request->all(), [
-            'title' => 'required|string|max:255',
-            'category' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'content' => 'required|string',
-            'start_date' => 'required|date',
-            'end_date' => 'nullable|date|after_or_equal:start_date',
-            'attachments' => 'nullable|string',
-            'is_featured' => 'nullable|boolean',
-            'is_high_priority' => 'nullable|boolean',
-            'is_company_wide' => 'nullable|boolean',
-            'department_ids' => 'nullable|string|required_if:is_company_wide,false',
-            'branch_ids' => 'nullable|string|required_if:is_company_wide,false',
-        ]);
+        $departmentIds = $this->normalizeIdList($request->input('department_ids'));
+        $branchIds = $this->normalizeIdList($request->input('branch_ids'));
+        $isCompanyWide = $request->boolean('is_company_wide');
+
+        $validator = Validator::make(
+            array_merge($request->all(), [
+                'department_ids' => $departmentIds,
+                'branch_ids' => $branchIds,
+            ]),
+            [
+                'title' => 'required|string|max:255',
+                'category' => 'required|string|max:255',
+                'description' => 'nullable|string',
+                'content' => 'required|string',
+                'start_date' => 'required|date',
+                'end_date' => 'nullable|date|after_or_equal:start_date',
+                'attachments' => 'nullable|string',
+                'is_featured' => 'nullable|boolean',
+                'is_high_priority' => 'nullable|boolean',
+                'is_company_wide' => 'nullable|boolean',
+                'department_ids' => 'nullable|array',
+                'department_ids.*' => 'integer',
+                'branch_ids' => 'nullable|array',
+                'branch_ids.*' => 'integer',
+            ]
+        );
 
         if ($validator->fails()) {
             return redirect()->back()->withErrors($validator)->withInput();
         }
 
         // Check if departments and branches belong to current company
-        if (
-            !$request->is_company_wide &&
-            (empty($request->department_ids) && empty($request->branch_ids))
-        ) {
+        if (!$isCompanyWide && empty($departmentIds) && empty($branchIds)) {
             return redirect()->back()->with('error', 'You must select at least one department or branch if the announcement is not company-wide');
         }
 
-        if (!empty($request->department_ids)) {
-            $validDepartment = Department::where('created_by', createdBy())
-                ->where('id', $request->department_ids)
-                ->exists();
-
-            if (!$validDepartment) {
-                return redirect()->back()->with('error', 'Invalid department selection');
-            }
+        if (!$this->idsBelongToCompany(new Department(), $departmentIds)) {
+            return redirect()->back()->with('error', 'Invalid department selection');
         }
 
-        if (!empty($request->branch_ids)) {
-            $validBranch = Branch::where('created_by', createdBy())
-                ->where('id', $request->branch_ids)
-                ->exists();
-
-            if (!$validBranch) {
-                return redirect()->back()->with('error', 'Invalid branch selection');
-            }
+        if (!$this->idsBelongToCompany(new Branch(), $branchIds)) {
+            return redirect()->back()->with('error', 'Invalid branch selection');
         }
 
         $announcementData = [
@@ -290,7 +287,7 @@ class AnnouncementController extends Controller
             'end_date' => $request->end_date,
             'is_featured' => $request->is_featured ?? false,
             'is_high_priority' => $request->is_high_priority ?? false,
-            'is_company_wide' => $request->is_company_wide ?? true,
+            'is_company_wide' => $isCompanyWide,
             'created_by' => creatorId(),
         ];
 
@@ -302,13 +299,13 @@ class AnnouncementController extends Controller
         $announcement = Announcement::create($announcementData);
 
         // Attach departments and branches if not company-wide
-        if (!$request->is_company_wide) {
-            if (!empty($request->department_ids)) {
-                $announcement->departments()->attach([$request->department_ids]);
+        if (!$isCompanyWide) {
+            if (!empty($departmentIds)) {
+                $announcement->departments()->attach($departmentIds);
             }
 
-            if (!empty($request->branch_ids)) {
-                $announcement->branches()->attach([$request->branch_ids]);
+            if (!empty($branchIds)) {
+                $announcement->branches()->attach($branchIds);
             }
         }
 
@@ -372,53 +369,48 @@ class AnnouncementController extends Controller
             return redirect()->back()->with('error', 'You do not have permission to update this announcement');
         }
 
-        $validator = Validator::make($request->all(), [
-            'title' => 'required|string|max:255',
-            'category' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'content' => 'required|string',
-            'start_date' => 'required|date',
-            'end_date' => 'nullable|date|after_or_equal:start_date',
-            'attachments' => 'nullable|string',
-            'is_featured' => 'nullable|boolean',
-            'is_high_priority' => 'nullable|boolean',
-            'is_company_wide' => 'nullable|boolean',
-            'department_ids' => 'nullable|string|required_if:is_company_wide,false',
-            'branch_ids' => 'nullable|string|required_if:is_company_wide,false',
-        ]);
+        $departmentIds = $this->normalizeIdList($request->input('department_ids'));
+        $branchIds = $this->normalizeIdList($request->input('branch_ids'));
+        $isCompanyWide = $request->boolean('is_company_wide');
+
+        $validator = Validator::make(
+            array_merge($request->all(), [
+                'department_ids' => $departmentIds,
+                'branch_ids' => $branchIds,
+            ]),
+            [
+                'title' => 'required|string|max:255',
+                'category' => 'required|string|max:255',
+                'description' => 'nullable|string',
+                'content' => 'required|string',
+                'start_date' => 'required|date',
+                'end_date' => 'nullable|date|after_or_equal:start_date',
+                'attachments' => 'nullable|string',
+                'is_featured' => 'nullable|boolean',
+                'is_high_priority' => 'nullable|boolean',
+                'is_company_wide' => 'nullable|boolean',
+                'department_ids' => 'nullable|array',
+                'department_ids.*' => 'integer',
+                'branch_ids' => 'nullable|array',
+                'branch_ids.*' => 'integer',
+            ]
+        );
 
         if ($validator->fails()) {
             return redirect()->back()->withErrors($validator)->withInput();
         }
 
         // Check if departments and branches belong to current company
-        if (
-            !$request->is_company_wide &&
-            (empty($request->department_ids) && empty($request->branch_ids))
-        ) {
+        if (!$isCompanyWide && empty($departmentIds) && empty($branchIds)) {
             return redirect()->back()->with('error', 'You must select at least one department or branch if the announcement is not company-wide');
         }
 
-        if (!empty($request->department_ids)) {
-            $departmentId = $request->department_ids;
-            $validDepartment = Department::where('created_by', createdBy())
-                ->where('id', $departmentId)
-                ->exists();
-
-            if (!$validDepartment) {
-                return redirect()->back()->with('error', 'Invalid department selection');
-            }
+        if (!$this->idsBelongToCompany(new Department(), $departmentIds)) {
+            return redirect()->back()->with('error', 'Invalid department selection');
         }
 
-        if (!empty($request->branch_ids)) {
-            $branchId = $request->branch_ids;
-            $validBranch = Branch::where('created_by', createdBy())
-                ->where('id', $branchId)
-                ->exists();
-
-            if (!$validBranch) {
-                return redirect()->back()->with('error', 'Invalid branch selection');
-            }
+        if (!$this->idsBelongToCompany(new Branch(), $branchIds)) {
+            return redirect()->back()->with('error', 'Invalid branch selection');
         }
 
         $announcementData = [
@@ -430,7 +422,7 @@ class AnnouncementController extends Controller
             'end_date' => $request->end_date,
             'is_featured' => $request->is_featured ?? false,
             'is_high_priority' => $request->is_high_priority ?? false,
-            'is_company_wide' => $request->is_company_wide ?? true,
+            'is_company_wide' => $isCompanyWide,
         ];
 
         // Handle attachment from media library
@@ -441,21 +433,12 @@ class AnnouncementController extends Controller
         $announcement->update($announcementData);
 
         // Sync departments and branches
-        if ($request->is_company_wide) {
+        if ($isCompanyWide) {
             $announcement->departments()->detach();
             $announcement->branches()->detach();
         } else {
-            if (!empty($request->department_ids)) {
-                $announcement->departments()->sync([$request->department_ids]);
-            } else {
-                $announcement->departments()->detach();
-            }
-
-            if (!empty($request->branch_ids)) {
-                $announcement->branches()->sync([$request->branch_ids]);
-            } else {
-                $announcement->branches()->detach();
-            }
+            $announcement->departments()->sync($departmentIds);
+            $announcement->branches()->sync($branchIds);
         }
 
         return redirect()->back()->with('success', __('Announcement updated successfully'));
@@ -612,9 +595,39 @@ class AnnouncementController extends Controller
     /**
      * Get departments based on selected branches.
      */
+    private function normalizeIdList($value): array
+    {
+        if (is_array($value)) {
+            $items = $value;
+        } elseif ($value === null || $value === '') {
+            $items = [];
+        } else {
+            $items = explode(',', (string) $value);
+        }
+
+        return array_values(array_unique(array_filter(
+            array_map('intval', $items),
+            fn ($id) => $id > 0
+        )));
+    }
+
+    private function idsBelongToCompany($model, array $ids): bool
+    {
+        if (empty($ids)) {
+            return true;
+        }
+
+        $count = $model->newQuery()
+            ->whereIn('created_by', getCompanyAndUsersId())
+            ->whereIn('id', $ids)
+            ->count();
+
+        return $count === count($ids);
+    }
+
     public function getDepartments($branchIds)
     {
-        $branchIdArray = explode(',', $branchIds);
+        $branchIdArray = array_map('intval', explode(',', $branchIds));
 
         $departments = Department::whereIn('branch_id', $branchIdArray)
             ->whereIn('created_by', getCompanyAndUsersId())

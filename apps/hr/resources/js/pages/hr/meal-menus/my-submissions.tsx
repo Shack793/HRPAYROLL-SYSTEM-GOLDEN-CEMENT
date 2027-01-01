@@ -1,6 +1,6 @@
 import { Link, router } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
-import { ClipboardList, Utensils } from 'lucide-react';
+import { CalendarDays, ClipboardList, Utensils } from 'lucide-react';
 import { PageTemplate } from '@/components/page-template';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -23,7 +23,20 @@ type PaginatedSubmissions = {
   per_page: number;
 };
 
-export default function MyMealSubmissions({ submissions, today }: { submissions: PaginatedSubmissions; today: Submission | null }) {
+type ScheduledDay = {
+  date: string;
+  menus: string[];
+};
+
+export default function MyMealSubmissions({
+  submissions,
+  today,
+  scheduledMenus = [],
+}: {
+  submissions: PaginatedSubmissions;
+  today: Submission | null;
+  scheduledMenus?: ScheduledDay[];
+}) {
   const { t } = useTranslation();
   const choiceLabel = (submission: Submission) =>
     submission.selection_type === 'none' ? t('None') : submission.menu_name || t('Menu unavailable');
@@ -62,6 +75,50 @@ export default function MyMealSubmissions({ submissions, today }: { submissions:
           </Button>
         </CardContent>
       </Card>
+
+      <div className="mb-5 overflow-hidden rounded-xl border bg-card shadow-sm">
+        <div className="flex items-center gap-2 border-b px-4 py-3">
+          <CalendarDays className="h-5 w-5 text-emerald-700 dark:text-emerald-300" />
+          <h2 className="font-semibold">{t('Scheduled menus')}</h2>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b bg-muted/40 text-xs uppercase text-muted-foreground">
+              <tr>
+                <th className="px-4 py-3">{t('Date')}</th>
+                <th className="px-4 py-3">{t('Scheduled menus')}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {scheduledMenus.length === 0 ? (
+                <tr>
+                  <td colSpan={2} className="px-4 py-8 text-center text-muted-foreground">
+                    {t('No menus have been scheduled yet.')}
+                  </td>
+                </tr>
+              ) : scheduledMenus.map((day) => (
+                <tr key={day.date} className="hover:bg-muted/30">
+                  <td className="whitespace-nowrap px-4 py-3 font-medium">{day.date}</td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap gap-1.5">
+                      {day.menus.length === 0 ? (
+                        <span className="text-muted-foreground">{t('No active menus')}</span>
+                      ) : day.menus.map((menu) => (
+                        <span
+                          key={`${day.date}-${menu}`}
+                          className="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                        >
+                          {menu}
+                        </span>
+                      ))}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
 
       <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
         <div className="flex items-center gap-2 border-b px-4 py-3">

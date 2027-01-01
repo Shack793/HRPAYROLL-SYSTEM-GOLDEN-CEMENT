@@ -207,7 +207,9 @@ export function CrudFormModal({
 
       if (field.type === 'dependent-dropdown' && field.dependentConfig) {
         field.dependentConfig.forEach(depField => {
-          if (depField.required && !formData[depField.name]) {
+          const depValue = formData[depField.name];
+          const hasDepValue = Array.isArray(depValue) ? depValue.length > 0 : Boolean(depValue);
+          if (depField.required && !hasDepValue) {
             newErrors[depField.name] = `${depField.label} is required`;
           }
         });
@@ -582,17 +584,16 @@ export function CrudFormModal({
         );
       case 'dependent-dropdown':
         // Create values object dynamically based on field names
-        const dependentValues: Record<string, string> = {};
+        const dependentValues: Record<string, any> = {};
         field.dependentConfig?.forEach((depField) => {
-          dependentValues[depField.name] = formData[depField.name] || '';
-          
+          dependentValues[depField.name] = formData[depField.name] ?? (depField.multiple ? [] : '');
         });
         return (
           <DependentDropdown
             fields={field.dependentConfig || []}
             values={dependentValues}
             errors={errors}
-            onChange={(fieldName, value, additionalData) => {
+            onChange={(fieldName, value) => {
               setFormData((prev) => {
                 const newData = { ...prev, [fieldName]: value };
 
@@ -600,7 +601,7 @@ export function CrudFormModal({
                 const fieldIndex = field.dependentConfig?.findIndex((f) => f.name === fieldName) ?? -1;
                 if (fieldIndex !== -1 && field.dependentConfig) {
                   field.dependentConfig.slice(fieldIndex + 1).forEach((depField) => {
-                    newData[depField.name] = '';
+                    newData[depField.name] = depField.multiple ? [] : '';
                   });
                 }
 
@@ -609,7 +610,7 @@ export function CrudFormModal({
 
               // Call custom onChange if provided with parent info
               if (field.onDependentChange) {
-                field.onDependentChange(fieldName, value, formData, additionalData);
+                field.onDependentChange(fieldName, value, formData);
               }
             }}
           />

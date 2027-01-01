@@ -6,7 +6,6 @@ class MealMenuSchedule extends BaseModel
 {
     protected $fillable = [
         'meal_menu_id',
-        'schedule_scope',
         'schedule_date',
         'created_by',
         'created_by_user_id',
@@ -26,3 +25,4 @@ class MealMenuSchedule extends BaseModel
         return $this->belongsTo(User::class, 'created_by_user_id');
     }
 }
+

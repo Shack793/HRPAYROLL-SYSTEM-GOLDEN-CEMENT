@@ -230,7 +230,7 @@ test('employees cannot submit a meal choice before clocking in or select another
     expect(MealSelection::count())->toBe(0);
 });
 
-test('chef can schedule daily and weekly menus with default fallback to all active menus', function () {
+test('chef can schedule daily menus for multiple dates with default fallback to all active menus', function () {
     [$company, $employee, $chef] = createMealOrderingUsers();
     $jollof = MealMenu::create([
         'name' => 'Jollof Rice',
@@ -278,8 +278,7 @@ test('chef can schedule daily and weekly menus with default fallback to all acti
         ->assertRedirect()
         ->assertSessionHas('success');
 
-    expect(MealMenuSchedule::where('schedule_scope', 'day')
-        ->whereDate('schedule_date', today()->toDateString())
+    expect(MealMenuSchedule::whereDate('schedule_date', today()->toDateString())
         ->pluck('meal_menu_id')
         ->all())->toBe([$waakye->id]);
 
@@ -317,20 +316,20 @@ test('chef can schedule daily and weekly menus with default fallback to all acti
         ->get(route('hr.my-attendance'))
         ->assertInertia(fn (Assert $page) => $page->has('dashboardData.mealMenus', 2));
 
-    $weekStart = today()->startOfWeek(\Carbon\Carbon::MONDAY)->toDateString();
     $this->actingAs($chef)
         ->post(route('hr.meal-menus.schedule'), [
-            'date' => today()->toDateString(),
-            'scope' => 'week',
+            'start_date' => today()->toDateString(),
+            'end_date' => today()->addDays(2)->toDateString(),
             'meal_menu_ids' => [$waakye->id],
         ])
         ->assertRedirect()
         ->assertSessionHas('success');
 
-    expect(MealMenuSchedule::where('schedule_scope', 'week')
-        ->whereDate('schedule_date', $weekStart)
-        ->pluck('meal_menu_id')
-        ->all())->toBe([$waakye->id]);
+    expect(MealMenuSchedule::orderBy('schedule_date')
+        ->pluck('meal_menu_id', 'schedule_date')
+        ->map(fn ($id) => (int) $id)
+        ->values()
+        ->all())->toBe([$waakye->id, $waakye->id, $waakye->id]);
 
     $this->actingAs($employee)
         ->get(route('hr.my-attendance'))
@@ -341,7 +340,6 @@ test('chef can schedule daily and weekly menus with default fallback to all acti
     $this->actingAs($chef)
         ->post(route('hr.meal-menus.schedule'), [
             'date' => today()->toDateString(),
-            'scope' => 'day',
             'meal_menu_ids' => [$jollof->id],
         ])
         ->assertRedirect()
@@ -353,13 +351,29 @@ test('chef can schedule daily and weekly menus with default fallback to all acti
             ->has('dashboardData.mealMenus', 1)
             ->where('dashboardData.mealMenus.0.name', 'Jollof Rice'));
 
+    $this->actingAs($employee)
+        ->get(route('hr.my-meal-submissions.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('scheduledMenus', 3)
+            ->where('scheduledMenus.0.date', today()->toDateString())
+            ->where('scheduledMenus.0.menus.0', 'Jollof Rice')
+            ->where('scheduledMenus.1.menus.0', 'Waakye'));
+
     $this->actingAs($chef)
         ->get(route('hr.meal-menus.index', ['schedule_date' => today()->toDateString()]))
         ->assertInertia(fn (Assert $page) => $page
             ->component('hr/meal-menus/index')
             ->where('scheduleDate', today()->toDateString())
             ->where('dayMenuIds', [$jollof->id])
-            ->where('weekMenuIds', [$waakye->id]));
+            ->has('schedules', 3)
+            ->where('schedules.0.date', today()->toDateString()));
+
+    $this->actingAs($chef)
+        ->delete(route('hr.meal-menus.schedule.destroy'), ['date' => today()->toDateString()])
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    expect(MealMenuSchedule::whereDate('schedule_date', today()->toDateString())->count())->toBe(0);
 });
 
 test('meal schedule requires permission and only accepts active company menus', function () {
