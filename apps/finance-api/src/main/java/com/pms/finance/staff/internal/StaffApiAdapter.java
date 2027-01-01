@@ -67,6 +67,21 @@ class StaffApiAdapter implements StaffApi {
     }
 
     @Override
+    public Optional<Member> colleague(String idOrEmail) {
+        String key = idOrEmail == null ? "" : idOrEmail.trim();
+        Optional<Person> person;
+        if (key.contains("@")) {
+            person = key.length() > 254 ? Optional.empty() : directory.byEmail(key.toLowerCase(java.util.Locale.ROOT));
+        } else {
+            // A sign-in id goes into the directory's URL: only its own characters are accepted.
+            person = key.matches("[A-Za-z0-9-]{1,64}") ? directory.person(key) : Optional.empty();
+        }
+        return person.filter(Person::enabled)
+                .filter(p -> directory.rolesOf(p.id()).stream().noneMatch(Roles::isPortal))
+                .map(StaffApiAdapter::member);
+    }
+
+    @Override
     public PortalLogin createDistributorLogin(UUID customerId, String firstName, String lastName, String email, String password) {
         return createPortalLogin(customerId, firstName, lastName, email, password, Roles.DISTRIBUTOR);
     }

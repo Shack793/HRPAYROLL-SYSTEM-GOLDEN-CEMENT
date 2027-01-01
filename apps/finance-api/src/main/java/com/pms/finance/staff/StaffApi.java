@@ -19,6 +19,12 @@ public interface StaffApi {
     Optional<Member> member(String id);
 
     /**
+     * An enabled member of staff (anyone but a distributor or retailer sign-in), by their sign-in id or their e-mail.
+     * Empty when there is no such person, they are switched off, or they only use the distributor portal.
+     */
+    Optional<Member> colleague(String idOrEmail);
+
+    /**
      * A distributor-portal sign-in for someone at a distributor. Keycloak e-mails them a link to choose
      * their password; if that e-mail can't be sent, a temporary password is returned once instead.
      */

@@ -99,6 +99,8 @@ services:
       WEBMAIL_DOMAIN: ${WEBMAIL_DOMAIN:-golden-cement.invalid}
       WEBMAIL_DELIVERY_ENABLED: ${WEBMAIL_DELIVERY_ENABLED:-false}
       WEBMAIL_INGRESS_TOKEN: ${WEBMAIL_INGRESS_TOKEN:-}
+      # HR puts its notices straight into colleagues' My MailBox with this key (inside the server only).
+      MAIL_DELIVER_KEY: ${MAIL_DELIVER_KEY:-}
       # Staff mail to outside addresses goes through the comms server as webmail-service@<mail domain>.
       WEBMAIL_SMTP_HOST: ${WEBMAIL_SMTP_HOST:-mailpit}
       WEBMAIL_SMTP_PORT: ${WEBMAIL_SMTP_PORT:-1025}
@@ -168,6 +170,9 @@ services:
       MAIL_PORT: "1025"
       MAIL_FROM_ADDRESS: hr@goldencement.test
       MAIL_FROM_NAME: "Golden Cement HR"
+      # Employees' e-mail goes to their My MailBox: POST {MY_MAILBOX_URL}/api/v1/public/mail/deliver with this key.
+      MY_MAILBOX_URL: http://finance-api:8080
+      MY_MAILBOX_KEY: ${MAIL_DELIVER_KEY:-}
       KEYCLOAK_BASE_URL: ${ID_URL}
       KEYCLOAK_REALM: pms
       KEYCLOAK_CLIENT_ID: hr-web

@@ -54,6 +54,10 @@ def local_hr_port():
     return 8000
 
 
+# The key HR uses to put mail into My MailBox on this computer; a fixed value, for local use only.
+LOCAL_MAIL_DELIVER_KEY = os.environ.get("MAIL_DELIVER_KEY", "local-only-my-mailbox-delivery-key-0001")
+
+
 def services(public):
     """(name, port, health address, command, folder, environment, start-up timeout), in start order."""
     # The API's database follows PGPORT_LOCAL (as scripts/dev-postgres.sh does) unless FINANCE_DB_URL says otherwise.
@@ -63,7 +67,9 @@ def services(public):
     # HR's forked PHP workers crash on macOS when the database driver looks for Kerberos tickets on its first
     # connection (it reads system settings, which a forked process can't). The local database never uses Kerberos.
     no_kerberos = {"PGGSSENCMODE": "disable"}
-    hr_env = {**no_kerberos} if hr_port == 8000 else {**no_kerberos,
+    # HR delivers employees' e-mail into their My MailBox through the local API (no Mailpit); the key is local-only.
+    deliver = {"MY_MAILBOX_URL": "http://localhost:8080", "MY_MAILBOX_KEY": LOCAL_MAIL_DELIVER_KEY}
+    hr_env = {**no_kerberos, **deliver} if hr_port == 8000 else {**no_kerberos, **deliver,
         "HR_PORT": str(hr_port), "APP_URL": f"http://localhost:{hr_port}",
         "KEYCLOAK_REDIRECT_URI": f"http://localhost:{hr_port}/hr/sso/keycloak/callback"}
     found = [
@@ -78,7 +84,8 @@ def services(public):
         ("api", 8080, "http://localhost:8080/actuator/health",
          ["bash", "-c", "find target \\( -name '* [0-9]' -o -name '* [0-9].*' \\) -prune -exec rm -rf {} + 2>/dev/null;"
                         " exec ./mvnw -q spring-boot:run"], ROOT / "apps/finance-api",
-         {**db_env, "FINANCE_EXTRA_ISSUERS": f"{public}/realms/pms"} if public else db_env, 150),
+         {**db_env, "MAIL_DELIVER_KEY": LOCAL_MAIL_DELIVER_KEY,
+          **({"FINANCE_EXTRA_ISSUERS": f"{public}/realms/pms"} if public else {})}, 150),
         # Same for the web app's build cache, which refuses to open with a stray copy in it.
         ("web", 3000, "http://localhost:3000/",
          ["bash", "-c", "find apps/finance-web/.next \\( -name '* [0-9]' -o -name '* [0-9].*' \\) -prune -exec rm -rf {} + 2>/dev/null;"

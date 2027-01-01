@@ -143,6 +143,10 @@ webmail:
   smtp-tls: ${WEBMAIL_SMTP_STARTTLS:${MAIL_STARTTLS:true}}
   smtp-ssl: ${MAIL_SSL:false}
   ingress-token: ${WEBMAIL_INGRESS_TOKEN:}
+  # Other company apps (HR) put notices straight into colleagues' My MailBox: POST /api/v1/public/mail/deliver with
+  # this key (32+ characters; blank switches it off). Inside the server only; the sender shows as <deliver-sender>@domain.
+  deliver-key: ${MAIL_DELIVER_KEY:}
+  deliver-sender: ${MAIL_DELIVER_SENDER:hr}
   imap-host: ${WEBMAIL_IMAP_HOST:}
   imap-port: ${WEBMAIL_IMAP_PORT:993}
   imap-user: ${WEBMAIL_IMAP_USER:}

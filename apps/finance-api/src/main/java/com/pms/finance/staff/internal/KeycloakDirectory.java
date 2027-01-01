@@ -85,6 +85,14 @@ class KeycloakDirectory implements IdentityDirectory {
     }
 
     @Override
+    public Optional<Person> byEmail(String email) {
+        String e = java.net.URLEncoder.encode(email, StandardCharsets.UTF_8);
+        List<Map<String, Object>> users = get("/users?briefRepresentation=true&exact=true&first=0&max=5&email=" + e, LIST);
+        return users.stream().filter(u -> !String.valueOf(u.get("username")).startsWith("service-account-"))
+                .map(KeycloakDirectory::person).filter(p -> p.email() != null && p.email().equalsIgnoreCase(email)).findFirst();
+    }
+
+    @Override
     public Map<String, Set<String>> members(Collection<String> roles) {
         Map<String, Set<String>> out = new LinkedHashMap<>();
         for (String role : roles) {

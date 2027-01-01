@@ -23,6 +23,11 @@ interface IdentityDirectory {
 
     Optional<Person> person(String id);
 
+    /** The person whose e-mail is exactly {@code email} (case ignored), service accounts excluded. */
+    default Optional<Person> byEmail(String email) {
+        return people().stream().filter(p -> p.email() != null && p.email().equalsIgnoreCase(email)).findFirst();
+    }
+
     /** For each of {@code roles}, the ids of the people who hold it. */
     Map<String, Set<String>> members(Collection<String> roles);
 
