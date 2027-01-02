@@ -2490,3 +2490,14 @@ body:has(.order-modal[data-state=open]) .fixed.inset-0[data-state=open] { backgr
 @keyframes signing-out-in { from { opacity:0; } to { opacity:1; } }
 @keyframes signing-out-spin { to { transform:rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .signing-out { animation:none; } .signing-out-spin { animation-duration:1.6s; } }
+
+/* Cash allocation desk */
+.alloc-held { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--faint) 45%, transparent) 0 4px, color-mix(in srgb, var(--faint) 18%, transparent) 4px 8px); }
+.alloc-done { animation: alloc-rise .35s cubic-bezier(.2,.8,.2,1) both; }
+.alloc-done-mark { animation: tk-pop .5s cubic-bezier(.2,.8,.2,1) both; box-shadow: 0 0 0 10px color-mix(in srgb, var(--good) 8%, transparent); }
+.alloc-countdown { animation: alloc-countdown 8s linear forwards; }
+.alloc-row { animation: alloc-rise .3s cubic-bezier(.2,.8,.2,1) both; }
+.alloc-pane { animation: alloc-rise .3s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes alloc-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes alloc-countdown { from { width: 0; } to { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .alloc-done, .alloc-done-mark, .alloc-row, .alloc-pane { animation: none; } .alloc-countdown { animation: none; width: 0; } }

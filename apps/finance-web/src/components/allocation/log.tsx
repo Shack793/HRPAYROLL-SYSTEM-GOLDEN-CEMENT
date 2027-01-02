@@ -34,7 +34,7 @@ export function AllocationLog({ initialDate }: { initialDate?: string | null }) 
         </Toolbar>
         <div className="px-3 py-2">
           {list.isLoading ? <div className="grid gap-2 p-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-12" />)}</div> : null}
-          {list.data && !list.data.items.length ? <EmptyState icon={<History />} title="No credit applied in these dates" /> : null}
+          {list.data && !list.data.items.length ? <EmptyState icon={<History />} title="Nothing applied on these dates" /> : null}
           <div className="grid gap-0.5">{list.data?.items.map((b) => <BatchLine key={b.id} b={b} showCustomer />)}</div>
         </div>
         {list.data && list.data.total > size ? (
@@ -63,7 +63,7 @@ export function AllocationLog({ initialDate }: { initialDate?: string | null }) 
                   <span className="truncate text-fg">{p.name}</span>
                   <span className="text-muted tabular">{p.count} · {money(p.amount)}</span>
                 </div>
-              )) : <p className="text-[12.5px] text-muted">Nobody applied credit on this day.</p>}
+              )) : <p className="text-[12.5px] text-muted">Nothing applied on this day.</p>}
             </div>
             {c.stillWaiting !== undefined ? (
               <div className="mt-3 flex items-center justify-between rounded-lg bg-violet-soft px-3 py-2 text-[12.5px]">

@@ -87,7 +87,8 @@ export function ChatWidget({ portal }: { portal: boolean }) {
 
   const count = unread.data?.messages ?? 0;
   // The driver's pages keep a location bar along the bottom; the button sits above it.
-  const lift = pathname.startsWith("/driver") ? 56 : 0;
+  // Pages with a bar pinned to the bottom of the screen lift the button above it.
+  const lift = pathname.startsWith("/driver") ? 56 : pathname.startsWith("/finance/receivables/allocation") ? 84 : 0;
   const myDesk = contacts.data?.myDesks[0];
   const shortcuts: { key: string; label: string; online: boolean; detail: string; type: string; target: ChatTarget }[] = contacts.data
     ? contacts.data.retailer

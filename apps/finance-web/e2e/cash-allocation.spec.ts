@@ -6,6 +6,7 @@ const row = {
   openBalance: "1800.00", overdue: "600.00", oldestOverdueDays: 50, openInvoices: 2, applies: "1000.00", closes: 1, overdueCleared: "600.00", creditDays: 9,
   releases: [{ id: "o1", orderNo: "SO-TEST-1", total: "200.00" }], releasesValue: "200.00", competing: [], autoApply: false, score: 5000,
   reasons: [{ kind: "release", tone: "good", text: "Releases SO-TEST-1 held for payment", amount: "200.00" }, { kind: "overdue", tone: "bad", text: "Clears overdue", amount: "600.00" }],
+  lines: [{ invoiceId: "i1", invoiceNo: "INV-T-1", amount: "600.00", closes: true }, { invoiceId: "i2", invoiceNo: "INV-T-2", amount: "400.00", closes: false }], skippedClaims: 0,
 };
 const queue = {
   rows: [row],
@@ -31,7 +32,11 @@ const workbench = {
 
 async function setup(page: Page, posted: unknown[], undone: string[]) {
   await page.route("**/api/bff/api/v1/allocation/queue*", (r) => r.fulfill({ json: queue }));
-  await page.route("**/api/bff/api/v1/allocation/unclaimed*", (r) => r.fulfill({ json: { bankLines: 0, bankAmount: "0", bankOldest: null, notices: 0, noticesAmount: "0", noticesOldest: null, lines: [] } }));
+  await page.route("**/api/bff/api/v1/allocation/unclaimed*", (r) => r.fulfill({ json: {
+    bankLines: 1, bankAmount: "2500.00", bankOldest: "2026-11-20", notices: 0, noticesAmount: "0", noticesOldest: null, noticeRows: [],
+    lines: [{ id: "bl1", line_date: "2026-11-20", description: "TRF TEMA TEST DISTRIBUTORS", reference: "FT-99", amount: "2500.00", status: "SUGGESTED", confidence: 85,
+      match_reason: "Customer name in the narration", suggested_customer_id: "cust-1", suggested_customer_name: "Tema Test Distributors", suggested_customer_code: "CUS-T1" }],
+  } }));
   await page.route("**/api/bff/api/v1/allocation/customers/cust-1", (r) => r.fulfill({ json: workbench }));
   await page.route("**/api/bff/api/v1/allocation/customers/cust-1/apply", (r) => {
     posted.push(r.request().postDataJSON());
@@ -43,31 +48,48 @@ async function setup(page: Page, posted: unknown[], undone: string[]) {
   await page.waitForURL("**/receivables/allocation**");
 }
 
-test("the desk ranks the credit, splits it, never touches held money, applies and undoes", async ({ page }) => {
+test("the desk says what each split does, never touches held money, applies and undoes", async ({ page }) => {
   const posted: unknown[] = [];
   const undone: string[] = [];
   await setup(page, posted, undone);
   await expect(page.getByRole("heading", { name: "Cash allocation" })).toBeVisible();
-  await expect(page.getByText("Releases SO-TEST-1 held for payment").first()).toBeVisible();
+  // one plain line per distributor instead of badges
+  await expect(page.getByText(/Frees SO-TEST-1 · Pays 1 invoice in full/).first()).toBeVisible();
   // only the free 1,000 is offered: the 500 held for loading stays out
   const apply = page.getByRole("button", { name: /^Apply GH₵ 1,000\.00/ });
   await expect(apply).toBeVisible();
-  await expect(page.getByText("Released", { exact: true })).toBeVisible();
+  await expect(page.getByText("Frees SO-TEST-1", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: /Overdue first/ }).click();
   await apply.click();
   await expect.poll(() => posted.length).toBe(1);
   expect(posted[0]).toEqual({ strategy: "OVERDUE", lines: [{ invoiceId: "i1", amount: "600.00", sourceReceiptId: null }, { invoiceId: "i2", amount: "400.00", sourceReceiptId: null }] });
-  const toast = page.locator("[data-sonner-toast]").filter({ hasText: "RA-2026-000777" });
-  await expect(toast).toBeVisible();
-  await toast.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("GH₵ 1,000.00 applied")).toBeVisible();
+  await expect(page.getByText("RA-2026-000777")).toBeVisible();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect.poll(() => undone.length).toBe(1);
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "undone" })).toBeVisible();
 });
 
+test("one click on a worklist row applies the suggested split", async ({ page }) => {
+  const posted: unknown[] = [];
+  await setup(page, posted, []);
+  await page.getByRole("button", { name: /^Apply the suggested GH₵ 1,000\.00 for Tema Test Distributors/ }).click();
+  await expect.poll(() => posted.length).toBe(1);
+  expect(posted[0]).toEqual({ strategy: "OLDEST", lines: [{ invoiceId: "i1", amount: "600.00", sourceReceiptId: null }, { invoiceId: "i2", amount: "400.00", sourceReceiptId: null }] });
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "RA-2026-000777" })).toBeVisible();
+});
+
+test("unmatched money shows who it looks like", async ({ page }) => {
+  await setup(page, [], []);
+  await page.getByRole("tab", { name: /Unmatched money/ }).click();
+  await expect(page.getByText("TRF TEMA TEST DISTRIBUTORS")).toBeVisible();
+  await expect(page.getByText("Customer name in the narration")).toBeVisible();
+});
+
 test("keyboard: space pays the focused invoice in full and the list stays inside a phone screen", async ({ page }) => {
   await setup(page, [], []);
-  await page.getByRole("button", { name: /^Manual/ }).click();
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
   await page.getByLabel(/Open invoices\./).focus();
   await page.keyboard.press(" ");
   await expect(page.getByRole("button", { name: /^Apply GH₵ 600\.00/ })).toBeVisible();

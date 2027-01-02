@@ -235,6 +235,14 @@ class AllocationDeskIntegrationTest {
                 .findFirst().orElseThrow();
         assertThat((BigDecimal) row.get("available")).isEqualByComparingTo("400.00");
         assertThat((List<?>) row.get("reasons")).isNotEmpty();
+        // The row carries its oldest-first split, so the worklist can apply it in one click.
+        @SuppressWarnings("unchecked")
+        List<AllocationDesk.PlanLine> lines = (List<AllocationDesk.PlanLine>) row.get("lines");
+        assertThat(lines).hasSize(1);
+        assertThat(lines.getFirst().amount()).isEqualByComparingTo("400.00");
+        assertThat(lines.getFirst().closes()).isFalse();
+        assertThat((BigDecimal) row.get("applies")).isEqualByComparingTo("400.00");
+        assertThat(desk.unclaimed()).containsKey("noticeRows");
         @SuppressWarnings("unchecked")
         Map<String, Object> summary = (Map<String, Object>) q.get("summary");
         assertThat((BigDecimal) summary.get("waiting")).isGreaterThanOrEqualTo(new BigDecimal("400.00"));

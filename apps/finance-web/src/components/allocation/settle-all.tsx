@@ -37,11 +37,11 @@ export function SettleAll({ open, onOpenChange }: { open: boolean; onOpenChange:
   const nameOf = (id: string) => rows.find((r) => r.customerId === id)?.name ?? id;
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} width="max-w-3xl" title="Settle all suggested"
-      subtitle="Free credit to the oldest invoices. Claims and loading money are skipped."
+    <Sheet open={open} onOpenChange={onOpenChange} width="max-w-3xl" title="Apply all suggestions"
+      subtitle="Each distributor's free money to their oldest invoices. Claims and loading money are left out."
       actions={!result ? <Button variant="primary" disabled={!chosen.length || go.isPending} loading={go.isPending} onClick={() => go.mutate(undefined)}>Apply {money(total)}</Button> : null}>
       {plan.isLoading ? <div className="grid gap-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-14" />)}</div> : null}
-      {plan.data && !rows.length ? <EmptyState icon={<Check />} title="Nothing to settle" /> : null}
+      {plan.data && !rows.length ? <EmptyState icon={<Check />} title="Nothing to apply" /> : null}
 
       {result ? (
         <div className="grid gap-2">
@@ -58,7 +58,7 @@ export function SettleAll({ open, onOpenChange }: { open: boolean; onOpenChange:
       ) : rows.length ? (
         <>
           <div className="mb-4 grid grid-cols-3 gap-3">
-            {[["Applying", money(total)], ["Invoices", String(invoices)], ["Orders it releases", String(releases)]].map(([k, v]) => (
+            {[["Applying", money(total)], ["Invoices", String(invoices)], ["Orders it frees", String(releases)]].map(([k, v]) => (
               <div key={k} className="rounded-xl border border-border bg-surface px-4 py-3"><p className="text-[11.5px] text-muted">{k}</p><p className="text-[17px] font-semibold tabular text-ink">{v}</p></div>
             ))}
           </div>
@@ -83,8 +83,8 @@ export function SettleAll({ open, onOpenChange }: { open: boolean; onOpenChange:
                       <span className="flex flex-wrap gap-1.5 pt-0.5">
                         <span className="text-[12px] text-muted">{r.lines.length} invoice{r.lines.length === 1 ? "" : "s"} · {r.closes} in full</span>
                         {toNumber(r.overdueCleared) > 0 ? <Badge tone="bad" dot={false}>{money(r.overdueCleared)} overdue cleared</Badge> : null}
-                        {r.releases.length ? <Badge tone="good">Releases {r.releases.map((o) => o.orderNo).join(", ")}</Badge> : null}
-                        {r.skippedClaims ? <Badge tone="warn" dot={false}>{r.skippedClaims} under claim skipped</Badge> : null}
+                        {r.releases.length ? <Badge tone="good">Frees {r.releases.map((o) => o.orderNo).join(", ")}</Badge> : null}
+                        {r.skippedClaims ? <Badge tone="warn" dot={false}>{r.skippedClaims} under claim left out</Badge> : null}
                       </span>
                     </button>
                     <span className="text-right">

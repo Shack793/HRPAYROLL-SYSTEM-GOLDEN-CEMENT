@@ -2,14 +2,18 @@
 
 import NumberFlow from "@number-flow/react";
 import {
-  Badge, Button, Card, cn, compactMoney, date, Dialog, EmptyState, Field, Input, Kbd, money, NativeSelect, Skeleton, Textarea, toast, Tooltip, number } from "@pms/ui";
-import { ArrowRight, Check, FileText, HandCoins, Keyboard, MoonStar, MousePointerClick, ShieldAlert, Sparkles, Undo2, X } from "lucide-react";
+  Badge, Button, Card, cn, compactMoney, date, Dialog, EmptyState, Field, Input, Kbd, Menu, money, NativeSelect, Skeleton, Textarea, toast, Tooltip, number } from "@pms/ui";
+import {
+  ArrowRight, Check, ChevronDown, CircleCheck, Ellipsis, ExternalLink, FileText, HandCoins, Keyboard, ListRestart, Lock, MoonStar, MousePointerClick,
+  ShieldAlert, Sparkles, Undo2, X,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
 import * as React from "react";
 import { AccessLink as Link } from "@/components/access-link";
+import { HistoryFold } from "@/components/history-fold";
 import { api, download, useAction, useApi } from "@/lib/api";
 import { canAccessPage } from "@/lib/access";
 import { useCan, useMe } from "@/lib/me";
-import { AllocationMap, sourceColour } from "./map";
 import {
   attribute, cedis, cents, OTHER, outcome, preview, sourceKey, STRATEGIES, suggest, type Batch, type Invoice, type Split, type Strategy, type Workbench as WB,
 } from "./plan";
@@ -17,50 +21,64 @@ import {
 const INVALIDATE = ["/api/v1/allocation", "/api/v1/receivables", "/api/v1/billing", "/api/v1/credit", "/api/v1/customers", "/api/v1/sales"];
 const fmt = (c: number) => money(c / 100);
 
-type Applied = { batchId: string; batchNo: string; applied: string; invoices: number; creditLeft: string; heldOrders: { id: string; orderNo: string }[] };
+/** Receipt colours in a fixed order (never cycled); receipts past the fourth and unexplained credit are neutral. */
+const COLOURS = ["var(--chart-1)", "var(--chart-4)", "var(--chart-5)", "var(--chart-3)"];
+const sourceColour = (index: number) => COLOURS[index] ?? "var(--faint)";
 
-export function Workbench({ customerId }: { customerId: string }) {
+/** The ways to split shown as buttons; the rest sit under "More". */
+const MAIN: Strategy[] = ["OLDEST", "OVERDUE", "EXACT"];
+const MORE: Strategy[] = ["REFERENCE", "MOST"];
+
+type Applied = { batchId: string; batchNo: string; applied: string; invoices: number; creditLeft: string; heldOrders: { id: string; orderNo: string }[] };
+type Done = Applied & { freed: string[] };
+
+export function Workbench({ customerId, next, onNext }: { customerId: string; next?: { id: string; name: string } | null; onNext?: () => void }) {
   const { data, isLoading } = useApi<WB>(`/api/v1/allocation/customers/${customerId}`);
   if (isLoading || !data) return <Card className="p-5"><Skeleton className="mb-4 h-16" /><Skeleton className="mb-4 h-10" /><Skeleton className="h-72" /></Card>;
-  return <Bench key={customerId} wb={data} />;
+  return <Bench key={customerId} wb={data} next={next ?? null} onNext={onNext} />;
 }
 
-function Bench({ wb }: { wb: WB }) {
+function Bench({ wb, next, onNext }: { wb: WB; next: { id: string; name: string } | null; onNext?: () => void }) {
   const can = useCan();
   const me = useMe();
+  const router = useRouter();
   const mayApply = can("ALLOCATE");
   const available = cents(wb.available);
   const [strategy, setStrategy] = React.useState<Strategy>("OLDEST");
   const [split, setSplit] = React.useState<Split>(() => (available > 0 ? suggest("OLDEST", wb.invoices, wb.sources, available) : {}));
   const [armed, setArmed] = React.useState<string | null>(null);
+  const [lit, setLit] = React.useState<string | null>(null);
   const [focus, setFocus] = React.useState(0);
   const [anchor, setAnchor] = React.useState<number | null>(null);
   const [help, setHelp] = React.useState(false);
+  const [details, setDetails] = React.useState(false);
   const [cert, setCert] = React.useState<Invoice | null>(null);
+  const [done, setDone] = React.useState<Done | null>(null);
   const list = React.useRef<HTMLDivElement>(null);
 
   // A certificate or a payment elsewhere can lower a balance: never ask for more than an invoice owes now.
   React.useEffect(() => {
     setSplit((s) => {
       let changed = false;
-      const next: Split = {};
+      const out: Split = {};
       for (const [id, l] of Object.entries(s)) {
         const inv = wb.invoices.find((i) => i.id === id);
         if (!inv) { changed = true; continue; }
         const c = Math.min(l.cents, cents(inv.balance));
         if (c !== l.cents) changed = true;
-        if (c > 0) next[id] = { ...l, cents: c };
+        if (c > 0) out[id] = { ...l, cents: c };
       }
-      return changed ? next : s;
+      return changed ? out : s;
     });
   }, [wb.invoices]);
 
   const used = Object.values(split).reduce((s, l) => s + l.cents, 0);
   const left = available - used;
-  const { flows, short } = attribute(split, wb.sources);
+  const { flows, short, used: usedBySource } = attribute(split, wb.sources);
   const o = outcome(wb, split);
   const over = left < 0;
   const tolerance = cents(wb.tolerance);
+  const sourceIndex = (key: string) => wb.sources.findIndex((s) => sourceKey(s) === key);
 
   const choose = (s: Strategy) => {
     setStrategy(s);
@@ -71,31 +89,30 @@ function Bench({ wb }: { wb: WB }) {
   const full = (i: Invoice, s: Split, room: number, source: string | null = null): Split => {
     const cur = s[i.id]?.cents ?? 0;
     const take = Math.min(cents(i.balance), room + cur);
-    const next = { ...s };
-    if (take > 0) next[i.id] = { cents: take, source: source ?? s[i.id]?.source ?? null }; else delete next[i.id];
-    return next;
+    const out = { ...s };
+    if (take > 0) out[i.id] = { cents: take, source: source ?? s[i.id]?.source ?? null }; else delete out[i.id];
+    return out;
   };
+  const room = (s: Split) => available - Object.values(s).reduce((n, l) => n + l.cents, 0);
   const toggle = (idx: number, shift: boolean) => {
     const i = wb.invoices[idx];
-    if (!i) return;
+    if (!i || i.claimNo) return;
     if (armed) { assign(armed, i.id); return; }
     if (shift && anchor !== null) {
       const [a, b] = anchor < idx ? [anchor, idx] : [idx, anchor];
       edit((s) => {
-        let next = { ...s };
-        let room = available - Object.values(next).reduce((n, l) => n + l.cents, 0);
+        let out = { ...s };
         for (let k = a; k <= b; k++) {
           const inv = wb.invoices[k];
-          if (inv.claimNo || next[inv.id]) continue;
-          next = full(inv, next, room);
-          room = available - Object.values(next).reduce((n, l) => n + l.cents, 0);
+          if (inv.claimNo || out[inv.id]) continue;
+          out = full(inv, out, room(out));
         }
-        return next;
+        return out;
       });
     } else {
       edit((s) => {
-        if (s[i.id]) { const next = { ...s }; delete next[i.id]; return next; }
-        return full(i, s, available - Object.values(s).reduce((n, l) => n + l.cents, 0));
+        if (s[i.id]) { const out = { ...s }; delete out[i.id]; return out; }
+        return full(i, s, room(s));
       });
     }
     setAnchor(idx);
@@ -109,13 +126,20 @@ function Bench({ wb }: { wb: WB }) {
       const rest = { ...s };
       delete rest[invoiceId];
       const fromSource = attribute(rest, wb.sources).used[source] ?? 0;
-      const room = Math.min(cents(src.amount) - fromSource, available - Object.values(rest).reduce((n, l) => n + l.cents, 0));
-      const take = Math.min(cents(inv.balance), Math.max(0, room));
-      if (take <= 0) { toast.info(`${src.receiptNo ?? "That credit"} has nothing left to give`); return s; }
+      const space = Math.min(cents(src.amount) - fromSource, room(rest));
+      const take = Math.min(cents(inv.balance), Math.max(0, space));
+      if (take <= 0) { toast.info(`${src.receiptNo ?? "That money"} has nothing left to give`); return s; }
       return { ...rest, [invoiceId]: { cents: take, source: source === OTHER ? null : source } };
     });
   };
 
+  const undo = useAction((batchId: string) => api<{ status: string; batchNo: string }>(`/api/v1/allocation/batches/${batchId}/undo`, {
+    body: { reason: "Undone straight after applying" },
+  }), {
+    invalidate: INVALIDATE,
+    success: (r) => `${r.batchNo} undone: the money is back on account`,
+    onSuccess: () => setDone(null),
+  });
   const apply = useAction(() => api<Applied>(`/api/v1/allocation/customers/${wb.customer.id}/apply`, {
     body: {
       strategy,
@@ -124,28 +148,21 @@ function Bench({ wb }: { wb: WB }) {
   }), {
     invalidate: INVALIDATE,
     onSuccess: (r) => {
+      setDone({ ...r, freed: o.releases.map((h) => h.orderNo) });
       setSplit({});
       setStrategy("MANUAL");
-      const released = o.releases.length ? ` · ${o.releases.map((h) => h.orderNo).join(", ")} re-checked for release` : "";
-      toast.success(`Applied ${money(r.applied)} to ${number(r.invoices)} invoice${r.invoices === 1 ? "" : "s"}`, {
-        description: `${r.batchNo} · ${money(r.creditLeft)} still on account${released}. The distributor gets the payment advice.`,
-        duration: 30_000,
-        action: { label: "Undo", onClick: () => undo.mutate(r.batchId) },
-        cancel: { label: "Advice PDF", onClick: () => download(`/api/v1/allocation/batches/${r.batchId}/pdf`) },
-      });
     },
   });
-  const undo = useAction((batchId: string) => api<{ status: string; batchNo: string }>(`/api/v1/allocation/batches/${batchId}/undo`, {
-    body: { reason: "Undone straight after applying" },
-  }), { invalidate: INVALIDATE, success: (r) => `${r.batchNo} undone: the credit is back on account` });
   const auto = useAction((enabled: boolean) => api(`/api/v1/allocation/customers/${wb.customer.id}/auto-apply`, { method: "PUT", body: { enabled } }), {
-    invalidate: ["/api/v1/allocation"], success: (_, on) => (on ? "New credit will be applied every night at 02:00" : "Nightly auto-apply is off"),
+    invalidate: ["/api/v1/allocation"], success: (_, on) => (on ? "New money will be applied every night at 02:00" : "Nightly apply is off"),
   });
 
   const canApply = mayApply && used > 0 && !over && !short.length && !apply.isPending;
 
   const onKey = (e: React.KeyboardEvent) => {
-    if ((e.target as HTMLElement).closest("input,textarea,select")) return;
+    // Keys pressed in a window opened from here (details, certificate, menus) bubble through React: not ours.
+    if (!e.currentTarget.contains(e.target as Node)) return;
+    if ((e.target as HTMLElement).closest("input,textarea,select,[role=menu],[role=dialog]")) return;
     const n = wb.invoices.length;
     if (e.key === "ArrowDown") { e.preventDefault(); setFocus((f) => Math.min(n - 1, f + 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setFocus((f) => Math.max(0, f - 1)); }
@@ -159,36 +176,28 @@ function Bench({ wb }: { wb: WB }) {
     list.current?.querySelector<HTMLElement>(`[data-row="${focus}"]`)?.scrollIntoView({ block: "nearest" });
   }, [focus]);
 
-  const shownOnMap = (() => {
-    const paid = wb.invoices.filter((i) => split[i.id]);
-    const rest = wb.invoices.filter((i) => !split[i.id] && !i.claimNo).slice(0, Math.max(0, 8 - paid.length));
-    const ids = new Set([...paid, ...rest].map((i) => i.id));
-    return wb.invoices.filter((i) => ids.has(i.id));
-  })();
-
   type Difference = { inv: Invoice; rest: number; kind: "small" | "withholding" };
+  const agent = wb.customer.whtAgent || wb.customer.vatWithholdingAgent;
   const differences = wb.invoices.flatMap((i): Difference[] => {
     const pay = split[i.id]?.cents ?? 0;
     const rest = cents(i.balance) - pay;
     if (pay <= 0 || rest <= 0) return [];
     if (rest <= tolerance) return [{ inv: i, rest, kind: "small" }];
-    const agent = wb.customer.whtAgent || wb.customer.vatWithholdingAgent;
     // Settings hold percentages (3.00 = 3%); withholding is on the price before VAT, so the invoice total is a safe ceiling.
     const rate = ((wb.customer.whtAgent ? Number(wb.whtRate) : 0) + (wb.customer.vatWithholdingAgent ? Number(wb.vatWithholdingRate) : 0)) / 100;
     if (agent && rest <= cents(i.total) * rate * 1.05) return [{ inv: i, rest, kind: "withholding" }];
     return [];
   });
+  const armedSource = armed ? wb.sources.find((s) => sourceKey(s) === armed) : null;
 
   return (
     <div className="grid gap-4" onKeyDown={onKey}>
-      <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border p-5">
+      <Card className="overflow-clip">
+        {/* Who, and the nightly switch */}
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-5 pb-4 pt-5">
           <div className="min-w-0">
-            <p className="font-mono text-[12px] text-faint">{wb.customer.code}</p>
-            {canAccessPage(me, `/finance/customers/${wb.customer.id}`)
-              ? <Link href={`/finance/customers/${wb.customer.id}`} className="block truncate text-[18px] font-semibold text-ink hover:underline">{wb.customer.name}</Link>
-              : <p className="truncate text-[18px] font-semibold text-ink">{wb.customer.name}</p>}
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5 text-[11.5px]">
+              <span className="font-mono text-faint">{wb.customer.code}</span>
               <Badge tone={wb.customer.accountType === "ACCOUNT" ? "accent" : "violet"} dot={false}>
                 {wb.customer.accountType === "ACCOUNT" ? `On credit · ${wb.customer.termsDays} days` : wb.customer.accountType.toLowerCase()}
               </Badge>
@@ -196,131 +205,161 @@ function Bench({ wb }: { wb: WB }) {
               {wb.customer.whtAgent ? <Badge tone="neutral" dot={false}>Withholds tax</Badge> : null}
               {wb.customer.vatWithholdingAgent ? <Badge tone="neutral" dot={false}>Withholds VAT</Badge> : null}
             </div>
+            {canAccessPage(me, `/finance/customers/${wb.customer.id}`)
+              ? <Link href={`/finance/customers/${wb.customer.id}`} className="mt-1 block truncate text-[19px] font-semibold tracking-[-0.01em] text-ink hover:underline">{wb.customer.name}</Link>
+              : <p className="mt-1 truncate text-[19px] font-semibold tracking-[-0.01em] text-ink">{wb.customer.name}</p>}
           </div>
-          <div className="grid w-full grid-cols-3 gap-3 sm:w-auto sm:gap-5 sm:text-right">
-            <Figure label="On account" value={cents(wb.credit)} />
-            <Figure label="Held for loading" value={cents(wb.held)} muted={cents(wb.held) === 0}
-              hint="Kept for trucks being loaded. Never applied here." />
-            <Figure label="Free to apply" value={available} tone="violet" />
-          </div>
+          <label className={cn("flex cursor-pointer items-center gap-2.5 rounded-full border border-border bg-surface-2/60 py-1 pl-3 pr-1 text-[12.5px] text-muted transition-colors hover:border-border-strong", (!mayApply || auto.isPending) && "cursor-not-allowed opacity-60")}>
+            <MoonStar className={cn("size-3.5", wb.autoApply ? "text-violet" : "text-faint")} />
+            <span>Apply nightly</span>
+            <button type="button" role="switch" aria-checked={wb.autoApply} aria-label="Apply new money every night at 02:00" disabled={!mayApply || auto.isPending} onClick={() => auto.mutate(!wb.autoApply)}
+              className={cn("relative h-5 w-9 shrink-0 rounded-full transition-colors", wb.autoApply ? "bg-violet" : "bg-surface-3")}>
+              <span className={cn("absolute top-0.5 size-4 rounded-full bg-white shadow transition-transform", wb.autoApply ? "translate-x-[18px]" : "translate-x-0.5")} />
+            </button>
+          </label>
         </div>
 
-        {available <= 0 ? (
-          <EmptyState icon={<HandCoins />} title={cents(wb.credit) > 0 ? "All of this credit is held for trucks being loaded" : "No credit on account"}
-            description={cents(wb.credit) > 0 ? "Frees up once those orders are invoiced or released." : undefined} />
-        ) : !wb.invoices.length ? (
-          <EmptyState icon={<Check />} title="Nothing open to pay" />
+        {done ? (
+          <AppliedPanel done={done} name={wb.customer.name} next={next} onNext={onNext} undoing={undo.isPending}
+            onUndo={() => undo.mutate(done.batchId)} onStay={() => setDone(null)} mayUndo={mayApply} />
         ) : (
           <>
-            <div className="flex flex-wrap gap-2 border-b border-border px-5 py-3.5">
-              {STRATEGIES.map((s) => {
-                const p = s.key === "MANUAL" ? null : preview(wb, suggest(s.key, wb.invoices, wb.sources, available));
-                const on = strategy === s.key;
-                const empty = p && p.count === 0;
-                return (
-                  <Tooltip key={s.key} content={s.hint}>
-                    <button type="button" onClick={() => choose(s.key)} disabled={!!empty}
-                      className={cn("group rounded-xl border px-3 py-2 text-left transition-all",
-                        on ? "border-accent bg-accent-soft shadow-[0_0_0_3px_var(--accent-soft)]" : "border-border bg-surface hover:border-border-strong",
-                        empty && "cursor-not-allowed opacity-45")}>
-                      <span className={cn("flex items-center gap-1.5 text-[13px] font-semibold", on ? "text-accent-ink" : "text-fg")}>
-                        {s.key === "OLDEST" ? <Sparkles className="size-3.5" /> : null}{s.label}
+            <MoneyBar wb={wb} used={Math.min(used, available)} left={Math.max(0, left)} />
+
+            {available <= 0 ? (
+              <EmptyState icon={<HandCoins />} title={cents(wb.credit) > 0 ? "All of this money is held for trucks being loaded" : "No money on account"}
+                description={cents(wb.credit) > 0 ? "It frees up once those orders are invoiced or released." : undefined} />
+            ) : !wb.invoices.length ? (
+              <EmptyState icon={<Check />} title="Nothing open to pay" />
+            ) : (
+              <>
+                {wb.sources.length ? (
+                  <div className="flex flex-wrap items-center gap-1.5 border-b border-border px-5 py-3">
+                    <span className="mr-1 text-[11.5px] font-medium text-faint">Paid in</span>
+                    {wb.sources.map((s, k) => {
+                      const key = sourceKey(s);
+                      const total = cents(s.amount);
+                      const u = usedBySource[key] ?? 0;
+                      const on = armed === key;
+                      return (
+                        <Tooltip key={key} content={on ? "Click invoices to pay them from this receipt" : `Pay chosen invoices from ${s.receiptNo ?? "this money"}`}>
+                          <button type="button" onClick={() => setArmed(on ? null : key)} onMouseEnter={() => setLit(key)} onMouseLeave={() => setLit(null)}
+                            className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11.5px] transition-all",
+                              on ? "border-accent bg-accent-soft text-accent-ink shadow-[0_0_0_3px_var(--accent-soft)]" : "border-border bg-surface hover:border-border-strong")}>
+                            <span className="size-2 rounded-full" style={{ background: s.receiptId ? sourceColour(k) : "var(--faint)" }} />
+                            <span className="font-mono text-fg">{s.receiptNo ? s.receiptNo.replace(/^.*-(\d+)$/, "…$1") : "Other money"}</span>
+                            <span className="tabular text-muted">{compactMoney(total / 100)}</span>
+                            {u > 0 ? <span className={cn("rounded-full px-1.5 text-[10.5px] font-semibold tabular", u >= total ? "bg-good-soft text-good" : "bg-accent-soft text-accent-ink")}>{u >= total ? "all used" : `${Math.round((u / total) * 100)}%`}</span> : null}
+                          </button>
+                        </Tooltip>
+                      );
+                    })}
+                    {armedSource ? (
+                      <span className="ml-auto inline-flex items-center gap-1.5 text-[12px] text-accent-ink">
+                        <MousePointerClick className="size-3.5" />Click invoices to pay from {armedSource.receiptNo ?? "it"}
+                        <button type="button" className="font-semibold underline-offset-2 hover:underline" onClick={() => setArmed(null)}>Done</button>
                       </span>
-                      <span className="block text-[11.5px] text-muted tabular">
-                        {p ? (p.count ? `${p.count} inv · ${p.closes} in full${p.overdueCleared ? ` · ${compactMoney(p.overdueCleared / 100)} overdue` : ""}` : "No match") : "Click or drag"}
-                      </span>
-                    </button>
-                  </Tooltip>
-                );
-              })}
-            </div>
-
-            <div className="hidden border-b border-border px-5 pb-4 pt-3 sm:block">
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-faint">Where the money goes</p>
-                <p className="flex items-center gap-1.5 text-[12px] text-muted">
-                  <MousePointerClick className="size-3.5" />
-                  {armed ? <>Paying from <span className="font-mono text-fg">{wb.sources.find((s) => sourceKey(s) === armed)?.receiptNo}</span>: click invoices. <button type="button" className="font-semibold text-accent" onClick={() => setArmed(null)}>Done</button></> : "Drag a receipt onto an invoice, or click a receipt then invoices"}
-                </p>
-              </div>
-              <AllocationMap sources={wb.sources} invoices={shownOnMap} flows={flows} armed={armed} onArm={setArmed} onAssign={assign}
-                more={wb.invoices.length - shownOnMap.length} />
-            </div>
-            {short.length ? <p className="border-b border-border px-5 py-2 text-[12.5px] text-bad">A receipt is short. Lower the amounts.</p> : null}
-
-            <div ref={list} tabIndex={0} aria-label="Open invoices. Arrow keys move, Space pays in full, Shift+Space a range, Enter applies."
-              className="max-h-[440px] overflow-y-auto outline-none scrollbar-thin focus-visible:ring-2 focus-visible:ring-accent/30">
-              {wb.invoices.map((i, idx) => (
-                <Row key={i.id} idx={idx} inv={i} line={split[i.id]} focused={focus === idx} armed={!!armed}
-                  sources={flows.filter((f) => f.invoiceId === i.id).map((f) => ({ key: f.source, no: wb.sources.find((s) => sourceKey(s) === f.source)?.receiptNo ?? "Other credit", index: wb.sources.findIndex((s) => sourceKey(s) === f.source) }))}
-                  onToggle={(shift) => toggle(idx, shift)}
-                  onAmount={(c) => edit((s) => { const next = { ...s }; if (c > 0) next[i.id] = { cents: Math.min(c, cents(i.balance)), source: s[i.id]?.source ?? null }; else delete next[i.id]; return next; })}
-                  onFull={() => edit((s) => full(i, s, available - Object.values(s).reduce((n, l) => n + l.cents, 0)))} />
-              ))}
-            </div>
-
-            {differences.length ? (
-              <div className="grid gap-2 border-t border-border bg-surface-2/60 px-5 py-3">
-                {differences.map((d) => (
-                  <div key={d.inv.id} className="flex flex-wrap items-center gap-2 text-[12.5px]">
-                    <ShieldAlert className="size-4 text-warn" />
-                    <span className="text-muted">
-                      <span className="font-mono text-fg">{d.inv.invoiceNo}</span> would still owe <span className="font-semibold text-fg tabular">{fmt(d.rest)}</span>
-                      {d.kind === "small" ? " — within the small-difference tolerance." : " — about what a withholding agent keeps back."}
-                    </span>
-                    {d.kind === "small" && can("WRITE_OFF_REQUEST") ? <WriteOffButton inv={d.inv} amount={d.rest} /> : null}
-                    {d.kind === "withholding" && can("RECEIPTS_RECORD") ? (
-                      <Button size="sm" variant="soft" onClick={() => setCert(d.inv)}><FileText />Record certificate</Button>
                     ) : null}
                   </div>
-                ))}
-              </div>
-            ) : null}
+                ) : null}
 
-            <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-surface/95 px-5 py-3.5 backdrop-blur">
-              <p className={cn("text-[13px]", over ? "text-bad" : "text-muted")}>
-                Applying <span className="font-semibold text-fg tabular">{fmt(used)}</span> to {number(o.count)} invoice{o.count === 1 ? "" : "s"} ·{" "}
-                {over ? `${fmt(-left)} more than is free` : `${fmt(left)} stays on account`}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button size="sm" variant="ghost" onClick={() => setHelp(true)} aria-label="Keyboard shortcuts"><Keyboard /></Button>
-                {used > 0 ? <Button size="sm" variant="ghost" onClick={() => edit(() => ({}))}><X />Clear</Button> : null}
-                <Button variant="primary" disabled={!canApply} loading={apply.isPending} onClick={() => apply.mutate(undefined)}>
-                  Apply {fmt(used)}<Kbd className="ml-1 hidden border-white/30 bg-white/15 text-current sm:inline-flex">↵</Kbd>
-                </Button>
-              </div>
-            </div>
+                {/* How to split */}
+                <div className="flex flex-wrap items-center gap-2 border-b border-border px-5 py-3">
+                  <span className="mr-1 text-[11.5px] font-medium text-faint">Suggest</span>
+                  {MAIN.map((k) => <StrategyButton key={k} k={k} wb={wb} available={available} on={strategy === k} onClick={() => choose(k)} />)}
+                  <Menu align="start"
+                    trigger={
+                      <button type="button" className={cn("inline-flex h-8 items-center gap-1 rounded-full border px-3 text-[12.5px] font-medium transition-colors",
+                        MORE.includes(strategy) ? "border-accent bg-accent-soft text-accent-ink" : "border-border bg-surface text-muted hover:border-border-strong hover:text-fg")}>
+                        {MORE.includes(strategy) ? STRATEGIES.find((s) => s.key === strategy)?.label : "More"}<ChevronDown className="size-3.5" />
+                      </button>
+                    }
+                    items={MORE.map((k) => {
+                      const meta = STRATEGIES.find((s) => s.key === k)!;
+                      const p = preview(wb, suggest(k, wb.invoices, wb.sources, available));
+                      return {
+                        label: <span className="grid"><span>{meta.label}</span><span className="text-[11px] text-faint">{p.count ? `${p.count} invoice${p.count === 1 ? "" : "s"} · ${p.closes} in full` : "No match"}</span></span>,
+                        onSelect: () => choose(k), disabled: p.count === 0,
+                      };
+                    })} />
+                  {strategy === "MANUAL" && used > 0 ? (
+                    <span className="ml-auto inline-flex items-center gap-2">
+                      <Badge tone="violet" dot={false}>Your own split</Badge>
+                      <button type="button" onClick={() => choose("OLDEST")} className="inline-flex items-center gap-1 text-[12px] font-semibold text-accent hover:underline"><ListRestart className="size-3.5" />Reset</button>
+                    </span>
+                  ) : null}
+                </div>
+                {short.length ? <p className="border-b border-border bg-bad-soft/40 px-5 py-2 text-[12.5px] text-bad">A receipt is asked for more than it has. Lower the amounts.</p> : null}
+
+                <div ref={list} tabIndex={0} aria-label="Open invoices. Arrow keys move, Space pays in full, Shift+Space a range, Enter applies."
+                  className="outline-none scrollbar-thin focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/30 lg:max-h-[min(460px,55vh)] lg:overflow-y-auto">
+                  {wb.invoices.map((i, idx) => {
+                    const paidBy = flows.filter((f) => f.invoiceId === i.id).map((f) => ({ key: f.source, no: wb.sources.find((s) => sourceKey(s) === f.source)?.receiptNo ?? "Other money", index: sourceIndex(f.source) }));
+                    return (
+                      <Row key={i.id} idx={idx} inv={i} line={split[i.id]} focused={focus === idx} armed={!!armed} sources={paidBy}
+                        lit={!!lit && paidBy.some((p) => p.key === lit)}
+                        onToggle={(shift) => toggle(idx, shift)}
+                        onAmount={(c) => edit((s) => { const out = { ...s }; if (c > 0) out[i.id] = { cents: Math.min(c, cents(i.balance)), source: s[i.id]?.source ?? null }; else delete out[i.id]; return out; })}
+                        onFull={() => edit((s) => full(i, s, room(s)))}
+                        onClear={() => edit((s) => { const out = { ...s }; delete out[i.id]; return out; })}
+                        onCertificate={agent && can("RECEIPTS_RECORD") ? () => setCert(i) : undefined}
+                        onOpen={canAccessPage(me, "/finance/billing/invoices") ? () => router.push(`/finance/billing/invoices?open=${i.id}`) : undefined} />
+                    );
+                  })}
+                </div>
+
+                {differences.length ? (
+                  <div className="grid gap-2 border-t border-border bg-surface-2/60 px-5 py-3">
+                    {differences.map((d) => (
+                      <div key={d.inv.id} className="flex flex-wrap items-center gap-2 text-[12.5px]">
+                        <ShieldAlert className="size-4 text-warn" />
+                        <span className="text-muted">
+                          <span className="font-mono text-fg">{d.inv.invoiceNo}</span> would still owe <span className="font-semibold tabular text-fg">{fmt(d.rest)}</span>
+                          {d.kind === "small" ? ": a small difference." : ": about what a withholding agent keeps back."}
+                        </span>
+                        {d.kind === "small" && can("WRITE_OFF_REQUEST") ? <WriteOffButton inv={d.inv} amount={d.rest} /> : null}
+                        {d.kind === "withholding" && can("RECEIPTS_RECORD") ? <Button size="sm" variant="soft" onClick={() => setCert(d.inv)}><FileText />Record certificate</Button> : null}
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+
+                {/* What changes, and apply */}
+                <div className="sticky bottom-0 z-[1] border-t border-border bg-surface/95 px-5 pb-3.5 pt-3 backdrop-blur">
+                  <Effect o={o} wb={wb} onDetails={() => setDetails(true)} />
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3">
+                    <p className={cn("text-[13px]", over ? "text-bad" : "text-muted")}>
+                      <span className="font-semibold tabular text-fg">{fmt(used)}</span> to {number(o.count)} invoice{o.count === 1 ? "" : "s"} ·{" "}
+                      {over ? <span className="font-medium">{fmt(-left)} more than is free</span> : <>{fmt(left)} left</>}
+                    </p>
+                    <div className="flex items-center gap-1.5">
+                      <Button size="icon-sm" variant="ghost" onClick={() => setHelp(true)} aria-label="Keyboard shortcuts"><Keyboard /></Button>
+                      {used > 0 ? <Button size="sm" variant="ghost" onClick={() => edit(() => ({}))}><X />Clear</Button> : null}
+                      <Button variant="primary" disabled={!canApply} loading={apply.isPending} onClick={() => apply.mutate(undefined)} className="min-w-[150px]">
+                        Apply {fmt(used)}<Kbd className="ml-1 hidden border-white/30 bg-white/15 text-current sm:inline-flex">↵</Kbd>
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
           </>
         )}
       </Card>
 
-      {available > 0 && wb.invoices.length ? <BeforeAfter wb={wb} o={o} left={left} /> : null}
+      {wb.recent.length ? (
+        <HistoryFold title="Applied for this distributor" count={wb.recent.length} noun="application"
+          latest={{ text: `${wb.recent[0].batch_no} · ${money(wb.recent[0].amount)}`, at: wb.recent[0].created_at }}>
+          <div className="grid gap-0.5">{wb.recent.map((b) => <BatchLine key={b.id} b={b} />)}</div>
+        </HistoryFold>
+      ) : null}
 
-      <Card className="p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="grid size-9 place-items-center rounded-lg bg-violet-soft text-violet"><MoonStar className="size-4" /></span>
-            <div>
-              <p className="text-[13.5px] font-semibold text-fg">Apply new credit every night</p>
-              <p className="text-[12px] text-muted">02:00 daily, oldest invoices first.</p>
-            </div>
-          </div>
-          <button type="button" role="switch" aria-checked={wb.autoApply} disabled={!mayApply || auto.isPending} onClick={() => auto.mutate(!wb.autoApply)}
-            className={cn("relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50", wb.autoApply ? "bg-accent" : "bg-surface-3")}>
-            <span className={cn("absolute top-0.5 size-5 rounded-full bg-white shadow transition-transform", wb.autoApply ? "translate-x-[22px]" : "translate-x-0.5")} />
-          </button>
-        </div>
-        {wb.recent.length ? (
-          <div className="mt-4 border-t border-border pt-3">
-            <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-faint">Applied for this distributor</p>
-            <div className="grid gap-1">{wb.recent.map((b) => <BatchLine key={b.id} b={b} />)}</div>
-          </div>
-        ) : null}
-      </Card>
-
+      <Dialog open={details} onOpenChange={setDetails} title="What changes" description={`${wb.customer.name} · ${o.applying > 0 ? `${fmt(o.applying)} applied` : "nothing chosen yet"}`} className="max-w-2xl">
+        <BeforeAfter wb={wb} o={o} left={Math.max(0, left)} />
+      </Dialog>
       <Dialog open={help} onOpenChange={setHelp} title="Keyboard" description="With the invoice list focused">
         <div className="grid gap-2 text-[13px]">
-          {[["↑ ↓", "Move between invoices"], ["Space", "Pay the invoice in full, or take it out"], ["Shift + Space / click", "Pay a range of invoices"], ["A", "Fill with the chosen way (oldest first when manual)"], ["Enter", "Apply"], ["Esc", "Stop paying from a receipt, or clear"], ["?", "This list"]].map(([k, v]) => (
+          {[["↑ ↓", "Move between invoices"], ["Space", "Pay the invoice in full, or take it out"], ["Shift + Space / click", "Pay a range of invoices"], ["A", "Fill with the chosen way (oldest first when your own)"], ["Enter", "Apply"], ["Esc", "Stop paying from a receipt, or clear"], ["?", "This list"]].map(([k, v]) => (
             <div key={k} className="flex items-center justify-between gap-4"><span className="text-muted">{v}</span><Kbd>{k}</Kbd></div>
           ))}
         </div>
@@ -330,22 +369,140 @@ function Bench({ wb }: { wb: WB }) {
   );
 }
 
-function Figure({ label, value, tone, muted, hint }: { label: string; value: number; tone?: "violet" | "bad"; muted?: boolean; hint?: string }) {
-  const body = (
-    <div>
-      <p className="text-[11.5px] text-muted">{label}</p>
-      <p className={cn("text-[14px] font-semibold tabular sm:text-[17px]", tone === "violet" ? "text-violet" : tone === "bad" ? "text-bad" : muted ? "text-faint" : "text-ink")}>
-        <NumberFlow value={value / 100} prefix="GH₵ " format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} />
-      </p>
-    </div>
+function StrategyButton({ k, wb, available, on, onClick }: { k: Strategy; wb: WB; available: number; on: boolean; onClick: () => void }) {
+  const meta = STRATEGIES.find((s) => s.key === k)!;
+  const p = preview(wb, suggest(k, wb.invoices, wb.sources, available));
+  const empty = p.count === 0;
+  return (
+    <Tooltip content={empty ? `${meta.hint}. Nothing matches here.` : `${meta.hint}: ${p.count} invoice${p.count === 1 ? "" : "s"}, ${p.closes} in full${p.overdueCleared ? `, ${compactMoney(p.overdueCleared / 100)} overdue cleared` : ""}`}>
+      <button type="button" onClick={onClick} disabled={empty} aria-pressed={on}
+        className={cn("inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-medium transition-all",
+          on ? "border-accent bg-accent text-white shadow-[0_2px_10px_-2px_var(--accent)]" : "border-border bg-surface text-fg hover:border-border-strong",
+          empty && "cursor-not-allowed opacity-45")}>
+        {k === "OLDEST" ? <Sparkles className="size-3.5" /> : null}
+        {meta.label}
+        {!empty ? <span className={cn("rounded-full px-1.5 text-[10.5px] font-semibold tabular", on ? "bg-white/20" : "bg-surface-3 text-muted")}>{p.count}</span> : null}
+      </button>
+    </Tooltip>
   );
-  return hint ? <Tooltip content={hint}>{body}</Tooltip> : body;
 }
 
-function Row({ idx, inv, line, focused, armed, sources, onToggle, onAmount, onFull }: {
-  idx: number; inv: Invoice; line?: { cents: number; source: string | null }; focused: boolean; armed: boolean;
+/** The money on account as one bar: what this split uses, what's left, and what loading keeps (never used here). */
+function MoneyBar({ wb, used, left }: { wb: WB; used: number; left: number }) {
+  const held = cents(wb.held);
+  const total = Math.max(1, used + left + held);
+  const pct = (v: number) => `${(v / total) * 100}%`;
+  const amount = (v: number) => <NumberFlow value={v / 100} prefix="GH₵ " format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} />;
+  return (
+    <div className="border-b border-border px-5 py-4">
+      <div className="mb-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
+        <div>
+          <p className="text-[11.5px] font-medium text-muted">Money on account</p>
+          <p className="text-[22px] font-semibold leading-tight tracking-[-0.02em] tabular text-ink">{amount(cents(wb.credit))}</p>
+        </div>
+        <div className="text-right">
+          <p className="text-[11.5px] font-medium text-muted">Left after this</p>
+          <p className="text-[16px] font-semibold tabular text-violet">{amount(left)}</p>
+        </div>
+      </div>
+      <div className="flex h-3 gap-[2px] overflow-hidden rounded-full bg-surface-3" role="img"
+        aria-label={`Using ${fmt(used)}, ${fmt(left)} left${held ? `, ${fmt(held)} held for loading` : ""}`}>
+        {used > 0 ? <div className="h-full rounded-full bg-accent transition-[width] duration-500 ease-out" style={{ width: pct(used) }} /> : null}
+        {left > 0 ? <div className="h-full rounded-full bg-violet/35 transition-[width] duration-500 ease-out" style={{ width: pct(left) }} /> : null}
+        {held > 0 ? <div className="alloc-held h-full rounded-full transition-[width] duration-500 ease-out" style={{ width: pct(held) }} /> : null}
+      </div>
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-muted">
+        <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-accent" />Using <span className="font-semibold tabular text-fg">{fmt(used)}</span></span>
+        <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-violet/50" />Left <span className="font-semibold tabular text-fg">{fmt(left)}</span></span>
+        {held > 0 ? (
+          <Tooltip content="Kept for trucks being loaded. Never used here.">
+            <span className="inline-flex items-center gap-1.5"><Lock className="size-3 text-faint" />Held for loading <span className="font-semibold tabular text-fg">{fmt(held)}</span></span>
+          </Tooltip>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** One line on what the split changes, next to the Apply button. */
+function Effect({ o, wb, onDetails }: { o: ReturnType<typeof outcome>; wb: WB; onDetails: () => void }) {
+  const bits: React.ReactNode[] = [];
+  if (o.overdueBefore > 0) {
+    bits.push(<span key="od">Overdue <Move before={compactMoney(o.overdueBefore / 100)} after={compactMoney(o.overdueAfter / 100)} good={o.overdueAfter < o.overdueBefore} /></span>);
+  }
+  if (o.oldestBefore > 0 && o.oldestAfter !== o.oldestBefore) {
+    bits.push(<span key="old">Oldest late <Move before={`${o.oldestBefore}d`} after={`${o.oldestAfter}d`} good={o.oldestAfter < o.oldestBefore} /></span>);
+  }
+  if (o.account && o.limit > 0) {
+    const p = (v: number) => Math.round(Math.min(100, Math.max(0, (v / o.limit) * 100)));
+    bits.push(<span key="lim">Limit used <Move before={`${p(o.exposureBefore)}%`} after={`${p(o.exposureAfter)}%`} good={o.exposureAfter < o.exposureBefore} /></span>);
+  }
+  if (wb.heldOrders.length) {
+    bits.push(o.releases.length
+      ? <span key="rel" className="font-semibold text-good">Frees {o.releases.map((r) => r.orderNo).join(", ")}</span>
+      : <span key="rel">Frees no held order</span>);
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted">
+      {bits.length ? bits : <span>Choose invoices to see what changes</span>}
+      <button type="button" onClick={onDetails} className="ml-auto inline-flex items-center gap-1 font-semibold text-accent hover:underline">Details<ArrowRight className="size-3" /></button>
+    </div>
+  );
+}
+
+function Move({ before, after, good }: { before: string; after: string; good: boolean }) {
+  if (before === after) return <span className="font-semibold tabular text-fg">{after}</span>;
+  return (
+    <span className="tabular">
+      <span className="text-faint line-through decoration-faint/50">{before}</span>
+      <ArrowRight className="mx-1 inline size-3 text-faint" />
+      <span className={cn("font-semibold", good ? "text-good" : "text-fg")}>{after}</span>
+    </span>
+  );
+}
+
+/** After Apply: what happened, the advice, undo, and the next distributor (which opens by itself unless you stay). */
+function AppliedPanel({ done, name, next, onNext, onUndo, onStay, undoing, mayUndo }: {
+  done: Done; name: string; next: { id: string; name: string } | null; onNext?: () => void; onUndo: () => void; onStay: () => void; undoing: boolean; mayUndo: boolean;
+}) {
+  const [auto, setAuto] = React.useState(!!next && !!onNext);
+  React.useEffect(() => {
+    if (!auto || !onNext) return;
+    const t = setTimeout(onNext, 8000);
+    return () => clearTimeout(t);
+  }, [auto, onNext]);
+  const hold = () => setAuto(false);
+  return (
+    <div className="alloc-done grid justify-items-center gap-4 px-5 py-10 text-center" onPointerEnter={hold} onFocusCapture={hold}>
+      <span className="alloc-done-mark grid size-16 place-items-center rounded-full bg-good-soft text-good"><CircleCheck className="size-9" strokeWidth={1.75} /></span>
+      <div>
+        <p className="text-[24px] font-semibold tracking-[-0.02em] tabular text-ink">{money(done.applied)} applied</p>
+        <p className="mt-1 text-[13px] text-muted">
+          {name} · {number(done.invoices)} invoice{done.invoices === 1 ? "" : "s"} · <span className="font-mono">{done.batchNo}</span> · {money(done.creditLeft)} left on account
+        </p>
+        {done.freed.length ? <p className="mt-1 text-[13px] font-medium text-good">{done.freed.join(", ")} checked again for release</p> : null}
+        <p className="mt-1 text-[12px] text-faint">The distributor gets the payment advice.</p>
+      </div>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button variant="secondary" onClick={() => download(`/api/v1/allocation/batches/${done.batchId}/pdf`)}><FileText />Payment advice</Button>
+        {mayUndo ? <Button variant="ghost" loading={undoing} onClick={onUndo}><Undo2 />Undo</Button> : null}
+        {next && onNext ? (
+          <Button variant="primary" onClick={onNext} className="relative overflow-hidden">
+            {auto ? <span className="alloc-countdown absolute inset-y-0 left-0 bg-white/15" aria-hidden /> : null}
+            <span className="relative inline-flex items-center gap-1.5">Next: {next.name}<ArrowRight /></span>
+          </Button>
+        ) : null}
+      </div>
+      <button type="button" onClick={onStay} className="text-[12.5px] font-medium text-muted hover:text-fg">{next ? "Stay on this distributor" : "Back to this distributor"}</button>
+    </div>
+  );
+}
+
+function Row({ idx, inv, line, focused, armed, lit, sources, onToggle, onAmount, onFull, onClear, onCertificate, onOpen }: {
+  idx: number; inv: Invoice; line?: { cents: number; source: string | null }; focused: boolean; armed: boolean; lit: boolean;
   sources: { key: string; no: string; index: number }[];
-  onToggle: (shift: boolean) => void; onAmount: (c: number) => void; onFull: () => void;
+  onToggle: (shift: boolean) => void; onAmount: (c: number) => void; onFull: () => void; onClear: () => void;
+  onCertificate?: () => void; onOpen?: () => void;
 }) {
   const bal = cents(inv.balance);
   const total = cents(inv.total);
@@ -354,48 +511,62 @@ function Row({ idx, inv, line, focused, armed, sources, onToggle, onAmount, onFu
   const payPct = total > 0 ? (pay / total) * 100 : 0;
   const [text, setText] = React.useState<string | null>(null);
   const isFull = pay > 0 && pay === bal;
+  const claimed = !!inv.claimNo;
+  const menu: ({ label: React.ReactNode; onSelect: () => void; icon?: React.ReactNode } | "separator")[] = [
+    ...(!claimed && !isFull ? [{ label: "Pay in full", icon: <Check />, onSelect: onFull }] : []),
+    ...(pay > 0 ? [{ label: "Leave out", icon: <X />, onSelect: onClear }] : []),
+    ...(onCertificate ? [{ label: "Record withholding certificate", icon: <FileText />, onSelect: onCertificate }] : []),
+    ...(onOpen ? ["separator" as const, { label: "Open invoice", icon: <ExternalLink />, onSelect: onOpen }] : []),
+  ];
   return (
-    <div data-row={idx} onClick={(e) => { if ((e.target as HTMLElement).closest("input,button")) return; onToggle(e.shiftKey); }}
-      className={cn("relative grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-border px-5 py-2.5 text-[13px] last:border-0 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_110px_168px]",
-        focused && "bg-surface-2", pay > 0 && "bg-accent-soft/30", armed && "hover:bg-accent-soft/50", inv.claimNo && "opacity-70")}>
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] bg-surface-3/70">
-        <div className="absolute inset-y-0 left-0 bg-good/60" style={{ width: `${settledPct}%` }} />
-        <div className="absolute inset-y-0 bg-accent transition-[width] duration-300" style={{ left: `${settledPct}%`, width: `${payPct}%` }} />
+    <div data-row={idx} onClick={(e) => { if ((e.target as HTMLElement).closest("input,button,[role=menu]")) return; onToggle(e.shiftKey); }}
+      className={cn("relative grid items-center gap-x-4 gap-y-1.5 border-b border-border px-5 py-3 text-[13px] transition-colors last:border-0",
+        "grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(172px,1.7fr)_minmax(0,0.9fr)_118px_188px]",
+        claimed ? "cursor-not-allowed opacity-60" : "cursor-pointer",
+        focused && "bg-surface-2", pay > 0 && "bg-accent-soft/35", armed && !claimed && "hover:bg-accent-soft/60", lit && "bg-accent-soft/70")}>
+      <div className="pointer-events-none absolute inset-x-5 bottom-0 h-[3px] overflow-hidden rounded-full bg-surface-3/70">
+        <div className="absolute inset-y-0 left-0 bg-good/50" style={{ width: `${settledPct}%` }} />
+        <div className="absolute inset-y-0 bg-accent transition-[width,left] duration-300 ease-out" style={{ left: `${settledPct}%`, width: `${payPct}%` }} />
       </div>
       <div className="min-w-0">
-        <div className="flex items-center gap-2">
-          <span className={cn("grid size-4 shrink-0 place-items-center rounded border", pay > 0 ? "border-accent bg-accent text-white" : "border-border-strong")}>
+        <div className="flex items-center gap-2.5">
+          <span className={cn("grid size-[18px] shrink-0 place-items-center rounded-md border transition-colors", pay > 0 ? "border-accent bg-accent text-white" : "border-border-strong bg-surface")}>
             {pay > 0 ? <Check className="size-3" strokeWidth={3} /> : null}
           </span>
-          <span className="font-mono text-[12.5px] text-ink">{inv.invoiceNo}</span>
-          {inv.claimNo ? <Badge tone="warn" dot={false}>Claim {inv.claimNo}</Badge> : null}
+          <span className="truncate font-mono text-[12.5px] text-ink">{inv.invoiceNo}</span>
+          {claimed ? <Badge tone="warn" dot={false}>Claim {inv.claimNo}</Badge> : null}
         </div>
-        {inv.orders.length ? <p className="ml-6 truncate text-[11.5px] text-faint">{inv.orders.join(", ")}</p> : null}
+        <p className="ml-[28px] flex flex-wrap items-center gap-x-2 truncate text-[11.5px] text-faint">
+          {inv.orders.length ? <span className="truncate">{inv.orders.join(", ")}</span> : null}
+          {sources.map((s) => (
+            <span key={s.key} className="inline-flex items-center gap-1" title={s.no}>
+              <span className="size-2 rounded-full" style={{ background: s.key.startsWith(OTHER) || s.index < 0 ? "var(--faint)" : sourceColour(s.index) }} />
+              <span className="font-mono">{s.no.replace(/^.*-(\d+)$/, "…$1")}</span>
+            </span>
+          ))}
+        </p>
       </div>
       <div className="hidden min-w-0 sm:block">
-        <p className={cn("text-[12.5px]", inv.daysOverdue > 0 ? "text-bad" : "text-muted")}>
-          due {date(inv.dueDate)}{inv.daysOverdue > 0 ? ` · ${inv.daysOverdue} day${inv.daysOverdue === 1 ? "" : "s"} late` : ""}
-        </p>
-        {sources.length ? (
-          <p className="flex flex-wrap items-center gap-x-2 text-[11.5px] text-faint">
-            {sources.map((s) => (
-              <span key={s.key} className="inline-flex items-center gap-1"><span className="size-2 rounded-full" style={{ background: s.key === OTHER || s.index < 0 ? "var(--faint)" : sourceColour(s.index) }} /><span className="font-mono">{s.no}</span></span>
-            ))}
-          </p>
-        ) : null}
+        {inv.daysOverdue > 0
+          ? <span className="inline-flex items-center rounded-full bg-bad-soft px-2 py-0.5 text-[11.5px] font-medium text-bad">{inv.daysOverdue} day{inv.daysOverdue === 1 ? "" : "s"} late</span>
+          : <span className="text-[12px] text-muted">due {date(inv.dueDate)}</span>}
       </div>
       <div className="text-right">
         <p className="tabular text-fg">{money(inv.balance)}</p>
-        {bal !== total ? <p className="text-[11px] text-faint tabular">of {money(inv.total)}</p> : null}
+        {bal !== total ? <p className="text-[11px] text-faint tabular">of {money(inv.total)}</p> : <p className="text-[11px] text-faint sm:hidden">{inv.daysOverdue > 0 ? `${inv.daysOverdue}d late` : `due ${date(inv.dueDate)}`}</p>}
       </div>
       <div className="col-span-2 flex items-center gap-1.5 sm:col-span-1">
-        <input value={text ?? (pay ? cedis(pay) : "")} inputMode="decimal" placeholder="0.00" aria-label={`Apply to ${inv.invoiceNo}`}
+        <input value={text ?? (pay ? cedis(pay) : "")} inputMode="decimal" placeholder="0.00" aria-label={`Apply to ${inv.invoiceNo}`} disabled={claimed}
           onFocus={() => setText(pay ? cedis(pay) : "")} onChange={(e) => setText(e.target.value.replace(/[^0-9.]/g, ""))}
           onBlur={() => { if (text !== null) onAmount(cents(text)); setText(null); }}
           onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-          className="h-8 w-full rounded-md border border-border bg-surface px-2 text-right tabular outline-none focus:border-accent" />
-        <button type="button" title="Pay the full balance" onClick={onFull}
-          className={cn("h-8 rounded-md px-2 text-[11.5px] font-semibold", isFull ? "bg-good-soft text-good" : "bg-surface-3 text-muted hover:text-fg")}>Full</button>
+          className="h-8 w-full min-w-0 rounded-lg border border-border bg-surface px-2.5 text-right tabular outline-none transition-colors focus:border-accent disabled:opacity-50" />
+        <button type="button" title="Pay the full balance" onClick={onFull} disabled={claimed}
+          className={cn("h-8 shrink-0 rounded-lg px-2.5 text-[11.5px] font-semibold transition-colors disabled:opacity-50", isFull ? "bg-good-soft text-good" : "bg-surface-3 text-muted hover:text-fg")}>Full</button>
+        {menu.length ? (
+          <Menu trigger={<button type="button" aria-label={`More for ${inv.invoiceNo}`} className="grid size-8 shrink-0 place-items-center rounded-lg text-faint hover:bg-surface-3 hover:text-fg"><Ellipsis className="size-4" /></button>}
+            items={menu} />
+        ) : null}
       </div>
     </div>
   );
@@ -407,12 +578,8 @@ function BeforeAfter({ wb, o, left }: { wb: WB; o: ReturnType<typeof outcome>; l
   const pct = (v: number) => (o.limit > 0 ? Math.min(100, Math.max(0, (v / o.limit) * 100)) : 0);
   const prepaid = wb.heldOrders.filter((h) => h.prepayment);
   return (
-    <Card className="p-5">
-      <div className="mb-4 flex items-center justify-between">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-faint">Before → after</p>
-        {o.applying > 0 ? <Badge tone="accent" dot={false}>{fmt(o.applying)} applied</Badge> : <span className="text-[12px] text-muted">Choose invoices to see the effect</span>}
-      </div>
-      <div className="grid gap-5 lg:grid-cols-2">
+    <div>
+      <div className="grid gap-6">
         <div className="grid gap-3">
           <Change label="Owed on open invoices" before={o.owedBefore} after={o.owedAfter} />
           <Change label="Overdue" before={o.overdueBefore} after={o.overdueAfter} bad />
@@ -436,28 +603,28 @@ function BeforeAfter({ wb, o, left }: { wb: WB; o: ReturnType<typeof outcome>; l
               </div>
             </div>
           ) : null}
-          <Change label="Credit left on account" before={cents(wb.available)} after={Math.max(0, left)} violet />
+          <Change label="Left on account" before={cents(wb.available)} after={Math.max(0, left)} violet />
         </div>
-        <div className="grid content-start gap-2.5">
-          <p className="text-[12px] text-muted">Owed by age</p>
+        <div className="grid content-start gap-2.5 border-t border-border pt-4">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-faint">Owed by age</p>
           {o.buckets.map((b, k) => (
-            <div key={b.key} className="grid grid-cols-[92px_minmax(0,1fr)_88px] items-center gap-3 text-[12.5px]">
+            <div key={b.key} className="grid grid-cols-[96px_minmax(0,1fr)_112px] items-center gap-3 text-[12.5px]">
               <span className="text-muted">{b.label}</span>
               <div className="relative h-3 rounded-full bg-surface-2">
                 <div className="absolute inset-y-0 left-0 rounded-full opacity-30" style={{ width: `${(b.before / max) * 100}%`, background: k === 0 ? "var(--accent)" : `var(--age-${k})` }} />
                 <div className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-500" style={{ width: `${(b.after / max) * 100}%`, background: k === 0 ? "var(--accent)" : `var(--age-${k})` }} />
               </div>
-              <span className="text-right tabular text-fg">{compactMoney(b.after / 100)}</span>
+              <span className="text-right tabular text-fg">{b.before !== b.after ? <span className="mr-1.5 text-faint line-through decoration-faint/50">{compactMoney(b.before / 100)}</span> : null}{compactMoney(b.after / 100)}</span>
             </div>
           ))}
           {wb.heldOrders.length ? (
             <div className="mt-2 grid gap-1.5 border-t border-border pt-3">
-              <p className="text-[12px] text-muted">Orders on hold</p>
+              <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-faint">Orders on hold</p>
               {wb.heldOrders.map((h) => {
                 const freed = o.releases.some((r) => r.id === h.id);
                 const inner = (
                   <>
-                    <span className="font-mono text-fg">{h.orderNo}</span>
+                    <span className="whitespace-nowrap font-mono text-fg">{h.orderNo}</span>
                     <span className="ml-auto text-muted tabular">{money(h.total)}</span>
                     {freed ? <Badge tone="good">Released</Badge> : h.prepayment ? <Badge tone="violet" dot={false}>Waits for payment</Badge> : <Badge tone="neutral" dot={false}>Stays held</Badge>}
                   </>
@@ -472,7 +639,7 @@ function BeforeAfter({ wb, o, left }: { wb: WB; o: ReturnType<typeof outcome>; l
           ) : null}
         </div>
       </div>
-    </Card>
+    </div>
   );
 }
 

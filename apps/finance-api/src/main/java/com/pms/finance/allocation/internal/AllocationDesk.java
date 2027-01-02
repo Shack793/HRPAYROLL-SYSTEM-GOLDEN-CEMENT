@@ -309,6 +309,9 @@ public class AllocationDesk {
             row.put("competing", competing.stream().map(o -> Map.of("id", o.id(), "orderNo", o.orderNo(), "total", o.total())).toList());
             row.put("autoApply", a.get("auto_apply"));
             row.put("reasons", reasons);
+            // The oldest-first split, so the worklist can apply it in one click.
+            row.put("lines", plan.lines());
+            row.put("skippedClaims", plan.skippedClaims());
             row.put("score", Math.round(score));
             rows.add(row);
 
@@ -590,7 +593,14 @@ public class AllocationDesk {
                        l.suggested_customer_id, c.name AS suggested_customer_name, c.code AS suggested_customer_code
                 FROM banking.statement_lines l LEFT JOIN customers.customers c ON c.id = l.suggested_customer_id
                 WHERE l.direction = 'IN' AND l.status IN ('UNMATCHED','SUGGESTED')
-                ORDER BY l.status = 'SUGGESTED' DESC, l.confidence DESC, l.line_date LIMIT 8
+                ORDER BY l.line_date DESC, l.amount DESC LIMIT 60
+                """).query().listOfRows();
+        List<Map<String, Object>> noticeRows = jdbc.sql("""
+                SELECT n.id, n.amount, n.method, n.reference, n.paid_on, n.created_at, n.raised_name, o.order_no,
+                       c.id AS customer_id, c.name AS customer_name, c.code AS customer_code
+                FROM sales.payment_notices n LEFT JOIN sales.orders o ON o.id = n.order_id
+                LEFT JOIN customers.customers c ON c.id = coalesce(n.customer_id, o.customer_id)
+                WHERE n.status = 'NEW' ORDER BY n.created_at DESC LIMIT 60
                 """).query().listOfRows();
         Map<String, Object> notices = jdbc.sql("""
                 SELECT count(*) AS notices, coalesce(sum(amount), 0) AS amount, min(created_at) AS oldest
@@ -604,6 +614,7 @@ public class AllocationDesk {
         out.put("notices", toInt(notices.get("notices")));
         out.put("noticesAmount", money(notices.get("amount")));
         out.put("noticesOldest", notices.get("oldest"));
+        out.put("noticeRows", noticeRows);
         return out;
     }
 
