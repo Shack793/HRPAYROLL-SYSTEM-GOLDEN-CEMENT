@@ -20,6 +20,12 @@ public interface NotificationsApi {
      */
     void queue(Email email);
 
+    /**
+     * Reads a bounce report that came back to a PMS sending address ("Undeliverable"): the e-mail it's about is marked
+     * Bounced and the address is put aside. Returns BOUNCED, DELAYED, NONE or SEEN.
+     */
+    String bounceReport(String mailbox, String reportId, byte[] mime);
+
     record Message(String channel, String recipient, String subject, String body, String relatedType, UUID relatedId,
                    String dedupeKey) {
 

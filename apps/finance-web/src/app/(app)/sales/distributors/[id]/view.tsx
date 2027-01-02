@@ -14,6 +14,7 @@ import { PortalSignIns } from "@/components/sales/portal-sign-ins";
 import { useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 import { type OrderStatus, type OrderView, type Position, shortDay, truckCount } from "@/lib/sales";
+import { BouncedEmail } from "@/components/bounced-email";
 
 type Profile = {
   customer: { id: string; code: string; name: string; tin: string | null; segment: string; accountType: string; termsDays: number; creditLimit: string; status: string; email: string | null; phone: string | null; address: string | null; region: string | null };
@@ -91,6 +92,7 @@ export default function DistributorPage() {
         {can("SALES_ORDERS") ? <Button onClick={() => setLog(true)}><MessageSquarePlus />Log a call or visit</Button> : null}
         {can("SALES_ORDERS") ? <Button variant="primary" asChild><Link href={`/sales/orders/new?customer=${c.id}`}><PackagePlus />Take an order</Link></Button> : null}
       </AccountHeader>
+      <BouncedEmail email={c.email} />
 
       <StatGrid>
         {prepaid ? (

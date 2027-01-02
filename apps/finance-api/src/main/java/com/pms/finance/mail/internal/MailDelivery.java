@@ -20,13 +20,14 @@ public class MailDelivery {
     private final WebmailService mail;
     private final JavaMailSenderImpl sender;
     private final TransactionTemplate transactions;
+    private final MailAlerts alerts;
     public MailDelivery(JdbcClient jdbc, WebmailService mail, PlatformTransactionManager transactionManager,
         // Staff mail has its own sign-in on the mail server (webmail-service@ the mail domain), separate from the
         // system's notification emails; each falls back to the shared spring.mail settings when not set.
         @Value("${webmail.smtp-host:${spring.mail.host:localhost}}") String host, @Value("${webmail.smtp-port:${spring.mail.port:1025}}") int port,
         @Value("${webmail.smtp-username:${spring.mail.username:}}") String user, @Value("${webmail.smtp-password:${spring.mail.password:}}") String password,
-        @Value("${webmail.smtp-tls:true}") boolean tls, @Value("${webmail.smtp-ssl:false}") boolean ssl) {
-        this.jdbc=jdbc; this.mail=mail; this.sender=new JavaMailSenderImpl();
+        @Value("${webmail.smtp-tls:true}") boolean tls, @Value("${webmail.smtp-ssl:false}") boolean ssl, MailAlerts alerts) {
+        this.jdbc=jdbc; this.mail=mail; this.sender=new JavaMailSenderImpl(); this.alerts=alerts;
         this.transactions=new TransactionTemplate(transactionManager);
         sender.setHost(host); sender.setPort(port); sender.setUsername(user); sender.setPassword(password);
         Properties p=sender.getJavaMailProperties();
@@ -100,6 +101,7 @@ public class MailDelivery {
             .param("s",p.subject()).param("b",p.body()).param("key","local:"+p.id()).update();
         if(inserted>0) jdbc.sql("INSERT INTO mail.attachments(id,message_id,filename,content_type,data) SELECT gen_random_uuid(),:new,filename,content_type,data FROM mail.attachments WHERE message_id=:old")
             .param("new",id).param("old",p.id()).update();
+        if(inserted>0) alerts.arrived(owner);
     }
     private void sendExternal(Pending p,String recipient) throws Exception {
         MimeMessage message=sender.createMimeMessage();

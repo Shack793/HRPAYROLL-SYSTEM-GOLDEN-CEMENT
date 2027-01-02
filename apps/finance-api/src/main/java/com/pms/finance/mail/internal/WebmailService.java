@@ -192,6 +192,10 @@ public class WebmailService {
         if (value.signature() == null || value.signature().length() > 4000) throw MailPolicy.bad("Signature must be at most 4,000 characters.");
         jdbc.sql("UPDATE mail.mailboxes SET signature=:s WHERE user_id=:u").param("s", value.signature()).param("u", mine().userId()).update();
     }
+    /** The built-in mailboxes, without opening one for the person asking (staff in Microsoft 365 have none). */
+    List<Mailbox> directoryRows() {
+        return jdbc.sql("SELECT user_id,email,display_name,'' AS signature FROM mail.mailboxes ORDER BY display_name LIMIT 2000").query(Mailbox.class).list();
+    }
     public List<Mailbox> directory() {
         mine();
         return jdbc.sql("SELECT user_id,email,display_name,'' AS signature FROM mail.mailboxes ORDER BY display_name LIMIT 2000").query(Mailbox.class).list();

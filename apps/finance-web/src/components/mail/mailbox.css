@@ -142,3 +142,15 @@
   .mailbox-hero,.mailbox-hero-stat,.mailbox-hero[data-refreshing]::before,.mailbox-hero-stat[data-hot] .mailbox-hero-stat-icon::after { animation:none; }
   .mailbox-hero-stat:hover { transform:none; }
 }
+
+/* A designed e-mail (Microsoft 365): drawn on white, as Outlook does, in both themes. */
+.mailbox-html {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: #fff;
+  padding: 0;
+  box-sizing: border-box;
+  color-scheme: light;
+}

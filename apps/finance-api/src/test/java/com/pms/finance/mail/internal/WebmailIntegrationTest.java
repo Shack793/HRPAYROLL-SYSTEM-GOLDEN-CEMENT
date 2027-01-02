@@ -19,6 +19,7 @@ class WebmailIntegrationTest {
     @Autowired WebmailService mail;
     @Autowired MailDelivery delivery;
     @Autowired MailInboundStore inbound;
+    @Autowired MailAlerts alerts;
     @Autowired org.springframework.jdbc.core.simple.JdbcClient jdbc;
     @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager;
     CurrentUser staff() { return MailPolicyTest.user(UUID.randomUUID().toString(),"employee"); }
@@ -129,7 +130,7 @@ class WebmailIntegrationTest {
                     }
                 } catch(Exception e) { throw new RuntimeException(e); }
             });
-            new MailDelivery(jdbc,mail,transactionManager,"127.0.0.1",listener.getLocalPort(),"","",false,false).deliver();
+            new MailDelivery(jdbc,mail,transactionManager,"127.0.0.1",listener.getLocalPort(),"","",false,false,alerts).deliver();
             accepted.get(10,java.util.concurrent.TimeUnit.SECONDS);
         }
         assertThat(envelopes).hasSize(3).anyMatch(v->v.contains("blind@outside.example"));

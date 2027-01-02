@@ -8,7 +8,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MailInboundStore {
     private final JdbcClient jdbc;
-    public MailInboundStore(JdbcClient jdbc) { this.jdbc=jdbc; }
+    private final MailAlerts alerts;
+    public MailInboundStore(JdbcClient jdbc, MailAlerts alerts) { this.jdbc=jdbc; this.alerts=alerts; }
     public boolean exists(String email) {
         return jdbc.sql("SELECT EXISTS(SELECT 1 FROM mail.mailboxes WHERE email=:e)").param("e", email.toLowerCase(Locale.ROOT)).query(Boolean.class).single();
     }
@@ -27,6 +28,7 @@ public class MailInboundStore {
                 .param("to",recipients).param("cc",cc).param("s",subject).param("b",body).param("key",key).update();
             for(File file:files) jdbc.sql("INSERT INTO mail.attachments(id,message_id,filename,content_type,data) VALUES(:a,:id,:n,'application/octet-stream',:d)")
                 .param("a",UUID.randomUUID()).param("id",id).param("n",file.filename()).param("d",file.data()).update();
+            if(!spam) alerts.arrived(owner.get());
         }
     }
 }

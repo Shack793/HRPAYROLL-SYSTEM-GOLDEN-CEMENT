@@ -10,7 +10,8 @@ import { MiniTable, matchesQuery, SearchBox, Toolbar } from "@/components/toolba
 import { api, type Paged, useAction, useApi } from "@/lib/api";
 import { useCan, useMe } from "@/lib/me";
 
-type Outbox = { id: string; channel: string; recipient: string; subject: string | null; body: string; relatedType: string | null; status: string; attempts: number; lastError: string | null; createdAt: string; sentAt: string | null };
+type Outbox = { id: string; channel: string; recipient: string; subject: string | null; body: string; relatedType: string | null; status: string; attempts: number; lastError: string | null; createdAt: string; sentAt: string | null;
+  template?: string | null; sentVia?: string | null; bouncedAt?: string | null; hasHtml?: boolean };
 const GROUPS: Record<string, string> = { company: "Company", billing: "Billing", sales: "Sales and orders", credit: "Credit and wallets", tax: "Tax", payables: "Payables", collections: "Collections", notifications: "Notifications", costing: "Costing", security: "Security" };
 
 export default function SettingsPage() {
@@ -76,31 +77,99 @@ function SettingRow({ s }: { s: SettingView }) {
   );
 }
 
+const KINDS: { value: string; label: string }[] = [
+  { value: "", label: "Every kind" }, { value: "invoice", label: "Invoices" }, { value: "receipt", label: "Receipts" },
+  { value: "proforma", label: "Pro-forma invoices" }, { value: "statement", label: "Statements" }, { value: "order", label: "Orders" },
+  { value: "payment_notice", label: "Payment notices" }, { value: "collection", label: "Payment reminders" },
+  { value: "credit_note", label: "Credit notes" }, { value: "wallet", label: "Wallet" }, { value: "registration", label: "Registrations" },
+];
+const STATES = [
+  { value: "", label: "All" }, { value: "PENDING", label: "Waiting" }, { value: "SENT", label: "Sent" }, { value: "FAILED", label: "Failed" },
+  { value: "HELD", label: "Held" }, { value: "BOUNCED", label: "Bounced" },
+];
+const LOG_PAGE = 50;
+type Bounced = { address: string; reason: string; outboxId: string | null; bouncedAt: string };
+
+/** Which way an e-mail went out: from a Microsoft 365 mailbox, or through the mail server. */
+function route(via: string | null | undefined) {
+  if (!via) return null;
+  if (via.startsWith("m365:")) return `Microsoft 365 · ${via.slice(5)}`;
+  if (via.startsWith("smtp (365")) return "Mail server (365 refused it)";
+  return "Mail server";
+}
+
 function OutboxView() {
   const can = useCan();
   const [selected, setSelected] = React.useState<Outbox | null>(null);
   const messageTrigger = React.useRef<HTMLButtonElement | null>(null);
-  const [status, setStatus] = React.useState("");
+  const [status, setStatus] = useQueryState("state", parseAsString.withDefault(""));
+  const [kind, setKind] = useQueryState("kind", parseAsString.withDefault(""));
+  const [channel, setChannel] = useQueryState("channel", parseAsString.withDefault(""));
   const [q, setQ] = React.useState("");
-  const { data } = useApi<Paged<Outbox>>("/api/v1/notifications/outbox", { status, size: 100 });
+  const [search, setSearch] = React.useState("");
+  const [page, setPage] = React.useState(0);
+  React.useEffect(() => { const t = window.setTimeout(() => { setSearch(q.trim()); setPage(0); }, 300); return () => window.clearTimeout(t); }, [q]);
+  const { data, isLoading } = useApi<Paged<Outbox>>("/api/v1/notifications/outbox",
+    { status, type: kind, channel, q: search, page, size: LOG_PAGE }, { keepPrevious: true, refetchInterval: 30_000 });
+  const counts = useApi<Record<string, number>>("/api/v1/notifications/outbox/counts", undefined, { refetchInterval: 60_000 });
+  const bounced = useApi<Bounced[]>("/api/v1/notifications/bounced");
   const message = data?.items.find(o => o.id === selected?.id) ?? selected;
   const retry = useAction((id: string) => api(`/api/v1/notifications/outbox/${id}/retry`, { method: "POST" }), { success: "Queued again", invalidate: ["/api/v1/notifications"] });
+  const allow = useAction((address: string) => api("/api/v1/notifications/bounced/clear", { body: { address } }),
+    { success: "E-mail to this address is allowed again", invalidate: ["/api/v1/notifications"] });
+  const canRetry = (o: Outbox) => ["FAILED", "HELD", "BOUNCED"].includes(o.status) && can("SETTINGS_EDIT");
+  const total = data?.total ?? 0;
+  const pick = (set: (v: string | null) => unknown) => (v: string) => { void set(v || null); setPage(0); };
   return (
     <div className="grid gap-4">
-      <div className="flex flex-wrap items-center gap-2.5"><SearchBox value={q} onChange={setQ} placeholder="Recipient or message" />
-      <Segmented value={status} onChange={setStatus} options={[{ value: "", label: "All" }, { value: "PENDING", label: "Waiting" }, { value: "SENT", label: "Sent" }, { value: "FAILED", label: "Failed" }]} /></div>
-      <p className="text-[12.5px] text-muted">Configure a gateway to send queued messages.</p>
-      <MiniTable rows={(data?.items ?? []).filter((o) => matchesQuery(q, o.recipient, o.subject, o.body, o.channel))} cols={[
-        { h: "To", c: (o) => <div><p className="font-medium">{o.recipient}</p><p className="text-[11.5px] text-faint">{o.channel}</p></div> },
-        { h: "Message", c: (o) => <button type="button" onClick={event => { messageTrigger.current = event.currentTarget; setSelected(o); }} aria-label={`Read message to ${o.recipient}`} aria-haspopup="dialog"
-          className="group flex w-full max-w-[520px] items-center gap-3 rounded-lg px-2 py-1 text-left transition-colors hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-          <span className="min-w-0 flex-1 truncate text-muted group-hover:text-ink">{o.subject ? `${o.subject}: ` : ""}{o.body}</span>
-          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-accent transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
-        </button> },
-        { h: "When", c: (o) => <span className="text-muted">{dateTime(o.sentAt ?? o.createdAt)}</span> },
-        { h: "Status", c: (o) => <span title={o.lastError ?? undefined}><StatusBadge status={o.status} /></span> },
-        { h: "", c: (o) => o.status === "FAILED" && can("SETTINGS_EDIT") ? <Button size="sm" variant="ghost" loading={retry.isPending} onClick={() => retry.mutate(o.id)}><Send />Retry</Button> : null },
-      ]} />
+      <div className="flex flex-wrap items-center gap-2.5">
+        <SearchBox value={q} onChange={setQ} placeholder="Recipient or message" />
+        <Segmented value={status} onChange={pick(setStatus)} options={STATES.map((s) => ({ value: s.value, label: s.label,
+          count: s.value && counts.data?.[s.value] ? counts.data[s.value] : undefined }))} />
+        <NativeSelect value={kind} onChange={(e) => pick(setKind)(e.target.value)} className="h-9 w-48" aria-label="Kind of message">
+          {KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+        </NativeSelect>
+        <NativeSelect value={channel} onChange={(e) => pick(setChannel)(e.target.value)} className="h-9 w-32" aria-label="Channel">
+          <option value="">Email and SMS</option><option value="EMAIL">Email</option><option value="SMS">SMS</option>
+        </NativeSelect>
+      </div>
+      {bounced.data?.length ? (
+        <Card className="p-4">
+          <p className="text-[13px] font-semibold text-ink">Addresses that bounced</p>
+          <p className="mt-0.5 text-[12.5px] text-muted">Nothing more goes to these until the address is corrected or allowed again.</p>
+          <ul className="mt-3 divide-y divide-border">
+            {bounced.data.map((b) => (
+              <li key={b.address} className="flex flex-wrap items-center gap-3 py-2 text-[13px]">
+                <span className="min-w-0 flex-1"><span className="font-medium text-ink [overflow-wrap:anywhere]">{b.address}</span>
+                  <span className="block text-[12px] text-muted [overflow-wrap:anywhere]">{b.reason} · {dateTime(b.bouncedAt)}</span></span>
+                {can("SETTINGS_EDIT") ? <Button size="sm" variant="ghost" loading={allow.isPending} onClick={() => allow.mutate(b.address)}><RotateCcw />Allow again</Button> : null}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+      {isLoading ? <Skeleton className="h-40" /> : !data?.items.length ? (
+        <EmptyState icon={<Mail />} title={search || status || kind || channel ? "No messages match" : "No messages yet"} />
+      ) : (
+        <MiniTable rows={data.items} cols={[
+          { h: "To", c: (o) => <div><p className="font-medium [overflow-wrap:anywhere]">{o.recipient}</p><p className="text-[11.5px] text-faint">{o.channel === "EMAIL" ? route(o.sentVia) ?? "Email" : "SMS"}</p></div> },
+          { h: "Message", c: (o) => <button type="button" onClick={event => { messageTrigger.current = event.currentTarget; setSelected(o); }} aria-label={`Read message to ${o.recipient}`} aria-haspopup="dialog"
+            className="group flex w-full max-w-[520px] items-center gap-3 rounded-lg px-2 py-1 text-left transition-colors hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+            <span className="min-w-0 flex-1 truncate text-muted group-hover:text-ink">{o.subject ? `${o.subject}: ` : ""}{o.body}</span>
+            <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-accent transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
+          </button> },
+          { h: "When", c: (o) => <span className="text-muted">{dateTime(o.sentAt ?? o.createdAt)}</span> },
+          { h: "Status", c: (o) => <span title={o.lastError ?? undefined}><StatusBadge status={o.status} /></span> },
+          { h: "", c: (o) => canRetry(o) ? <Button size="sm" variant="ghost" loading={retry.isPending} onClick={() => retry.mutate(o.id)}><Send />Try again</Button> : null },
+        ]} />
+      )}
+      {total > LOG_PAGE ? (
+        <div className="flex items-center justify-between gap-2 text-[12.5px] text-muted">
+          <Button size="sm" variant="ghost" disabled={page === 0} onClick={() => setPage(page - 1)}>Newer</Button>
+          <span>{page * LOG_PAGE + 1}–{Math.min(total, (page + 1) * LOG_PAGE)} of {total.toLocaleString()}</span>
+          <Button size="sm" variant="ghost" disabled={(page + 1) * LOG_PAGE >= total} onClick={() => setPage(page + 1)}>Older</Button>
+        </div>
+      ) : null}
       <Sheet open={!!message} onOpenChange={open => { if (!open) setSelected(null); }} title="Message details" subtitle={message?.channel === "EMAIL" ? "Email" : "SMS"} className="message-sheet" onCloseAutoFocus={event => { event.preventDefault(); messageTrigger.current?.focus(); }}>
         {message ? <div className="grid min-w-0 gap-5">
           <Card className="min-w-0 p-5">
@@ -114,15 +183,24 @@ function OutboxView() {
               <div><dt className="text-muted">Created</dt><dd className="mt-1 font-medium text-ink">{dateTime(message.createdAt)}</dd></div>
               <div><dt className="text-muted">Sent</dt><dd className="mt-1 font-medium text-ink">{message.sentAt ? dateTime(message.sentAt) : "Not sent yet"}</dd></div>
               <div><dt className="text-muted">Delivery attempts</dt><dd className="mt-1 font-medium text-ink">{message.attempts}</dd></div>
+              {message.channel === "EMAIL" && message.sentVia ? <div><dt className="text-muted">Sent through</dt><dd className="mt-1 font-medium text-ink [overflow-wrap:anywhere]">{route(message.sentVia)}</dd></div> : null}
+              {message.bouncedAt ? <div><dt className="text-muted">Bounced</dt><dd className="mt-1 font-medium text-bad">{dateTime(message.bouncedAt)}</dd></div> : null}
               {message.relatedType ? <div><dt className="text-muted">Related to</dt><dd className="mt-1 font-medium text-ink [overflow-wrap:anywhere]">{humanize(message.relatedType)}</dd></div> : null}
             </dl>
           </Card>
+          {message.channel === "EMAIL" && message.hasHtml ? (
+            <Card className="min-w-0 overflow-hidden p-0">
+              <p className="border-b border-border px-5 py-3 text-[12px] font-semibold uppercase tracking-[0.08em] text-muted">As the recipient sees it</p>
+              <iframe title="The e-mail as sent" className="block h-[560px] w-full border-0 bg-white" sandbox=""
+                src={`/api/bff/api/v1/notifications/outbox/${message.id}/html`} />
+            </Card>
+          ) : null}
           <Card className="min-w-0 p-5">
             <h2 className="border-b border-border pb-4 text-[17px] font-semibold leading-relaxed text-ink [overflow-wrap:anywhere]">{message.subject || "Message"}</h2>
             <div data-testid="message-body" className="pt-4 whitespace-pre-wrap text-[14px] leading-7 text-fg [overflow-wrap:anywhere]">{message.body}</div>
           </Card>
           {message.lastError ? <Card className="min-w-0 p-5"><h2 className="text-[13px] font-semibold text-ink">Delivery issue</h2><p className="mt-2 whitespace-pre-wrap text-[13px] leading-relaxed text-muted [overflow-wrap:anywhere]">{message.lastError}</p></Card> : null}
-          {message.status === "FAILED" && can("SETTINGS_EDIT") ? <div className="flex justify-end"><Button loading={retry.isPending} onClick={() => retry.mutate(message.id)}><Send />Retry delivery</Button></div> : null}
+          {canRetry(message) ? <div className="flex justify-end"><Button loading={retry.isPending} onClick={() => retry.mutate(message.id)}><Send />{message.status === "BOUNCED" ? "Send again (the address was checked)" : "Try again"}</Button></div> : null}
         </div> : null}
       </Sheet>
     </div>

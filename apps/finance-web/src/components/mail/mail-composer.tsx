@@ -52,10 +52,16 @@ import {
 import styles from "./mail-composer.module.css";
 
 const ROOT = "/api/v1/mail";
+/** The same path, for the mailbox being written from (one's own, or a shared one such as Accounts). */
+const inBox = (path: string, box?: string) =>
+  !box || box === "me" ? path : `${path}${path.includes("?") ? "&" : "?"}mailbox=${encodeURIComponent(box)}`;
+const seg = (id: string) => encodeURIComponent(id);
 type Initial = { id?: string; draft: MailDraft; files: MailAttachment[] };
 type Props = {
   initial: Initial;
   mailbox?: MailPerson;
+  /** Which mailbox this is written from: "me", or a shared one's key. */
+  mailboxKey?: string;
   people: MailPerson[];
   domainConfigured: boolean;
   deliveryEnabled: boolean;
@@ -76,6 +82,7 @@ const errorText = (error: unknown) =>
 export function MailComposer({
   initial,
   mailbox,
+  mailboxKey,
   people,
   domainConfigured,
   deliveryEnabled,
@@ -189,7 +196,7 @@ export function MailComposer({
       if (savedValue.current === payload && id.current) return id.current;
       if (alive.current) setSaveState("saving");
       const result = await api<{ id: string }>(
-        id.current ? `${ROOT}/drafts/${id.current}` : `${ROOT}/drafts`,
+        inBox(id.current ? `${ROOT}/drafts/${seg(id.current)}` : `${ROOT}/drafts`, mailboxKey),
         { method: id.current ? "PUT" : "POST", body: snapshot },
       );
       id.current = result.id;
@@ -322,7 +329,7 @@ export function MailComposer({
     setError("");
     try {
       const draftId = await save(current);
-      await api(`${ROOT}/messages/${draftId}/send`, { method: "POST" });
+      await api(inBox(`${ROOT}/messages/${seg(draftId)}/send`, mailboxKey), { method: "POST" });
       onSent(draftId);
     } catch (error) {
       setError(errorText(error));
@@ -356,7 +363,7 @@ export function MailComposer({
           const body = new FormData();
           body.append("file", item.file);
           const added = await api<MailAttachment>(
-            `${ROOT}/drafts/${draftId}/attachments`,
+            inBox(`${ROOT}/drafts/${seg(draftId)}/attachments`, mailboxKey),
             { body },
           );
           fileRef.current = [...fileRef.current, added];
@@ -406,7 +413,7 @@ export function MailComposer({
     committingRef.current = true;
     setCommitting(true);
     try {
-      await api(`${ROOT}/drafts/${id.current}/attachments/${file.id}`, {
+      await api(inBox(`${ROOT}/drafts/${seg(id.current)}/attachments/${seg(file.id)}`, mailboxKey), {
         method: "DELETE",
       });
       fileRef.current = fileRef.current.filter((item) => item.id !== file.id);
@@ -426,7 +433,7 @@ export function MailComposer({
     try {
       await saveQueue.current;
       if (id.current)
-        await api(`${ROOT}/messages/${id.current}`, {
+        await api(inBox(`${ROOT}/messages/${seg(id.current)}`, mailboxKey), {
           method: "PATCH",
           body: { folder: "TRASH" },
         });

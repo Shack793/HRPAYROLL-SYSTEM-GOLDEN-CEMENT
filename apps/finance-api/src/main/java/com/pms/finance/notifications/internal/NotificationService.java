@@ -13,9 +13,14 @@ import java.io.InputStream;
 import java.io.UnsupportedEncodingException;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
+import com.pms.finance.platform.m365.M365Graph;
+import com.pms.finance.platform.m365.M365Mail;
+import com.pms.finance.platform.m365.M365Mailboxes;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Locale;
 import java.util.UUID;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
@@ -47,12 +52,18 @@ public class NotificationService implements NotificationsApi {
     private final String fromAddress;
     private final List<String> onlyTo;
     private final boolean holdTestAddresses;
+    private final M365Mail m365;
+    private final M365Mailboxes mailboxes;
+    private final boolean smtpFallback;
+    private final BounceDesk bounces;
 
     public NotificationService(JdbcClient jdbc, SettingsService settings, ObjectProvider<JavaMailSender> mail, SmsGateway sms,
                                EmailRenderer renderer, DocumentsApi documents,
                                @Value("${finance.mail.from:}") String fromAddress,
                                @Value("${finance.mail.only-to:}") String onlyTo,
-                               @Value("${finance.mail.hold-test-addresses:false}") boolean holdTestAddresses) {
+                               @Value("${finance.mail.hold-test-addresses:false}") boolean holdTestAddresses,
+                               M365Mail m365, M365Mailboxes mailboxes,
+                               @Value("${finance.mail.m365-smtp-fallback:true}") boolean smtpFallback, BounceDesk bounces) {
         this.jdbc = jdbc;
         this.settings = settings;
         this.mail = mail;
@@ -63,6 +74,10 @@ public class NotificationService implements NotificationsApi {
         this.onlyTo = Arrays.stream((onlyTo == null ? "" : onlyTo).split(","))
                 .map(s -> s.trim().toLowerCase(Locale.ROOT)).filter(s -> !s.isEmpty()).toList();
         this.holdTestAddresses = holdTestAddresses;
+        this.m365 = m365;
+        this.mailboxes = mailboxes;
+        this.smtpFallback = smtpFallback;
+        this.bounces = bounces;
     }
 
     @Override
@@ -141,7 +156,7 @@ public class NotificationService implements NotificationsApi {
             return;
         }
         List<Pending> due = jdbc.sql("""
-                SELECT id, channel, recipient, subject, body, html, related_type, attempts FROM notifications.outbox
+                SELECT id, channel, recipient, subject, body, html, related_type, template, attempts FROM notifications.outbox
                 WHERE status = 'PENDING' AND next_attempt_at <= now() AND channel IN (:channels)
                 ORDER BY created_at LIMIT 25 FOR UPDATE SKIP LOCKED
                 """).param("channels", channels(email, text)).query(Pending.class).list();
@@ -158,7 +173,16 @@ public class NotificationService implements NotificationsApi {
                                 .param("e", "Test site: only " + String.join(", ", onlyTo) + " receive e-mail").param("id", p.id()).update();
                         continue;
                     }
-                    sendEmail(p);
+                    Optional<String> bounced = bounced(p.recipient());
+                    if (bounced.isPresent()) {
+                        jdbc.sql("UPDATE notifications.outbox SET status = 'HELD', last_error = :e WHERE id = :id")
+                                .param("e", bounced.get()).param("id", p.id()).update();
+                        continue;
+                    }
+                    String via = sendEmail(p);
+                    jdbc.sql("UPDATE notifications.outbox SET status = 'SENT', sent_at = now(), attempts = attempts + 1, last_error = NULL, sent_via = :v WHERE id = :id")
+                            .param("v", via).param("id", p.id()).update();
+                    continue;
                 } else {
                     sms.send(p.recipient(), p.body(), settings.text(SettingKey.NOTIFY_SMS_SENDER_ID));
                 }
@@ -217,15 +241,79 @@ public class NotificationService implements NotificationsApi {
         return email && text ? List.of("EMAIL", "SMS") : email ? List.of("EMAIL") : List.of("SMS");
     }
 
-    private void sendEmail(Pending p) {
+    /**
+     * An address that bounced for good ("no such mailbox") and hasn't been cleared: sending again only hurts the
+     * company's standing with other mail servers.
+     */
+    Optional<String> bounced(String recipient) {
+        return jdbc.sql("""
+                SELECT 'This address bounced on ' || to_char(bounced_at AT TIME ZONE 'UTC', 'DD Mon YYYY') || ': ' || reason
+                FROM notifications.bounced_addresses WHERE address = :a AND cleared_at IS NULL
+                """).param("a", recipient.trim().toLowerCase(Locale.ROOT)).query(String.class).optional();
+    }
+
+    /**
+     * Sends one e-mail and says how it went out. With Microsoft 365 connected it goes from the company mailbox that
+     * suits it (Accounts, Sales or PMS notices), so replies reach the right team; if 365 refuses or stays down for three
+     * tries, the SMTP server sends it instead, so an invoice never waits on a setup problem.
+     */
+    private String sendEmail(Pending p) {
+        if (m365.enabled()) {
+            String from = mailboxes.senderFor(p.recipient(), p.relatedType(), p.template(), m365.domain());
+            try {
+                sendThrough365(p, from);
+                return "m365:" + from;
+            } catch (M365Graph.GraphException e) {
+                if (!smtpFallback || (e.retryable() && p.attempts() < 2)) {
+                    throw new IllegalStateException(e.getMessage(), e);
+                }
+                log.warn("Microsoft 365 couldn't send \"{}\" from {} ({}); sending through SMTP", p.subject(), from, e.getMessage());
+                sendSmtp(p);
+                return "smtp (365: " + e.getMessage() + ")";
+            }
+        }
+        sendSmtp(p);
+        return "smtp";
+    }
+
+    private void sendThrough365(Pending p, String from) {
+        String html = p.html();
+        if (html == null) {
+            try {
+                html = renderer.notice(p.subject(), p.body(), p.relatedType()).html();
+            } catch (RuntimeException e) {
+                html = "<pre style=\"white-space:pre-wrap;font-family:Arial,sans-serif\">"
+                        + org.jsoup.nodes.Entities.escape(p.body() == null ? "" : p.body()) + "</pre>";
+            }
+        }
+        List<M365Mail.File> files = new ArrayList<>();
+        if (LOGO != null && html.contains("cid:logo")) {
+            files.add(new M365Mail.File("logo.png", "image/png", LOGO, "logo"));
+        }
+        for (FileRow f : files(p.id())) {
+            byte[] bytes = f.content() != null ? f.content() : stored(f, p.attempts());
+            if (bytes != null) {
+                files.add(new M365Mail.File(f.filename(), f.contentType(), bytes, null));
+            }
+        }
+        m365.send(new M365Mail.Outgoing(from, List.of(p.recipient()), List.of(), null,
+                p.subject() == null ? settings.text(SettingKey.COMPANY_NAME) : p.subject(), html, files,
+                Map.of("X-PMS-Outbox", p.id().toString())));
+    }
+
+    private List<FileRow> files(UUID outboxId) {
+        return jdbc.sql("""
+                SELECT filename, content_type, doc_type, subject_id, content FROM notifications.outbox_files
+                WHERE outbox_id = :id ORDER BY position
+                """).param("id", outboxId).query(FileRow.class).list();
+    }
+
+    private void sendSmtp(Pending p) {
         JavaMailSender sender = mail.getIfAvailable();
         if (sender == null) {
             throw new IllegalStateException("No mail server is configured");
         }
-        List<FileRow> files = jdbc.sql("""
-                SELECT filename, content_type, doc_type, subject_id, content FROM notifications.outbox_files
-                WHERE outbox_id = :id ORDER BY position
-                """).param("id", p.id()).query(FileRow.class).list();
+        List<FileRow> files = files(p.id());
         String html = p.html();
         if (html == null) {
             try {
@@ -252,6 +340,7 @@ public class NotificationService implements NotificationsApi {
             // Message-ID on the sender's own domain, not the container's name (Spring keeps one set here): a mismatch
             // is one of the things spam filters score.
             message.setHeader("Message-ID", messageId(from));
+            message.setHeader("X-PMS-Outbox", p.id().toString());
             helper.setTo(p.recipient());
             helper.setSubject(p.subject() == null ? company : p.subject());
             if (html != null) {
@@ -298,24 +387,56 @@ public class NotificationService implements NotificationsApi {
         }
     }
 
-    public PageResult<OutboxItem> outbox(String status, Integer page, Integer size) {
-        long total = jdbc.sql("SELECT count(*) FROM notifications.outbox WHERE (CAST(:s AS text) IS NULL OR status = :s)")
-                .param("s", status).query(Long.class).single();
+    /** The e-mail and text log: newest first, searchable by recipient or subject, by kind, channel and state. */
+    public PageResult<OutboxItem> outbox(String status, String q, String type, String channel, Integer page, Integer size) {
+        String where = """
+                WHERE (CAST(:s AS text) IS NULL OR status = :s)
+                  AND (CAST(:ch AS text) IS NULL OR channel = :ch)
+                  AND (CAST(:t AS text) IS NULL OR related_type = :t OR template = :t)
+                  AND (CAST(:q AS text) IS NULL OR recipient ILIKE :q OR subject ILIKE :q OR body ILIKE :q)
+                """;
+        String like = q == null || q.isBlank() ? null : "%" + q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        long total = jdbc.sql("SELECT count(*) FROM notifications.outbox " + where)
+                .param("s", status).param("ch", channel).param("t", type).param("q", like).query(Long.class).single();
         List<OutboxItem> items = jdbc.sql("""
                 SELECT id, channel, recipient, subject, body, related_type, related_id, status, attempts, last_error,
-                       created_at, sent_at FROM notifications.outbox WHERE (CAST(:s AS text) IS NULL OR status = :s)
+                       created_at, sent_at, template, sent_via, bounced_at, html IS NOT NULL AS has_html FROM notifications.outbox
+                """ + where + """
                 ORDER BY created_at DESC, id DESC LIMIT :limit OFFSET :offset
-                """).param("s", status).param("limit", PageResult.limit(size)).param("offset", PageResult.offset(page, size))
+                """).param("s", status).param("ch", channel).param("t", type).param("q", like)
+                .param("limit", PageResult.limit(size)).param("offset", PageResult.offset(page, size))
                 .query(OutboxItem.class).list();
         return new PageResult<>(items, page == null ? 0 : page, PageResult.limit(size), total);
     }
 
+    /** How many of each state, for the log's filter chips. */
+    public Map<String, Long> outboxCounts() {
+        Map<String, Long> counts = new java.util.LinkedHashMap<>();
+        for (String s : List.of("PENDING", "SENT", "FAILED", "HELD", "BOUNCED")) {
+            counts.put(s, 0L);
+        }
+        jdbc.sql("SELECT status, count(*) AS n FROM notifications.outbox WHERE created_at > now() - interval '90 days' GROUP BY status")
+                .query((rs, i) -> Map.entry(rs.getString(1), rs.getLong(2))).list()
+                .forEach(e -> counts.put(e.getKey(), e.getValue()));
+        return counts;
+    }
+
+    /**
+     * Send it again. A bounced address is allowed again too (Try again means someone checked it), so a corrected or
+     * mistakenly bounced address gets its e-mail.
+     */
     @Transactional
-    public void retry(UUID id) {
-        jdbc.sql("""
-                UPDATE notifications.outbox SET status = 'PENDING', next_attempt_at = now(), attempts = 0
-                WHERE id = :id AND status IN ('FAILED', 'HELD')
-                """).param("id", id).update();
+    public void retry(UUID id, String by) {
+        Optional<String> to = jdbc.sql("""
+                UPDATE notifications.outbox SET status = 'PENDING', next_attempt_at = now(), attempts = 0, bounced_at = NULL
+                WHERE id = :id AND status IN ('FAILED', 'HELD', 'BOUNCED') RETURNING recipient
+                """).param("id", id).query(String.class).optional();
+        to.ifPresent(r -> bounces.clear(r, by));
+    }
+
+    @Override
+    public String bounceReport(String mailbox, String reportId, byte[] mime) {
+        return bounces.apply(mailbox, reportId, mime);
     }
 
     /** The designed HTML of one e-mail, for looking at it in Settings. */
@@ -325,7 +446,7 @@ public class NotificationService implements NotificationsApi {
     }
 
     record Pending(UUID id, String channel, String recipient, String subject, String body, String html, String relatedType,
-                   int attempts) {
+                   String template, int attempts) {
     }
 
     record FileRow(String filename, String contentType, String docType, UUID subjectId, byte[] content) {
@@ -333,6 +454,6 @@ public class NotificationService implements NotificationsApi {
 
     public record OutboxItem(UUID id, String channel, String recipient, String subject, String body, String relatedType,
                              UUID relatedId, String status, int attempts, String lastError, OffsetDateTime createdAt,
-                             OffsetDateTime sentAt) {
+                             OffsetDateTime sentAt, String template, String sentVia, OffsetDateTime bouncedAt, boolean hasHtml) {
     }
 }

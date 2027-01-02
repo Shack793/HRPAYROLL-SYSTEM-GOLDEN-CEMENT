@@ -19,6 +19,7 @@ import { InvoiceSheet } from "@/components/invoice-sheet";
 import { MoneyInput } from "@/components/toolbar";
 import { api, download, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
+import { BouncedEmail } from "@/components/bounced-email";
 
 type Overview = {
   customer: Record<string, string | number | boolean | null> & { id: string; code: string; name: string; account_type: string; status: string };
@@ -100,6 +101,7 @@ export default function CustomerPage() {
       </AccountHeader>
 
       {view.data?.status === "PENDING" ? <PendingApproval customer={view.data} /> : null}
+      <BouncedEmail email={c.email as string | null} />
 
       <StatGrid>
         <StatCard label={account ? "Owes" : "Wallet balance"} value={toNumber(account ? b.owed : b.credit)} money

@@ -2,6 +2,9 @@ package com.pms.finance.mail.internal;
 
 import static org.springframework.http.HttpStatus.UNAUTHORIZED;
 
+import com.pms.finance.platform.m365.M365Graph;
+import com.pms.finance.platform.m365.M365Mail;
+import com.pms.finance.platform.m365.M365Mailboxes;
 import com.pms.finance.platform.security.CurrentUser;
 import com.pms.finance.staff.StaffApi;
 import java.nio.charset.StandardCharsets;
@@ -12,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.jsoup.Jsoup;
@@ -50,15 +54,20 @@ class MailDeliver {
     private final StaffApi staff;
     private final String key;
     private final String senderLocal;
+    private final M365Mail m365;
+    private final M365Mailboxes companyMailboxes;
 
     MailDeliver(JdbcClient jdbc, MailInboundStore store, WebmailService mail, StaffApi staff,
-                @Value("${webmail.deliver-key:}") String key, @Value("${webmail.deliver-sender:hr}") String senderLocal) {
+                @Value("${webmail.deliver-key:}") String key, @Value("${webmail.deliver-sender:hr}") String senderLocal,
+                M365Mail m365, M365Mailboxes companyMailboxes) {
         this.jdbc = jdbc;
         this.store = store;
         this.mail = mail;
         this.staff = staff;
         this.key = key;
         this.senderLocal = senderLocal;
+        this.m365 = m365;
+        this.companyMailboxes = companyMailboxes;
     }
 
     @PostMapping("/api/v1/public/mail/deliver")
@@ -97,6 +106,7 @@ class MailDeliver {
         }
 
         Map<String, String> mailboxes = new LinkedHashMap<>();
+        Map<String, String> in365 = new LinkedHashMap<>();
         List<String> unknown = new ArrayList<>();
         for (String who : to) {
             StaffApi.Member m = staff.colleague(who).orElse(null);
@@ -104,7 +114,16 @@ class MailDeliver {
                 unknown.add(who);
                 continue;
             }
-            mailboxes.put(who, mailbox(m));
+            Optional<String> office = office365(m);
+            if (office.isPresent()) {
+                in365.put(who, office.get());
+            } else {
+                mailboxes.put(who, mailbox(m));
+            }
+        }
+        String source365 = r.key() == null || r.key().isBlank() ? UUID.randomUUID().toString() : r.key().strip();
+        if (!in365.isEmpty()) {
+            send365(in365, subject, r.html(), body, files, source365);
         }
         if (!mailboxes.isEmpty()) {
             String fromName = Objects.toString(r.fromName(), "").replaceAll("[\\r\\n<>\"]", " ").strip();
@@ -113,7 +132,57 @@ class MailDeliver {
             String source = r.key() == null || r.key().isBlank() ? UUID.randomUUID().toString() : r.key().strip();
             store.receive("deliver:" + senderLocal + ":" + source, sender, String.join(", ", envelope), "", subject, body, envelope, files, false);
         }
-        return new Result(List.copyOf(mailboxes.keySet()), unknown);
+        List<String> delivered = new ArrayList<>(mailboxes.keySet());
+        delivered.addAll(in365.keySet());
+        return new Result(delivered, unknown);
+    }
+
+    /** Their Microsoft 365 address, when 365 is connected and their mailbox is open to the PMS. */
+    private Optional<String> office365(StaffApi.Member m) {
+        if (!m365.enabled() || m.email() == null) {
+            return Optional.empty();
+        }
+        String email = m.email().trim().toLowerCase(java.util.Locale.ROOT);
+        try {
+            return email.endsWith("@" + m365.domain()) && m365.opens(email) ? Optional.of(email) : Optional.empty();
+        } catch (M365Graph.GraphException e) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Staff in Microsoft 365 get it in their own 365 mailbox, from the HR shared mailbox, so it shows in My MailBox and
+     * in Outlook alike. One message per delivery key: the same key again sends nothing.
+     */
+    private void send365(Map<String, String> people, String subject, String html, String text, List<MailInboundStore.File> files, String source) {
+        List<String> fresh = new ArrayList<>();
+        for (String email : new java.util.LinkedHashSet<>(people.values())) {
+            if (jdbc.sql("INSERT INTO mail.inbound_receipts(source_key) VALUES(:k) ON CONFLICT DO NOTHING")
+                    .param("k", "deliver365:" + senderLocal + ":" + source + ":" + email).update() == 1) {
+                fresh.add(email);
+            }
+        }
+        if (fresh.isEmpty()) {
+            return;
+        }
+        String content = html != null && !html.isBlank() ? html : M365Webmail.textHtml(text);
+        List<M365Mail.File> attached = files.stream()
+                .map(f -> new M365Mail.File(f.filename(), "application/octet-stream", f.data(), null)).toList();
+        String hr = companyMailboxes.hr().address();
+        try {
+            if (fresh.size() == 1) {
+                m365.send(new M365Mail.Outgoing(hr, fresh, List.of(), null, subject, content, attached, Map.of()));
+            } else {
+                m365.send(new M365Mail.Outgoing(hr, List.of(hr), fresh, null, subject, content, attached, Map.of()));
+            }
+        } catch (M365Graph.GraphException e) {
+            for (String email : fresh) {
+                jdbc.sql("DELETE FROM mail.inbound_receipts WHERE source_key = :k")
+                        .param("k", "deliver365:" + senderLocal + ":" + source + ":" + email).update();
+            }
+            throw new ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+                    "Microsoft 365 didn't take the message; try again: " + e.getMessage());
+        }
     }
 
     /** Their My MailBox address, opening the mailbox the same way their first visit would. */

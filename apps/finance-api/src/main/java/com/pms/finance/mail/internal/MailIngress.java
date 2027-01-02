@@ -18,7 +18,10 @@ import static org.springframework.http.HttpStatus.*;
 class MailIngress {
     private final MailInboundStore store;
     private final String token;
-    MailIngress(MailInboundStore store,@Value("${webmail.ingress-token:}") String token) { this.store=store;this.token=token; }
+    private final com.pms.finance.notifications.NotificationsApi notifications;
+    MailIngress(MailInboundStore store,@Value("${webmail.ingress-token:}") String token,com.pms.finance.notifications.NotificationsApi notifications) {
+        this.store=store;this.token=token;this.notifications=notifications;
+    }
     @PostMapping(value="/api/v1/public/mail/receive",consumes="message/rfc822")
     ResponseEntity<Void> receive(HttpServletRequest request) throws Exception {
         String supplied=Objects.toString(request.getHeader("X-Mail-Ingress-Key"),"");
@@ -37,6 +40,13 @@ class MailIngress {
         MessageDigest digest=MessageDigest.getInstance("SHA-256");
         digest.update(envelope.getFirst().getBytes(StandardCharsets.UTF_8));digest.update((byte)0);digest.update(raw);
         String key="postfix:"+HexFormat.of().formatHex(digest.digest());
+        // A bounce of a system e-mail (sent from no-reply through the mail server): mark it in the outbox too.
+        String from=String.join(",",MailInbound.addresses(message.getFrom())).toLowerCase(Locale.ROOT);
+        String type=Objects.toString(message.getContentType(),"").toLowerCase(Locale.ROOT);
+        if(type.startsWith("multipart/report") || from.startsWith("mailer-daemon@") || from.startsWith("postmaster@")) {
+            try { notifications.bounceReport("staff:"+envelope.getFirst(),key,raw); }
+            catch(RuntimeException e) { /* The message is still stored below; the outbox just isn't updated. */ }
+        }
         String[] spam=message.getHeader("X-Spam-Flag");
         if(spam==null) spam=message.getHeader("X-Spam");
         store.receive(key,String.join(", ",MailInbound.addresses(message.getFrom())),

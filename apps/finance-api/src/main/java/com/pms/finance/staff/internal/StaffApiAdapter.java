@@ -82,6 +82,13 @@ class StaffApiAdapter implements StaffApi {
     }
 
     @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public List<Member> everyone() {
+        return directory.people().stream().filter(Person::enabled).map(StaffApiAdapter::member)
+                .sorted(Comparator.comparing(Member::name)).toList();
+    }
+
+    @Override
     public PortalLogin createDistributorLogin(UUID customerId, String firstName, String lastName, String email, String password) {
         return createPortalLogin(customerId, firstName, lastName, email, password, Roles.DISTRIBUTOR);
     }

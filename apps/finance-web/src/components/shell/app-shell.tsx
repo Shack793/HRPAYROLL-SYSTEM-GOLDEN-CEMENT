@@ -19,6 +19,8 @@ import { NAV, type NavGroup } from "./nav";
 import { PortalTools, PortalMobileNav } from "@/components/portal/tools";
 import { SecondFactorPrompt } from "@/components/second-factor-prompt";
 import { ChatNotifier } from "@/components/chat/notifier";
+import { MailNotifier } from "@/components/mail/mail-notifier";
+import { MailHealthBanner } from "@/components/shell/mail-health-banner";
 import { MeetRinger } from "@/components/meet/meet-ringer";
 import { ChatWidget } from "@/components/chat/widget";
 
@@ -87,7 +89,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
     undefined, { refetchInterval: 120_000 });
   const purchasing = useApi<{ toApprove: number; toBuy: number; mineReturned: number }>(!portal && canAccessPage(me, "/procurement/requisitions") ? "/api/v1/procurement/summary" : null,
     undefined, { refetchInterval: 120_000 });
-  const mail = useApi<{ unread: number }>(!portal && canAccessPage(me, "/webmail") ? "/api/v1/mail/summary" : null, undefined, { refetchInterval: 60_000 });
+  const mail = useApi<{ unread: number }>(!portal && canAccessPage(me, "/webmail") ? "/api/v1/mail/unread" : null, undefined, { refetchInterval: 120_000 });
   const meet = useApi<{ liveNow: number; invitations: number }>(!portal && canAccessPage(me, "/emeet") ? "/api/v1/meet/summary" : null, undefined, { refetchInterval: 60_000 });
   const badges: Record<string, number | undefined> = {
     mail: mail.data?.unread,
@@ -281,12 +283,14 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
             </a>
           </div>
         </header>
+        {!portal && perms.has("SETTINGS_EDIT") ? <MailHealthBanner /> : null}
         <main key={pathname} className="workspace-main mx-auto w-[95%] min-w-0 flex-1 py-6 md:py-8">{children}</main>
       </div>
 
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} items={commandItems} onSearch={portal ? undefined : search} />
       {portal ? <PortalMobileNav /> : null}
       <ChatNotifier portal={portal} />
+      {!portal && canAccessPage(me, "/webmail") ? <MailNotifier /> : null}
       {!portal && canAccessPage(me, "/emeet") ? <MeetRinger /> : null}
       <ChatWidget portal={portal} />
       <IdleGuard />

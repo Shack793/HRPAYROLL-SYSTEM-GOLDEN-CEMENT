@@ -24,6 +24,9 @@ public interface StaffApi {
      */
     Optional<Member> colleague(String idOrEmail);
 
+    /** Every enabled sign-in with its e-mail, staff and portal alike: callers pick whom they need (My MailBox's address book). */
+    List<Member> everyone();
+
     /**
      * A distributor-portal sign-in for someone at a distributor. Keycloak e-mails them a link to choose
      * their password; if that e-mail can't be sent, a temporary password is returned once instead.

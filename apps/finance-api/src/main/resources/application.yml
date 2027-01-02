@@ -98,6 +98,8 @@ finance:
     only-to: ${MAIL_ONLY_TO:}
     # Sending real mail: hold demo addresses on reserved test domains (example.com, .example, .test, .local ...).
     hold-test-addresses: ${MAIL_HOLD_TEST_ADDRESSES:false}
+    # With Microsoft 365 connected: if 365 refuses an e-mail, or stays down for three tries, send it through SMTP instead.
+    m365-smtp-fallback: ${MAIL_M365_SMTP_FALLBACK:true}
   security:
     require-step-up: ${FINANCE_REQUIRE_STEP_UP:false}
     require-mfa: ${FINANCE_REQUIRE_MFA:false}
@@ -132,6 +134,22 @@ logging:
     com.pms.finance: INFO
 
 # Staff webmail uses the application's staff identity and PostgreSQL, plus SMTP submission and a private IMAPS inbox.
+# Microsoft 365 (Graph): staff mailboxes in My MailBox and the company's e-mail sent from 365. Off until the company's
+# 365 admin has registered the PMS (tenant + app ID) and the certificate is installed. Exchange limits the PMS to the
+# mailboxes in one group; staff outside it keep the built-in mailbox (webmail).
+m365:
+  tenant-id: ${M365_TENANT_ID:}
+  client-id: ${M365_CLIENT_ID:}
+  certificate-file: ${M365_CERTIFICATE_FILE:}
+  private-key-file: ${M365_PRIVATE_KEY_FILE:}
+  client-secret: ${M365_CLIENT_SECRET:}
+  domain: ${M365_DOMAIN:goldencementghana.com}
+  mailboxes:
+    accounts: ${M365_ACCOUNTS_MAILBOX:accounts@goldencementghana.com}
+    sales: ${M365_SALES_MAILBOX:sales@goldencementghana.com}
+    hr: ${M365_HR_MAILBOX:hr@goldencementghana.com}
+    notices: ${M365_NOTICES_MAILBOX:no-reply@goldencementghana.com}
+
 webmail:
   domain: ${WEBMAIL_DOMAIN:golden-cement.invalid}
   delivery-enabled: ${WEBMAIL_DELIVERY_ENABLED:false}

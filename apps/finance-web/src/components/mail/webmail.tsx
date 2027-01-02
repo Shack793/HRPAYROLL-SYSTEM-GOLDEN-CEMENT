@@ -20,14 +20,21 @@ import { api, download, useApi } from "@/lib/api";
 import { useMe } from "@/lib/me";
 
 type Box = { userId: string; email: string; displayName: string; signature: string };
-type Summary = { mailbox: Box; folders: Record<string, number>; unread: number; deliveryEnabled: boolean; domainConfigured: boolean };
+/** A mailbox one can open: one's own ("me"), or a shared company one (Accounts, Sales, HR) in Microsoft 365. */
+type Choice = { key: string; email: string; name: string; shared: boolean };
+type Summary = { mailbox: Box; folders: Record<string, number>; unread: number; deliveryEnabled: boolean; domainConfigured: boolean;
+  provider?: "STAFF" | "M365"; current?: string; mailboxes?: Choice[] };
 type Message = { id: string; folder: string; sender: string; recipients: string; cc: string; bcc: string; subject: string; body: string; isRead: boolean; starred: boolean; status: string; attempts: number; lastError?: string; createdAt: string; sentAt?: string };
 type Attachment = { id: string; filename: string; contentType: string; size: number };
-type Detail = { message: Message; attachments: Attachment[] };
+type Detail = { message: Message; attachments: Attachment[]; html?: string | null };
 type Draft = { recipients: string; cc: string; bcc: string; subject: string; body: string };
 type Compose = { id?: string; draft: Draft; files: Attachment[] };
 
 const ROOT = "/api/v1/mail";
+/** The same path, for the mailbox on screen (one's own, or a shared one). */
+const inBox = (path: string, box: string) =>
+  box === "me" ? path : `${path}${path.includes("?") ? "&" : "?"}mailbox=${encodeURIComponent(box)}`;
+const seg = (id: string) => encodeURIComponent(id);
 const FOLDERS = [
   { key: "INBOX", label: "Inbox", icon: Inbox },
   { key: "DRAFTS", label: "Drafts", icon: PenLine },
@@ -68,6 +75,7 @@ function statusBadge(m: Message) {
 export function Webmail() {
   const me = useMe();
   const qc = useQueryClient();
+  const [mb, setMb] = useQueryState("mb", parseAsString.withDefault("me"));
   const [folder, setFolder] = useQueryState("box", parseAsString.withDefault("INBOX"));
   const [selected, setSelected] = useQueryState("open");
   const [q, setQ] = useQueryState("q", parseAsString.withDefault(""));
@@ -79,10 +87,14 @@ export function Webmail() {
   const busyRef = React.useRef(false);
   const search = React.useRef<HTMLInputElement>(null);
 
-  const summary = useApi<Summary>(`${ROOT}/summary`, undefined, { refetchInterval: 30_000 });
-  const directory = useApi<Box[]>(`${ROOT}/directory`);
-  const list = useApi<Message[]>(`${ROOT}/messages`, { folder, q, page, starred: show === "starred" }, { refetchInterval: 30_000 });
-  const detail = useApi<Detail>(selected ? `${ROOT}/messages/${selected}` : null);
+  const where = mb === "me" ? {} : { mailbox: mb };
+  const summary = useApi<Summary>(`${ROOT}/summary`, where, { refetchInterval: 30_000 });
+  const directory = useApi<Box[]>(`${ROOT}/directory`, where);
+  const list = useApi<Message[]>(`${ROOT}/messages`, { ...where, folder, q, page, starred: show === "starred" }, { refetchInterval: 30_000 });
+  const detail = useApi<Detail>(selected ? `${ROOT}/messages/${seg(selected)}` : null, where);
+  const at = (path: string) => inBox(path, mb);
+  const choices = summary.data?.mailboxes ?? [];
+  const sharedBox = choices.find((c) => c.key === mb && c.shared);
   const box = summary.data?.mailbox;
   const people = React.useMemo(() => directory.data ?? [], [directory.data]);
   const counts = summary.data?.folders ?? {};
@@ -115,7 +127,7 @@ export function Webmail() {
     if (id && window.matchMedia("(max-width: 1023px)").matches) window.scrollTo({ top: 0, behavior: "smooth" });
   }, [setSelected]);
   const change = (m: Message, body: object, success?: string, leave = false) =>
-    act(async () => { await api(`${ROOT}/messages/${m.id}`, { method: "PATCH", body }); if (leave) void setSelected(null); }, success);
+    act(async () => { await api(at(`${ROOT}/messages/${seg(m.id)}`), { method: "PATCH", body }); if (leave) void setSelected(null); }, success);
 
   const reply = React.useCallback((m: Message) => start({ ...blank(), recipients: m.sender, subject: reSubject(m.subject), body: quoted(m, box?.signature) }), [box?.signature, start]);
   const replyAll = (m: Message) => {
@@ -126,8 +138,8 @@ export function Webmail() {
   const forward = (m: Message) => act(async () => {
     const draft = { ...blank(), subject: /^fwd:/i.test(m.subject) ? m.subject : `Fwd: ${m.subject}`,
       body: `\n\n${box?.signature || ""}\n\n---------- Forwarded message ----------\nFrom: ${m.sender}\nDate: ${dateTime(m.createdAt)}\nTo: ${m.recipients}\nSubject: ${m.subject}\n\n${m.body}` };
-    const result = await api<{ id: string }>(`${ROOT}/messages/${m.id}/forward`, { body: draft });
-    const copied = await api<Detail>(`${ROOT}/messages/${result.id}`);
+    const result = await api<{ id: string }>(at(`${ROOT}/messages/${seg(m.id)}/forward`), { body: draft });
+    const copied = await api<Detail>(at(`${ROOT}/messages/${seg(result.id)}`));
     setCompose({ id: result.id, draft, files: copied.attachments });
   });
 
@@ -160,7 +172,7 @@ export function Webmail() {
 
   return (
     <div className="ap-workspace mailbox">
-      <MailboxHero box={box} fallbackName={me.name} unread={unread} counts={counts} folder={folder} show={show}
+      <MailboxHero box={box} fallbackName={me.name} shared={sharedBox?.name} provider={summary.data?.provider} unread={unread} counts={counts} folder={folder} show={show}
         refreshing={list.isFetching || summary.isFetching}
         onFolder={(key, filter) => { pickFolder(key); void setShow(filter ?? null); }}
         actions={<>
@@ -176,6 +188,12 @@ export function Webmail() {
       ) : null}
 
       <div className="ap-toolbar">
+        {choices.length > 1 ? (
+          <NativeSelect value={mb} className="h-9 w-56" aria-label="Mailbox"
+            onChange={(e) => { void setMb(e.target.value === "me" ? null : e.target.value); pickFolder("INBOX"); void setQ(null); void setShow(null); }}>
+            {choices.map((c) => <option key={c.key} value={c.key}>{c.shared ? `${c.name} · ${c.email}` : `My mailbox${c.email ? ` · ${c.email}` : ""}`}</option>)}
+          </NativeSelect>
+        ) : null}
         <Segmented value={folder} onChange={pickFolder}
           options={FOLDERS.map((f) => ({ value: f.key, label: <span className="inline-flex items-center gap-1.5"><f.icon className="size-3.5" />{f.label}</span>, count: count(f.key) }))} />
         <SearchBox value={q} inputRef={search} label="Search this folder" onChange={(v) => { void setQ(v || null); void setSelected(null); setPage(0); }} placeholder="Sender, subject or words" />
@@ -243,8 +261,9 @@ export function Webmail() {
             onBack={() => open(null)} onReply={reply} onReplyAll={replyAll} onForward={(m) => void forward(m)}
             onEdit={(m, files) => start({ recipients: m.recipients, cc: m.cc, bcc: m.bcc, subject: m.subject, body: m.body }, m.id, files)}
             onChange={(m, body, success, leave) => void change(m, body, success, leave)}
-            onRetry={(m) => void act(() => api(`${ROOT}/messages/${m.id}/retry`, { method: "POST" }), "Sending again")}
-            onDelete={(m) => { if (window.confirm("Delete this message and its attachments for good?")) void act(async () => { await api(`${ROOT}/messages/${m.id}`, { method: "DELETE" }); void setSelected(null); }, "Message deleted"); }} />
+            onRetry={(m) => void act(() => api(at(`${ROOT}/messages/${seg(m.id)}/retry`), { method: "POST" }), "Sending again")}
+            onDelete={(m) => { if (window.confirm("Delete this message and its attachments for good?")) void act(async () => { await api(at(`${ROOT}/messages/${seg(m.id)}`), { method: "DELETE" }); void setSelected(null); }, "Message deleted"); }}
+            fileUrl={(m, file) => at(`${ROOT}/messages/${seg(m.id)}/attachments/${seg(file.id)}`)} />
         ) : (
           <Welcome onWrite={() => start()} onDirectory={() => setDialog("directory")} />
         )}
@@ -253,7 +272,7 @@ export function Webmail() {
       <DirectoryDialog open={dialog === "directory"} onClose={() => setDialog(null)} people={people} me={box} loading={directory.isLoading} onWrite={(p) => start({ ...blank(), recipients: p.email })} />
       <SettingsDialog open={dialog === "settings"} onClose={() => setDialog(null)} box={box} admin={me.permissions?.includes("SETTINGS_EDIT") ?? false} busy={busy} act={act} />
 
-      {compose ? <MailComposer initial={compose} mailbox={box} people={people} domainConfigured={summary.data?.domainConfigured ?? false} deliveryEnabled={summary.data?.deliveryEnabled ?? false}
+      {compose ? <MailComposer initial={compose} mailbox={box} mailboxKey={mb} people={people} domainConfigured={summary.data?.domainConfigured ?? false} deliveryEnabled={summary.data?.deliveryEnabled ?? false}
         onClose={() => setCompose(null)}
         onSaved={() => { void qc.invalidateQueries({ predicate: (query) => query.queryKey[0] === `${ROOT}/summary` || query.queryKey[0] === `${ROOT}/messages` }); }}
         onSent={(id) => { setCompose(null); void setFolder("OUTBOX"); void setSelected(id); setPage(0); void refresh(); toast.success("Message on its way"); }} /> : null}
@@ -263,10 +282,11 @@ export function Webmail() {
 
 /* ---------------------------------------------------------------- the open message */
 
-function Reader({ detail, loading, error, people, me, busy, onBack, onReply, onReplyAll, onForward, onEdit, onChange, onRetry, onDelete }: {
+function Reader({ detail, loading, error, people, me, busy, onBack, onReply, onReplyAll, onForward, onEdit, onChange, onRetry, onDelete, fileUrl }: {
   detail?: Detail; loading: boolean; error?: string; people: Box[]; me?: Box; busy: boolean; onBack: () => void;
   onReply: (m: Message) => void; onReplyAll: (m: Message) => void; onForward: (m: Message) => void; onEdit: (m: Message, files: Attachment[]) => void;
   onChange: (m: Message, body: object, success?: string, leave?: boolean) => void; onRetry: (m: Message) => void; onDelete: (m: Message) => void;
+  fileUrl: (m: Message, file: Attachment) => string;
 }) {
   const m = detail?.message;
   const back = <Button variant="ghost" size="sm" className="lg:hidden" onClick={onBack}><ArrowLeft />Messages</Button>;
@@ -324,13 +344,13 @@ function Reader({ detail, loading, error, people, me, busy, onBack, onReply, onR
         ) : m.status === "QUEUED" ? (
           <div role="status" className="mailbox-notice"><Clock /><span><strong>Queued.</strong> It moves to Sent once every recipient&apos;s mail server accepts it.</span></div>
         ) : null}
-        <MessageBody text={m.body} />
+        {detail.html ? <HtmlBody html={detail.html} /> : <MessageBody text={m.body} />}
         {detail.attachments.length ? (
           <div>
             <p className="mb-2 text-[11.5px] font-semibold uppercase tracking-[0.08em] text-muted">{detail.attachments.length} {detail.attachments.length === 1 ? "attachment" : "attachments"}</p>
             <div className="grid gap-2 sm:grid-cols-2">
               {detail.attachments.map((file) => (
-                <button key={file.id} type="button" className="mailbox-file" onClick={() => download(`${ROOT}/messages/${m.id}/attachments/${file.id}`)}>
+                <button key={file.id} type="button" className="mailbox-file" onClick={() => download(fileUrl(m, file))}>
                   <span className="mailbox-file-icon">{file.filename.split(".").pop()?.slice(0, 4).toUpperCase() || "FILE"}</span>
                   <span className="min-w-0 flex-1"><strong className="block truncate">{file.filename}</strong><small>{Math.max(1, Math.ceil(file.size / 1024)).toLocaleString()} KB</small></span>
                   <Download className="size-4 text-faint" />
@@ -352,6 +372,31 @@ function Reader({ detail, loading, error, people, me, busy, onBack, onReply, onR
       </div>
     </Card>
   );
+}
+
+/**
+ * A designed (HTML) e-mail, as Outlook shows it. The server has already cleaned it (no scripts, forms or frames); it is
+ * drawn in a sandbox that can't run scripts either, links open in a new tab, and only pictures in the message or on
+ * https addresses load.
+ */
+function HtmlBody({ html }: { html: string }) {
+  const frame = React.useRef<HTMLIFrameElement>(null);
+  const [height, setHeight] = React.useState(240);
+  const doc = React.useMemo(() => `<!doctype html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https:; style-src 'unsafe-inline'; font-src data: https:">
+<base target="_blank"><style>html,body{margin:0;background:#fff;color:#1f2328;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;overflow-wrap:anywhere}
+body{padding:14px 16px}img{max-width:100%;height:auto}table{max-width:100%}pre{white-space:pre-wrap}a{color:#0b63c4}
+blockquote{margin:0 0 0 .5em;padding-left:.8em;border-left:3px solid #d0d7de;color:#57606a}</style></head><body>${html}</body></html>`, [html]);
+  const fit = React.useCallback(() => {
+    const d = frame.current?.contentDocument;
+    if (d?.documentElement) setHeight(Math.min(6000, Math.max(80, d.documentElement.scrollHeight + 2)));
+  }, []);
+  const loaded = () => {
+    fit();
+    frame.current?.contentDocument?.querySelectorAll("img").forEach((img) => img.addEventListener("load", fit, { once: true }));
+  };
+  return <iframe ref={frame} title="Message" className="mailbox-html" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+    srcDoc={doc} onLoad={loaded} style={{ height }} />;
 }
 
 /** Plain text, with the "> " lines of an earlier message drawn as a quote. */
@@ -386,11 +431,12 @@ function greeting(hour: number) {
   return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 }
 
-function MailboxHero({ box, fallbackName, unread, counts, folder, show, refreshing, onFolder, actions }: {
-  box?: Box; fallbackName?: string; unread: number; counts: Record<string, number>; folder: string; show: string; refreshing: boolean;
+function MailboxHero({ box, fallbackName, shared, provider, unread, counts, folder, show, refreshing, onFolder, actions }: {
+  box?: Box; fallbackName?: string; shared?: string; provider?: "STAFF" | "M365"; unread: number; counts: Record<string, number>; folder: string; show: string; refreshing: boolean;
   onFolder: (folder: string, filter?: string) => void; actions: React.ReactNode;
 }) {
-  const name = box?.displayName || fallbackName || "";
+  // A shared mailbox greets the person reading it; its own name shows as the mailbox.
+  const name = (shared ? fallbackName : box?.displayName) || fallbackName || "";
   // The greeting follows the reader's own clock, so it is worked out after the page loads.
   const [hello, setHello] = React.useState<string | null>(null);
   React.useEffect(() => { setHello(greeting(new Date().getHours())); }, []);
@@ -408,8 +454,8 @@ function MailboxHero({ box, fallbackName, unread, counts, folder, show, refreshi
         <div className="mailbox-hero-id">
           <span className="mailbox-hero-avatar" aria-hidden>{name ? initials(name) : <Mail />}</span>
           <div className="min-w-0">
-            <p className="mailbox-hero-eyebrow"><Mail />Company mail</p>
-            <h1 id="mailbox-title" className="mailbox-hero-title">My MailBox</h1>
+            <p className="mailbox-hero-eyebrow"><Mail />{provider === "M365" ? "Microsoft 365" : "Company mail"}</p>
+            <h1 id="mailbox-title" className="mailbox-hero-title">{shared ? `${shared} mailbox` : "My MailBox"}</h1>
             <div className="mailbox-hero-who">
               {name ? <span className="mailbox-hero-hello">{hello ? `${hello}, ${name.split(" ")[0]}` : name}</span> : <Skeleton className="h-4 w-32" />}
               {box ? (
