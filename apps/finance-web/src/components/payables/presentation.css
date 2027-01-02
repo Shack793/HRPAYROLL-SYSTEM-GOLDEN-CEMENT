@@ -149,3 +149,7 @@
 .ap-certificate > dl { padding:15px; background:var(--surface-2); box-shadow:none; }
 .ap-file-card { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:15px; border:1px solid var(--border); border-radius:12px; background:var(--surface-2); }
 @media (min-width:641px) { .ap-modal { top:max(16px,4dvh); max-height:min(92dvh,calc(100dvh - 32px)); } }
+
+/* Four stage cards (payment vouchers): one row on a wide screen, two by two below that, phones included. */
+.ap-metrics.ap-metrics-4 { grid-template-columns:repeat(4,minmax(0,1fr)); }
+@media (max-width:1100px) { .ap-metrics.ap-metrics-4 { grid-template-columns:repeat(2,minmax(0,1fr)); } }

@@ -6,15 +6,16 @@ import { Can } from "@/components/can";
 import {
   Badge, Button, cn, type ColumnDef, DataTable, date, dateTime, Dialog, EmptyState, Field, Input, money, Sheet, Skeleton, StatCard, StatusBadge,
   toNumber, Segmented, number } from "@pms/ui";
-import { Banknote, CircleCheck, ClipboardCheck, Plus, Send, ShieldCheck, Truck } from "lucide-react";
+import { Banknote, CircleCheck, ClipboardCheck, Download, FileText, Layers, Plus, Send, ShieldCheck, Truck } from "lucide-react";
 import { useQueryState, parseAsString } from "nuqs";
 import * as React from "react";
 import { Facts, MiniTable, Section, today, matchesQuery, SearchBox, Toolbar } from "@/components/toolbar";
+import { DownloadAllVouchers, useVoucherWindow, VoucherButtons, VoucherList, type VoucherRow } from "@/components/payables/vouchers";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 
 type Run = { approval_request_id?: string | null; cancellation_reason?: string | null; warnings?: { code: string; message: string }[]; id: string; run_no: string; run_date: string; status: string; total: string; wht_total: string; net_total: string; approved_name: string | null; approved_at: string | null; created_name: string; created_at: string; items: number | Item[]; paid_items?: number };
-type Item = { id: string; bill_id: string; supplier_name: string; bill_no: string; supplier_invoice_no: string; due_date: string; currency: string; amount: string; wht_amount: string; net_amount: string; status: string; payout_ref: string | null; paid_at: string | null };
+type Item = { id: string; bill_id: string; supplier_id: string; supplier_name: string; bill_no: string; supplier_invoice_no: string; due_date: string; currency: string; amount: string; wht_amount: string; net_amount: string; status: string; payout_ref: string | null; paid_at: string | null };
 type Bill = { in_open_run?: boolean; credit_pending?: boolean; waiting_for_trucks?: string | null; id: string; bill_no: string; supplier_name: string; due_date: string; currency: string; supplier_id: string; balance: string; fx_rate: string; days_overdue: number; status: string };
 
 export default function PaymentRunsPage() {
@@ -109,11 +110,14 @@ function RunSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
   const submit = useAction(() => api(`/api/v1/payables/runs/${id}/submit`, { method: "POST" }), { success: "Sent for approval", invalidate: ["/api/v1/payables", "/api/v1/approvals"] });
   const items = Array.isArray(r?.items) ? r.items : [];
   const payable = r && (r.status === "APPROVED" || r.status === "PROCESSING");
+  const vouchers = useApi<VoucherRow[]>(r ? `/api/v1/payables/runs/${r.id}/vouchers` : null);
+  const bySupplier = React.useMemo(() => new Map((vouchers.data ?? []).map((v) => [v.supplier_id, v])), [vouchers.data]);
+  const win = useVoucherWindow((vouchers.data ?? []).map((v) => `voucher:${v.id}`));
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} width="max-w-3xl" className="ap-sheet op-detail-sheet"
       title={r ? <ReferenceTitle kind="Supplier payment run" reference={r.run_no} /> : "Payment run"}
       subtitle={r ? `Pay on ${date(r.run_date)} · prepared by ${r.created_name}` : null}
-      actions={<>{r ? <StatusBadge status={r.status} /> : null}{r?.status === "DRAFT" && can("PAYMENT_RUN") ? <Button size="sm" variant="primary" loading={submit.isPending} onClick={() => submit.mutate(undefined)}><Send />Submit for approval</Button> : null}{r?.status === "DRAFT" && can("PAYMENT_RUN") ? <Button size="sm" onClick={() => setCancelling(true)}>Cancel draft</Button> : null}</>}>
+      actions={<>{r ? <StatusBadge status={r.status} /> : null}{r?.status === "DRAFT" && can("PAYMENT_RUN") ? <Button size="sm" variant="primary" loading={submit.isPending} onClick={() => submit.mutate(undefined)}><Send />Submit for approval</Button> : null}{r?.status === "DRAFT" && can("PAYMENT_RUN") ? <Button size="sm" onClick={() => setCancelling(true)}>Cancel draft</Button> : null}{r && (vouchers.data?.length ?? 0) > 0 ? <a className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-[12.5px] font-semibold text-fg hover:border-accent hover:text-accent-ink" href={`/api/bff/api/v1/payables/runs/${r.id}/vouchers.pdf`} target="_blank" rel="noreferrer"><FileText className="size-3.5" />Payment vouchers</a> : null}</>}>
       {!r ? <Skeleton className="h-64" /> : (
         <div className="ap-detail">
           <AmountHero label="Net payment total" amount={money(r.net_total)} caption={`Scheduled for ${date(r.run_date)}`} icon={Banknote} progress={items.length ? items.filter(i => i.status === "PAID").length / items.length * 100 : 0} progressLabel="bills paid" stats={[{ label: "Gross bills", value: money(r.total) }, { label: "Withholding", value: money(r.wht_total) }, { label: "Supplier bills", value: items.length }]} />
@@ -123,12 +127,17 @@ function RunSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
           {r.status === "PENDING_APPROVAL" && r.approval_request_id ? <Link className="text-sm font-medium text-accent hover:underline" href={`/finance/approvals?open=${r.approval_request_id}`}>Open approval request →</Link> : null}
           {r.status === "CANCELLED" ? <ContextNote title="Draft cancelled" tone="neutral">{r.cancellation_reason} Its bills can be included in a new run.</ContextNote> : null}
           <Facts items={[["Prepared by", r.created_name], ["Pay on", date(r.run_date)], ["Approved by", r.approved_name ?? "Awaiting approval"]]} />
+          <Section title="Payment vouchers" actions={(vouchers.data?.length ?? 0) > 1 ? <DownloadAllVouchers runId={r.id} /> : null}>
+            {!payable && r.status !== "COMPLETED" && !["CANCELLED", "REJECTED"].includes(r.status) ? <p className="mb-2 text-[12.5px] text-warn">Not an authority to pay until the run is approved.</p> : null}
+            <VoucherList rows={vouchers.data ?? []} loading={vouchers.isLoading} empty="No supplier in this run." onDetails={win.open} />
+          </Section>
           <Section title="Payments in this run">
           <MiniTable rows={items} cols={[
             { h: "Supplier", c: (i) => <div><p className="font-medium">{i.supplier_name}</p><p className="font-mono text-[11.5px] text-faint">{i.bill_no} · {i.supplier_invoice_no}</p></div> },
             { h: "Due", c: (i) => <span className="text-muted">{date(i.due_date)}</span> },
             { h: "WHT", right: true, c: (i) => money(i.wht_amount, { symbol: false }) },
             { h: "Net", right: true, c: (i) => <span className="font-medium">{i.currency} {money(i.net_amount, { symbol: false })}</span> },
+            { h: "Voucher", c: (i) => { const v = bySupplier.get(i.supplier_id); return v ? <VoucherButtons v={v} pack={false} compact /> : <span className="text-faint">—</span>; } },
             { h: "", c: (i) => i.status === "PAID" ? <span className="inline-flex items-center gap-1 text-[12.5px] text-good"><CircleCheck className="size-4" /><span className="font-mono">{i.payout_ref}</span></span>
               : payable && can("PAYMENT_RUN") ? <Button size="sm" variant="soft" onClick={() => setPaying(i)}>Mark paid</Button> : <Badge tone="neutral">{i.status === "PENDING" ? "To pay" : i.status}</Badge> },
           ]} /></Section>
@@ -137,6 +146,7 @@ function RunSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
       {cancelling ? <Dialog open onOpenChange={setCancelling} title="Cancel draft payment run" description="This releases its bills for a new run and keeps this batch in the audit history."
         footer={<><Button onClick={() => setCancelling(false)}>Back</Button><Button variant="primary" disabled={!reason.trim()} loading={cancel.isPending} onClick={() => cancel.mutate(undefined)}>Cancel draft</Button></>}><Field label="Reason"><Input value={reason} maxLength={500} onChange={e => setReason(e.target.value)} /></Field></Dialog> : null}
       <Can any={["PAYMENT_RUN"]}><PayDialog item={paying} onClose={() => setPaying(null)} /></Can>
+      {win.element}
     </Sheet>
   );
 }

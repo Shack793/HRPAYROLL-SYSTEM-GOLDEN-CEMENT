@@ -15,6 +15,7 @@ import { MoneyInput, matchesQuery, SearchBox } from "@/components/toolbar";
 import { api, type Paged, stepUp, useAction, useApi } from "@/lib/api";
 import { canAccessPage, canReviewApprovals, canRequestApprovals, canReviewRequest } from "@/lib/access";
 import { useCan, useMe } from "@/lib/me";
+import { useVoucherWindow, VoucherList, type VoucherRow } from "@/components/payables/vouchers";
 
 const TYPE: Record<string, { label: string; icon: React.ReactNode; href?: (r: RequestView, p: Record<string, string>) => string | null }> = {
   CREDIT_NOTE: { label: "Credit note", icon: <Undo2 />, href: (_, p) => (p.invoiceId ? `/finance/billing/invoices?open=${p.invoiceId}` : "/finance/billing/corrections") },
@@ -28,6 +29,7 @@ const TYPE: Record<string, { label: string; icon: React.ReactNode; href?: (r: Re
   SUPPLIER_BILL: { label: "Supplier bill", icon: <ScrollText />, href: (r) => `/finance/payables/bills?open=${r.subjectId}` },
   PAYMENT_RUN: { label: "Payment run", icon: <ClipboardCheck />, href: (r) => `/finance/payables/runs?open=${r.subjectId}` },
   SUPPLIER_ADVANCE: { label: "Supplier advance", icon: <HandCoins />, href: (r) => `/finance/payables/advances?open=${r.subjectId}` },
+  SUPPLIER_BANK_CHANGE: { label: "Supplier bank details", icon: <Landmark />, href: (_, p) => (p.supplierId ? `/finance/payables/suppliers?open=${p.supplierId}` : "/finance/payables/suppliers") },
   SUPPLIER_DEBIT_NOTE: { label: "Supplier credit note", icon: <Undo2 />, href: (r) => `/finance/payables/advances?tab=credits&open=${r.subjectId}` },
   PRICE_LIST: { label: "Price change", icon: <Tags />, href: () => "/finance/pricing" },
   BUDGET: { label: "Budget", icon: <PiggyBank />, href: () => "/finance/budgets" },
@@ -44,7 +46,7 @@ const TYPE: Record<string, { label: string; icon: React.ReactNode; href?: (r: Re
   RAW_MATERIAL_DUMPING: { label: "Raw material dumping", icon: <PackageSearch />, href: () => "/operations/warehouse?tab=dumping" },
 };
 /** Server summaries carry plain amounts ("GHS 38400.00", "Refund 5000.00 to"); show them as money. */
-const pretty = (s?: string | null) => (s ?? "").replace(/(?:GHS\s?)?\b(\d{3,}\.\d{2})\b/g, (_, n: string) => money(n));
+const pretty = (s?: string | null) => (s ?? "").replace(/(?:GHS\s?)?\b(\d{1,3}(?:,\d{3})+\.\d{2}|\d{3,}\.\d{2})\b/g, (_, n: string) => money(n.replace(/,/g, "")));
 const typeOf = (t?: string) => TYPE[t ?? ""] ?? { label: humanize(t), icon: <FileText /> };
 const ROLE: Record<string, string> = { credit_controller: "Credit controller", finance_supervisor: "Finance supervisor", finance_manager: "Finance manager", general_manager: "General manager" };
 /** Who signs: "Finance manager or general manager" when a second role may give the final signature, else the rank and above. */
@@ -147,6 +149,11 @@ function Detail({ r }: { r: RequestView }) {
   const withdraw = useAction(() => api(`/api/v1/approvals/${r.id}/withdraw`, { body: { reason: note || null } }), { success: "Request withdrawn", invalidate: ["/api/v1/approvals"] });
   const candidateLink = t.href?.(r, payload);
   const link = candidateLink && canAccessPage(me, candidateLink) ? candidateLink : null;
+  // What the signature authorises: the voucher for a payment run or an advance, in its current state.
+  const runVouchers = useApi<VoucherRow[]>(r.actionType === "PAYMENT_RUN" && r.subjectId ? `/api/v1/payables/runs/${r.subjectId}/vouchers` : null);
+  const advanceVoucher = useApi<VoucherRow>(r.actionType === "SUPPLIER_ADVANCE" && r.subjectId ? `/api/v1/payables/advances/${r.subjectId}/voucher` : null);
+  const vouchers = runVouchers.data ?? (advanceVoucher.data ? [advanceVoucher.data] : []);
+  const win = useVoucherWindow(vouchers.map((v) => `voucher:${v.id}`));
 
   return (
     <Card className="ap-approval-detail h-fit overflow-hidden">
@@ -171,6 +178,8 @@ function Detail({ r }: { r: RequestView }) {
             <Diff title="After approval" data={after} highlight />
           </div>
         ) : null}
+        {payload.reason && r.actionType === "SUPPLIER_BANK_CHANGE" ? <div className="rounded-xl bg-surface-2 px-4 py-3 text-[13.5px]"><p className="text-[12px] text-muted">Why it's changing</p><p className="font-medium">{payload.reason}</p><p className="mt-1.5 text-[12px] text-faint">Check it with the supplier on a number you already hold, not one given with the request.</p></div> : null}
+        {vouchers.length ? <div className="grid gap-2"><p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted">Payment voucher{vouchers.length === 1 ? "" : "s"}</p><VoucherList rows={vouchers} onDetails={win.open} /></div> : null}
         {signatures > 1 ? <div className="ap-signatures" role="group" aria-label="Approval signatures">
           <div className="flex items-center justify-between gap-3"><span className="inline-flex items-center gap-2 text-[12px] font-semibold text-ink"><ShieldCheck className="size-4 text-accent" />Signature progress</span><span className="font-mono text-[12px] text-muted">{signed} / {signatures}</span></div>
           <div className="ap-signatures-track" aria-hidden>{Array.from({ length: signatures }, (_, i) => <span key={i} data-signed={i < signed} />)}</div>
@@ -202,6 +211,7 @@ function Detail({ r }: { r: RequestView }) {
           </div>
         )}
       </div>
+      {win.element}
     </Card>
   );
 }

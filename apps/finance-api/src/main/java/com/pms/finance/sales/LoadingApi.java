@@ -33,6 +33,9 @@ public interface LoadingApi {
 
     Optional<Slip> slip(UUID slipId);
 
+    /** The loading slip's stored PDF document, printed now if it hasn't been yet. For read-only views (the report windows). */
+    UUID slipDocument(UUID slipId);
+
     /**
      * The slip, for the distributor's portal: only a truck on one of the signed-in user's own orders (a retailer, only the
      * orders they placed). Anyone else's is "not found", as if it weren't there.
@@ -96,7 +99,15 @@ public interface LoadingApi {
     Slip dispatchedAtExit(String ref, OffsetDateTime at);
 
     /** The truck was weighed loaded: within tolerance it is dispatched and billed, otherwise held for the sales manager. */
-    WeighOut weighedOut(String ref, BigDecimal grossKg, BigDecimal tareKg, String ticketNo, OffsetDateTime at);
+    default WeighOut weighedOut(String ref, BigDecimal grossKg, BigDecimal tareKg, String ticketNo, OffsetDateTime at) {
+        return weighedOut(ref, grossKg, tareKg, ticketNo, at, false);
+    }
+
+    /**
+     * As above; a loaded weight typed by hand that the weighbridge supervisor reviews afterwards ({@code reviewedLater}) is
+     * dispatched whatever its difference: the truck leaves, and the invoice bills the bags.
+     */
+    WeighOut weighedOut(String ref, BigDecimal grossKg, BigDecimal tareKg, String ticketNo, OffsetDateTime at, boolean reviewedLater);
 
     /** The gate let the truck in on this slip: the first time is kept, for the distributor's truck board. The first truck in starts its order's loading. */
     default void entered(UUID slipId, OffsetDateTime at) {

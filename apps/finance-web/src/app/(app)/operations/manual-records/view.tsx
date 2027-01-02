@@ -1,7 +1,7 @@
 "use client";
 
-import { Badge, Button, Card, CardHeader, type ColumnDef, DataTable, Dialog, EmptyState, Field, PageHeader, Segmented, Skeleton, StatCard, Textarea, dateTime, time, toNumber } from "@pms/ui";
-import { Camera, CircleCheck, Download, Flag, GitCompareArrows, ListChecks, PencilLine, ShieldCheck } from "lucide-react";
+import { Badge, Button, Card, CardHeader, type ColumnDef, DataTable, Dialog, EmptyState, Field, Input, PageHeader, Segmented, Skeleton, StatCard, Textarea, dateTime, time, toNumber } from "@pms/ui";
+import { Camera, CircleCheck, Download, Flag, GitCompareArrows, ListChecks, PencilLine, Scale, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
@@ -9,7 +9,7 @@ import { OutcomeBadge, party, TicketSheet } from "@/components/operations/ticket
 import { DateRange, SearchBox, Toolbar, today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
-import { type DuplicatePair, kg, type ManualStats, OPERATION, OPS, type Ticket } from "@/lib/operations";
+import { type DuplicatePair, GROSS_REASON, kg, type ManualStats, OPERATION, OPS, signedKg, type Ticket } from "@/lib/operations";
 
 /**
  * Manual records, SmartPort-style: every ticket logged by hand, voids and corrections, the reconciliation that finds a
@@ -44,7 +44,8 @@ export default function ManualRecords() {
     { accessorKey: "netKg", header: "Net", meta: { align: "right" }, cell: ({ row: { original: t } }) => <span className="font-semibold tabular">{kg(t.netKg)}</span> },
     { accessorKey: "operatorName", header: "Logged by", cell: ({ row: { original: t } }) => (
       <div className="min-w-0"><p className="flex items-center gap-1.5 truncate text-fg">{t.operatorName ?? "—"}{t.hasPhoto ? <Camera className="size-3.5 shrink-0 text-accent" aria-label="Has a photo" /> : null}</p>
-        {t.reason ? <p className="truncate text-[11.5px] text-faint">{t.reason}</p> : null}</div>
+        {t.reason ? <p className="truncate text-[11.5px] text-faint">{t.reason}</p> : null}
+        {t.grossReason ? <p className="truncate text-[11.5px] font-medium text-warn" title={t.grossNote ?? undefined}>{signedKg(t.grossDifferenceKg)} · {GROSS_REASON[t.grossReason]}</p> : null}</div>
     ) },
     { accessorKey: "outcome", header: "Did", cell: ({ row: { original: t } }) => t.voidedAt
       ? <div><Badge tone="neutral">Voided</Badge><p className="mt-0.5 max-w-[180px] truncate text-[11px] text-faint">{t.correctedBy ? `Replaced by ${t.correctedBy}` : t.voidReason}</p></div>
@@ -72,6 +73,7 @@ export default function ManualRecords() {
       <PageHeader eyebrow="Plant operations" title="Manual records"
         actions={<>
           <Button onClick={csv} disabled={!rows?.length}><Download />Export CSV</Button>
+          {reviewer ? <GrossTolerance /> : null}
           {can("WEIGHBRIDGE_RECORD") ? <Button variant="primary" onClick={() => router.push("/operations/manual-entry")}><PencilLine />Manual entry</Button> : null}
         </>} />
 
@@ -205,5 +207,38 @@ function Side({ title, no, at, net, meta, onOpen }: { title: string; no: string;
       <p className="font-mono text-[13px] font-semibold text-ink">{no}</p>
       <p className="text-[12px] text-muted">{time(at)} · net {kg(net)} · {meta}</p>
     </button>
+  );
+}
+
+/**
+ * How far a loaded weight typed at the exit bridge may be from the expected one (empty weight plus the load) before the
+ * operator must say why. The weighbridge supervisor and the operations supervisor set it.
+ */
+function GrossTolerance() {
+  const current = useApi<{ toleranceKg: string }>(`${OPS}/weighbridge/manual/gross-tolerance`);
+  const [open, setOpen] = React.useState(false);
+  const [value, setValue] = React.useState("");
+  const now = current.data ? Math.round(toNumber(current.data.toleranceKg)) : null;
+  const typed = value.trim() === "" ? NaN : Number(value);
+  const bad = !Number.isFinite(typed) || typed < 0 || typed > 2000;
+  const save = useAction(() => api(`${OPS}/weighbridge/manual/gross-tolerance`, { method: "PUT", body: { toleranceKg: typed } }), {
+    success: `Loaded-weight tolerance set to ±${typed.toLocaleString("en-GH")} kg`,
+    invalidate: [`${OPS}/weighbridge`],
+    onSuccess: () => setOpen(false),
+  });
+  return (
+    <>
+      <Button onClick={() => { setValue(now !== null ? String(now) : ""); setOpen(true); }} disabled={now === null} title="Loaded-weight tolerance at the exit bridge">
+        <Scale />±{now !== null ? now.toLocaleString("en-GH") : "…"} kg</Button>
+      <Dialog open={open} onOpenChange={setOpen} title="Loaded-weight tolerance"
+        description="A loaded weight typed at the exit bridge further than this from the empty weight plus the load needs a reason. The truck still leaves; you review it here."
+        footer={<><Button onClick={() => setOpen(false)}>Cancel</Button><Button variant="primary" disabled={bad || typed === now} loading={save.isPending} onClick={() => save.mutate(undefined)}>Save</Button></>}>
+        <Field label="Tolerance, kg either way" error={value && bad ? "Between 0 and 2,000 kg." : undefined}>
+          <Input inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value.replace(/[^0-9]/g, "").slice(0, 4))} autoFocus
+            className="h-11 text-right text-[17px] font-semibold tabular" placeholder="100" />
+        </Field>
+        <p className="mt-2 text-[12px] text-muted">{Number.isFinite(typed) && !bad ? `About ${Math.max(1, Math.round(typed / 50))} bag${Math.round(typed / 50) === 1 ? "" : "s"} of 50 kg.` : " "}</p>
+      </Dialog>
+    </>
   );
 }

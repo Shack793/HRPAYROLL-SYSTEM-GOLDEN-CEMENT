@@ -47,10 +47,13 @@ public class SupplierCredits {
     private final FinanceClock clock;
     private final FinanceProperties properties;
     private final org.springframework.context.ApplicationEventPublisher events;
+    private final PaymentVouchers vouchers;
 
     public SupplierCredits(JdbcClient jdbc, LedgerApi ledger, ApprovalsApi approvals, NumberSeries numbers, AuditService audit,
-                           FinanceClock clock, FinanceProperties properties, org.springframework.context.ApplicationEventPublisher events) {
+                           FinanceClock clock, FinanceProperties properties, org.springframework.context.ApplicationEventPublisher events,
+                           PaymentVouchers vouchers) {
         this.events = events;
+        this.vouchers = vouchers;
         this.jdbc = jdbc;
         this.ledger = ledger;
         this.approvals = approvals;
@@ -302,6 +305,7 @@ public class SupplierCredits {
                 "Advance to " + s.get("name") + ": " + currency + " " + Amounts.moneyText(amount) + " for " + in.purpose().trim(),
                 Map.of("advanceNo", no)));
         jdbc.sql("UPDATE payables.advances SET approval_request_id = :r WHERE id = :id").param("r", t.id()).param("id", id).update();
+        vouchers.openAdvance(id);
         return advance(id);
     }
 

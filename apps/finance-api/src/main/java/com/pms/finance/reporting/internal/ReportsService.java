@@ -138,18 +138,18 @@ public class ReportsService {
         String period = fmt(f) + " to " + fmt(t);
         return switch (key) {
             case "tax-reconciliation" -> new Report("tax-reconciliation", "Tax reconciliation", period + " · GHS · review differences over 1.00",
-                    List.of(col("tax","Tax account"),col("account","Code"),col("basis","Compared"),money("schedule","Schedule"),money("ledger","Ledger"),money("difference","Difference"),col("status","Status")), taxReconciliation.rows(f,t),Map.of());
+                    List.of(col("tax","Tax account"),col("account","Code"),col("basis","Compared"),money("schedule","Schedule"),money("ledger","Ledger"),money("difference","Difference"),col("status","Status")), opens(taxReconciliation.rows(f,t), x -> "check:tax:" + x.get("account")),Map.of());
             case "outstanding-supplier-payments" -> table("Outstanding supplier payments", "As at " + fmt(at),
                     List.of(date("paid_on","Paid"),col("supplier","Supplier"),col("kind","Kind"),col("reference","Run / advance"),col("payout_ref","Bank reference"),col("currency","Currency"),money("amount","Money out")), """
                     SELECT * FROM (
                       SELECT (i.paid_at AT TIME ZONE 'Africa/Accra')::date AS paid_on, s.name AS supplier, 'Payment' AS kind,
-                        r.run_no AS reference,i.payout_ref,i.currency,i.net_amount AS amount
+                        r.run_no AS reference,i.payout_ref,i.currency,i.net_amount AS amount,'payment:'||i.id AS _open
                       FROM payables.payment_run_items i JOIN payables.payment_runs r ON r.id=i.run_id JOIN payables.suppliers s ON s.id=i.supplier_id
                       WHERE i.status='PAID' AND (i.paid_at AT TIME ZONE 'Africa/Accra')::date<=:at AND NOT EXISTS (
                         SELECT 1 FROM banking.payment_matches m JOIN banking.statement_lines l ON l.id=m.line_id
                         WHERE m.kind='PAYMENT' AND m.payment_id=i.id AND m.matched AND l.line_date<=:at)
                       UNION ALL
-                      SELECT (a.paid_at AT TIME ZONE 'Africa/Accra')::date,s.name,'Advance',a.advance_no,a.paid_ref,a.currency,a.amount
+                      SELECT (a.paid_at AT TIME ZONE 'Africa/Accra')::date,s.name,'Advance',a.advance_no,a.paid_ref,a.currency,a.amount,'advance:'||a.id
                       FROM payables.advances a JOIN payables.suppliers s ON s.id=a.supplier_id
                       WHERE a.paid_at IS NOT NULL AND (a.paid_at AT TIME ZONE 'Africa/Accra')::date<=:at AND NOT EXISTS (
                         SELECT 1 FROM banking.payment_matches m JOIN banking.statement_lines l ON l.id=m.line_id
@@ -160,7 +160,7 @@ public class ReportsService {
                     col("code", "Code"), col("name", "Customer"), col("contact", "Contact"), col("segment", "Segment"), money("current", "Current"),
                     money("d1_30", "1–30 days"), money("d31_60", "31–60 days"), money("d61_90", "61–90 days"),
                     money("d90_plus", "Over 90 days"), money("total", "Total"), money("credit_limit", "Credit limit"), percent("limit_used", "Limit used")), """
-                    SELECT c.code, c.name, c.credit_limit,
+                    SELECT c.code, c.name, c.credit_limit, 'customer:' || c.id AS _open,
                            CASE WHEN c.credit_limit > 0 THEN round(a.total * 100 / c.credit_limit, 1) END AS limit_used,
                            nullif(concat_ws(' · ', ct.name, coalesce(nullif(ct.phone, ''), nullif(c.phone, ''), nullif(ct.email, ''), nullif(c.email, ''))), '') AS contact,
                            c.segment, a.current, a.d1_30, a.d31_60, a.d61_90, a.d90_plus, a.total
@@ -182,12 +182,12 @@ public class ReportsService {
                     num("days_overdue", "Days overdue"), money("current", "Current"), money("d1_30", "1–30 days"), money("d31_60", "31–60 days"),
                     money("d61_90", "61–90 days"), money("d90_plus", "Over 90 days"), money("balance", "Balance"), money("credit_limit", "Credit limit"),
                     percent("limit_used", "Limit used")), """
-                    SELECT c.code, c.name, x.invoice_no, x.invoice_date, x.due_date, greatest(x.d, 0) AS days_overdue,
+                    SELECT c.code, c.name, x.invoice_no, x.invoice_date, x.due_date, greatest(x.d, 0) AS days_overdue, 'invoice:' || x.id AS _open,
                            CASE WHEN x.d <= 0 THEN x.b END AS current, CASE WHEN x.d BETWEEN 1 AND 30 THEN x.b END AS d1_30,
                            CASE WHEN x.d BETWEEN 31 AND 60 THEN x.b END AS d31_60, CASE WHEN x.d BETWEEN 61 AND 90 THEN x.b END AS d61_90,
                            CASE WHEN x.d > 90 THEN x.b END AS d90_plus, x.b AS balance, c.credit_limit,
                            CASE WHEN c.credit_limit > 0 THEN round(sum(x.b) OVER (PARTITION BY c.id) * 100 / c.credit_limit, 1) END AS limit_used
-                    FROM (SELECT customer_id, invoice_no, invoice_date, due_date, total - paid_total - credited_total - written_off_total AS b,
+                    FROM (SELECT id, customer_id, invoice_no, invoice_date, due_date, total - paid_total - credited_total - written_off_total AS b,
                                  CAST(:at AS date) - due_date AS d
                           FROM billing.invoices WHERE status IN ('ISSUED','PART_PAID') AND invoice_date <= :at) x
                     JOIN customers.customers c ON c.id = x.customer_id
@@ -204,7 +204,7 @@ public class ReportsService {
                          dep AS (SELECT customer_id, sum(credit) - sum(debit) AS credit FROM ledger.journal_lines
                                  WHERE account_code = (SELECT code FROM ledger.accounts WHERE purpose = 'customer_deposits') AND entry_date <= :at
                                  GROUP BY customer_id)
-                    SELECT c.code, c.name, c.account_type, c.credit_limit, coalesce(ar.owed, 0) AS owed, coalesce(dep.credit, 0) AS credit,
+                    SELECT c.code, c.name, c.account_type, c.credit_limit, coalesce(ar.owed, 0) AS owed, coalesce(dep.credit, 0) AS credit, 'customer:' || c.id AS _open,
                            coalesce(ar.owed, 0) - coalesce(dep.credit, 0) AS net
                     FROM customers.customers c LEFT JOIN ar ON ar.customer_id = c.id LEFT JOIN dep ON dep.customer_id = c.id
                     WHERE coalesce(ar.owed, 0) <> 0 OR coalesce(dep.credit, 0) <> 0 ORDER BY net DESC
@@ -218,10 +218,11 @@ public class ReportsService {
                            sum(amount) FILTER (WHERE method IN ('BANK_TRANSFER','CHEQUE')) AS bank,
                            sum(amount) FILTER (WHERE method IN ('MTN_MOMO','TELECEL_CASH','AT_MONEY')) AS momo,
                            sum(amount) FILTER (WHERE method = 'CARD') AS card, sum(wht_amount) AS wht,
-                           sum(vat_withheld_amount) AS vat_withheld, count(*) AS receipts, sum(amount) AS total
+                           sum(vat_withheld_amount) AS vat_withheld, count(*) AS receipts, sum(amount) AS total,
+                           'collections-day:' || (received_at AT TIME ZONE 'Africa/Accra')::date AS _open
                     FROM receivables.receipts WHERE status = 'POSTED'
                       AND (received_at AT TIME ZONE 'Africa/Accra')::date BETWEEN :f AND :t
-                    GROUP BY 1 ORDER BY 1
+                    GROUP BY 1, 10 ORDER BY 1
                     """, Map.of("f", f, "t", t), List.of("cash", "bank", "momo", "card", "wht", "vat_withheld", "receipts", "total"));
             case "credit-notes" -> table("Credit notes and write-offs", period, List.of(
                     date("day", "Date"), col("doc_no", "Number"), col("kind", "Kind"), col("invoice_no", "Invoice"),
@@ -229,11 +230,11 @@ public class ReportsService {
                     SELECT (n.decided_at AT TIME ZONE 'Africa/Accra')::date AS day, n.cn_no AS doc_no,
                            CASE n.kind WHEN 'REBATE' THEN 'Volume rebate' WHEN 'RETURN' THEN 'Credit note (goods returned)'
                                 ELSE 'Credit note (' || lower(n.kind) || ')' END AS kind,
-                           i.invoice_no, c.name AS customer, n.reason, n.total AS amount, n.decided_name AS approved_by
+                           i.invoice_no, c.name AS customer, n.reason, n.total AS amount, n.decided_name AS approved_by, 'credit-note:' || n.id AS _open
                     FROM receivables.credit_notes n LEFT JOIN billing.invoices i ON i.id = n.invoice_id JOIN customers.customers c ON c.id = n.customer_id
                     WHERE n.status = 'APPROVED' AND (n.decided_at AT TIME ZONE 'Africa/Accra')::date BETWEEN :f AND :t
                     UNION ALL
-                    SELECT (w.decided_at AT TIME ZONE 'Africa/Accra')::date, w.write_off_no, 'Write-off', i.invoice_no, c.name, w.reason, w.amount, w.decided_name
+                    SELECT (w.decided_at AT TIME ZONE 'Africa/Accra')::date, w.write_off_no, 'Write-off', i.invoice_no, c.name, w.reason, w.amount, w.decided_name, 'write-off:' || w.id
                     FROM receivables.write_offs w JOIN billing.invoices i ON i.id = w.invoice_id JOIN customers.customers c ON c.id = w.customer_id
                     WHERE w.status = 'APPROVED' AND (w.decided_at AT TIME ZONE 'Africa/Accra')::date BETWEEN :f AND :t
                     ORDER BY 1
@@ -243,7 +244,7 @@ public class ReportsService {
                     col("wht_certificate_no", "WHT certificate"), money("wht_amount", "WHT"),
                     col("vat_withholding_certificate_no", "VAT withholding certificate"), money("vat_withheld_amount", "VAT withheld")), """
                     SELECT (r.received_at AT TIME ZONE 'Africa/Accra')::date AS day, r.receipt_no, c.name AS customer, c.tin,
-                           r.wht_certificate_no, r.wht_amount, r.vat_withholding_certificate_no, r.vat_withheld_amount
+                           r.wht_certificate_no, r.wht_amount, r.vat_withholding_certificate_no, r.vat_withheld_amount, 'receipt:' || r.id AS _open
                     FROM receivables.receipts r JOIN customers.customers c ON c.id = r.customer_id
                     WHERE r.status = 'POSTED' AND (r.wht_amount > 0 OR r.vat_withheld_amount > 0)
                       AND (r.received_at AT TIME ZONE 'Africa/Accra')::date BETWEEN :f AND :t ORDER BY 1
@@ -261,7 +262,7 @@ public class ReportsService {
                              coalesce(sum(t.amount) FILTER (WHERE t.component = 'NHIL'), 0) AS nhil,
                              coalesce(sum(t.amount) FILTER (WHERE t.component = 'GETFund'), 0) AS getfund,
                              coalesce(sum(t.amount) FILTER (WHERE t.component NOT IN ('VAT','NHIL','GETFund')), 0) AS other,
-                             i.total, initcap(replace(i.evat_status, '_', ' ')) AS evat
+                             i.total, initcap(replace(i.evat_status, '_', ' ')) AS evat, 'invoice:' || i.id AS _open
                       FROM billing.invoices i JOIN customers.customers c ON c.id = i.customer_id
                       LEFT JOIN billing.invoice_taxes t ON t.invoice_id = i.id
                       WHERE i.kind IN ('INVOICE','DEBIT_NOTE') AND i.status NOT IN ('DRAFT','DISCARDED') AND i.invoice_date BETWEEN :f AND :t
@@ -274,7 +275,7 @@ public class ReportsService {
                              -coalesce(sum(CAST(s->>'amount' AS numeric)) FILTER (WHERE s->>'component' = 'NHIL'), 0),
                              -coalesce(sum(CAST(s->>'amount' AS numeric)) FILTER (WHERE s->>'component' = 'GETFund'), 0),
                              -coalesce(sum(CAST(s->>'amount' AS numeric)) FILTER (WHERE s->>'component' NOT IN ('VAT','NHIL','GETFund')), 0),
-                             -n.total, NULL
+                             -n.total, NULL, 'credit-note:' || n.id
                       FROM receivables.credit_notes n JOIN customers.customers c ON c.id = n.customer_id
                       LEFT JOIN LATERAL jsonb_array_elements(n.tax_split) s ON true
                       WHERE n.status = 'APPROVED' AND (n.decided_at AT TIME ZONE 'Africa/Accra')::date BETWEEN :f AND :t
@@ -301,7 +302,7 @@ public class ReportsService {
                                       ('invoice','debit_note','credit_note','receipt','credit_application','write_off')), 0) AS adjustments,
                              coalesce(sum(debit - credit), 0) AS closing
                       FROM ar GROUP BY customer_id)
-                    SELECT c.code, c.name, r.opening, r.sales, r.credit_notes, r.payments, r.write_offs, r.adjustments, r.closing
+                    SELECT c.code, c.name, r.opening, r.sales, r.credit_notes, r.payments, r.write_offs, r.adjustments, r.closing, 'customer:' || c.id AS _open
                     FROM r JOIN customers.customers c ON c.id = r.customer_id
                     WHERE r.opening <> 0 OR r.closing <> 0 OR r.sales <> 0 OR r.credit_notes <> 0 OR r.payments <> 0
                     ORDER BY c.name
@@ -310,20 +311,20 @@ public class ReportsService {
                     col("month", "Month"), col("product", "Product"), tonnes("tonnes", "Tonnes"), money("actual", "Cost of sales"),
                     money("standard", "At standard cost"), money("variance", "Variance"), money("actual_per_tonne", "Cost a tonne"),
                     money("standard_per_tonne", "Standard a tonne"), money("actual_per_bag", "Cost a bag"), money("standard_per_bag", "Standard a bag")), """
-                    SELECT x.*, x.actual - x.standard AS variance,
+                    SELECT x.*, 'product:' || x.sku AS _open, x.actual - x.standard AS variance,
                            CASE WHEN x.tonnes > 0 THEN round(x.actual / x.tonnes, 2) END AS actual_per_tonne,
                            CASE WHEN x.tonnes > 0 THEN round(x.standard / x.tonnes, 2) END AS standard_per_tonne,
                            CASE WHEN x.tonnes > 0 AND x.bag_kg > 0 THEN round(x.actual / x.tonnes * x.bag_kg / 1000, 2) END AS actual_per_bag,
                            CASE WHEN x.tonnes > 0 AND x.bag_kg > 0 THEN round(x.standard / x.tonnes * x.bag_kg / 1000, 2) END AS standard_per_bag
                     FROM (
-                      SELECT to_char(l.on_date, 'YYYY-MM') AS month, coalesce(p.name, l.sku) AS product,
+                      SELECT to_char(l.on_date, 'YYYY-MM') AS month, coalesce(p.name, l.sku) AS product, l.sku,
                              CASE WHEN p.base_uom = 'BAG' THEN p.kg_per_unit END AS bag_kg,
                              sum(CASE l.kind WHEN 'SALE' THEN l.tonnes ELSE -l.tonnes END) AS tonnes,
                              sum(CASE l.kind WHEN 'SALE' THEN l.amount ELSE -l.amount END) AS actual,
                              round(sum(CASE l.kind WHEN 'SALE' THEN 1 ELSE -1 END * l.tonnes * coalesce(l.standard_cost_per_tonne, l.cost_per_tonne)), 2) AS standard
                       FROM costing.cogs_lines l LEFT JOIN pricing.products p ON p.sku = l.sku
                       WHERE NOT l.reversed AND l.on_date BETWEEN :f AND :t
-                      GROUP BY 1, 2, 3) x
+                      GROUP BY 1, 2, 3, 4) x
                     ORDER BY month DESC, product
                     """, Map.of("f", f, "t", t), List.of("tonnes", "actual", "standard", "variance"));
             case "profit-products" -> profit("profit-products", period, f, t, true);
@@ -334,7 +335,7 @@ public class ReportsService {
                     SELECT CASE c.category WHEN 'NGO' THEN 'NGO' WHEN 'REAL_ESTATE' THEN 'Real estate'
                                 ELSE initcap(replace(c.category, '_', ' ')) END AS category,
                            (r.received_at AT TIME ZONE 'Africa/Accra')::date AS day, r.receipt_no, c.name AS customer, c.tin,
-                           r.wht_certificate_no, r.wht_amount
+                           r.wht_certificate_no, r.wht_amount, 'receipt:' || r.id AS _open
                     FROM receivables.receipts r JOIN customers.customers c ON c.id = r.customer_id
                     WHERE r.status = 'POSTED' AND r.wht_amount > 0
                       AND (r.received_at AT TIME ZONE 'Africa/Accra')::date BETWEEN :f AND :t
@@ -347,7 +348,7 @@ public class ReportsService {
                     SELECT i.invoice_date, i.invoice_no, c.name AS customer,
                            CASE c.category WHEN 'NGO' THEN 'NGO' WHEN 'REAL_ESTATE' THEN 'Real estate'
                                 ELSE initcap(replace(c.category, '_', ' ')) END AS category,
-                           x.certificate_no, i.subtotal, i.total, round(i.subtotal * :rate / 100, 2) AS not_withheld
+                           x.certificate_no, i.subtotal, i.total, round(i.subtotal * :rate / 100, 2) AS not_withheld, 'invoice:' || i.id AS _open
                     FROM billing.invoices i
                     JOIN customers.customers c ON c.id = i.customer_id AND c.wht_agent
                     JOIN LATERAL (SELECT e.certificate_no FROM pricing.wht_exemptions e WHERE e.revoked_at IS NULL
@@ -363,7 +364,8 @@ public class ReportsService {
                     money("net", "Net revenue"), money("tax", "Tax"), money("per_tonne", "Per tonne")), """
                     SELECT l.sku, coalesce(p.name, l.description) AS name, count(DISTINCT i.id) AS invoices, sum(coalesce(l.tonnes, 0)) AS tonnes,
                            sum(l.net_amount) AS net, sum(l.tax_amount) AS tax,
-                           CASE WHEN sum(l.tonnes) > 0 THEN round(sum(l.net_amount) / sum(l.tonnes), 2) END AS per_tonne
+                           CASE WHEN sum(l.tonnes) > 0 THEN round(sum(l.net_amount) / sum(l.tonnes), 2) END AS per_tonne,
+                           CASE WHEN l.sku IS NOT NULL THEN 'product:' || l.sku END AS _open
                     FROM billing.invoice_lines l JOIN billing.invoices i ON i.id = l.invoice_id LEFT JOIN pricing.products p ON p.sku = l.sku
                     WHERE i.kind IN ('INVOICE','DEBIT_NOTE') AND i.status NOT IN ('DRAFT','DISCARDED','VOID') AND i.invoice_date BETWEEN :f AND :t
                     GROUP BY l.sku, coalesce(p.name, l.description) ORDER BY net DESC
@@ -375,7 +377,7 @@ public class ReportsService {
                            (SELECT coalesce(sum(l.tonnes), 0) FROM billing.invoice_lines l JOIN billing.invoices i2 ON i2.id = l.invoice_id
                             WHERE i2.customer_id = c.id AND i2.kind = 'INVOICE' AND i2.status NOT IN ('DRAFT','DISCARDED','VOID')
                               AND i2.invoice_date BETWEEN :f AND :t) AS tonnes,
-                           sum(i.subtotal) AS net, sum(i.total) AS total
+                           sum(i.subtotal) AS net, sum(i.total) AS total, 'customer:' || c.id AS _open
                     FROM billing.invoices i JOIN customers.customers c ON c.id = i.customer_id
                     WHERE i.kind IN ('INVOICE','DEBIT_NOTE') AND i.status NOT IN ('DRAFT','DISCARDED','VOID') AND i.invoice_date BETWEEN :f AND :t
                     GROUP BY c.id ORDER BY net DESC
@@ -385,7 +387,7 @@ public class ReportsService {
                     tonnes("invoiced", "Tonnes invoiced"), tonnes("difference", "Not yet invoiced")), """
                     SELECT b.delivery_date AS day, count(DISTINCT b.source_ref) AS deliveries, sum(b.tonnes) AS dispatched,
                            sum(b.tonnes) FILTER (WHERE b.status = 'INVOICED') AS invoiced,
-                           sum(b.tonnes) FILTER (WHERE b.status <> 'INVOICED') AS difference
+                           sum(b.tonnes) FILTER (WHERE b.status <> 'INVOICED') AS difference, 'tonnage-day:' || b.delivery_date AS _open
                     FROM billing.billable_items b JOIN pricing.products p ON p.sku = b.sku
                     WHERE p.category LIKE 'CEMENT%' AND b.status <> 'CANCELLED' AND b.delivery_date BETWEEN :f AND :t
                     GROUP BY 1 ORDER BY 1
@@ -394,7 +396,8 @@ public class ReportsService {
                     date("delivery_date", "Delivered"), col("source_ref", "Delivery"), col("order_ref", "Order"), col("customer", "Customer"),
                     col("sku", "Product"), num("quantity", "Quantity"), col("uom", "Unit"), money("estimated_total", "Estimated value"),
                     col("price_error", "Problem")), """
-                    SELECT b.delivery_date, b.source_ref, b.order_ref, c.name AS customer, b.sku, b.quantity, b.uom, b.estimated_total, b.price_error
+                    SELECT b.delivery_date, b.source_ref, b.order_ref, c.name AS customer, b.sku, b.quantity, b.uom, b.estimated_total, b.price_error,
+                           'billable:' || b.id AS _open
                     FROM billing.billable_items b JOIN customers.customers c ON c.id = b.customer_id
                     WHERE b.status IN ('UNBILLED','ON_DRAFT') AND b.delivery_date <= :at ORDER BY b.received_at DESC, b.id DESC
                     """, Map.of("at", at), List.of("quantity", "estimated_total"));
@@ -411,7 +414,11 @@ public class ReportsService {
                            to_char(s.left_at AT TIME ZONE 'Africa/Accra', 'DD Mon HH24:MI') AS left_at,
                            CASE w.review_status WHEN 'PENDING' THEN 'Typed, to review' WHEN 'REJECTED' THEN 'Flagged: ' || coalesce(w.review_note, '')
                                 WHEN 'APPROVED' THEN CASE WHEN w.reviewed_by IS NULL THEN 'Typed' ELSE 'Typed, confirmed' END
-                                ELSE CASE WHEN w.id IS NULL THEN NULL ELSE 'From the scale' END END AS weighing_review,
+                                ELSE CASE WHEN w.id IS NULL THEN NULL ELSE 'From the scale' END END
+                             || CASE WHEN w.gross_reason IS NULL THEN '' ELSE ' · ' || CASE WHEN w.gross_difference_kg > 0 THEN '+' ELSE '−' END
+                                  || to_char(abs(w.gross_difference_kg), 'FM999,990') || ' kg, '
+                                  || CASE w.gross_reason WHEN 'BAGS_SHORT' THEN 'bags short' WHEN 'EXTRA_BAGS' THEN 'extra bags'
+                                       WHEN 'BAG_WEIGHT' THEN 'bag weight off' WHEN 'SCALE' THEN 'scale problem' ELSE 'other' END END AS weighing_review,
                            CASE WHEN i.id IS NULL AND s.company_truck AND s.delivery_confirmed_at IS NULL THEN 'Golden Cement truck: invoiced on delivery'
                                 WHEN i.id IS NULL AND s.left_at IS NOT NULL THEN 'Left without an invoice'
                                 WHEN i.id IS NULL THEN 'Weighed out: invoiced as it leaves the gate'
@@ -419,21 +426,21 @@ public class ReportsService {
                                 WHEN round(coalesce(s.net_kg / 1000, s.tonnes), 3) <> round(coalesce((SELECT sum(l.tonnes) FROM billing.invoice_lines l
                                      WHERE l.invoice_id = i.id AND l.source_ref = s.slip_no AND l.tonnes IS NOT NULL), 0), 3) THEN 'Tonnes differ from the invoice'
                                 WHEN s.left_at IS NULL THEN 'Invoiced, still inside'
-                                ELSE 'Matched' END AS check
+                                ELSE 'Matched' END AS check, 'slip:' || s.id AS _open
                     FROM sales.loading_slips s
                     JOIN sales.orders o ON o.id = s.order_id
                     JOIN customers.customers c ON c.id = o.customer_id
                     LEFT JOIN billing.invoices i ON i.id = s.invoice_id
                     LEFT JOIN LATERAL (SELECT g.pass_no FROM weighbridge.gate_passes g WHERE g.slip_id = s.id AND g.broke_down_at IS NULL
                                        ORDER BY g.entered_at DESC LIMIT 1) p ON true
-                    LEFT JOIN LATERAL (SELECT k.id, k.review_status, k.reviewed_by, k.review_note FROM weighbridge.tickets k
+                    LEFT JOIN LATERAL (SELECT k.id, k.review_status, k.reviewed_by, k.review_note, k.gross_reason, k.gross_difference_kg FROM weighbridge.tickets k
                                        WHERE k.ticket_no = s.weighbridge_ticket AND k.voided_at IS NULL LIMIT 1) w ON true
                     WHERE s.status = 'DISPATCHED' AND (s.dispatched_at AT TIME ZONE 'Africa/Accra')::date BETWEEN :f AND :t
                     ORDER BY s.dispatched_at DESC
                     """, Map.of("f", f, "t", t), List.of("tonnes", "invoice_total"));
             case "trial-balance" -> table("Trial balance", "As at " + fmt(at), List.of(
                     col("code", "Account"), col("name", "Name"), col("type", "Type"), money("debit", "Debit"), money("credit", "Credit")), """
-                    SELECT a.code, a.name, a.type,
+                    SELECT a.code, a.name, a.type, 'account:' || a.code AS _open,
                            CASE WHEN sum(l.debit) - sum(l.credit) > 0 THEN sum(l.debit) - sum(l.credit) END AS debit,
                            CASE WHEN sum(l.credit) - sum(l.debit) > 0 THEN sum(l.credit) - sum(l.debit) END AS credit
                     FROM ledger.accounts a JOIN ledger.journal_lines l ON l.account_code = a.code AND l.entry_date <= :at
@@ -444,21 +451,21 @@ public class ReportsService {
             case "payables-ageing" -> table("Aged payables", "As at " + fmt(at), List.of(
                     col("code", "Code"), col("name", "Supplier"), money("current", "Not yet due"), money("d1_30", "1–30 days"),
                     money("d31_60", "31–60 days"), money("d61_90", "61–90 days"), money("d90_plus", "Over 90 days"), money("total", "Total (GHS)")), """
-                    SELECT s.code, s.name, sum(b) FILTER (WHERE d <= 0) AS current, sum(b) FILTER (WHERE d BETWEEN 1 AND 30) AS d1_30,
+                    SELECT s.code, s.name, 'supplier:' || s.id AS _open, sum(b) FILTER (WHERE d <= 0) AS current, sum(b) FILTER (WHERE d BETWEEN 1 AND 30) AS d1_30,
                            sum(b) FILTER (WHERE d BETWEEN 31 AND 60) AS d31_60,
                            sum(b) FILTER (WHERE d BETWEEN 61 AND 90) AS d61_90, sum(b) FILTER (WHERE d > 90) AS d90_plus, sum(b) AS total
                     FROM (SELECT supplier_id, round((total - paid_total - credited_total) * fx_rate, 2) AS b, CAST(:at AS date) - due_date AS d
                           FROM payables.bills WHERE status IN ('POSTED','PART_PAID')) x
-                    JOIN payables.suppliers s ON s.id = x.supplier_id GROUP BY s.code, s.name ORDER BY total DESC
+                    JOIN payables.suppliers s ON s.id = x.supplier_id GROUP BY s.id, s.code, s.name ORDER BY total DESC
                     """, Map.of("at", at), List.of("current", "d1_30", "d31_60", "d61_90", "d90_plus", "total"));
             case "supplier-statement" -> supplierStatement(supplierId, f, t);
             case "grni-ageing" -> table("Goods received not invoiced", "As at " + fmt(at), List.of(
                     col("grn_no", "GRN"), col("supplier", "Supplier"), col("po_ref", "PO"), date("received_on", "Received"), num("age", "Days"),
                     money("d0_30", "0–30 days"), money("d31_60", "31–60 days"), money("d60_plus", "Over 60 days"), money("open", "Not invoiced")), """
-                    SELECT x.grn_no, s.name AS supplier, x.po_ref, x.received_on, x.age,
+                    SELECT x.grn_no, s.name AS supplier, x.po_ref, x.received_on, x.age, 'grn:' || x.id AS _open,
                            CASE WHEN x.age <= 30 THEN x.open END AS d0_30, CASE WHEN x.age BETWEEN 31 AND 60 THEN x.open END AS d31_60,
                            CASE WHEN x.age > 60 THEN x.open END AS d60_plus, x.open
-                    FROM (SELECT g.grn_no, g.po_ref, g.supplier_id, g.received_on, CAST(:at AS date) - g.received_on AS age,
+                    FROM (SELECT g.id, g.grn_no, g.po_ref, g.supplier_id, g.received_on, CAST(:at AS date) - g.received_on AS age,
                                  g.base_total
                                  - coalesce((SELECT sum(r.base_amount) FROM payables.grn_returns r JOIN ledger.journal_entries e ON e.id = r.entry_id
                                              WHERE r.grn_id = g.id AND e.entry_date <= :at), 0)
@@ -482,7 +489,7 @@ public class ReportsService {
                            CASE WHEN b.release_kind = 'CREDIT_NOTE' THEN 'Supplier credit note ' || b.release_ref
                                 WHEN b.release_kind = 'PO_AMENDMENT' THEN 'PO amendment ' || b.release_ref || ', ' || b.released_name
                                 WHEN b.status = 'VOID' THEN 'Voided: ' || b.void_reason END AS resolution,
-                           round(b.total * b.fx_rate, 2) AS total
+                           round(b.total * b.fx_rate, 2) AS total, 'bill:' || b.id AS _open
                     FROM payables.bills b JOIN payables.suppliers s ON s.id = b.supplier_id
                     WHERE b.held_at IS NOT NULL AND ((b.held_at AT TIME ZONE 'Africa/Accra')::date BETWEEN :f AND :t OR b.status = 'ON_HOLD')
                     ORDER BY b.held_at DESC
@@ -491,7 +498,8 @@ public class ReportsService {
                     date("day", "Posted"), col("bill_no", "Bill"), col("supplier", "Supplier"), col("grn_no", "GRN"), col("description", "Goods"),
                     num("quantity", "Quantity"), money("grn_cost", "Received cost"), money("fx_difference", "Exchange difference"),
                     money("ppv", "Price variance")), """
-                    SELECT e.entry_date AS day, b.bill_no, s.name AS supplier, l.grn_no, l.description, l.quantity, l.grn_cost, l.fx_difference, l.ppv
+                    SELECT e.entry_date AS day, b.bill_no, s.name AS supplier, l.grn_no, l.description, l.quantity, l.grn_cost, l.fx_difference, l.ppv,
+                           'bill:' || b.id AS _open
                     FROM payables.bill_lines l JOIN payables.bills b ON b.id = l.bill_id JOIN payables.suppliers s ON s.id = b.supplier_id
                     JOIN ledger.journal_entries e ON e.id = b.posted_entry_id
                     WHERE l.grn_cost IS NOT NULL AND (l.ppv <> 0 OR l.fx_difference <> 0) AND e.entry_date BETWEEN :f AND :t
@@ -502,7 +510,8 @@ public class ReportsService {
                     col("grn_no", "GRN"), col("goods_supplier", "Goods from"), col("method", "Spread by"), num("share_pct", "Share %"),
                     money("amount", "Total (GHS)"), money("to_stock", "To inventory"), money("to_cost_of_sales", "To cost of sales")), """
                     SELECT e.entry_date AS day, b.bill_no, cs.name AS cost_supplier, l.description, a.grn_no, gs.name AS goods_supplier,
-                           initcap(a.method) AS method, round(a.share * 100, 2) AS share_pct, a.base_amount AS amount, coalesce(a.to_stock,a.base_amount) AS to_stock, coalesce(a.to_cost_of_sales,0) AS to_cost_of_sales
+                           initcap(a.method) AS method, round(a.share * 100, 2) AS share_pct, a.base_amount AS amount, coalesce(a.to_stock,a.base_amount) AS to_stock, coalesce(a.to_cost_of_sales,0) AS to_cost_of_sales,
+                           'bill:' || b.id AS _open
                     FROM payables.landed_cost_allocations a JOIN payables.bills b ON b.id = a.bill_id
                     JOIN payables.bill_lines l ON l.bill_id = a.bill_id AND l.line_no = a.line_no
                     JOIN payables.suppliers cs ON cs.id = b.supplier_id
@@ -516,7 +525,7 @@ public class ReportsService {
                     money("open_base", "Open (GHS)")), """
                     SELECT a.advance_no, s.name AS supplier, a.purpose, (a.paid_at AT TIME ZONE 'Africa/Accra')::date AS paid_on, a.currency, a.amount,
                            coalesce(x.applied, 0) AS applied, a.amount - coalesce(x.applied, 0) AS open,
-                           round((a.amount - coalesce(x.applied, 0)) * a.fx_rate, 2) AS open_base
+                           round((a.amount - coalesce(x.applied, 0)) * a.fx_rate, 2) AS open_base, 'advance:' || a.id AS _open
                     FROM payables.advances a JOIN payables.suppliers s ON s.id = a.supplier_id
                     LEFT JOIN LATERAL (SELECT sum(ap.amount) AS applied FROM payables.advance_applications ap
                                        WHERE ap.advance_id = a.id AND (ap.applied_at AT TIME ZONE 'Africa/Accra')::date <= :at) x ON true
@@ -530,7 +539,7 @@ public class ReportsService {
                     SELECT (i.paid_at AT TIME ZONE 'Africa/Accra')::date AS day, s.name AS supplier, s.tin,
                            CASE WHEN NOT s.resident THEN 'Non-resident ' ELSE '' END || initcap(s.wht_type) AS wht_type,
                            b.bill_no, b.supplier_invoice_no, round(i.amount * b.fx_rate, 2) AS gross, b.wht_rate AS rate,
-                           round(i.wht_amount * coalesce(i.payment_fx_rate, b.fx_rate), 2) AS wht
+                           round(i.wht_amount * coalesce(i.payment_fx_rate, b.fx_rate), 2) AS wht, 'payment:' || i.id AS _open
                     FROM payables.payment_run_items i JOIN payables.bills b ON b.id = i.bill_id JOIN payables.suppliers s ON s.id = i.supplier_id
                     WHERE i.status = 'PAID' AND i.wht_amount > 0 AND (i.paid_at AT TIME ZONE 'Africa/Accra')::date BETWEEN :f AND :t
                     ORDER BY i.paid_at, s.name
@@ -544,7 +553,7 @@ public class ReportsService {
                                 WHEN s.wht_exempt_expires_on < CAST(:at AS date) + 30 THEN 'Expires within 30 days'
                                 ELSE 'Valid' END AS state,
                            (SELECT count(*) FROM payables.bills b WHERE b.supplier_id = s.id AND b.bill_date > s.wht_exempt_expires_on
-                              AND b.status NOT IN ('REJECTED','VOID')) AS bills_since
+                              AND b.status NOT IN ('REJECTED','VOID')) AS bills_since, 'supplier:' || s.id AS _open
                     FROM payables.suppliers s WHERE s.wht_exempt AND s.status = 'ACTIVE'
                     ORDER BY (s.wht_exempt_expires_on < :at) DESC NULLS LAST, s.wht_exempt_expires_on NULLS LAST, s.name
                     """, Map.of("at", at), List.of());
@@ -558,7 +567,12 @@ public class ReportsService {
     private Report profit(String key, String period, LocalDate f, LocalDate t, boolean products) {
         requireMargins();
         Map<String, Object> m = costing.margins(f, t);
-        List<Map<String, Object>> rows = new ArrayList<>((List<Map<String, Object>>) m.get(products ? "byProduct" : "byCustomer"));
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (Map<String, Object> x : (List<Map<String, Object>>) m.get(products ? "byProduct" : "byCustomer")) {
+            Map<String, Object> row = new LinkedHashMap<>(x);
+            row.put("_open", products ? "product:" + x.get("sku") : "customer:" + x.get("id"));
+            rows.add(row);
+        }
         Map<String, Object> totals = new LinkedHashMap<>();
         for (String k : List.of("tonnes", "bags", "revenue", "cost", "margin")) {
             totals.put(k, rows.stream().map(r -> r.get(k) instanceof BigDecimal b ? b : BigDecimal.ZERO).reduce(BigDecimal.ZERO, BigDecimal::add));
@@ -623,6 +637,7 @@ public class ReportsService {
             r.put("output", o);
             r.put("input", i);
             r.put("net", o.subtract(i));
+            r.put("_open", "check:vat:" + component);
             rows.add(r);
             netPayable = netPayable.add(o.subtract(i));
         }
@@ -631,6 +646,7 @@ public class ReportsService {
         wh.put("output", null);
         wh.put("input", null);
         wh.put("net", withheld.negate());
+        wh.put("_open", "check:vat:withheld");
         rows.add(wh);
         // Imports under a GRA relief licence carry no input tax; the return notes their value and licences for the record.
         Map<String, Object> relief = jdbc.sql("""
@@ -678,7 +694,7 @@ public class ReportsService {
         for (Map<String, Object> a : accounts) {
             if ("REVENUE".equals(a.get("type"))) {
                 BigDecimal amt = "DEBIT".equals(a.get("normal_side")) ? ((BigDecimal) a.get("amount")).negate() : (BigDecimal) a.get("amount");
-                rows.add(line(a.get("code") + " " + a.get("name"), amt));
+                rows.add(opened(line(a.get("code") + " " + a.get("name"), amt), a));
                 revenue = revenue.add(amt);
             }
         }
@@ -686,7 +702,7 @@ public class ReportsService {
         rows.add(heading("Cost of sales"));
         for (Map<String, Object> a : accounts) {
             if ("EXPENSE".equals(a.get("type")) && String.valueOf(a.get("code")).startsWith("5")) {
-                rows.add(line(a.get("code") + " " + a.get("name"), (BigDecimal) a.get("amount")));
+                rows.add(opened(line(a.get("code") + " " + a.get("name"), (BigDecimal) a.get("amount")), a));
                 cos = cos.add((BigDecimal) a.get("amount"));
             }
         }
@@ -694,7 +710,7 @@ public class ReportsService {
         rows.add(heading("Operating expenses"));
         for (Map<String, Object> a : accounts) {
             if ("EXPENSE".equals(a.get("type")) && !String.valueOf(a.get("code")).startsWith("5")) {
-                rows.add(line(a.get("code") + " " + a.get("name"), (BigDecimal) a.get("amount")));
+                rows.add(opened(line(a.get("code") + " " + a.get("name"), (BigDecimal) a.get("amount")), a));
                 expenses = expenses.add((BigDecimal) a.get("amount"));
             }
         }
@@ -728,7 +744,7 @@ public class ReportsService {
         rows.add(heading("Assets"));
         for (Map<String, Object> a : accounts) {
             if ("ASSET".equals(a.get("type")) && ((BigDecimal) a.get("amount")).signum() != 0) {
-                rows.add(line(a.get("code") + " " + a.get("name"), (BigDecimal) a.get("amount")));
+                rows.add(opened(line(a.get("code") + " " + a.get("name"), (BigDecimal) a.get("amount")), a));
                 assets = assets.add((BigDecimal) a.get("amount"));
             }
         }
@@ -736,7 +752,7 @@ public class ReportsService {
         rows.add(heading("Liabilities"));
         for (Map<String, Object> a : accounts) {
             if ("LIABILITY".equals(a.get("type")) && ((BigDecimal) a.get("amount")).signum() != 0) {
-                rows.add(line(a.get("code") + " " + a.get("name"), (BigDecimal) a.get("amount")));
+                rows.add(opened(line(a.get("code") + " " + a.get("name"), (BigDecimal) a.get("amount")), a));
                 liabilities = liabilities.add((BigDecimal) a.get("amount"));
             }
         }
@@ -744,11 +760,13 @@ public class ReportsService {
         rows.add(heading("Equity"));
         for (Map<String, Object> a : accounts) {
             if ("EQUITY".equals(a.get("type")) && ((BigDecimal) a.get("amount")).signum() != 0) {
-                rows.add(line(a.get("code") + " " + a.get("name"), (BigDecimal) a.get("amount")));
+                rows.add(opened(line(a.get("code") + " " + a.get("name"), (BigDecimal) a.get("amount")), a));
                 equity = equity.add((BigDecimal) a.get("amount"));
             }
         }
-        rows.add(line("Earnings to date", earnings));
+        Map<String, Object> earned = line("Earnings to date", earnings);
+        earned.put("_open", "earnings:" + at);
+        rows.add(earned);
         rows.add(subtotal("Total equity", equity.add(earnings)));
         rows.add(subtotal("Liabilities and equity", liabilities.add(equity).add(earnings)));
         return new Report("balance-sheet", "Balance sheet", "As at " + fmt(at), List.of(col("line", ""), money("amount", "GHS")), rows,
@@ -770,6 +788,23 @@ public class ReportsService {
         return m;
     }
 
+    /** An account line of a statement opens that account. */
+    private static Map<String, Object> opened(Map<String, Object> line, Map<String, Object> account) {
+        line.put("_open", "account:" + account.get("code"));
+        return line;
+    }
+
+    /** Rows built in Java get their reference added afterwards. */
+    private static List<Map<String, Object>> opens(List<Map<String, Object>> rows, java.util.function.Function<Map<String, Object>, String> ref) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> r : rows) {
+            Map<String, Object> m = new LinkedHashMap<>(r);
+            m.put("_open", ref.apply(r));
+            out.add(m);
+        }
+        return out;
+    }
+
     private static Map<String, Object> subtotal(String text, BigDecimal amount) {
         Map<String, Object> m = line(text, amount);
         m.put("_style", "total");
@@ -785,17 +820,17 @@ public class ReportsService {
                 .orElseThrow(() -> new BusinessRuleException("SUPPLIER_REQUIRED", "Choose a supplier."));
         String movements = """
                 SELECT e.entry_date AS day, 1 AS ord, 'Bill' AS kind, b.bill_no AS ref, b.supplier_invoice_no AS their_ref, b.currency,
-                       b.total AS billed, 0 AS settled, 0 AS wht
+                       b.total AS billed, 0 AS settled, 0 AS wht, 'bill:' || b.id AS _open
                 FROM payables.bills b JOIN ledger.journal_entries e ON e.id = b.posted_entry_id WHERE b.supplier_id = :s
                 UNION ALL
-                SELECT e.entry_date, 2, 'Payment', r.run_no, coalesce(i.payout_ref, b.bill_no), i.currency, 0, i.amount, i.wht_amount
+                SELECT e.entry_date, 2, 'Payment', r.run_no, coalesce(i.payout_ref, b.bill_no), i.currency, 0, i.amount, i.wht_amount, 'payment:' || i.id
                 FROM payables.payment_run_items i JOIN payables.bills b ON b.id = i.bill_id JOIN payables.payment_runs r ON r.id = i.run_id
                 JOIN ledger.journal_entries e ON e.id = i.paid_entry_id WHERE i.status = 'PAID' AND i.supplier_id = :s
                 UNION ALL
-                SELECT e.entry_date, 3, 'Credit note', n.note_no, n.supplier_credit_ref, n.currency, 0, n.total, 0
+                SELECT e.entry_date, 3, 'Credit note', n.note_no, n.supplier_credit_ref, n.currency, 0, n.total, 0, 'bill:' || n.bill_id
                 FROM payables.debit_notes n JOIN ledger.journal_entries e ON e.id = n.posted_entry_id WHERE n.status = 'POSTED' AND n.supplier_id = :s
                 UNION ALL
-                SELECT e.entry_date, 4, 'Advance applied', a.advance_no, b.bill_no, b.currency, 0, x.amount, 0
+                SELECT e.entry_date, 4, 'Advance applied', a.advance_no, b.bill_no, b.currency, 0, x.amount, 0, 'advance:' || a.id
                 FROM payables.advance_applications x JOIN payables.advances a ON a.id = x.advance_id JOIN payables.bills b ON b.id = x.bill_id
                 JOIN ledger.journal_entries e ON e.id = x.entry_id WHERE b.supplier_id = :s
                 """;
@@ -851,9 +886,9 @@ public class ReportsService {
                             WHERE account_code = (SELECT code FROM ledger.accounts WHERE purpose = 'receivables') GROUP BY customer_id),
                      both_ AS (SELECT coalesce(sub.customer_id, gl.customer_id) AS customer_id, coalesce(sub.s, 0) AS s, coalesce(gl.g, 0) AS g
                                FROM sub FULL JOIN gl ON gl.customer_id = sub.customer_id)
-                SELECT 'All customers' AS area, sum(s) AS sub_ledger, sum(g) AS ledger, sum(s) - sum(g) AS difference, 0 AS ord FROM both_
+                SELECT 'All customers' AS area, sum(s) AS sub_ledger, sum(g) AS ledger, sum(s) - sum(g) AS difference, 0 AS ord, 'check:ar:all' AS _open FROM both_
                 UNION ALL
-                SELECT coalesce(c.code || ' · ' || c.name, 'No customer'), b.s, b.g, b.s - b.g, 1 FROM both_ b
+                SELECT coalesce(c.code || ' · ' || c.name, 'No customer'), b.s, b.g, b.s - b.g, 1, CASE WHEN b.customer_id IS NOT NULL THEN 'check:ar:' || b.customer_id END FROM both_ b
                 LEFT JOIN customers.customers c ON c.id = b.customer_id WHERE abs(b.s - b.g) > 1
                 ORDER BY ord, area
                 """).query().listOfRows());
@@ -881,6 +916,7 @@ public class ReportsService {
             r.put("ledger", t.ledger());
             r.put("difference", t.difference());
             r.put("state", t.difference().abs().compareTo(new BigDecimal("1.00")) <= 0 ? "Agrees" : "Investigate");
+            r.put("_open", "check:ap:" + t.area());
             rows.add(r);
             diff = diff.add(t.difference());
         }

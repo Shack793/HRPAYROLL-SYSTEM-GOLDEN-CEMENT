@@ -40,9 +40,12 @@ class LoadingApiAdapter implements LoadingApi {
     private final FinanceClock clock;
     private final SalesAccess access;
     private final CompanyDeliveries deliveries;
+    private final org.springframework.beans.factory.ObjectProvider<SalesDocuments> slipDocuments;
 
     LoadingApiAdapter(JdbcClient jdbc, LoadingService loading, OrderService orders, SalesNotices notices, FinanceClock clock,
-                      SalesAccess access, CompanyDeliveries deliveries) {
+                      SalesAccess access, CompanyDeliveries deliveries,
+                      org.springframework.beans.factory.ObjectProvider<SalesDocuments> slipDocuments) {
+        this.slipDocuments = slipDocuments;
         this.jdbc = jdbc;
         this.access = access;
         this.deliveries = deliveries;
@@ -65,6 +68,11 @@ class LoadingApiAdapter implements LoadingApi {
     @Transactional(readOnly = true)
     public Optional<Slip> slip(UUID slipId) {
         return jdbc.sql(SELECT + " WHERE l.id = :id").param("id", slipId).query(Slip.class).optional();
+    }
+
+    @Override
+    public UUID slipDocument(UUID slipId) {
+        return slipDocuments.getObject().slip(slipId, false).id();
     }
 
     @Override
@@ -201,8 +209,9 @@ class LoadingApiAdapter implements LoadingApi {
     }
 
     @Override
-    public WeighOut weighedOut(String ref, BigDecimal grossKg, BigDecimal tareKg, String ticketNo, OffsetDateTime at) {
-        LoadingService.WeighOutResult r = plainly(() -> loading.weighedOut(ref, new LoadingService.WeighOut(grossKg, tareKg, ticketNo, at)));
+    public WeighOut weighedOut(String ref, BigDecimal grossKg, BigDecimal tareKg, String ticketNo, OffsetDateTime at, boolean reviewedLater) {
+        LoadingService.WeighOutResult r = plainly(() -> loading.weighedOut(ref,
+                new LoadingService.WeighOut(grossKg, tareKg, ticketNo, at, reviewedLater)));
         return new WeighOut(slip(r.slip().id()).orElseThrow(), r.held(), r.holdReason(), r.invoiceNo());
     }
 

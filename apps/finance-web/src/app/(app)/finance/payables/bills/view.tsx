@@ -17,6 +17,7 @@ import * as React from "react";
 import { Facts, MiniTable, Section, today, Toolbar, matchesQuery, SearchBox } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
+import { useVoucherWindow, VoucherList, type VoucherRow } from "@/components/payables/vouchers";
 import type { Supplier } from "@/lib/types";
 
 type Bill = {
@@ -96,6 +97,8 @@ function BillSheet({ id, onClose }: { id: string | null; onClose: () => void }) 
   React.useEffect(() => setAction(null), [id]);
   const { data: b } = useApi<Bill>(id ? `/api/v1/payables/bills/${id}` : null);
   const source = useApi<Invoice | null>(id ? `/api/v1/procurement/invoices/by-bill/${id}` : null);
+  const vouchers = useApi<VoucherRow[]>(id ? `/api/v1/payables/bills/${id}/vouchers` : null);
+  const win = useVoucherWindow((vouchers.data ?? []).map((v) => `voucher:${v.id}`));
   const submit = useAction(() => api(`/api/v1/payables/bills/${id}/submit`, { method: "POST" }), { success: "Sent for approval", invalidate: ["/api/v1/payables", "/api/v1/approvals"] });
   const m = b ? MATCH[b.match_status] ?? MATCH.NOT_REQUIRED : null;
   return (
@@ -148,9 +151,11 @@ function BillSheet({ id, onClose }: { id: string | null; onClose: () => void }) 
           <Section title="Advances applied" actions={can("PAYABLES_EDIT") && ["POSTED", "PART_PAID"].includes(b.status) && !!b.advances_available?.length ? <Button size="sm" onClick={() => setAction("apply-advance")}>Apply advance</Button> : null}>
             <MiniTable rows={b.advance_applications} cols={[{ h: "Advance", c: (a) => a.advance_no }, { h: "Applied", right: true, c: (a) => money(a.amount, { symbol: false }) }]} />
           </Section>
+          {vouchers.data?.length ? <Section title="Payment vouchers"><VoucherList rows={vouchers.data} onDetails={win.open} /></Section> : null}
           {b.notes ? <Section title="Notes"><p className="text-[13.5px]">{b.notes}</p></Section> : null}
         </div>
       )}
+      {win.element}
       {b ? <BillAction key={`${id}-${action}`} bill={b} action={action} onClose={() => setAction(null)} /> : null}
     </Sheet>
   );

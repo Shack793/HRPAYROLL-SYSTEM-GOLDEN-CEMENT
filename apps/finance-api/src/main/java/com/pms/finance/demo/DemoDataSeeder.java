@@ -13,6 +13,8 @@ import com.pms.finance.creditcontrol.CreditControlApi;
 import com.pms.finance.creditcontrol.internal.CreditControlService;
 import com.pms.finance.customers.CustomersApi.CustomerView;
 import com.pms.finance.customers.internal.CustomerService;
+import com.pms.finance.ledger.JournalRequest;
+import com.pms.finance.ledger.LedgerApi;
 import com.pms.finance.ledger.internal.LedgerAdminService;
 import com.pms.finance.payables.PayablesApi;
 import com.pms.finance.payables.internal.PayablesService;
@@ -86,7 +88,7 @@ public class DemoDataSeeder {
     }
 
     static final List<Spec> CUSTOMERS = List.of(
-            new Spec(PORTAL_CUSTOMER, "Tema Depot Distributors", "DISTRIBUTOR", "ACCOUNT", 3_500_000, 30, "ORDER_ELSE_DAILY", true, false, 27, "BANK_TRANSFER", 14, false, "Greater Accra", "+233 20 000 0101"),
+            new Spec(PORTAL_CUSTOMER, "Tema Depot Distributors", "DISTRIBUTOR", "ACCOUNT", 3_500_000, 30, "ORDER_ELSE_DAILY", false, false, 27, "BANK_TRANSFER", 14, false, "Greater Accra", "+233 20 000 0101"),
             new Spec(null, "Kumasi Building Supplies", "DISTRIBUTOR", "ACCOUNT", 4_000_000, 30, "DAILY", false, false, 33, "BANK_TRANSFER", 12, false, "Ashanti", "+233 20 000 0102"),
             new Spec(null, "Accra Ready-Mix Concrete", "CONTRACTOR", "ACCOUNT", 3_000_000, 30, "WEEKLY", true, true, 31, "BANK_TRANSFER", 9, true, "Greater Accra", "+233 20 000 0103"),
             new Spec(null, "Coastal Roads Contractors", "CONTRACTOR", "ACCOUNT", 2_500_000, 45, "PER_ORDER", true, true, 49, "CHEQUE", 7, false, "Central", "+233 20 000 0104"),
@@ -115,6 +117,7 @@ public class DemoDataSeeder {
     private final CostingApi costing;
     private final BudgetService budgets;
     private final LedgerAdminService ledger;
+    private final LedgerApi postings;
     private final BankingService banking;
     private final CollectionsService collections;
     private final org.springframework.transaction.PlatformTransactionManager tx;
@@ -131,8 +134,9 @@ public class DemoDataSeeder {
                           PricingService pricing, BillingApi billing, BillingRunService runs, InvoiceService invoices,
                           ReceiptService receipts, CorrectionsService corrections, ApprovalService approvals,
                           CreditControlService credit, PayablesService payables, CostingApi costing, BudgetService budgets,
-                          LedgerAdminService ledger, BankingService banking, CollectionsService collections,
+                          LedgerAdminService ledger, LedgerApi postings, BankingService banking, CollectionsService collections,
                           org.springframework.transaction.PlatformTransactionManager tx) {
+        this.postings = postings;
         this.jdbc = jdbc;
         this.clock = clock;
         this.settings = settings;
@@ -216,7 +220,10 @@ public class DemoDataSeeder {
         }
     }
 
-    /** Opening position: capital in the bank accounts and stock on hand, through an approved manual journal. */
+    /**
+     * Opening position: capital in the bank accounts and materials on hand, through an approved manual journal. Cement
+     * in the silos and warehouse opens from the stock count, as finished cement can't be put on the books by a journal.
+     */
     private void openingBalances(LocalDate day) {
         as(OFFICER, day.atTime(9, 0), () -> {
             var mj = ledger.requestManualJournal(new LedgerAdminService.ManualJournalInput(day, "Opening balances",
@@ -224,11 +231,16 @@ public class DemoDataSeeder {
                             new LedgerAdminService.ManualLine("1011", new BigDecimal("72400000.00"), null, null, null, null, "USD account, USD 6.35m"),
                             new LedgerAdminService.ManualLine("1200", new BigDecimal("4650000.00"), null, null, null, null, "Clinker and gypsum on hand"),
                             new LedgerAdminService.ManualLine("1210", new BigDecimal("690000.00"), null, null, null, null, "Paper bags on hand"),
-                            new LedgerAdminService.ManualLine("1220", new BigDecimal("3350000.00"), null, null, null, null, "Cement in silos and warehouse"),
-                            new LedgerAdminService.ManualLine("3000", null, new BigDecimal("99590000.00"), null, null, null, "Stated capital"))));
+                            new LedgerAdminService.ManualLine("3000", null, new BigDecimal("96240000.00"), null, null, null, "Stated capital"))));
             as(MANAGER, day.atTime(10, 0), () -> approvals.decide(mj.approvalRequestId(), true, "Agreed to the opening trial balance"));
             return null;
         });
+        as(MANAGER, day.atTime(10, 5), () -> new org.springframework.transaction.support.TransactionTemplate(tx).execute(st ->
+                postings.post(JournalRequest.on(day).source("opening_stock", null, "OPENING-STOCK")
+                        .memo("Opening stock count: cement in silos and warehouse")
+                        .debit("1220", new BigDecimal("3350000.00"))
+                        .credit("3000", new BigDecimal("3350000.00"))
+                        .build())));
     }
 
     private void products() {

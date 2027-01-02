@@ -136,7 +136,7 @@ class FleetTripsIntegrationTest {
     @Test
     void aDriverChoosesTheRouteAndTheTruckLeavesOnlyOnceSomeoneElseApprovesIt() {
         PlaceView plant = plant();
-        PlaceView quarry = place("Quarry", 5.700, 0.050);
+        PlaceView quarry = place("Quarry", plant, -0.084, -0.048);
         // With the map services off, a route is drawn straight between the points, and says so.
         RoutePlanner.Planned planned = as(APPOINTMENTS, () -> library.plan(List.of(point(plant), point(quarry))));
         assertThat(planned.roads()).isFalse();
@@ -145,7 +145,7 @@ class FleetTripsIntegrationTest {
         assertRule(() -> as(APPOINTMENTS, () -> library.saveRoute(null, new RouteInput("Wrong end " + token(), plant.id(), quarry.id(), List.of(),
                 List.of(point(plant), new double[] {5.60, 0.20}), "DRAWN", null, null, null))), "WRONG_END");
         RouteView route = as(APPOINTMENTS, () -> library.saveRoute(null, new RouteInput("Plant to quarry " + token(), plant.id(), quarry.id(), List.of(),
-                List.of(point(plant), new double[] {5.742, 0.074}, point(quarry)), "DRAWN", 30, "Gravel after the junction", null)));
+                List.of(point(plant), near(plant, -0.042, -0.024), point(quarry)), "DRAWN", 30, "Gravel after the junction", null)));
         assertThat(route.distanceKm()).isBetween(10.0, 14.0);
         assertThat(route.routeNo()).startsWith("RTE-");
 
@@ -197,7 +197,7 @@ class FleetTripsIntegrationTest {
         assertThat(as(SUPERVISOR, () -> tripRoutes.reject(forDriver.id(), "Use the tarred road")).status()).isEqualTo("REJECTED");
         // The driver draws their own line instead; choosing again withdraws nothing approved, and the supervisor approves it.
         TripRouteView drawn = as(driver2User, () -> driverApp.propose(second.id(), new ProposeInput(null, "Tarred road", List.of(point(plant),
-                new double[] {5.770, 0.060}, new double[] {5.760, 0.047}), 25, "DRAWN", null)));
+                near(plant, -0.014, -0.038), near(plant, -0.024, -0.051)), 25, "DRAWN", null)));
         assertThat(drawn.distanceKm()).isGreaterThan(0);
         assertThat(as(SUPERVISOR, () -> tripRoutes.approve(drawn.id(), null)).status()).isEqualTo("APPROVED");
         assertThat(eventKinds(second.id())).containsSubsequence("ROUTE_PROPOSED", "ROUTE_REJECTED", "ROUTE_PROPOSED", "ROUTE_APPROVED");
@@ -214,7 +214,7 @@ class FleetTripsIntegrationTest {
     @Test
     void aTruckOutSharesItsPositionAndStrayingFromItsRouteIsFlagged() {
         PlaceView plant = plant();
-        PlaceView quarry = place("Pit", 5.700, 0.050);
+        PlaceView quarry = place("Pit", plant, -0.084, -0.048);
         Material m = material();
         UUID truck = truck(reg("TR"), "TIPPER", 32);
         UUID driver = driver();
@@ -231,7 +231,7 @@ class FleetTripsIntegrationTest {
         CurrentUser laterUser = signIn(laterDriver);
         AppointmentView tomorrow = as(APPOINTMENTS, () -> appointments.book(new BookingInput("OTHER", later, laterDriver, leave.plusDays(1),
                 leave.plusDays(1).plusHours(2), null, null, null, null, null, "Workshop", "Service", null)));
-        assertRule(() -> as(laterUser, () -> driverApp.positions(tomorrow.id(), new Tracking.PositionsInput(List.of(fix(5.78, 0.09, 0)), null))),
+        assertRule(() -> as(laterUser, () -> driverApp.positions(tomorrow.id(), new Tracking.PositionsInput(List.of(fix(plant, -0.004, -0.008, 0)), null))),
                 "NOT_TRACKING");
         as(GATE, () -> appointments.depart(trip.id()));
 
@@ -256,18 +256,18 @@ class FleetTripsIntegrationTest {
         assertThat(live.drivenKm()).isGreaterThan(0);
 
         // Five kilometres off the road: flagged, on the timeline and for the office; back on it, cleared.
-        Tracking.Accepted off = as(driverUser, () -> driverApp.positions(trip.id(), new Tracking.PositionsInput(List.of(fix(5.790, 0.010, 30)), null)));
+        Tracking.Accepted off = as(driverUser, () -> driverApp.positions(trip.id(), new Tracking.PositionsInput(List.of(fix(plant, 0.006, -0.088, 30)), null)));
         assertThat(off.offRoute()).isTrue();
         assertThat(off.offRouteM()).isGreaterThan(800);
         assertThat(tracking.live().stream().filter(t -> t.appointmentId().equals(trip.id())).findFirst().orElseThrow().alerts())
                 .anyMatch(a -> a.contains("off the approved route"));
-        as(driverUser, () -> driverApp.positions(trip.id(), new Tracking.PositionsInput(List.of(fix(5.745, 0.075, 10)), null)));
+        as(driverUser, () -> driverApp.positions(trip.id(), new Tracking.PositionsInput(List.of(fix(plant, -0.039, -0.023, 10)), null)));
         assertThat(eventKinds(trip.id())).containsSubsequence("TRACKING_STARTED", "OFF_ROUTE", "BACK_ON_ROUTE");
         assertThat(tracking.trip(trip.id()).trail()).hasSize(7);
 
         // Only the trip's own driver sends its position.
         CurrentUser stranger = signIn(driver());
-        assertThatThrownBy(() -> as(stranger, () -> driverApp.positions(trip.id(), new Tracking.PositionsInput(List.of(fix(5.75, 0.07, 5)), null))))
+        assertThatThrownBy(() -> as(stranger, () -> driverApp.positions(trip.id(), new Tracking.PositionsInput(List.of(fix(plant, -0.034, -0.028, 5)), null))))
                 .isInstanceOf(NotFoundException.class);
     }
 
@@ -558,8 +558,21 @@ class FleetTripsIntegrationTest {
         return as(APPOINTMENTS, () -> library.savePlace(null, new PlaceInput(name + " " + token(), "QUARRY", lat, lng, null, true, null)));
     }
 
+    /** A place a fixed distance from the plant, so the trips measure the same wherever the plant is (the demo plant is at Tsopoli). */
+    private PlaceView place(String name, PlaceView plant, double dLat, double dLng) {
+        return place(name, plant.lat() + dLat, plant.lng() + dLng);
+    }
+
     private static double[] point(PlaceView p) {
         return new double[] {p.lat(), p.lng()};
+    }
+
+    private static double[] near(PlaceView plant, double dLat, double dLng) {
+        return new double[] {plant.lat() + dLat, plant.lng() + dLng};
+    }
+
+    private static PointInput fix(PlaceView plant, double dLat, double dLng, int secondsAgo) {
+        return fix(plant.lat() + dLat, plant.lng() + dLng, secondsAgo);
     }
 
     private static PointInput fix(double lat, double lng, int secondsAgo) {

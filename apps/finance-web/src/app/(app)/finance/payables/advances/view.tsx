@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Banknote, ChevronRight, CircleCheck, HandCoins, Landmark, Plus, ShieldCheck, Undo2 } from "lucide-react";
+import { Banknote, ChevronRight, CircleCheck, FileText, HandCoins, Landmark, Layers, Plus, ShieldCheck, Undo2 } from "lucide-react";
 import { Button, DataTable, date, Dialog, EmptyState, Field, Input, money, NativeSelect, Segmented, Sheet, Skeleton, StatCard, StatusBadge, Textarea, toNumber, type ColumnDef } from "@pms/ui";
 import { parseAsString, useQueryState } from "nuqs";
 import { AccessLink as Link } from "@/components/access-link";
@@ -9,6 +9,7 @@ import { AmountHero, ContextNote, FinanceJourney, FormSection, PayablesHeader, R
 import { Facts, MiniTable, SearchBox, Section, matchesQuery } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
+import { useVoucherWindow, VoucherList, type VoucherRow } from "@/components/payables/vouchers";
 import type { Supplier } from "@/lib/types";
 
 type Advance = { id: string; advance_no: string; supplier_name: string; currency: string; amount: string; open_amount: string; applied_total: string; status: string; purpose: string; paid_ref?: string; po_ref?: string; approved_name?: string; created_name?: string; created_at?: string; paid_at?: string; applications?: { bill_id: string; bill_no: string; amount: string; applied_at: string }[] };
@@ -86,6 +87,8 @@ function AdvanceDetail({ id, credit, onClose, onPay }: { id: string | null; cred
   const n = useApi<Credit>(id && credit ? `/api/v1/payables/debit-notes/${id}` : null);
   const record = credit ? n.data : a.data;
   const ref = credit ? n.data?.note_no : a.data?.advance_no;
+  const voucher = useApi<VoucherRow>(id && !credit ? `/api/v1/payables/advances/${id}/voucher` : null);
+  const win = useVoucherWindow();
   return <Sheet open={!!id} onOpenChange={o => !o && onClose()} width="max-w-2xl" className="ap-sheet op-detail-sheet" title={ref ? <ReferenceTitle kind={credit ? "Supplier credit note" : "Supplier advance"} reference={ref} /> : "Record details"} subtitle={record?.supplier_name} actions={record ? <><StatusBadge status={record.status} />{a.data?.status === "APPROVED" && can("PAYMENT_RUN") ? <Button size="sm" variant="primary" onClick={() => onPay(a.data!)}><Banknote />Mark paid</Button> : null}</> : null}>
     {(credit ? n.error : a.error) ? <ContextNote title="Could not load record" tone="bad">{(credit ? n.error : a.error)?.message}</ContextNote> : !record ? <div className="grid gap-4"><Skeleton className="h-44 rounded-2xl" /><Skeleton className="h-32 rounded-2xl" /></div> : <div className="ap-detail">
       {credit && n.data ? <><AmountHero label="Supplier credit" amount={`${n.data.currency} ${money(n.data.total, { symbol: false })}`} caption={`Against bill ${n.data.bill_no}`} icon={Undo2} stats={[{ label: "Before tax", value: money(n.data.net_amount, { symbol: false }) }, { label: "Tax adjustment", value: money(n.data.tax_amount, { symbol: false }) }, { label: "Reference", value: n.data.supplier_credit_ref }]} /><ContextNote title={n.data.status === "POSTED" ? "Credit posted to the supplier account" : n.data.status === "PENDING_APPROVAL" ? "With the finance manager" : n.data.status === "WAITING_BILL" ? "Waiting for the original bill to post" : "Credit note status"} tone={n.data.status === "POSTED" ? "good" : "neutral"} icon={ShieldCheck}>{n.data.reason}</ContextNote><Facts cols={2} items={[["Supplier reference", n.data.supplier_credit_ref], ["Recorded", date(n.data.note_date)], ["Entered by", n.data.created_name], ["Approved by", n.data.approved_name]]} /><Link href={`/finance/payables/bills?open=${n.data.bill_id}`} className="gt-action justify-self-start">Open original bill<ChevronRight className="size-3.5" /></Link></> : a.data ? <>
@@ -93,7 +96,12 @@ function AdvanceDetail({ id, credit, onClose, onPay }: { id: string | null; cred
       <FinanceJourney steps={["Requested", "Approved", "Paid", "Applied"]} current={a.data.status === "PENDING_APPROVAL" ? 1 : a.data.status === "APPROVED" ? 2 : a.data.status === "PAID" ? 3 : a.data.status === "CLOSED" ? 4 : 0} held={a.data.status === "REJECTED"} />
       <ContextNote title={a.data.status === "PAID" ? "Apply from a supplier bill" : a.data.status === "APPROVED" ? "Approved and ready for payment" : a.data.status === "CLOSED" ? "Advance fully applied" : a.data.status === "REJECTED" ? "Advance request rejected" : "Awaiting finance manager approval"} icon={a.data.status === "PAID" ? HandCoins : ShieldCheck} tone={a.data.status === "PAID" || a.data.status === "CLOSED" ? "good" : "accent"}>{a.data.status === "PAID" ? "Open a posted bill in the same supplier and currency to use the remaining balance." : a.data.purpose}</ContextNote>
       <Facts cols={2} items={[["PO reference", a.data.po_ref], ["Requested by", a.data.created_name], ["Approved by", a.data.approved_name], ["Transfer reference", a.data.paid_ref], ["Requested", date(a.data.created_at)], ["Paid", date(a.data.paid_at)]]} />
+      <Section title="Payment voucher">
+        {a.data.status === "PENDING_APPROVAL" ? <p className="mb-2 text-[12.5px] text-warn">Not an authority to pay until the advance is approved.</p> : null}
+        <VoucherList rows={voucher.data ? [voucher.data] : []} loading={voucher.isLoading} empty="No voucher for this advance." onDetails={win.open} />
+      </Section>
       <Section title="Applied to bills"><MiniTable rows={a.data.applications} empty="This advance has not been applied to a bill yet." cols={[{ h: "Bill", c: r => <Link textOnly href={`/finance/payables/bills?open=${r.bill_id}`} className="font-mono text-accent-ink">{r.bill_no}</Link> }, { h: "Applied", c: r => date(r.applied_at) }, { h: "Amount", right: true, c: r => money(r.amount, { symbol: false }) }]} /></Section></> : null}
     </div>}
+    {win.element}
   </Sheet>;
 }

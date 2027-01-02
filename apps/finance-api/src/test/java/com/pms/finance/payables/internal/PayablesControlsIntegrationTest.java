@@ -313,8 +313,17 @@ class PayablesControlsIntegrationTest {
         UUID goods = supplier("GOODS", true, false);
         UUID haulier = supplier("SERVICES", true, false);
         LocalDate today = clock.today();
-        String g1 = receive(goods, "GHS", today, "CLINKER", "100", "TONNE", "100.00");
-        String g2 = receive(goods, "GHS", today, "CLINKER", "300", "TONNE", "100.00");
+        // A material of its own, all of it still in store, so the whole haulage goes to stock whatever else the plant used.
+        String sku = "MAT-" + tag();
+        UUID item = Ids.newId();
+        jdbc.sql("INSERT INTO inventory.items(id, code, name, kind, uom) VALUES (:id, :s, :s, 'RAW_MATERIAL', 'TONNE')").param("id", item).param("s", sku).update();
+        String g1 = receive(goods, "GHS", today, sku, "100", "TONNE", "100.00");
+        String g2 = receive(goods, "GHS", today, sku, "300", "TONNE", "100.00");
+        as(STORES, () -> {
+            inventory.receive(Ids.newId(), g1, item, new BigDecimal("100"), clock.now(), "All still in store");
+            inventory.receive(Ids.newId(), g2, item, new BigDecimal("300"), clock.now(), "All still in store");
+            return null;
+        });
         assertThatThrownBy(() -> as(OFFICER, () -> payables.createBill(bill(haulier, "INV-" + tag(), "GHS", null,
                 new PayablesService.BillLine("Haulage", null, g1, null, BigDecimal.ONE, new BigDecimal("4000.00"), "EXEMPT", true, "VALUE", List.of(g1, g2))))))
                 .isInstanceOf(BusinessRuleException.class).hasMessageContaining("spread over the receipts");

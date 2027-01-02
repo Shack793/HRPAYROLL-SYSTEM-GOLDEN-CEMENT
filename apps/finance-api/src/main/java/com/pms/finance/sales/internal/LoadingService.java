@@ -432,7 +432,7 @@ public class LoadingService {
                 UPDATE sales.loading_slips SET gross_kg = :g, tare_kg = :t, net_kg = :n,
                     weighbridge_ticket = coalesce(:k, weighbridge_ticket) WHERE id = :id
                 """).param("g", in.grossKg()).param("t", tare).param("n", net).param("k", in.ticket()).param("id", s.id()).update();
-        if (diffPct.compareTo(tolerance) > 0) {
+        if (diffPct.compareTo(tolerance) > 0 && !Boolean.TRUE.equals(in.reviewedLater())) {
             String reason = "Net weight " + kg(net) + " kg against " + kg(expected) + " kg on the slip (" + diffPct.stripTrailingZeros().toPlainString()
                     + "% off; the limit is " + tolerance.stripTrailingZeros().toPlainString() + "%)."
                     + shortCount(s);
@@ -606,12 +606,14 @@ public class LoadingService {
             if (refs.isEmpty()) {
                 return;
             }
+            // The order first, then its trucks: the order a distributor confirming a delivery takes them in, so the two
+            // can't deadlock (a deadlock here used to drop the truck's link to its invoice).
+            Optional<OrderView> order = snap.orderRef() == null ? Optional.empty() : orders.byNumber(snap.orderRef());
+            order.ifPresent(o -> orders.lock(o.id()));
             jdbc.sql("UPDATE sales.loading_slips SET invoice_id = :i, invoice_no = :n WHERE slip_no IN (:refs)")
                     .param("i", e.invoiceId()).param("n", e.invoiceNo()).param("refs", refs).update();
-            if (snap.orderRef() != null) {
-                orders.byNumber(snap.orderRef()).ifPresent(o -> orders.event(o.id(), "INVOICED", o.status(), o.status(),
-                        "Invoice " + e.invoiceNo() + " issued", Map.of("invoice", e.invoiceNo(), "total", e.total())));
-            }
+            order.ifPresent(o -> orders.event(o.id(), "INVOICED", o.status(), o.status(),
+                    "Invoice " + e.invoiceNo() + " issued", Map.of("invoice", e.invoiceNo(), "total", e.total())));
         } catch (RuntimeException ex) {
             log.warn("Could not link invoice {} to its loading slips: {}", e.invoiceNo(), ex.getMessage());
         }
@@ -670,7 +672,12 @@ public class LoadingService {
     public record Loaded(BigDecimal bagsLoaded, Integer loadingPoint, OffsetDateTime at) {
     }
 
-    public record WeighOut(BigDecimal grossKg, BigDecimal tareKg, String ticket, OffsetDateTime at) {
+    /** {@code reviewedLater}: typed by hand at the weighbridge and reviewed by its supervisor, so never held for its weight. */
+    public record WeighOut(BigDecimal grossKg, BigDecimal tareKg, String ticket, OffsetDateTime at, Boolean reviewedLater) {
+
+        public WeighOut(BigDecimal grossKg, BigDecimal tareKg, String ticket, OffsetDateTime at) {
+            this(grossKg, tareKg, ticket, at, null);
+        }
     }
 
     public record WeighOutResult(SlipView slip, boolean held, String holdReason, String invoiceNo, List<String> warnings) {

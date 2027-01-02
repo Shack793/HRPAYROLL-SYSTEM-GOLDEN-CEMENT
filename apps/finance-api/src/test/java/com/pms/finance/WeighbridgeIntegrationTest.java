@@ -569,11 +569,20 @@ class WeighbridgeIntegrationTest {
                 .filter(t -> t.get("ticket") != null && in.ticketNo().equals(((Map<?, ?>) t.get("ticket")).get("ticket_no"))).findFirst())
                 .hasValueSatisfying(t -> assertThat((BigDecimal) ((Map<?, ?>) t.get("ticket")).get("bay_gross_kg")).isEqualByComparingTo("44900"));
 
-        // The exit bridge takes no other weight: it logs exactly that, and the truck goes.
-        assertRule(() -> as(OPERATOR, () -> tickets.manual(byHand("EXIT", reg, "DISPATCH", "45000", null, null))), "GROSS_SET");
-        TicketView out = as(OPERATOR, () -> tickets.manual(byHand("EXIT", reg, "DISPATCH", "44900", null, null)));
+        // The exit bridge types the loaded weight, prefilled with that. Past the tolerance (100 kg) it needs a reason, "other" a note.
+        assertThat((BigDecimal) truck.get("grossToleranceKg")).isEqualByComparingTo("100");
+        assertRule(() -> as(OPERATOR, () -> tickets.manual(byHand("EXIT", reg, "DISPATCH", "45300", null, null))), "GROSS_REASON");
+        assertRule(() -> as(OPERATOR, () -> tickets.manual(grossOff(byHand("EXIT", reg, "DISPATCH", "45300", null, null), "SHRUG", null))), "GROSS_REASON");
+        assertRule(() -> as(OPERATOR, () -> tickets.manual(grossOff(byHand("EXIT", reg, "DISPATCH", "45300", null, null), "OTHER", " "))), "GROSS_NOTE");
+        // With one, the truck still goes: net is the typed weight less the empty one, and the supervisor reviews it afterwards.
+        TicketView out = as(OPERATOR, () -> tickets.manual(grossOff(byHand("EXIT", reg, "DISPATCH", "45300", null, null), "EXTRA_BAGS", null)));
         assertThat(out.id()).isEqualTo(in.id());
-        assertThat(out.netKg()).isEqualByComparingTo("29900");
+        assertThat(out.netKg()).isEqualByComparingTo("30300");
+        assertThat(out.expectedGrossKg()).isEqualByComparingTo("44900");
+        assertThat(out.grossDifferenceKg()).isEqualByComparingTo("400");
+        assertThat(out.grossReason()).isEqualTo("EXTRA_BAGS");
+        assertThat(out.reviewStatus()).isEqualTo("PENDING");
+        assertThat(out.outcome()).as("never held for the weight: the invoice bills the bags").isEqualTo("DISPATCHED");
         assertThat(loading.get(slip.id()).status()).isEqualTo("DISPATCHED");
         assertRule(() -> as(PACKING, () -> bay.confirm(slip.id(), null)), "NOT_ON_BAY");
     }
@@ -1564,9 +1573,13 @@ class WeighbridgeIntegrationTest {
         TicketView scaleIn = bridge("ENTRY", scaleNo(), reg2, "DISPATCH", null, "15000", "Entry");
         assertThat(scaleIn.reviewStatus()).isNull();
         as(PACKING, () -> bay.confirm(slip2.id(), null));
-        // The loaded weight by hand is the empty weight plus the load, never another figure.
-        assertRule(() -> as(OPERATOR, () -> tickets.manual(byHand("EXIT", reg2, "DISPATCH", "14000", null, slip2.slipNo()))), "GROSS_SET");
-        TicketView byHand = as(OPERATOR, () -> tickets.manual(byHand("EXIT", reg2, "DISPATCH", "45000", null, slip2.slipNo())));
+        // A loaded weight by hand is never below the empty one; within the tolerance of the expected it needs no reason.
+        assertRule(() -> as(OPERATOR, () -> tickets.manual(byHand("EXIT", reg2, "DISPATCH", "14000", null, slip2.slipNo()))), "GROSS_NOT_ABOVE_TARE");
+        TicketView byHand = as(OPERATOR, () -> tickets.manual(byHand("EXIT", reg2, "DISPATCH", "45080", null, slip2.slipNo())));
+        assertThat(byHand.expectedGrossKg()).isEqualByComparingTo("45000");
+        assertThat(byHand.grossDifferenceKg()).isEqualByComparingTo("80");
+        assertThat(byHand.grossReason()).isNull();
+        assertThat(byHand.netKg()).isEqualByComparingTo("30080");
         assertThat(byHand.id()).isEqualTo(scaleIn.id());
         assertThat(byHand.source()).isEqualTo("SCALE");
         assertThat(byHand.grossSource()).isEqualTo("MANUAL");
@@ -1956,6 +1969,13 @@ class WeighbridgeIntegrationTest {
     private TicketView bridge(String bridge, String no, String reg, String operation, String gross, String tare, String scaleName) {
         return as(SOFTWARE, () -> tickets.ingest(new ScaleTicket(no, null, reg, operation, gross == null ? null : new BigDecimal(gross),
                 tare == null ? null : new BigDecimal(tare), "PENDING", null, null, null, null, null, null, null, null, null, null, scaleName, "Yaw", bridge)));
+    }
+
+    /** The same weighing with why its loaded weight is off the expected one. */
+    private static ManualEntry grossOff(ManualEntry e, String reason, String note) {
+        return new ManualEntry(e.vehicleReg(), e.operation(), e.grossKg(), e.tareKg(), e.loadingSlipRef(), e.supplierId(), e.itemCode(), e.waybillNo(),
+                e.waybillKg(), e.driverName(), e.driverPhone(), e.trailerNo(), e.reason(), e.supervisor(), e.photoBase64(), e.photoName(),
+                e.correctsTicketNo(), e.duplicateAck(), e.clientRef(), e.capturedAt(), e.bridge(), reason, note);
     }
 
     /** One weighing logged by hand at a bridge while its scale is down. */

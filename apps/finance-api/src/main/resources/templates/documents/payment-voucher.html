@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8" />
+<title th:text="${v.voucherNo}">Payment voucher</title>
+<style th:replace="~{documents/_parts :: styles}"></style>
+<style>
+  .pv-approvals { width: 100%; border-collapse: collapse; margin-top: 4pt; }
+  .pv-approvals td { padding: 5pt 8pt; border-bottom: 0.5pt solid #eee2c8; vertical-align: top; }
+  .pv-approvals td.role { width: 26%; color: #7a6e5c; }
+  .pv-approvals td.when { width: 30%; text-align: right; color: #6f6455; white-space: nowrap; }
+  .pv-attached { margin: 2pt 0 0; padding: 0; }
+  .pv-mark { position: fixed; top: 118mm; left: 0; width: 210mm; text-align: center; z-index: -1; transform: rotate(-28deg);
+             font-size: 30pt; font-weight: 700; letter-spacing: 4pt; text-transform: uppercase; color: rgba(180, 35, 24, 0.10); }
+  .pv-notice { margin: 8pt 0 2pt; padding: 7pt 11pt; border: 1pt solid #e7b7b1; border-left: 3pt solid #b42318; border-radius: 6pt;
+               background-color: #fdf1ef; color: #8f1d13; font-size: 8.2pt; font-weight: 600; }
+  .pv-notice .sub { display: block; font-weight: 400; color: #8a4a43; font-size: 7.4pt; margin-top: 2pt; }
+  .pv-bank { margin-top: 4pt; font-size: 7.2pt; color: #0b6a43; }
+  .pv-bank.warn { color: #8a5300; }
+  .pv-balance { width: 100%; border-collapse: collapse; margin-top: 8pt; page-break-inside: avoid; }
+  .pv-balance td { width: 25%; padding: 7pt 9pt; border: 0.6pt solid #eee2c8; vertical-align: top; }
+  .pv-balance .k { font-size: 6.8pt; letter-spacing: 0.6pt; text-transform: uppercase; color: #7a6e5c; }
+  .pv-balance .v { font-family: "Geist Mono", monospace; font-size: 9.4pt; color: #1d1710; margin-top: 3pt; }
+  .pv-balance .v.good { color: #0b6a43; }
+  .pv-pay { width: 100%; border-collapse: collapse; margin-top: 4pt; }
+  .pv-pay th { text-align: left; font-size: 6.8pt; letter-spacing: 0.6pt; text-transform: uppercase; color: #7a6e5c; font-weight: 600;
+               padding: 4pt 6pt; border-bottom: 0.8pt solid #e5d6b6; }
+  .pv-pay td { padding: 5pt 6pt; border-bottom: 0.5pt solid #eee2c8; font-size: 7.8pt; vertical-align: top; }
+  .pv-pay .num { text-align: right; }
+  .pv-pay .wait { color: #8a5300; }
+  .pv-attached span { display: inline-block; margin: 0 5pt 4pt 0; padding: 2pt 7pt; border: 0.6pt solid #e5d6b6; border-radius: 8pt;
+                      font-size: 7.4pt; color: #5b5040; background-color: rgba(168, 118, 31, 0.045); }
+</style>
+</head>
+<body>
+<div th:replace="~{documents/_parts :: page}"></div>
+<th:block th:with="badge=${v.badge}, badgeTone=${v.badgeTone}, numberLabel='Voucher'">
+  <div th:replace="~{documents/_parts :: header(${title}, ${v.voucherNo})}"></div>
+</th:block>
+<div class="pv-mark" th:if="${v.watermark != null}" th:text="${v.watermark}">Draft · not an authority to pay</div>
+<div class="pv-notice" th:if="${v.watermark != null}">
+  <span th:text="${v.watermark}">Draft · not an authority to pay</span>
+  <span class="sub" th:if="${v.status == 'DRAFT' or v.status == 'PENDING_APPROVAL'}">No money may be paid on this voucher until it is approved in the system. The approved copy carries the same number.</span>
+  <span class="sub" th:if="${v.status == 'REJECTED' or v.status == 'CANCELLED'}">This payment was stopped before any money was paid. The number is kept so the series has no gaps.</span>
+</div>
+
+<table class="boxes">
+  <tr>
+    <td style="padding-right: 7pt;">
+      <div class="box">
+        <div class="label">Pay to</div>
+        <div class="party" th:text="${supplier.name}">Supplier</div>
+        <div class="muted" th:text="'Supplier ' + ${supplier.code} + (${supplier.tin} != null ? ' · TIN ' + ${supplier.tin} : '')">Supplier code</div>
+        <div class="muted" th:if="${supplier.bank_account != null}" th:text="${(supplier.bank_name != null ? supplier.bank_name + ' · ' : '') + 'account ' + supplier.bank_account}">bank</div>
+        <div class="muted" th:if="${supplier.bank_account == null and supplier.momo_number != null}" th:text="'Mobile money ' + ${supplier.momo_number}">momo</div>
+        <div class="pv-bank warn" th:if="${supplier.bank_change_waiting}">A change to these details is waiting for approval: this voucher pays the details shown.</div>
+        <div class="pv-bank" th:if="${not supplier.bank_change_waiting and supplier.bank_checked_name != null}"
+             th:text="'Bank details approved by ' + ${supplier.bank_checked_name} + ', ' + ${#temporals.format(supplier.bank_checked_on, 'd MMM yyyy')}">checked</div>
+        <div class="pv-bank warn" th:if="${not supplier.bank_change_waiting and supplier.bank_checked_name == null}">Bank details as given when the supplier was added.</div>
+      </div>
+    </td>
+    <td style="padding-left: 7pt;">
+      <div class="box">
+        <div class="label">Payment</div>
+        <table class="kv">
+          <tr><td class="k">Status</td><td class="v strong" th:text="${v.badge}">Approved</td></tr>
+          <tr th:if="${v.preparedOn != null}"><td class="k">Prepared</td><td class="v" th:text="${#temporals.format(v.preparedOn, 'd MMMM yyyy')}">date</td></tr>
+          <tr><td class="k" th:text="${v.advance ? 'Voucher date' : 'Pay on'}">Pay on</td><td class="v" th:text="${#temporals.format(v.date, 'd MMMM yyyy')}">date</td></tr>
+          <tr th:if="${v.source != null}"><td class="k" th:text="${v.sourceLabel}">Payment run</td><td class="v mono" th:text="${v.source}">PR-2026-000004</td></tr>
+          <tr><td class="k">Method</td><td class="v" th:text="${v.method}">Bank transfer</td></tr>
+          <tr><td class="k">Reference</td><td class="v mono" th:text="${v.reference != null ? v.reference : 'Given when paid'}">ref</td></tr>
+          <tr><td class="k">Date paid</td><td class="v" th:text="${v.paidOn != null ? #temporals.format(v.paidOn, 'd MMMM yyyy') : 'Not paid yet'}">date</td></tr>
+          <tr th:if="${v.paidFrom != null}"><td class="k">Paid from</td><td class="v" th:text="${v.paidFrom}">bank</td></tr>
+        </table>
+      </div>
+    </td>
+  </tr>
+</table>
+
+<div class="section">What it pays</div>
+<table class="lines">
+  <thead><tr><th th:text="${v.advance ? 'Advance' : 'Our bill'}">Our bill</th><th>Their invoice</th><th>PO · GRN</th><th>Description</th><th class="num" th:text="'Gross · ' + ${v.currency}">Gross</th><th class="num">WHT</th><th class="num">Net</th></tr></thead>
+  <tbody>
+    <tr th:each="l : ${lines}">
+      <td class="mono" th:text="${l.ref}">SB-2026-000021</td>
+      <td class="mono" th:text="${l.their != null ? l.their : '—'}">INV-1</td>
+      <td class="mono" th:text="${l.po != null ? l.po : '—'}">PO</td>
+      <td th:text="${l.description}">Clinker</td>
+      <td class="num mono" th:text="${#numbers.formatDecimal(l.gross, 1, 'COMMA', 2, 'POINT')}">0.00</td>
+      <td class="num mono" th:text="${l.wht.signum() > 0 ? #numbers.formatDecimal(l.wht, 1, 'COMMA', 2, 'POINT') : '—'}">0.00</td>
+      <td class="num mono" th:text="${#numbers.formatDecimal(l.net, 1, 'COMMA', 2, 'POINT')}">0.00</td>
+    </tr>
+  </tbody>
+</table>
+
+<table class="pv-balance" th:if="${v.owedBefore != null}">
+  <tr>
+    <td><div class="k">Owed on these bills before</div><div class="v" th:text="${v.currency + ' ' + #numbers.formatDecimal(v.owedBefore, 1, 'COMMA', 2, 'POINT')}">0.00</div></td>
+    <td><div class="k">This voucher settles</div><div class="v" th:text="${v.currency + ' ' + #numbers.formatDecimal(v.gross, 1, 'COMMA', 2, 'POINT')}">0.00</div></td>
+    <td><div class="k">Left on these bills after</div><div class="v" th:classappend="${v.owedAfter.signum() == 0} ? 'good'" th:text="${v.currency + ' ' + #numbers.formatDecimal(v.owedAfter, 1, 'COMMA', 2, 'POINT')}">0.00</div></td>
+    <td><div class="k">Supplier still owed, all bills</div><div class="v" th:text="${v.currency + ' ' + #numbers.formatDecimal(v.supplierAfter, 1, 'COMMA', 2, 'POINT')}">0.00</div></td>
+  </tr>
+</table>
+
+<table class="settle">
+  <tr>
+    <td class="side">
+      <div class="words">
+        <div class="label">Net paid in words</div>
+        <div class="text" th:text="${v.words != null ? v.words : words.ghs(v.net)}">One hundred Ghana cedis only</div>
+      </div>
+      <div class="section" th:if="${not #lists.isEmpty(accounts)}">Accounts</div>
+      <table class="kv" th:if="${not #lists.isEmpty(accounts)}">
+        <tr th:each="a : ${accounts}"><td class="k" th:text="${a.code + ' ' + a.name}">5000 Purchases</td>
+            <td class="v right mono" th:text="${#numbers.formatDecimal(a.amount, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+      </table>
+    </td>
+    <td>
+      <table class="sums">
+        <tr><td class="k">Gross</td><td class="v" th:text="${#numbers.formatDecimal(v.gross, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+        <tr th:if="${v.wht.signum() > 0}"><td class="k" th:text="'Withholding tax deducted' + (${v.whtRates} != null ? ' (' + ${v.whtRates} + ')' : '')">WHT</td>
+            <td class="v" th:text="'−' + ${#numbers.formatDecimal(v.wht, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+        <tr th:if="${v.advanceApplied.signum() > 0}"><td class="k">Advance already paid, applied</td>
+            <td class="v" th:text="'−' + ${#numbers.formatDecimal(v.advanceApplied, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+        <tr class="gap"><td colspan="2"></td></tr>
+        <tr class="grand"><td class="k" th:text="'Net paid · ' + ${v.currency}">Net paid · GHS</td>
+            <td class="v" th:text="${#numbers.formatDecimal(v.net, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+      </table>
+    </td>
+  </tr>
+</table>
+
+<div class="section" th:if="${not #lists.isEmpty(payments)}">Payment record</div>
+<table class="pv-pay" th:if="${not #lists.isEmpty(payments)}">
+  <thead><tr><th th:text="${v.advance ? 'Advance' : 'Bill'}">Bill</th><th>Paid</th><th>Bank reference</th><th class="num" th:text="'Net · ' + ${v.currency}">Net</th><th>Confirmed by</th><th>Bank statement</th></tr></thead>
+  <tbody>
+    <tr th:each="p : ${payments}">
+      <td class="mono" th:text="${p.ref}">SB-2026-000021</td>
+      <td th:text="${p.at != null ? #temporals.format(p.at, 'd MMM yyyy, HH:mm') : '—'}">date</td>
+      <td class="mono" th:text="${p.reference != null ? p.reference : '—'}">ref</td>
+      <td class="num mono" th:text="${#numbers.formatDecimal(p.amount, 1, 'COMMA', 2, 'POINT')}">0.00</td>
+      <td th:text="${p.by != null ? p.by : '—'}">Name</td>
+      <td th:if="${p.bankDate != null}" th:text="${#temporals.format(p.bankDate, 'd MMM yyyy') + (p.bankReference != null ? ' · ' + p.bankReference : '')}">statement</td>
+      <td th:if="${p.bankDate == null}" class="wait">Not on a statement yet</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="section">Approvals in the system</div>
+<table class="pv-approvals">
+  <tr th:each="a : ${approvals}">
+    <td class="role" th:text="${a.role}">Prepared by</td>
+    <td class="strong" th:text="${a.name != null ? a.name : '—'}">Name</td>
+    <td class="when" th:text="${a.at != null ? #temporals.format(a.at, 'd MMM yyyy, HH:mm') : a.otherwise}">date</td>
+  </tr>
+</table>
+
+<div class="section" th:if="${not #lists.isEmpty(attached)}">Supporting papers</div>
+<div class="pv-attached" th:if="${not #lists.isEmpty(attached)}"><span th:each="p : ${attached}" th:text="${p}">Supplier invoice</span></div>
+
+<table class="signatures">
+  <tr>
+    <td><div class="line"></div><div class="who">Prepared by</div></td>
+    <td><div class="line"></div><div class="who">Checked by</div></td>
+    <td><div class="line"></div><div class="who">Approved by</div></td>
+    <td style="padding-right: 0;"><div class="line"></div><div class="who">Received by (payee, for cash or cheque)</div></td>
+  </tr>
+</table>
+
+<div th:replace="~{documents/_parts :: verify('Scan the code to confirm this voucher is genuine and see whether it has been paid.')}"></div>
+</body>
+</html>

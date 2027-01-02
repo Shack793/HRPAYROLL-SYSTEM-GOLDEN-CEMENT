@@ -91,7 +91,7 @@ public class Tickets {
                    t.tare_bridge, t.tare_at, t.tare_by, t.tare_source, t.gross_bridge, t.gross_at, t.gross_by, t.gross_source,
                    t.second_ticket_no, t.gate_pass_id, gp.pass_no AS gate_pass_no, gp.status AS gate_pass_status, t.usual_tare_kg,
                    t.tare_note, t.gate_note, t.offloaded_at, t.offloaded_name, t.offload_bay, t.offload_note, t.refused_at, t.refused_name,
-                   t.refusal_reason
+                   t.refusal_reason, t.expected_gross_kg, t.gross_difference_kg, t.gross_reason, t.gross_note
             FROM weighbridge.tickets t
             LEFT JOIN weighbridge.gate_passes gp ON gp.id = t.gate_pass_id
             LEFT JOIN inventory.items i ON i.id = t.item_id
@@ -702,6 +702,7 @@ public class Tickets {
         OffsetDateTime at = manualTime(in.capturedAt());
 
         TicketView corrected = null;
+        GrossCheck grossCheck = null;
         if (correcting) {
             if (bridge != null) {
                 throw new BusinessRuleException("CORRECTION_BOTH_WEIGHTS", "A correction carries both weights: choose Both weights.");
@@ -785,20 +786,18 @@ public class Tickets {
                     throw new BusinessRuleException("NOT_LOADED", "Waiting for the loading bay: " + reg + " isn't marked loaded on " + slip.slipNo() + " yet.");
                 }
             }
-            // The loaded weight isn't typed: it is the empty weight plus the load, as the loading bay hands it on.
+            // The loaded weight is typed, prefilled with the empty weight plus the load. Further off than the tolerance needs a
+            // reason; the truck still leaves, the supervisor reviews the weighing, and the invoice still bills the bags.
             if (bridge != null && gross != null && corrected == null && open != null && open.tareKg() != null) {
-                BigDecimal due = slip.loadedGrossKg(open.tareKg());
-                if (due != null && gross.subtract(due).abs().compareTo(new BigDecimal("0.05")) > 0) {
-                    throw new BusinessRuleException("GROSS_SET", "The loaded weight of " + reg + " is its empty weight plus the load: "
-                            + kg(due) + ".");
-                }
+                grossCheck = gross.compareTo(open.tareKg()) <= 0 ? null // "not above the empty weight" comes first
+                        : grossCheck(reg, gross, slip.loadedGrossKg(open.tareKg()), slip, in.grossReason(), in.grossNote());
             }
         } else if (in.loadingSlipRef() != null && !in.loadingSlipRef().isBlank()) {
             throw new BusinessRuleException("RECEIPT_SLIP", "A loading slip is for cement going out. Log it as a dispatch.");
         }
         if (open != null) {
             return completeByHand(open, gross != null, gross != null ? gross : tare, bridge, at, u, reason, supervisor, photo, clientRef,
-                    Boolean.TRUE.equals(in.duplicateAck()), slip);
+                    Boolean.TRUE.equals(in.duplicateAck()), slip, grossCheck);
         }
         UUID supplierId = null;
         String itemCode = null;
@@ -881,7 +880,8 @@ public class Tickets {
      * logged by hand, it goes on the supervisor's review list.
      */
     private TicketView completeByHand(TicketView t, boolean gross, BigDecimal kg, String bridge, OffsetDateTime at, CurrentUser u, String reason,
-                                      String supervisor, Photo photo, String clientRef, boolean duplicateAck, LoadingApi.Slip slip) {
+                                      String supervisor, Photo photo, String clientRef, boolean duplicateAck, LoadingApi.Slip slip,
+                                      GrossCheck check) {
         BigDecimal g = gross ? kg : t.grossKg();
         BigDecimal ta = gross ? t.tareKg() : kg;
         if (g.compareTo(ta) <= 0) {
@@ -900,6 +900,12 @@ public class Tickets {
                     review_status = 'PENDING', reviewed_by = NULL, reviewed_name = NULL, reviewed_at = NULL, review_note = NULL WHERE id = :id
                 """).param("reason", reason).param("sup", supervisor).param("uid", u.id()).param("uname", u.label()).param("dup", duplicateAck)
                 .param("id", t.id()).update();
+        if (check != null) {
+            jdbc.sql("""
+                    UPDATE weighbridge.tickets SET expected_gross_kg = :e, gross_difference_kg = :d, gross_reason = :r, gross_note = :n WHERE id = :id
+                    """).param("e", check.expectedKg()).param("d", check.differenceKg()).param("r", check.reason()).param("n", check.note())
+                    .param("id", t.id()).update();
+        }
         if (photo != null) {
             jdbc.sql("""
                     INSERT INTO weighbridge.ticket_photos (ticket_id, file_name, content_type, bytes) VALUES (:id, :n, :t, :b)
@@ -908,12 +914,78 @@ public class Tickets {
             jdbc.sql("UPDATE weighbridge.tickets SET has_photo = true WHERE id = :id").param("id", t.id()).update();
         }
         log(t.id(), "weight", weighing(t.operation(), gross, bridge) + " logged by hand" + (reason != null ? " · " + reason : "") + ": net "
-                        + kg(g.subtract(ta)) + ".",
+                        + kg(g.subtract(ta)) + "." + (check != null && check.differenceKg().signum() != 0 ? " " + check.describe() : ""),
                 weights(t.grossKg(), t.tareKg()), weights(g, ta));
         post(t.id());
         TicketView after = get(t.id());
         audit.record("weighbridge.manual_weighing", "weighbridge_ticket", t.id(), null, after);
         return after;
+    }
+
+    /** Why a typed loaded weight may be off the expected one, as the operator picks it. */
+    static final Map<String, String> GROSS_REASONS = new LinkedHashMap<>();
+
+    static {
+        GROSS_REASONS.put("BAGS_SHORT", "Bags short");
+        GROSS_REASONS.put("EXTRA_BAGS", "Extra bags");
+        GROSS_REASONS.put("BAG_WEIGHT", "Bag weight off");
+        GROSS_REASONS.put("SCALE", "Scale problem");
+        GROSS_REASONS.put("OTHER", "Other");
+    }
+
+    /** A typed loaded weight against the expected one: how far off, and the reason when past the tolerance. */
+    record GrossCheck(BigDecimal expectedKg, BigDecimal differenceKg, BigDecimal toleranceKg, BigDecimal bagKg, String reason, String note) {
+
+        boolean outside() {
+            return differenceKg.abs().compareTo(toleranceKg) > 0;
+        }
+
+        /** "+120 kg over expected (about 2 bags) · Extra bags". */
+        String describe() {
+            String side = differenceKg.signum() > 0 ? "over" : "under";
+            String text = (differenceKg.signum() > 0 ? "+" : "−") + kg(differenceKg.abs()) + " " + side + " expected";
+            if (bagKg != null && bagKg.signum() > 0) {
+                long bags = differenceKg.abs().divide(bagKg, 0, java.math.RoundingMode.HALF_UP).longValue();
+                if (bags > 0) {
+                    text += " (about " + bags + (bags == 1 ? " bag)" : " bags)");
+                }
+            }
+            if (reason != null) {
+                text += " · " + GROSS_REASONS.get(reason) + (note != null ? ": " + note : "");
+            }
+            return text + ".";
+        }
+    }
+
+    /**
+     * Checks a typed loaded weight against the empty weight plus the load. Within the tolerance it is kept as typed; past it a
+     * reason is needed ("Other" with a note). The weight itself is never refused for being off: the supervisor reviews it.
+     */
+    private GrossCheck grossCheck(String reg, BigDecimal gross, BigDecimal expected, LoadingApi.Slip slip, String reasonIn, String noteIn) {
+        if (expected == null) {
+            return null;
+        }
+        BigDecimal tolerance = settings.decimal(SettingKey.OPS_GROSS_TOLERANCE_KG).abs();
+        BigDecimal bagKg = slip.bagged() && slip.tonnes() != null && slip.quantity() != null && slip.quantity().signum() > 0
+                ? slip.tonnes().multiply(new BigDecimal("1000")).divide(slip.quantity(), 3, java.math.RoundingMode.HALF_UP) : null;
+        BigDecimal difference = gross.subtract(expected).setScale(1, java.math.RoundingMode.HALF_UP);
+        String reason = upper(reasonIn);
+        String note = OperationsAccess.text(noteIn, 300, "The note");
+        GrossCheck check = new GrossCheck(expected, difference, tolerance, bagKg, null, null);
+        if (!check.outside()) {
+            return check; // within tolerance: no reason is kept
+        }
+        if (reason == null) {
+            throw new BusinessRuleException("GROSS_REASON", reg + "'s loaded weight is " + check.describe().replace(".", "")
+                    + ": pick why (bags short, extra bags, bag weight off, scale problem or other).");
+        }
+        if (!GROSS_REASONS.containsKey(reason)) {
+            throw new BusinessRuleException("GROSS_REASON", "Pick why the loaded weight is off: bags short, extra bags, bag weight off, scale problem or other.");
+        }
+        if ("OTHER".equals(reason) && note == null) {
+            throw new BusinessRuleException("GROSS_NOTE", "Say in a few words why the loaded weight is off.");
+        }
+        return new GrossCheck(expected, difference, tolerance, bagKg, reason, note);
     }
 
     /**
@@ -1004,6 +1076,23 @@ public class Tickets {
     }
 
     /* ================================================================ the supervisor's review */
+
+    /** How far a typed loaded weight may be from the expected one before it needs a reason. */
+    public Map<String, Object> grossTolerance() {
+        access.require(Permission.WEIGHBRIDGE_VIEW, "see the weighbridge settings");
+        return Map.of("toleranceKg", settings.decimal(SettingKey.OPS_GROSS_TOLERANCE_KG).abs(), "reasons", GROSS_REASONS);
+    }
+
+    /** The plant manager or weighbridge supervisor sets it: 0 to 2,000 kg. */
+    @Transactional
+    public Map<String, Object> grossTolerance(BigDecimal kg) {
+        access.require(Permission.OPERATIONS_APPROVE, "change the loaded-weight tolerance");
+        if (kg == null || kg.signum() < 0 || kg.compareTo(new BigDecimal("2000")) > 0) {
+            throw new BusinessRuleException("BAD_TOLERANCE", "The tolerance is between 0 and 2,000 kg.");
+        }
+        settings.update(SettingKey.OPS_GROSS_TOLERANCE_KG.key(), kg.setScale(0, java.math.RoundingMode.HALF_UP).toPlainString());
+        return grossTolerance();
+    }
 
     /** Signs off hand-logged tickets, one or a backlog after an outage. A rejection needs a note. Never your own entry. */
     public List<Map<String, Object>> review(Review in) {
@@ -1290,7 +1379,10 @@ public class Tickets {
             loading.loaded(slip.slipNo(), null); // the full slip, unless packing has already counted fewer bags
         }
         // Weighed out when the loaded weight was taken: at two bridges, not when the ticket began with the empty weight.
-        LoadingApi.WeighOut out = loading.weighedOut(slip.slipNo(), t.grossKg(), t.tareKg(), t.ticketNo(), t.grossAt() != null ? t.grossAt() : t.weighedAt());
+        // A loaded weight typed against the expected one is reviewed by the supervisor afterwards: the truck isn't held for it.
+        boolean typed = MANUAL.equals(t.grossSource()) && t.expectedGrossKg() != null;
+        LoadingApi.WeighOut out = loading.weighedOut(slip.slipNo(), t.grossKg(), t.tareKg(), t.ticketNo(),
+                t.grossAt() != null ? t.grossAt() : t.weighedAt(), typed);
         if (out.held()) {
             outcome(t, "SALES_HOLD", out.holdReason());
         } else {
@@ -1582,6 +1674,8 @@ public class Tickets {
                         BigDecimal gross = slips.get(0).loadedGrossKg(t.tareKg());
                         if (gross != null) {
                             out.put("loadedGrossKg", gross);
+                            out.put("grossToleranceKg", settings.decimal(SettingKey.OPS_GROSS_TOLERANCE_KG).abs());
+                            out.put("grossReasons", GROSS_REASONS);
                         }
                     }
                 });
@@ -2046,7 +2140,17 @@ public class Tickets {
     public record ManualEntry(String vehicleReg, String operation, BigDecimal grossKg, BigDecimal tareKg, String loadingSlipRef, UUID supplierId,
                               String itemCode, String waybillNo, BigDecimal waybillKg, String driverName, String driverPhone, String trailerNo,
                               String reason, String supervisor, String photoBase64, String photoName, String correctsTicketNo,
-                              Boolean duplicateAck, String clientRef, OffsetDateTime capturedAt, String bridge) {
+                              Boolean duplicateAck, String clientRef, OffsetDateTime capturedAt, String bridge, String grossReason,
+                              String grossNote) {
+
+        /** One weighing at a bridge, with no reason for a loaded weight off the expected. */
+        public ManualEntry(String vehicleReg, String operation, BigDecimal grossKg, BigDecimal tareKg, String loadingSlipRef, UUID supplierId,
+                           String itemCode, String waybillNo, BigDecimal waybillKg, String driverName, String driverPhone, String trailerNo,
+                           String reason, String supervisor, String photoBase64, String photoName, String correctsTicketNo,
+                           Boolean duplicateAck, String clientRef, OffsetDateTime capturedAt, String bridge) {
+            this(vehicleReg, operation, grossKg, tareKg, loadingSlipRef, supplierId, itemCode, waybillNo, waybillKg, driverName, driverPhone, trailerNo,
+                    reason, supervisor, photoBase64, photoName, correctsTicketNo, duplicateAck, clientRef, capturedAt, bridge, null, null);
+        }
 
         /** Both weights at once. */
         public ManualEntry(String vehicleReg, String operation, BigDecimal grossKg, BigDecimal tareKg, String loadingSlipRef, UUID supplierId,
@@ -2080,6 +2184,7 @@ public class Tickets {
                              String grossBridge, OffsetDateTime grossAt, String grossBy, String grossSource, String secondTicketNo,
                              UUID gatePassId, String gatePassNo, String gatePassStatus, BigDecimal usualTareKg, String tareNote, String gateNote,
                              OffsetDateTime offloadedAt, String offloadedName, String offloadBay, String offloadNote, OffsetDateTime refusedAt,
-                             String refusedName, String refusalReason) {
+                             String refusedName, String refusalReason, BigDecimal expectedGrossKg, BigDecimal grossDifferenceKg,
+                             String grossReason, String grossNote) {
     }
 }

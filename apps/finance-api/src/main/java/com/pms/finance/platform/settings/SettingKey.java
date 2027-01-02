@@ -81,6 +81,8 @@ public enum SettingKey {
 
     OPS_TARE_TOLERANCE_KG("operations", "Company truck empty-weight tolerance (kg)", Type.DECIMAL, "100",
             "A company truck whose empty weight differs from its stored one by more than this is flagged: material may still be on board."),
+    OPS_GROSS_TOLERANCE_KG("operations", "Typed loaded weight may differ from the expected by (kg)", Type.DECIMAL, "100",
+            "Manual entry at the exit bridge. Further from the empty weight plus the load needs a reason, and the supervisor reviews it. The truck still leaves."),
     OPS_TARE_CHECK_KG("operations", "Flag an empty weight off the truck's usual by more than (kg)", Type.DECIMAL, "500",
             "Compared with the middle of the truck's recent empty weights. Shown at the weighbridge and the gate; it never stops the truck."),
     OPS_ENTRY_SCALES("operations", "Entry weighbridge (scale names)", Type.TEXT, "",

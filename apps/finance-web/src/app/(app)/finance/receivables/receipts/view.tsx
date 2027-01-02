@@ -10,6 +10,7 @@ import { Banknote, Wallet, FileText, Plus, Undo2 } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
 import { useRouter } from "next/navigation";
 import { parseAsInteger, parseAsString, useQueryState } from "nuqs";
+import { ReceiptCertificates, type ReceiptFile } from "@/components/receivables/receipt-certificates";
 import * as React from "react";
 import { ReceiptDialog } from "@/components/receipt-dialog";
 import { DateRange, Facts, MiniTable, SearchBox, Section, today, Toolbar } from "@/components/toolbar";
@@ -26,6 +27,7 @@ type Detail = {
   receipt: Receipt & { documentId: string | null };
   allocations: { id: string; invoice_id: string; invoice_no: string; invoice_date: string; order_ref: string | null; tonnes: string | null; amount: string; kind: string; reversed_at: string | null }[];
   journals: { id: string; entry_no: string; entry_date: string; memo: string; total: string }[];
+  files?: ReceiptFile[];
 };
 
 export default function ReceiptsPage() {
@@ -161,6 +163,7 @@ function ReceiptSheet({ id, onClose }: { id: string | null; onClose: () => void 
               <Link href="/finance/receivables/allocation" className="text-[12px] font-semibold text-accent hover:underline">Allocate credit →</Link>
             </div> : !data.allocations.length ? <p className="text-[13px] text-muted">No invoice allocations.</p> : null}
           </Section>
+          <ReceiptCertificates receiptId={r.id!} status={r.status ?? ""} withheld={toNumber(r.whtAmount) + toNumber(r.vatWithheldAmount) > 0} files={data.files} />
           <Section title="Ledger">
             <DocumentJournals journals={data.journals} label="Receipt ledger entries" />
           </Section>

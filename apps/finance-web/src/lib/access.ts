@@ -49,6 +49,7 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
   "/finance/payables/received": ["PAYABLES_EDIT", "PAYABLES_MANAGE"],
   "/finance/payables/advances": ["PAYABLES_EDIT", "PAYABLES_MANAGE", "PAYMENT_RUN"],
   "/finance/payables/runs": ["PAYMENT_RUN"],
+  "/finance/payables/vouchers": ["PAYABLES_EDIT", "PAYABLES_MANAGE", "PAYMENT_RUN"],
   "/finance/ledger/journals": ["MANUAL_JOURNAL"],
   "/finance/ledger/trial-balance": ["MANUAL_JOURNAL", "PERIOD_CLOSE", "LEDGER_ADMIN"],
   "/finance/ledger/close": ["PERIOD_CLOSE"],

@@ -15,7 +15,7 @@ import { useCan, useMe } from "@/lib/me";
 import { MessageMenu } from "@/components/chat/drawer";
 import { slipChats } from "@/lib/chat";
 import {
-  AUTO_APPROVED, BRIDGE, bridgeFor, type Item, kg, OFFLOAD_BAY, OPERATION, OPS, OUTCOME, REVIEW, type SlipLookup, type Supplier, type Ticket, type TicketDetail, type TicketHistory, tonnesOf,
+  AUTO_APPROVED, BRIDGE, bridgeFor, GROSS_REASON, type Item, kg, OFFLOAD_BAY, OPERATION, OPS, OUTCOME, REVIEW, signedKg, type SlipLookup, type Supplier, type Ticket, type TicketDetail, type TicketHistory, tonnesOf,
 } from "@/lib/operations";
 import { WaybillDialog } from "@/components/operations/waybill-dialog";
 import { operatorTicket, TicketAttachment, TicketPrint, TicketViewer } from "@/components/operations/ticket-document";
@@ -578,6 +578,12 @@ function ManualPanel({ t, detail, onPhoto, onOpen }: { t: Ticket; detail: Ticket
       <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
         <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
           {t.reason ? <div><dt className="text-[11.5px] text-muted">Why</dt><dd className="mt-0.5 text-[13.5px] font-medium text-ink">{t.reason}</dd></div> : null}
+          {t.expectedGrossKg ? <div className="sm:col-span-2"><dt className="text-[11.5px] text-muted">Loaded weight against the expected</dt>
+            <dd className="mt-0.5 text-[13.5px] font-medium text-ink"><span className="tabular">{kg(t.grossKg)}</span>
+              <span className="font-normal text-muted"> typed, {kg(t.expectedGrossKg)} expected (empty + load)</span>
+              {t.grossDifferenceKg && toNumber(t.grossDifferenceKg) !== 0 ? <span className={cn("ml-1.5 rounded-full px-1.5 py-px text-[11.5px] font-semibold tabular", t.grossReason ? "bg-warn-soft text-warn" : "bg-good-soft text-good")}>{signedKg(t.grossDifferenceKg)}</span> : null}
+              {t.grossReason ? <span className="block text-[12.5px] font-normal text-warn">{GROSS_REASON[t.grossReason]}{t.grossNote ? `: ${t.grossNote}` : ""}. The invoice bills the bags.</span> : null}
+            </dd></div> : null}
           <div><dt className="text-[11.5px] text-muted">Logged by</dt><dd className="mt-0.5 text-[13.5px] font-medium text-ink">{t.operatorName} <span className="font-normal text-faint">· {relative(t.createdAt)}</span></dd></div>
           {t.supervisor ? <div><dt className="text-[11.5px] text-muted">Authorised by</dt><dd className="mt-0.5 text-[13.5px] font-medium text-ink">{t.supervisor}</dd></div> : null}
           <div><dt className="text-[11.5px] text-muted">{t.reviewStatus === "REJECTED" ? "Flagged" : t.reviewStatus === "PENDING" ? "Review" : "Confirmed"}</dt><dd className="mt-0.5 text-[13.5px] font-medium text-ink">

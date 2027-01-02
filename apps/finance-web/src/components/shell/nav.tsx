@@ -178,6 +178,7 @@ export const NAV: NavGroup[] = [
       { href: "/finance/payables/received", label: "Goods received", icon: <PackageCheck /> },
       { href: "/finance/payables/advances", label: "Advances and credits", icon: <HandCoins /> },
       { href: "/finance/payables/runs", label: "Payment runs", icon: <ClipboardCheck /> },
+      { href: "/finance/payables/vouchers", label: "Payment vouchers", icon: <ReceiptText /> },
     ],
   },
   {

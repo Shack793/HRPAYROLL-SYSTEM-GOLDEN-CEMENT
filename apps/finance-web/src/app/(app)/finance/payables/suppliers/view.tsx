@@ -4,7 +4,7 @@ import { Can } from "@/components/can";
 
 import {
   Badge, Button, cn, type ColumnDef, DataTable, date, Dialog, EmptyState, Field, humanize, Input, money, NativeSelect, Sheet,
-  StatCard, StatusBadge, toNumber,
+  StatCard, StatusBadge, Textarea, toNumber, dateTime,
 } from "@pms/ui";
 import { Building, FileCheck2, Globe, Lock, Pencil, Plus, ShieldCheck, Upload } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
@@ -107,6 +107,12 @@ function SupplierSheet({ id, onClose, onEdit }: { id: string | null; onClose: ()
               <div key={String(k)}><dt className="text-[12px] text-muted">{k}</dt><dd className="font-medium text-fg">{v || "—"}</dd></div>
             ))}
           </dl>
+          {d.pendingBankChange ? <ContextNote title="New bank details waiting for approval" tone="warn" icon={ShieldCheck}>
+            <p><span className="font-medium">{[d.pendingBankChange.new_bank_name, d.pendingBankChange.new_bank_account].filter(Boolean).join(" · ") || "No bank account"}{d.pendingBankChange.new_momo_number ? ` · MoMo ${d.pendingBankChange.new_momo_number}` : ""}</span>, asked by {d.pendingBankChange.requested_name} {dateTime(d.pendingBankChange.requested_at)}.</p>
+            <p className="mt-1">“{d.pendingBankChange.reason}” Payments go to the details on file until the finance manager or general manager approves.</p>
+            {d.pendingBankChange.approval_request_id ? <Link className="mt-2 inline-block text-accent hover:underline" href={`/finance/approvals?open=${d.pendingBankChange.approval_request_id}`}>Open the approval request →</Link> : null}
+          </ContextNote> : null}
+          <p className="px-1 text-[12px] text-muted"><ShieldCheck className="mr-1 inline size-3.5 text-accent" />{d.bank_checked_name ? `Bank details approved by ${d.bank_checked_name}, ${date(d.bank_checked_at)}` : "Bank details as given when the supplier was added"}</p>
           {d.wht_exempt ? <Exemption s={d} /> : null}
           {toNumber(d.advances_open) > 0 ? (
             <p className="rounded-lg bg-accent-soft/50 px-3 py-2 text-[13px] text-fg">{d.currency} {money(d.advances_open, { symbol: false })} paid in advance is still to apply to bills.{" "}
@@ -184,15 +190,19 @@ function SupplierForm({ open, onClose, supplier }: { open: boolean; onClose: () 
         whtRate: f.whtRate.trim() ? f.whtRate.trim() : null, whtRateDefault: !f.whtRate.trim() }
     : { whtExempt: null, whtExemptCertNo: null, whtExemptExpiresOn: null, whtRate: null, whtRateDefault: null };
   const body = { ...f, termsDays: Number(f.termsDays), tin: f.tin || null, email: f.email || null, phone: f.phone.trim() === "+233" ? null : f.phone, address: f.address || null, bankName: f.bankName || null, bankAccount: f.bankAccount || null, momoNumber: f.momoNumber || null, defaultExpenseAccount: f.defaultExpenseAccount || null, ...tax };
+  const bankChanged = !!supplier && ((f.bankName || "") !== (supplier.bank_name ?? "") || (f.bankAccount || "") !== (supplier.bank_account ?? "") || (f.momoNumber || "") !== (supplier.momo_number ?? ""));
+  const [bankReason, setBankReason] = React.useState("");
+  React.useEffect(() => { if (open) setBankReason(""); }, [open]);
+  const bankLocked = !!supplier?.pendingBankChange;
   const ownRate = f.whtRate.trim() ? Number(f.whtRate) : null;
   const exemptionIncomplete = manager && ((f.whtExempt && (!f.whtExemptCertNo.trim() || !f.whtExemptExpiresOn))
     || (ownRate != null && (!Number.isFinite(ownRate) || ownRate < 0 || ownRate > 30)));
-  const m = useAction(() => supplier ? api(`/api/v1/payables/suppliers/${supplier.id}`, { method: "PATCH", body }) : api("/api/v1/payables/suppliers", { body }), {
-    success: supplier ? "Supplier saved" : "Supplier added", invalidate: ["/api/v1/payables"], onSuccess: onClose,
+  const m = useAction(() => supplier ? api(`/api/v1/payables/suppliers/${supplier.id}`, { method: "PATCH", body: { ...body, ...(bankChanged ? { bankChangeReason: bankReason.trim() } : { bankName: null, bankAccount: null, momoNumber: null }) } }) : api("/api/v1/payables/suppliers", { body }), {
+    success: supplier ? (bankChanged ? "Saved. The new bank details wait for the finance manager's approval." : "Supplier saved") : "Supplier added", invalidate: ["/api/v1/payables", "/api/v1/approvals"], onSuccess: onClose,
   });
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()} className="ap-modal max-w-3xl" description="Keep supplier records complete, with payment and tax details in their own sections." title={supplier ? `Edit ${supplier.name}` : "New supplier"}
-      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={f.name.trim().length < 2 || exemptionIncomplete} loading={m.isPending} onClick={() => m.mutate(undefined)}>{supplier ? "Save" : "Add supplier"}</Button></>}>
+      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={f.name.trim().length < 2 || exemptionIncomplete || (bankChanged && bankReason.trim().length < 5)} loading={m.isPending} onClick={() => m.mutate(undefined)}>{supplier ? "Save" : "Add supplier"}</Button></>}>
       <div className="grid gap-5"><FormSection number="01" title="Supplier identity"><div className="grid gap-4 sm:grid-cols-2">
         <Field label="Name" className="sm:col-span-2"><Input autoFocus value={f.name} onChange={set("name")} /></Field>
         <Field label="TIN"><Input value={f.tin} onChange={set("tin")} className="font-mono" /></Field>
@@ -201,9 +211,13 @@ function SupplierForm({ open, onClose, supplier }: { open: boolean; onClose: () 
         <Field label="Terms (days)"><Input type="number" min={0} value={f.termsDays} onChange={set("termsDays")} /></Field>
         <Field label="Default expense or stock account"><Input value={f.defaultExpenseAccount} onChange={set("defaultExpenseAccount")} className="font-mono" placeholder="1200" /></Field>
         </div></FormSection><FormSection number="02" title="Payment and contact" description="Where payments go, and who to contact."><div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Bank"><Input value={f.bankName} onChange={set("bankName")} /></Field>
-        <Field label="Account number"><Input value={f.bankAccount} onChange={set("bankAccount")} className="font-mono" /></Field>
-        <Field label="Mobile money number"><Input value={f.momoNumber} onChange={set("momoNumber")} /></Field>
+        {bankLocked ? <p className="rounded-lg bg-warn-soft px-3 py-2 text-[12.5px] text-warn sm:col-span-2">A change to these bank details is waiting for approval. Approve or reject it before changing them again.</p> : null}
+        <Field label="Bank"><Input value={f.bankName} onChange={set("bankName")} disabled={bankLocked} /></Field>
+        <Field label="Account number"><Input value={f.bankAccount} onChange={set("bankAccount")} className="font-mono" disabled={bankLocked} /></Field>
+        <Field label="Mobile money number"><Input value={f.momoNumber} onChange={set("momoNumber")} disabled={bankLocked} /></Field>
+        {bankChanged ? <Field label="Why are the bank details changing?" className="sm:col-span-2" hint="The finance manager or general manager approves the change. Payments go to the old details until then.">
+          <Textarea rows={2} value={bankReason} onChange={(e) => setBankReason(e.target.value)} placeholder="e.g. Supplier's signed letter of 2 Jan, confirmed by phone on the number on file" />
+        </Field> : null}
         <Field label="Phone"><Input value={f.phone} onChange={set("phone")} /></Field>
         <Field label="Email"><Input type="email" value={f.email} onChange={set("email")} /></Field>
         <Field label="Address"><Input value={f.address} onChange={set("address")} /></Field>

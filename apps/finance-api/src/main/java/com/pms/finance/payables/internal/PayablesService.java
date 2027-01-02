@@ -59,6 +59,8 @@ public class PayablesService implements PayablesApi {
     private final SupplierCredits credits;
     private final PayablesAccruals accruals;
     private final LandedCostPosting landedPosting;
+    private final SupplierBankChanges bankChanges;
+    private final PaymentVouchers vouchers;
     /** Lazy: the booking service lives with Procurement, which itself bills through payables. */
     private final org.springframework.beans.factory.ObjectProvider<com.pms.finance.operations.SupplierDeliveryApi> deliveries;
 
@@ -67,7 +69,10 @@ public class PayablesService implements PayablesApi {
     public PayablesService(JdbcClient jdbc, LedgerApi ledger, PricingApi pricing, ApprovalsApi approvals, NumberSeries numbers,
                            AuditService audit, SettingsService settings, FinanceClock clock, FinanceProperties properties,
                            Json json, ApplicationEventPublisher events, SupplierCredits credits, PayablesAccruals accruals, LandedCostPosting landedPosting,
+                           SupplierBankChanges bankChanges, PaymentVouchers vouchers,
                            org.springframework.beans.factory.ObjectProvider<com.pms.finance.operations.SupplierDeliveryApi> deliveries) {
+        this.bankChanges = bankChanges;
+        this.vouchers = vouchers;
         this.jdbc = jdbc;
         this.ledger = ledger;
         this.pricing = pricing;
@@ -185,6 +190,7 @@ public class PayablesService implements PayablesApi {
                 SELECT coalesce(sum(amount - applied_total), 0) FROM payables.advances WHERE supplier_id = :s AND status = 'PAID'
                 """).param("s", id).query(BigDecimal.class).single());
         out.put("checks", supplierChecks(out, today));
+        out.putAll(bankChanges.summary(id));
         return out;
     }
 
@@ -229,6 +235,8 @@ public class PayablesService implements PayablesApi {
                     .param("exempt", Boolean.TRUE.equals(in.whtExempt())).param("cert", blank(in.whtExemptCertNo()))
                     .param("expires", in.whtExemptExpiresOn()).param("whtRate", whtRate).update();
         } else {
+            // Bank details already on file change only when someone else approves (maker-checker).
+            bankChanges.requestIfChanged(before, in.bankName(), in.bankAccount(), in.momoNumber(), in.bankChangeReason());
             jdbc.sql("""
                     UPDATE payables.suppliers SET name = coalesce(:name, name), tin = coalesce(:tin, tin),
                       category = coalesce(:cat, category), terms_days = coalesce(:terms, terms_days), wht_type = coalesce(:wht, wht_type),
@@ -241,15 +249,17 @@ public class PayablesService implements PayablesApi {
                     WHERE id = :id
                     """).param("name", in.name()).param("tin", in.tin()).param("cat", in.category()).param("terms", in.termsDays())
                     .param("wht", in.whtType()).param("vat", in.vatRegistered()).param("email", in.email()).param("phone", in.phone())
-                    .param("addr", in.address()).param("bank", in.bankName()).param("acct", in.bankAccount())
-                    .param("momo", in.momoNumber()).param("exp", in.defaultExpenseAccount()).param("res", in.resident())
+                    .param("addr", in.address()).param("bank", null).param("acct", null)
+                    .param("momo", null).param("exp", in.defaultExpenseAccount()).param("res", in.resident())
                     .param("status", in.status()).param("exempt", in.whtExempt()).param("cert", blank(in.whtExemptCertNo()))
                     .param("expires", in.whtExemptExpiresOn()).param("whtDefault", Boolean.TRUE.equals(in.whtRateDefault()))
                     .param("whtRate", whtRate).param("id", key).update();
         }
         Map<String, Object> after = supplier(key);
         audit.record(id == null ? "supplier.created" : "supplier.updated", "supplier", key, before, after);
-        return after;
+        Map<String, Object> out = new LinkedHashMap<>(after);
+        out.putAll(bankChanges.summary(key));
+        return out;
     }
 
     /**
@@ -1194,6 +1204,7 @@ public class PayablesService implements PayablesApi {
         jdbc.sql("UPDATE payables.payment_runs SET total = :g, wht_total = :w, net_total = :n WHERE id = :id")
                 .param("g", gross).param("w", wht).param("n", gross.subtract(wht)).param("id", id).update();
         audit.record("payment_run.created", "payment_run", id, null, Map.of("runNo", no, "bills", bills.size(), "net", gross.subtract(wht).toPlainString()));
+        vouchers.open(id);
         return id;
     }
 
@@ -1318,8 +1329,13 @@ public class PayablesService implements PayablesApi {
             j.debit(AccountPurpose.FX_LOSS, diff.negate());
         }
         LedgerApi.PostedEntry e = ledger.post(j.build());
-        jdbc.sql("UPDATE payables.payment_run_items SET status = 'PAID', payout_ref = :ref, paid_at = :at, paid_entry_id = :e, payment_fx_rate = :rate WHERE id = :id")
-                .param("ref", payoutRef).param("at", paidAt != null ? paidAt : clock.now()).param("e", e.id()).param("rate", payRate).param("id", itemId).update();
+        CurrentUser payer = CurrentUserProvider.current();
+        jdbc.sql("""
+                UPDATE payables.payment_run_items SET status = 'PAID', payout_ref = :ref, paid_at = :at, paid_entry_id = :e, payment_fx_rate = :rate,
+                    paid_by = :by, paid_name = :byName
+                WHERE id = :id
+                """).param("ref", payoutRef).param("at", paidAt != null ? paidAt : clock.now()).param("e", e.id()).param("rate", payRate)
+                .param("by", payer.id()).param("byName", payer.label()).param("id", itemId).update();
         BigDecimal newPaid = ((BigDecimal) i.get("paid_total")).add(amount);
         jdbc.sql("""
                 UPDATE payables.bills SET paid_total = :p, wht_withheld = wht_withheld + :w,
@@ -1560,7 +1576,17 @@ public class PayablesService implements PayablesApi {
                                 Boolean vatRegistered, String email, String phone, String address, String bankName,
                                 String bankAccount, String momoNumber, String defaultExpenseAccount, Boolean resident,
                                 String status, Boolean whtExempt, String whtExemptCertNo, LocalDate whtExemptExpiresOn,
-                                BigDecimal whtRate, Boolean whtRateDefault) {
+                                BigDecimal whtRate, Boolean whtRateDefault, String bankChangeReason) {
+
+        public SupplierInput(String name, String tin, String category, String currency, Integer termsDays, String whtType,
+                             Boolean vatRegistered, String email, String phone, String address, String bankName,
+                             String bankAccount, String momoNumber, String defaultExpenseAccount, Boolean resident,
+                             String status, Boolean whtExempt, String whtExemptCertNo, LocalDate whtExemptExpiresOn,
+                             BigDecimal whtRate, Boolean whtRateDefault) {
+            this(name, tin, category, currency, termsDays, whtType, vatRegistered, email, phone, address, bankName, bankAccount,
+                    momoNumber, defaultExpenseAccount, resident, status, whtExempt, whtExemptCertNo, whtExemptExpiresOn, whtRate,
+                    whtRateDefault, null);
+        }
 
         public SupplierInput(String name, String tin, String category, String currency, Integer termsDays, String whtType,
                              Boolean vatRegistered, String email, String phone, String address, String bankName,
@@ -1581,7 +1607,7 @@ public class PayablesService implements PayablesApi {
         SupplierInput normalised() {
             return "EXEMPT".equals(whtType) ? new SupplierInput(name, tin, category, currency, termsDays, null, vatRegistered, email, phone,
                     address, bankName, bankAccount, momoNumber, defaultExpenseAccount, resident, status, Boolean.TRUE, whtExemptCertNo,
-                    whtExemptExpiresOn, whtRate, whtRateDefault) : this;
+                    whtExemptExpiresOn, whtRate, whtRateDefault, bankChangeReason) : this;
         }
     }
 

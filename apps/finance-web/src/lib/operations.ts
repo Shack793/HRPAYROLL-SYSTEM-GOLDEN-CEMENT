@@ -43,6 +43,18 @@ export type TicketSource = "SCALE" | "MANUAL";
 export type Outcome = "RECORDED" | "UNMATCHED" | "NOT_CLEARED" | "WEIGHED_IN" | "SALES_HOLD" | "DISPATCHED" | "RELOADED" | "RECEIVED" | "REFUSED";
 export type ReviewStatus = "PENDING" | "APPROVED" | "REJECTED";
 
+export type GrossReason = "BAGS_SHORT" | "EXTRA_BAGS" | "BAG_WEIGHT" | "SCALE" | "OTHER";
+export const GROSS_REASON: Record<GrossReason, string> = {
+  BAGS_SHORT: "Bags short", EXTRA_BAGS: "Extra bags", BAG_WEIGHT: "Bag weight off", SCALE: "Scale problem", OTHER: "Other",
+};
+
+/** "+120 kg" / "−80 kg". */
+export function signedKg(v: string | number | null | undefined): string {
+  if (v === null || v === undefined || v === "") return "";
+  const n = typeof v === "number" ? v : Number(v);
+  return `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toLocaleString("en-GH", { maximumFractionDigits: 1 })} kg`;
+}
+
 export type Ticket = {
   id: string; ticketNo: string; source: TicketSource; operation: Operation; weighedAt: string; vehicleReg: string; vehicleId: string | null;
   grossKg: string | null; tareKg: string | null; netKg: string | null; status: "PENDING" | "EXITED" | "FLAGGED"; scaleName: string | null;
@@ -68,6 +80,8 @@ export type Ticket = {
   /** Material in: the warehouse confirmed the load offloaded into a bay, or refused it, between the two weighings. */
   offloadedAt?: string | null; offloadedName?: string | null; offloadBay?: OffloadBay | null; offloadNote?: string | null;
   refusedAt?: string | null; refusedName?: string | null; refusalReason?: string | null;
+  /** A loaded weight typed at the exit bridge: what it should have been (empty + load), how far off, and why. */
+  expectedGrossKg?: string | null; grossDifferenceKg?: string | null; grossReason?: GrossReason | null; grossNote?: string | null;
 };
 
 export type OffloadBay = "CLINKER" | "GYPSUM" | "LIMESTONE" | "OTHER";
@@ -144,6 +158,9 @@ export type TruckLookup = {
   openTicket?: Ticket;
 
   loadedGrossKg?: string;
+  /** How far the typed loaded weight may be from it before it needs a reason, and the reasons to pick from. */
+  grossToleranceKg?: string;
+  grossReasons?: Record<GrossReason, string>;
 
   usualTare?: { kg: string; tolerance: string; basis: string };
 };

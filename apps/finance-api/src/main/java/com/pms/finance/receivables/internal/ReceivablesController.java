@@ -41,8 +41,11 @@ public class ReceivablesController {
     private final FinanceClock clock;
     private final Rebates rebates;
 
+    private final ReceiptFiles files;
+
     public ReceivablesController(ReceiptService receipts, CorrectionsService corrections, ReceivablesQueries queries,
-                                 ReceivablesDocuments documents, FinanceClock clock, Rebates rebates) {
+                                 ReceivablesDocuments documents, FinanceClock clock, Rebates rebates, ReceiptFiles files) {
+        this.files = files;
         this.rebates = rebates;
         this.receipts = receipts;
         this.corrections = corrections;
@@ -72,7 +75,34 @@ public class ReceivablesController {
 
     @GetMapping("/receipts/{id}")
     public Map<String, Object> receipt(@PathVariable UUID id) {
-        return queries.receiptDetail(id);
+        Map<String, Object> out = new java.util.LinkedHashMap<>(queries.receiptDetail(id));
+        out.put("files", files.list(id));
+        return out;
+    }
+
+    /** The customer's withholding (or VAT) certificate for this receipt: optional, a PDF or photo up to 3 MB. */
+    @PostMapping(value = "/receipts/{id}/files", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('PERM_RECEIPTS_RECORD')")
+    public Map<String, Object> attachReceiptFile(@PathVariable UUID id, @RequestParam(defaultValue = "WHT_CERTIFICATE") String kind,
+                                                 @org.springframework.web.bind.annotation.RequestPart("file") org.springframework.web.multipart.MultipartFile file)
+            throws java.io.IOException {
+        return files.add(id, kind, file.getOriginalFilename(), file.getBytes());
+    }
+
+    @GetMapping("/receipts/{id}/files/{fileId}")
+    public org.springframework.http.ResponseEntity<byte[]> receiptFile(@PathVariable UUID id, @PathVariable UUID fileId) {
+        Map<String, Object> f = files.file(id, fileId);
+        return org.springframework.http.ResponseEntity.ok().contentType(org.springframework.http.MediaType.parseMediaType((String) f.get("content_type")))
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+                        org.springframework.http.ContentDisposition.inline().filename((String) f.get("file_name"), java.nio.charset.StandardCharsets.UTF_8).build().toString())
+                .header(org.springframework.http.HttpHeaders.CACHE_CONTROL, "private, no-store").header("X-Content-Type-Options", "nosniff")
+                .body((byte[]) f.get("content"));
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/receipts/{id}/files/{fileId}")
+    @PreAuthorize("hasAuthority('PERM_RECEIPTS_RECORD')")
+    public void removeReceiptFile(@PathVariable UUID id, @PathVariable UUID fileId) {
+        files.remove(id, fileId);
     }
 
     @PostMapping("/receipts")

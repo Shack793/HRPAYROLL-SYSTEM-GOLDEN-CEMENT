@@ -182,6 +182,20 @@ class WeighbridgeController {
         return register.suppliers();
     }
 
+    @Operation(summary = "How far a typed loaded weight may be from the expected one before it needs a reason")
+    @GetMapping("/manual/gross-tolerance")
+    @PreAuthorize("hasAnyAuthority('PERM_WEIGHBRIDGE_VIEW', 'PERM_WEIGHBRIDGE_RECORD')")
+    Map<String, Object> grossTolerance() {
+        return tickets.grossTolerance();
+    }
+
+    @Operation(summary = "Set the loaded-weight tolerance (plant manager, weighbridge supervisor)")
+    @PutMapping("/manual/gross-tolerance")
+    @PreAuthorize("hasAuthority('PERM_OPERATIONS_APPROVE')")
+    Map<String, Object> grossTolerance(@RequestBody Map<String, java.math.BigDecimal> body) {
+        return tickets.grossTolerance(body.get("toleranceKg"));
+    }
+
     @Operation(summary = "Log a ticket by hand (scale down, camera failure, the weighbridge software offline)")
     @PostMapping("/manual")
     @ResponseStatus(HttpStatus.CREATED)
