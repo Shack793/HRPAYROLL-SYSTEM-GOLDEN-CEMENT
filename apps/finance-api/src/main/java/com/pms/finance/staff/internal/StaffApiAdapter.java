@@ -15,6 +15,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -56,6 +57,19 @@ class StaffApiAdapter implements StaffApi {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public List<Member> withRole(String role) {
         Set<String> ids = directory.members(List.of(role)).getOrDefault(role, Set.of());
+        return ids.stream().map(directory::person).flatMap(Optional::stream).filter(Person::enabled).map(StaffApiAdapter::member)
+                .sorted(Comparator.comparing(Member::name)).toList();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public List<Member> staff() {
+        List<String> roles = Roles.ALL.stream().filter(r -> !Roles.isPortal(r)).toList();
+        Map<String, Set<String>> byRole = directory.members(roles);
+        Set<String> ids = new LinkedHashSet<>();
+        roles.forEach(r -> ids.addAll(byRole.getOrDefault(r, Set.of())));
+        Map<String, Set<String>> portal = directory.members(Roles.ALL.stream().filter(Roles::isPortal).toList());
+        portal.values().forEach(ids::removeAll);
         return ids.stream().map(directory::person).flatMap(Optional::stream).filter(Person::enabled).map(StaffApiAdapter::member)
                 .sorted(Comparator.comparing(Member::name)).toList();
     }

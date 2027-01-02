@@ -117,7 +117,17 @@ public enum Permission {
     MILL_LOG_RECORD,
     SAFETY_REPORT,
     STOCK_APPROVE,
-    MATERIALS_MANAGE;
+    MATERIALS_MANAGE,
+    /** The correspondence registers: see the letters one is party to, and one's own inbox. */
+    CORRESPONDENCE_VIEW,
+    /** Secretary: record, edit, forward, dispatch, close and file incoming and outgoing letters. */
+    CORRESPONDENCE_MANAGE,
+    /** General manager: write the minute on incoming letters and approve outgoing ones. */
+    CORRESPONDENCE_MINUTE,
+    /** Act on a letter sent to one: comment, start a review, submit a response and mark it complete. */
+    CORRESPONDENCE_ACT,
+    /** Correspondence reports and exports. */
+    CORRESPONDENCE_REPORT;
 
     public String authority() {
         return "PERM_" + name();

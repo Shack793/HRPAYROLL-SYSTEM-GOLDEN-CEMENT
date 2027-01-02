@@ -38,6 +38,7 @@ const TITLES: [role: string, label: string][] = [
   ["hr_admin", "HR administrator"],
   ["hr_manager", "HR manager"],
   ["hr_officer", "HR officer"],
+  ["secretary", "Secretary"],
   ["receptionist", "Receptionist"],
   ["employee", "Employee"],
 ];

@@ -4,7 +4,8 @@ import type * as React from "react";
 export type NavItem = {
   href: string; label: string; icon: React.ReactNode;
   badge?: "approvals" | "unbilled" | "bank" | "orders" | "held" | "claims" | "complaints" | "applications" | "notices" | "needs" | "retailerOrders" | "stockLow"
-    | "fleet" | "supply" | "hse" | "lab" | "corporate" | "planning" | "procurement" | "mail" | "meet";
+    | "fleet" | "supply" | "hse" | "lab" | "corporate" | "planning" | "procurement" | "mail" | "meet"
+    | "correspondence" | "correspondenceReview" | "correspondenceApproval";
   /** Shown in the menu only to people with one of these permissions (the page itself may admit more). */
   menuFor?: string[];
   /** Hidden from the menu for people with one of these permissions. */
@@ -27,6 +28,15 @@ export const NAV: NavGroup[] = [
       { href: "/executive", label: "Executive cockpit", icon: <Gauge /> },
       { href: "/finance/approvals", label: "Approvals", icon: <Inbox />, badge: "approvals", menuHiddenFor: ["CREDIT_APPROVE"] },
       { href: "/finance/reports", label: "Reports", icon: <ChartColumn /> },
+    ],
+  },
+  {
+    label: "Correspondence",
+    items: [
+      { href: "/correspondence/inbox", label: "My letter inbox", icon: <Inbox />, badge: "correspondence" },
+      { href: "/correspondence/incoming", label: "Incoming letters", icon: <FileInput />, badge: "correspondenceReview" },
+      { href: "/correspondence/outgoing", label: "Outgoing letters", icon: <FileText />, badge: "correspondenceApproval" },
+      { href: "/correspondence/reports", label: "Correspondence reports", icon: <ChartColumn /> },
     ],
   },
   {

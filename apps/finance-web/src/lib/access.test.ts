@@ -200,6 +200,31 @@ describe("role-scoped workspace access", () => {
     expect(canReviewRequest(viewer(["APPROVAL_POLICIES_EDIT"], ["system_admin"]), "credit_controller")).toBe(false);
     expect(canReviewRequest(viewer([], ["finance_manager"]), "unknown")).toBe(false);
   });
+  it("sends the secretary to the incoming register and keeps correspondence pages behind their task permissions", () => {
+    const secretary = viewer(["CORRESPONDENCE_VIEW", "CORRESPONDENCE_MANAGE", "CORRESPONDENCE_REPORT", "CORRESPONDENCE_ACT", "SAFETY_REPORT"], ["secretary"]);
+    expect(isStaff(secretary.permissions)).toBe(true);
+    expect(homeFor(secretary)).toBe("/correspondence/incoming");
+    for (const path of ["/correspondence/incoming", "/correspondence/outgoing", "/correspondence/inbox", "/correspondence/reports", "/profile", "/messages"]) {
+      expect([path, canAccessPage(secretary, path)]).toEqual([path, true]);
+    }
+    expect(canAccessPage(secretary, "/finance")).toBe(false);
+    const staff = viewer(["FINANCE_VIEW", "CORRESPONDENCE_VIEW", "CORRESPONDENCE_ACT"], ["employee"]);
+    expect(homeFor(staff)).toBe("/correspondence/inbox");
+    expect(canAccessPage(staff, "/correspondence/inbox")).toBe(true);
+    expect(canAccessPage(staff, "/profile")).toBe(true);
+    for (const path of ["/correspondence/incoming", "/correspondence/outgoing", "/correspondence/reports"]) {
+      expect([path, canAccessPage(staff, path)]).toEqual([path, false]);
+    }
+    const manager = viewer(["OPERATIONS_VIEW", "MANAGEMENT_VIEW", "CORRESPONDENCE_VIEW", "CORRESPONDENCE_MINUTE", "CORRESPONDENCE_ACT"], ["general_manager"]);
+    expect(homeFor(manager)).toBe("/management");
+    expect(canAccessPage(manager, "/correspondence/incoming")).toBe(true);
+    expect(canAccessPage(manager, "/correspondence/outgoing")).toBe(true);
+    expect(canAccessPage(manager, "/correspondence/reports")).toBe(false);
+    const auditor = viewer(["FINANCE_VIEW", "AUDIT_VIEW", "CORRESPONDENCE_VIEW", "CORRESPONDENCE_REPORT"], ["auditor"]);
+    expect(canAccessPage(auditor, "/correspondence/reports")).toBe(true);
+    expect(canAccessPage(auditor, "/correspondence/incoming")).toBe(true);
+    expect(canAccessPage(auditor, "/correspondence/inbox")).toBe(false);
+  });
 });
 
 

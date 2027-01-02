@@ -52,6 +52,8 @@ public final class Roles {
     public static final String HR_MANAGER = "hr_manager";
     /** Front desk: logs visitors and hosts, and can create their own tickets. */
     public static final String RECEPTIONIST = "receptionist";
+    /** The secretary: the incoming and outgoing letter registers, GM minutes and the reply tracking. */
+    public static final String SECRETARY = "secretary";
     /** HR & Payroll: every member of staff (their own payslips, leave and attendance). */
     public static final String EMPLOYEE = "employee";
     public static final String HSE_OFFICER = "hse_officer";
@@ -69,7 +71,7 @@ public final class Roles {
             FINANCE_MANAGER, AUDITOR, EXECUTIVE, SALES_MANAGER, SALES_OFFICER, APPOINTMENT_OFFICER, WEIGHBRIDGE_OPERATOR,
             RAW_MATERIAL_OFFICER, FINISHED_GOODS_OFFICER, OPERATIONS_SUPERVISOR, OPERATIONS_VIEWER, WEIGHBRIDGE_SUPERVISOR,
             WAREHOUSE_OFFICER, DRIVER, HSE_OFFICER, HSE_MANAGER, LAB_ANALYST, QUALITY_MANAGER, PROCUREMENT_OFFICER,
-            GENERAL_MANAGER, CONTROL_ROOM, CORPORATE_AFFAIRS_OFFICER, CORPORATE_AFFAIRS_HEAD, HR_ADMIN, HR_OFFICER, HR_MANAGER, RECEPTIONIST, EMPLOYEE,
+            GENERAL_MANAGER, CONTROL_ROOM, CORPORATE_AFFAIRS_OFFICER, CORPORATE_AFFAIRS_HEAD, HR_ADMIN, HR_OFFICER, HR_MANAGER, RECEPTIONIST, SECRETARY, EMPLOYEE,
             DISTRIBUTOR, RETAILER, SYSTEM_ADMIN);
 
     /** A distributor sign-in, under the current or the former role name. */

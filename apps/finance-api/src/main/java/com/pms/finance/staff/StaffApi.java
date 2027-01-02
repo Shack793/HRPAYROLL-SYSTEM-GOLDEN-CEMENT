@@ -16,6 +16,9 @@ public interface StaffApi {
     /** Active people holding {@code role}, by name. */
     List<Member> withRole(String role);
 
+    /** Every active member of staff (never a distributor or retailer sign-in), by name. */
+    List<Member> staff();
+
     Optional<Member> member(String id);
 
     /**

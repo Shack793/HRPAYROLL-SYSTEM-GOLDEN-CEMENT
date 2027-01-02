@@ -91,6 +91,8 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
     undefined, { refetchInterval: 120_000 });
   const mail = useApi<{ unread: number }>(!portal && canAccessPage(me, "/webmail") ? "/api/v1/mail/unread" : null, undefined, { refetchInterval: 120_000 });
   const meet = useApi<{ liveNow: number; invitations: number }>(!portal && canAccessPage(me, "/emeet") ? "/api/v1/meet/summary" : null, undefined, { refetchInterval: 60_000 });
+  const correspondence = useApi<{ inbox: number; toSubmit: number; pendingReview: number; pendingApproval: number }>(
+    !portal && canAccessPage(me, "/correspondence/inbox") ? "/api/v1/correspondence/summary" : null, undefined, { refetchInterval: 60_000 });
   const badges: Record<string, number | undefined> = {
     mail: mail.data?.unread,
     meet: meet.data ? meet.data.invitations + meet.data.liveNow : undefined,
@@ -114,6 +116,9 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
     corporate: corporate.data?.attention,
     procurement: purchasing.data ? (perms.has("PROCUREMENT_APPROVE") ? purchasing.data.toApprove : 0) + (perms.has("PROCUREMENT_MANAGE") ? purchasing.data.toBuy : 0) + purchasing.data.mineReturned || undefined : undefined,
     planning: (planning.data?.orderNow ?? 0) + (planning.data?.runsOut ?? 0) || undefined,
+    correspondence: correspondence.data?.inbox || undefined,
+    correspondenceReview: correspondence.data ? (correspondence.data.toSubmit ?? 0) + (correspondence.data.pendingReview ?? 0) || undefined : undefined,
+    correspondenceApproval: correspondence.data?.pendingApproval || undefined,
   };
 
   const toggle = () => {
@@ -265,7 +270,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
         <header className="workspace-header sticky top-0 z-30 flex h-[76px] items-center gap-3 border-b border-border bg-bg/80 px-4 backdrop-blur-md md:px-6">
           <button ref={mobileTrigger} className="navigation-trigger lg:hidden" onClick={() => setMobileOpen(true)} aria-expanded={mobileOpen} aria-haspopup="dialog" aria-label="Open navigation"><PanelLeft className="size-5" /></button>
           <button className="navigation-trigger hidden lg:inline-flex" onClick={toggle} aria-expanded={!collapsed} aria-controls="desktop-sidebar" aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}><PanelLeft className="size-[18px]" /></button>
-          <div className="mr-auto hidden min-w-0 md:block"><p className="text-[10px] font-semibold uppercase tracking-[.18em] text-faint">Workspace / {portal ? "Distributor portal" : area.startsWith("/executive") ? "Executive" : area.startsWith("/corporate") ? "Corporate affairs" : plant || area.startsWith("/operations") ? "Operations" : area.startsWith("/sales") ? "Sales" : "Finance"}</p><p className="mt-1 truncate text-sm font-semibold text-ink">{currentPage}</p></div>
+          <div className="mr-auto hidden min-w-0 md:block"><p className="text-[10px] font-semibold uppercase tracking-[.18em] text-faint">Workspace / {portal ? "Distributor portal" : area.startsWith("/executive") ? "Executive" : area.startsWith("/correspondence") ? "Correspondence" : area.startsWith("/corporate") ? "Corporate affairs" : plant || area.startsWith("/operations") ? "Operations" : area.startsWith("/sales") ? "Sales" : "Finance"}</p><p className="mt-1 truncate text-sm font-semibold text-ink">{currentPage}</p></div>
           <button onClick={() => setPaletteOpen(true)} aria-label="Search anything"
             className="flex size-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-surface text-[13.5px] text-faint shadow-[0_1px_1px_rgba(11,27,51,.03)] transition-colors hover:border-border-strong sm:h-9 sm:w-auto sm:min-w-0 sm:max-w-[330px] sm:flex-1 sm:justify-start sm:px-3">
             <Search className="size-4" />

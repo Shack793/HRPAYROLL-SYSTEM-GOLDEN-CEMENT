@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"><head><meta charset="UTF-8"/><title>Correspondence</title>
+<style th:replace="~{documents/_parts :: styles}"></style></head><body>
+<div th:replace="~{documents/_parts :: page}"></div>
+<div th:replace="~{documents/_parts :: header(${title}, ${number})}"></div>
+
+<table class="boxes"><tr>
+  <td>
+    <div class="box">
+      <div class="label" th:text="${letter.incoming ? 'Correspondent' : 'Recipient'}">Correspondent</div>
+      <div class="party" th:text="${letter.correspondent}">GRA</div>
+      <div class="muted" th:if="${letter.recipientOrganisation != null}" th:text="${letter.recipientOrganisation}"></div>
+      <div class="muted" style="white-space:pre-line" th:if="${letter.recipientAddress != null}" th:text="${letter.recipientAddress}"></div>
+      <div class="muted" th:if="${letter.attention != null}" th:text="'Attention: ' + ${letter.attention}"></div>
+      <div class="muted" th:if="${letter.correspondentRef != null}" th:text="'Their reference: ' + ${letter.correspondentRef}"></div>
+      <table class="kv" style="margin-top:6pt">
+        <tr><td class="k">Our reference</td><td class="v mono" th:text="${letter.referenceNo}"></td></tr>
+        <tr><td class="k">Date on letter</td><td class="v" th:text="${letter.letterDate}"></td></tr>
+        <tr th:if="${letter.receivedOn != null}"><td class="k">Received</td><td class="v" th:text="${letter.receivedOn}"></td></tr>
+      </table>
+    </div>
+  </td>
+  <td style="padding-left:10pt">
+    <div class="box">
+      <div class="label">Register details</div>
+      <table class="kv">
+        <tr><td class="k">Category</td><td class="v" th:text="${letter.category}"></td></tr>
+        <tr><td class="k">Priority</td><td class="v" th:text="${letter.priority}"></td></tr>
+        <tr th:if="${letter.dueOn != null}"><td class="k">Due</td><td class="v" th:text="${letter.dueOn}"></td></tr>
+        <tr><td class="k">Recorded by</td><td class="v" th:text="${letter.createdName}"></td></tr>
+        <tr><td class="k">Recorded</td><td class="v" th:text="${letter.recordedAt}"></td></tr>
+        <tr th:if="${letter.approvedByName != null}"><td class="k">Approved by</td><td class="v" th:text="${letter.approvedByName}"></td></tr>
+        <tr th:if="${letter.dispatchedAt != null}"><td class="k">Dispatched</td><td class="v" th:text="${letter.dispatchedAt}"></td></tr>
+      </table>
+    </div>
+  </td>
+</tr></table>
+
+<div class="section">Subject</div>
+<p class="strong" th:text="${letter.subject}">Subject of the letter</p>
+
+<div th:if="${letter.body != null and !letter.body.isBlank()}">
+  <div class="section">Letter</div>
+  <p style="white-space:pre-wrap" th:text="${letter.body}"></p>
+</div>
+
+<div th:if="${letter.minuteNote != null and !letter.minuteNote.isBlank()}">
+  <div class="section">General manager's minute</div>
+  <p style="white-space:pre-wrap" th:text="${letter.minuteNote}"></p>
+  <p class="muted" th:text="'Minuted by ' + ${letter.minutedByName} + ' on ' + ${letter.minutedAt}"></p>
+</div>
+
+<div th:if="${!routes.isEmpty()}">
+  <div class="section">Routing</div>
+  <table class="lines">
+    <thead><tr><th>Staff</th><th>Kind</th><th>Required</th><th>Due</th><th>Status</th><th>Instructions</th></tr></thead>
+    <tbody>
+    <tr th:each="r : ${routes}">
+      <td th:text="${r.staffName}"></td>
+      <td th:text="${r.kind}"></td>
+      <td th:text="${r.actionRequired}"></td>
+      <td th:text="${r.dueOn}"></td>
+      <td th:text="${r.status}"></td>
+      <td th:text="${r.instructions}"></td>
+    </tr>
+    </tbody>
+  </table>
+</div>
+
+<div th:if="${!entries.isEmpty()}">
+  <div class="section">Minute, responses and notes</div>
+  <table class="lines">
+    <thead><tr><th>When</th><th>By</th><th>Kind</th><th>Note</th></tr></thead>
+    <tbody>
+    <tr th:each="e : ${entries}">
+      <td class="nowrap" th:text="${e.at}"></td>
+      <td th:text="${e.actorName}"></td>
+      <td class="nowrap" th:text="${e.kind}"></td>
+      <td style="white-space:pre-wrap" th:text="${e.body}"></td>
+    </tr>
+    </tbody>
+  </table>
+</div>
+
+<div th:if="${!files.isEmpty()}">
+  <div class="section">Files on record</div>
+  <div th:each="f : ${files}" class="muted" th:text="${f.fileName} + ' (' + ${f.kind} + ', attached by ' + ${f.uploadedName} + ')'"></div>
+</div>
+
+<div th:if="${letter.notes != null and !letter.notes.isBlank()}">
+  <div class="section">Notes</div>
+  <p class="note" style="white-space:pre-wrap" th:text="${letter.notes}"></p>
+</div>
+
+<table class="signatures"><tr>
+  <td style="width:60%">
+    <div class="line"></div>
+    <div class="who" th:text="${letter.signatory != null ? letter.signatory : ''}">Signatory</div>
+  </td>
+  <td></td>
+</tr></table>
+
+<div class="note">Drawn from the correspondence register, reference <span class="mono" th:text="${letter.referenceNo}"></span>.</div>
+</body></html>

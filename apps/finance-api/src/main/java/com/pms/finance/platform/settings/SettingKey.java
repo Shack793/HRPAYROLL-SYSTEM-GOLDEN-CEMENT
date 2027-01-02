@@ -110,6 +110,13 @@ public enum SettingKey {
     SUPPLY_TOLERANCE("supply", "Accept a bulk discharge within (% of the expected tonnes)", Type.DECIMAL, "0.50",
             "A bigger difference between what arrived and what was expected needs the operations supervisor's sign-off."),
 
+    CORRESPONDENCE_CATEGORIES("correspondence", "Letter categories", Type.TEXT, "Administrative, Financial, Operational, Legal",
+            "Comma-separated categories offered when a letter is recorded."),
+    CORRESPONDENCE_OUTGOING_REQUIRES_APPROVAL("correspondence", "Outgoing letters need the general manager's approval", Type.BOOLEAN, "true",
+            "On: the secretary submits each outgoing letter for approval before it can be dispatched. Off: the secretary dispatches it directly."),
+    CORRESPONDENCE_OVERDUE_DAYS("correspondence", "Remind about letters overdue by (days)", Type.INTEGER, "1",
+            "Routed letters past their due date are reminded to the recipient and the secretary."),
+
     SECURITY_DORMANT_DAYS("security", "Suspend staff who haven't signed in for (days)", Type.INTEGER, "60",
             "0 turns this off. Counted from the first check; customer logins are not affected."),
     SECURITY_ALERT_EMAIL("security", "Send security alerts to", Type.TEXT, "",

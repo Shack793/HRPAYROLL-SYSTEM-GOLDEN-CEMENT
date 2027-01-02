@@ -385,6 +385,10 @@
         "description": "Receptionist: logs visitors and their hosts at the front desk"
       },
       {
+        "name": "secretary",
+        "description": "Secretary: keeps the incoming and outgoing letter registers, takes the general manager's minutes and follows replies"
+      },
+      {
         "name": "employee",
         "description": "Employee: their own payslips, leave and attendance in HR & Payroll"
       },
@@ -1577,6 +1581,27 @@
       ],
       "realmRoles": [
         "receptionist",
+        "employee",
+        "default-roles-pms"
+      ]
+    },
+    {
+      "id": "b2c7d4e6-9a31-4f58-8c1d-2e6f9a0b3c4d",
+      "username": "secretary",
+      "email": "secretary@pms.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Adwoa",
+      "lastName": "Mensah",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "secretary",
         "employee",
         "default-roles-pms"
       ]

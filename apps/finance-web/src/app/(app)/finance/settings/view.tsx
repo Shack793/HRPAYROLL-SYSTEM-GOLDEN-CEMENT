@@ -12,7 +12,7 @@ import { useCan, useMe } from "@/lib/me";
 
 type Outbox = { id: string; channel: string; recipient: string; subject: string | null; body: string; relatedType: string | null; status: string; attempts: number; lastError: string | null; createdAt: string; sentAt: string | null;
   template?: string | null; sentVia?: string | null; bouncedAt?: string | null; hasHtml?: boolean };
-const GROUPS: Record<string, string> = { company: "Company", billing: "Billing", sales: "Sales and orders", credit: "Credit and wallets", tax: "Tax", payables: "Payables", collections: "Collections", notifications: "Notifications", costing: "Costing", security: "Security" };
+const GROUPS: Record<string, string> = { company: "Company", billing: "Billing", sales: "Sales and orders", credit: "Credit and wallets", tax: "Tax", payables: "Payables", collections: "Collections", notifications: "Notifications", costing: "Costing", security: "Security", correspondence: "Correspondence" };
 
 export default function SettingsPage() {
   const [tab, setTab] = useQueryState("tab", parseAsString.withDefault("settings"));

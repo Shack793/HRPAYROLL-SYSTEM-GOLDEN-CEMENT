@@ -112,10 +112,15 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
   "/finance/materials": ["MATERIALS_MANAGE"],
   // A company driver's own trips, from their phone.
   "/driver": ["DRIVER_APP"],
+  // Correspondence: the secretary runs the registers, the general manager minutes and approves, every staff member has an inbox.
+  "/correspondence/inbox": ["CORRESPONDENCE_ACT"],
+  "/correspondence/incoming": ["CORRESPONDENCE_MANAGE", "CORRESPONDENCE_MINUTE", "CORRESPONDENCE_REPORT"],
+  "/correspondence/outgoing": ["CORRESPONDENCE_MANAGE", "CORRESPONDENCE_MINUTE", "CORRESPONDENCE_REPORT"],
+  "/correspondence/reports": ["CORRESPONDENCE_REPORT"],
   // Everyone's own account page; distributors have theirs at /portal/profile.
-  "/profile": ["FINANCE_VIEW", "OPERATIONS_VIEW", "COMPLIANCE_VIEW"],
+  "/profile": ["FINANCE_VIEW", "OPERATIONS_VIEW", "COMPLIANCE_VIEW", "CORRESPONDENCE_VIEW"],
   // Messages: everyone's own conversations; distributors have theirs at /portal/messages.
-  "/messages": ["FINANCE_VIEW", "OPERATIONS_VIEW", "COMPLIANCE_VIEW"],
+  "/messages": ["FINANCE_VIEW", "OPERATIONS_VIEW", "COMPLIANCE_VIEW", "CORRESPONDENCE_VIEW"],
 };
 /** Where each plant role starts its day. */
 const PLANT_HOME: [string, string][] = [
@@ -127,7 +132,7 @@ const PLANT_HOME: [string, string][] = [
   ["procurement_officer", "/procurement"], ["general_manager", "/management"],
   ["corporate_affairs_head", "/corporate"], ["corporate_affairs_officer", "/corporate"], ["operations_viewer", "/operations"],
 ];
-const STAFF_PERMISSIONS = ["FINANCE_VIEW", "OPERATIONS_VIEW", "COMPLIANCE_VIEW", "STAFF_MANAGE"];
+const STAFF_PERMISSIONS = ["FINANCE_VIEW", "OPERATIONS_VIEW", "COMPLIANCE_VIEW", "STAFF_MANAGE", "CORRESPONDENCE_MANAGE"];
 export function isStaff(permissions: readonly string[] | null | undefined): boolean {
   return (permissions ?? []).some((p) => STAFF_PERMISSIONS.includes(p));
 }
@@ -176,8 +181,9 @@ export function homeFor(me: Viewer): string {
   if (me.roles?.includes("executive") && canAccessPage(me, "/executive")) return "/executive";
   if (me.roles?.includes("sales_manager") && canAccessPage(me, "/sales/approvals")) return "/sales/approvals";
   if (me.roles?.includes("sales_officer") && canAccessPage(me, "/sales/day")) return "/sales/day";
+  if (me.roles?.includes("secretary") && canAccessPage(me, "/correspondence/incoming")) return "/correspondence/incoming";
   const plant = PLANT_HOME.find(([role, path]) => me.roles?.includes(role) && canAccessPage(me, path));
   if (plant) return plant[1];
-  const preferred = ["/finance", "/finance/receivables/receipts", "/finance/reports", "/finance/settings", ...Object.keys(PAGE_ACCESS)].filter((path) => !PERSONAL_PAGES.includes(path));
+  const preferred = ["/finance", "/finance/receivables/receipts", "/finance/reports", "/finance/settings", "/correspondence/inbox", ...Object.keys(PAGE_ACCESS)].filter((path) => !PERSONAL_PAGES.includes(path));
   return preferred.find(path => canAccessPage(me, path)) ?? "/unavailable?reason=no-access";
 }

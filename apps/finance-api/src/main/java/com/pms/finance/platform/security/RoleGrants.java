@@ -30,11 +30,11 @@ public final class RoleGrants {
                     COMMAND_CENTRE, SALES_VIEW)),
             Map.entry(Roles.FINANCE_SUPERVISOR, SUPERVISOR),
             Map.entry(Roles.FINANCE_MANAGER, union(SUPERVISOR, EnumSet.of(APPROVAL_POLICIES_EDIT, LEDGER_ADMIN, PROCUREMENT_VIEW, PAYABLES_MANAGE, TAX_EXEMPTION_MANAGE, REBATES_MANAGE))),
-            Map.entry(Roles.AUDITOR, EnumSet.of(FINANCE_VIEW, REPORTS_VIEW, EXPORTS, AUDIT_VIEW, PROCUREMENT_VIEW)),
+            Map.entry(Roles.AUDITOR, EnumSet.of(FINANCE_VIEW, REPORTS_VIEW, EXPORTS, AUDIT_VIEW, PROCUREMENT_VIEW, CORRESPONDENCE_REPORT)),
             // The executive cockpit is the executive's alone. EXECUTIVE_VIEW, which finance supervisors share, opens the sales overview
             // and the anonymous complaints, not the cockpit.
             Map.entry(Roles.EXECUTIVE, EnumSet.of(FINANCE_VIEW, REPORTS_VIEW, COMMAND_CENTRE, EXECUTIVE_VIEW, EXECUTIVE_COCKPIT, SETTINGS_EDIT, SALES_VIEW, MARGINS_VIEW,
-                    HSE_VIEW, QUALITY_VIEW, COMPLIANCE_VIEW, COMPLIANCE_APPROVE, PROCUREMENT_VIEW)),
+                    HSE_VIEW, QUALITY_VIEW, COMPLIANCE_VIEW, COMPLIANCE_APPROVE, PROCUREMENT_VIEW, CORRESPONDENCE_REPORT)),
             Map.entry(Roles.DISTRIBUTOR, EnumSet.of(PORTAL_SELF, PORTAL_ACCOUNT)),
             Map.entry(Roles.CUSTOMER, EnumSet.of(PORTAL_SELF, PORTAL_ACCOUNT)),
             Map.entry(Roles.RETAILER, EnumSet.of(PORTAL_SELF)),
@@ -63,7 +63,9 @@ public final class RoleGrants {
             Map.entry(Roles.QUALITY_MANAGER, EnumSet.of(OPERATIONS_VIEW, QUALITY_VIEW, QUALITY_RECORD, QUALITY_APPROVE, MILL_LOG_VIEW)),
             Map.entry(Roles.PROCUREMENT_OFFICER, EnumSet.of(OPERATIONS_VIEW, PROCUREMENT_VIEW, PROCUREMENT_MANAGE)),
             Map.entry(Roles.GENERAL_MANAGER, EnumSet.of(OPERATIONS_VIEW, OPERATIONS_OVERSIGHT, HSE_VIEW, QUALITY_VIEW, FLEET_TRACK, PROCUREMENT_VIEW,
-                    PROCUREMENT_APPROVE, MANAGEMENT_VIEW, MARGINS_VIEW, CREDIT_APPROVE, MILL_LOG_VIEW, STOCK_APPROVE, COMPLIANCE_VIEW)),
+                    PROCUREMENT_APPROVE, MANAGEMENT_VIEW, MARGINS_VIEW, CREDIT_APPROVE, MILL_LOG_VIEW, STOCK_APPROVE, COMPLIANCE_VIEW,
+                    CORRESPONDENCE_MINUTE, CORRESPONDENCE_REPORT)),
+            Map.entry(Roles.SECRETARY, EnumSet.of(CORRESPONDENCE_MANAGE, CORRESPONDENCE_REPORT)),
             Map.entry(Roles.CONTROL_ROOM, EnumSet.of(OPERATIONS_VIEW, MILL_LOG_VIEW, MILL_LOG_RECORD)),
             Map.entry(Roles.CORPORATE_AFFAIRS_OFFICER, EnumSet.of(COMPLIANCE_VIEW, COMPLIANCE_MANAGE)),
             Map.entry(Roles.CORPORATE_AFFAIRS_HEAD, EnumSet.of(COMPLIANCE_VIEW, COMPLIANCE_MANAGE, COMPLIANCE_APPROVE)));
@@ -77,7 +79,8 @@ public final class RoleGrants {
         Map<String, Set<Permission>> out = new java.util.HashMap<>(base);
         for (String role : Roles.ALL) {
             if (!Roles.isPortal(role)) {
-                out.put(role, union(base.getOrDefault(role, EnumSet.noneOf(Permission.class)), EnumSet.of(SAFETY_REPORT)));
+                out.put(role, union(base.getOrDefault(role, EnumSet.noneOf(Permission.class)),
+                        EnumSet.of(SAFETY_REPORT, CORRESPONDENCE_VIEW, CORRESPONDENCE_ACT)));
             }
         }
         return Map.copyOf(out);

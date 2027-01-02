@@ -22,6 +22,7 @@ class PortalRouter
         'distributor',
         'sales_manager',
         'sales_officer',
+        'secretary',
     ];
 
     /** Realm roles that open Plant Operations. */
