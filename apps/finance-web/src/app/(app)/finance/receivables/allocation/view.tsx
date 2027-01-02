@@ -91,7 +91,7 @@ export default function AllocationPage() {
   const over3 = all.filter((r) => r.creditDays >= 3).length;
   const unmatchedCount = (unclaimed.data?.bankLines ?? 0) + (unclaimed.data?.notices ?? 0);
 
-  const bench = customerId ? <Workbench key={customerId} customerId={customerId} next={next} onNext={nextRow ? goNext : undefined} /> : null;
+  const bench = customerId ? <Workbench key={customerId} customerId={customerId} next={next} onNext={nextRow ? goNext : undefined} dockChat={desktop} /> : null;
 
   return (
     <>

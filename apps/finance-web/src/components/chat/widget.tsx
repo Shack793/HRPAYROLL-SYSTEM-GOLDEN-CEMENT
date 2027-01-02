@@ -5,11 +5,12 @@ import { ExternalLink, Maximize2, MessagesSquare, Minimize2, Plus, Search, X } f
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { canAccessPage } from "@/lib/access";
 import { api, ApiError, useApi } from "@/lib/api";
 import {
   CHAT, type ChatContacts, type ChatTarget, type ChatUnread, clearPeek, type Conversation, CONVERSATIONS, desksOf, onlineLabel, setWide,
-  UNREAD, usePeek, wideOn,
+  UNREAD, useChatDock, usePeek, wideOn,
 } from "@/lib/chat";
 import { useMe } from "@/lib/me";
 import { Row } from "./messenger";
@@ -52,6 +53,7 @@ export function ChatWidget({ portal }: { portal: boolean }) {
   const current = draft?.conversation ?? list.data?.find((c) => c.id === chosen) ?? one.data ?? null;
   const contacts = useApi<ChatContacts>(open && (!current || wide) ? `${CHAT}/contacts` : null, { q: "" }, { keepPrevious: true, refetchInterval: 30_000 });
   const peek = usePeek();
+  const dock = useChatDock();
   const panel = React.useRef<HTMLDivElement>(null);
   const [now, setNow] = React.useState(() => Date.now());
   const atDesk = !portal && (desksOf(me.roles).length > 0 || (me.roles ?? []).includes("operations_supervisor"));
@@ -86,9 +88,9 @@ export function ChatWidget({ portal }: { portal: boolean }) {
   const toggleWide = () => { setWide(!wide); setWideState(!wide); };
 
   const count = unread.data?.messages ?? 0;
-  // The driver's pages keep a location bar along the bottom; the button sits above it.
-  // Pages with a bar pinned to the bottom of the screen lift the button above it.
-  const lift = pathname.startsWith("/driver") ? 56 : pathname.startsWith("/finance/receivables/allocation") ? 84 : 0;
+  // The driver's pages keep a location bar along the bottom; the button sits above it. Cash allocation's Apply bar
+  // offers a spot for the button instead (see setChatDock); the window and previews then open above that bar.
+  const lift = pathname.startsWith("/driver") ? 56 : dock ? 64 : 0;
   const myDesk = contacts.data?.myDesks[0];
   const shortcuts: { key: string; label: string; online: boolean; detail: string; type: string; target: ChatTarget }[] = contacts.data
     ? contacts.data.retailer
@@ -190,7 +192,7 @@ export function ChatWidget({ portal }: { portal: boolean }) {
           style={{ "--chat-lift": `${lift}px` } as React.CSSProperties}
           className={cn("chat-widget fixed inset-0 z-[45] flex flex-col overflow-hidden bg-surface pb-[env(safe-area-inset-bottom)]",
             "md:inset-auto md:bottom-[calc(88px+var(--chat-lift))] md:right-5 md:rounded-[22px] md:border md:border-border md:pb-0",
-            wide ? "md:h-[min(760px,calc(100dvh-120px))] md:w-[min(820px,calc(100vw-40px))] md:flex-row" : "md:h-[min(680px,calc(100dvh-120px))] md:w-[400px]")}>
+            wide ? "md:h-[min(760px,calc(100dvh-120px-var(--chat-lift)))] md:w-[min(820px,calc(100vw-40px))] md:flex-row" : "md:h-[min(680px,calc(100dvh-120px-var(--chat-lift)))] md:w-[400px]")}>
           {wide ? (
             <>
               <div className={cn("flex min-h-0 flex-col md:w-[320px] md:shrink-0 md:border-r md:border-border", current && "max-md:hidden")}>{listPane}</div>
@@ -229,7 +231,24 @@ export function ChatWidget({ portal }: { portal: boolean }) {
         </div>
       ) : null}
 
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} data-unread={count > 0 && !open ? "true" : undefined}
+      {dock ? createPortal(
+        <Tooltip content={open ? "Close chat" : "Live Chat"}>
+          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} data-unread={count > 0 && !open ? "true" : undefined}
+            aria-label={open ? "Close chat" : count > 0 ? `Live Chat, ${count} unread` : "Live Chat"}
+            className="chat-launcher chat-launcher-docked relative grid size-9 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+            <span className="chat-launcher-icon grid place-items-center">
+              {open ? <X className="size-[18px]" /> : <MessagesSquare className="size-[18px]" />}
+            </span>
+            {count > 0 && !open ? (
+              <span aria-hidden className="chat-launcher-badge absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[10.5px] font-bold leading-none tabular">
+                {count > 9 ? "9+" : count}
+              </span>
+            ) : null}
+          </button>
+        </Tooltip>,
+        dock,
+      ) : null}
+      {dock ? null : <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} data-unread={count > 0 && !open ? "true" : undefined}
         aria-label={open ? "Close chat" : count > 0 ? `Live Chat, ${count} unread` : "Live Chat"}
         style={{ "--chat-lift": `${lift}px` } as React.CSSProperties}
         className={cn(
@@ -247,7 +266,7 @@ export function ChatWidget({ portal }: { portal: boolean }) {
             {count > 9 ? "9+" : count}
           </span>
         ) : null}
-      </button>
+      </button>}
       <NewChat open={newOpen} onOpenChange={setNewOpen} onPick={start} />
     </>
   );

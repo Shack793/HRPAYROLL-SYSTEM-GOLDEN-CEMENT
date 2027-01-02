@@ -163,6 +163,25 @@ export function useTyping(conversationId: string | null, me: string): string[] {
     [snapshot, conversationId, me]);
 }
 
+/* ------------------------------------------------------------ a spot on the page for the chat button */
+
+// A page with a bar pinned to the bottom (Cash allocation's Apply bar) offers a spot in it; the chat button then sits
+// there, small and round, instead of floating over the bar.
+let dock: HTMLElement | null = null;
+const dockListeners = new Set<() => void>();
+export function setChatDock(el: HTMLElement | null) {
+  if (dock === el) return;
+  dock = el;
+  dockListeners.forEach((l) => l());
+}
+export function useChatDock(): HTMLElement | null {
+  return React.useSyncExternalStore(
+    (l) => { dockListeners.add(l); return () => { dockListeners.delete(l); }; },
+    () => dock,
+    () => null,
+  );
+}
+
 /* ------------------------------------------------------------ the conversation on screen (no chime for it) */
 
 let looking: string | null = null;

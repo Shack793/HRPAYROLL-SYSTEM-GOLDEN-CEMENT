@@ -13,6 +13,7 @@ import { AccessLink as Link } from "@/components/access-link";
 import { HistoryFold } from "@/components/history-fold";
 import { api, download, useAction, useApi } from "@/lib/api";
 import { canAccessPage } from "@/lib/access";
+import { setChatDock } from "@/lib/chat";
 import { useCan, useMe } from "@/lib/me";
 import {
   attribute, cedis, cents, OTHER, outcome, preview, sourceKey, STRATEGIES, suggest, type Batch, type Invoice, type Split, type Strategy, type Workbench as WB,
@@ -34,13 +35,17 @@ const RECEIPTS_SHOWN = 4;
 type Applied = { batchId: string; batchNo: string; applied: string; invoices: number; creditLeft: string; heldOrders: { id: string; orderNo: string }[] };
 type Done = Applied & { freed: string[] };
 
-export function Workbench({ customerId, next, onNext }: { customerId: string; next?: { id: string; name: string } | null; onNext?: () => void }) {
+export function Workbench({ customerId, next, onNext, dockChat }: {
+  customerId: string; next?: { id: string; name: string } | null; onNext?: () => void;
+  /** Put the Live Chat button in the Apply bar (desktop), so it doesn't float over the invoices. */
+  dockChat?: boolean;
+}) {
   const { data, isLoading } = useApi<WB>(`/api/v1/allocation/customers/${customerId}`);
   if (isLoading || !data) return <Card className="p-5"><Skeleton className="mb-4 h-16" /><Skeleton className="mb-4 h-10" /><Skeleton className="h-72" /></Card>;
-  return <Bench key={customerId} wb={data} next={next ?? null} onNext={onNext} />;
+  return <Bench key={customerId} wb={data} next={next ?? null} onNext={onNext} dockChat={!!dockChat} />;
 }
 
-function Bench({ wb, next, onNext }: { wb: WB; next: { id: string; name: string } | null; onNext?: () => void }) {
+function Bench({ wb, next, onNext, dockChat }: { wb: WB; next: { id: string; name: string } | null; onNext?: () => void; dockChat: boolean }) {
   const can = useCan();
   const me = useMe();
   const router = useRouter();
@@ -340,7 +345,8 @@ function Bench({ wb, next, onNext }: { wb: WB; next: { id: string; name: string 
                 <div className="sticky bottom-0 z-[1] border-t border-border bg-surface/95 px-5 pb-3.5 pt-3 backdrop-blur">
                   <Effect o={o} wb={wb} onDetails={() => setDetails(true)} />
                   <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3">
-                    <p className={cn("text-[13px]", over ? "text-bad" : "text-muted")}>
+                    {dockChat ? <ChatDock /> : null}
+                    <p className={cn("mr-auto text-[13px]", over ? "text-bad" : "text-muted")}>
                       <span className="font-semibold tabular text-fg">{fmt(used)}</span> to {number(o.count)} invoice{o.count === 1 ? "" : "s"} ·{" "}
                       {over ? <span className="font-medium">{fmt(-left)} more than is free</span> : <>{fmt(left)} left</>}
                     </p>
@@ -474,6 +480,13 @@ function Move({ before, after, good }: { before: string; after: string; good: bo
 }
 
 /** After Apply: what happened, the advice, undo, and the next distributor (which opens by itself unless you stay). */
+/** The Live Chat button's spot in the Apply bar; it goes back to the corner when the bar leaves the screen. */
+function ChatDock() {
+  const ref = React.useCallback((el: HTMLSpanElement | null) => { setChatDock(el); }, []);
+  React.useEffect(() => () => setChatDock(null), []);
+  return <span ref={ref} className="-my-1 flex shrink-0 items-center" />;
+}
+
 function AppliedPanel({ done, name, next, onNext, onUndo, onStay, undoing, mayUndo }: {
   done: Done; name: string; next: { id: string; name: string } | null; onNext?: () => void; onUndo: () => void; onStay: () => void; undoing: boolean; mayUndo: boolean;
 }) {
