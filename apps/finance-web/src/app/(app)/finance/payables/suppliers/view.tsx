@@ -216,7 +216,7 @@ function SupplierForm({ open, onClose, supplier }: { open: boolean; onClose: () 
         <Field label="Account number"><Input value={f.bankAccount} onChange={set("bankAccount")} className="font-mono" disabled={bankLocked} /></Field>
         <Field label="Mobile money number"><Input value={f.momoNumber} onChange={set("momoNumber")} disabled={bankLocked} /></Field>
         {bankChanged ? <Field label="Why are the bank details changing?" className="sm:col-span-2" hint="The finance manager or general manager approves the change. Payments go to the old details until then.">
-          <Textarea rows={2} value={bankReason} onChange={(e) => setBankReason(e.target.value)} placeholder="e.g. Supplier's signed letter of 2 Jan, confirmed by phone on the number on file" />
+          <Textarea rows={2} value={bankReason} onChange={(e) => setBankReason(e.target.value)} />
         </Field> : null}
         <Field label="Phone"><Input value={f.phone} onChange={set("phone")} /></Field>
         <Field label="Email"><Input type="email" value={f.email} onChange={set("email")} /></Field>
