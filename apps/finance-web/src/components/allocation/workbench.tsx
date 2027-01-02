@@ -28,6 +28,8 @@ const sourceColour = (index: number) => COLOURS[index] ?? "var(--faint)";
 /** The ways to split shown as buttons; the rest sit under "More". */
 const MAIN: Strategy[] = ["OLDEST", "OVERDUE", "EXACT"];
 const MORE: Strategy[] = ["REFERENCE", "MOST"];
+/** Receipts shown before "+N more". */
+const RECEIPTS_SHOWN = 4;
 
 type Applied = { batchId: string; batchNo: string; applied: string; invoices: number; creditLeft: string; heldOrders: { id: string; orderNo: string }[] };
 type Done = Applied & { freed: string[] };
@@ -48,6 +50,7 @@ function Bench({ wb, next, onNext }: { wb: WB; next: { id: string; name: string 
   const [split, setSplit] = React.useState<Split>(() => (available > 0 ? suggest("OLDEST", wb.invoices, wb.sources, available) : {}));
   const [armed, setArmed] = React.useState<string | null>(null);
   const [lit, setLit] = React.useState<string | null>(null);
+  const [allReceipts, setAllReceipts] = React.useState(false);
   const [focus, setFocus] = React.useState(0);
   const [anchor, setAnchor] = React.useState<number | null>(null);
   const [help, setHelp] = React.useState(false);
@@ -238,6 +241,8 @@ function Bench({ wb, next, onNext }: { wb: WB; next: { id: string; name: string 
                     <span className="mr-1 text-[11.5px] font-medium text-faint">Paid in</span>
                     {wb.sources.map((s, k) => {
                       const key = sourceKey(s);
+                      // Many receipts would push the invoices off the screen: the first few show, the rest behind "+N more".
+                      if (!allReceipts && k >= RECEIPTS_SHOWN && armed !== key) return null;
                       const total = cents(s.amount);
                       const u = usedBySource[key] ?? 0;
                       const on = armed === key;
@@ -254,6 +259,13 @@ function Bench({ wb, next, onNext }: { wb: WB; next: { id: string; name: string 
                         </Tooltip>
                       );
                     })}
+                    {wb.sources.length > RECEIPTS_SHOWN ? (
+                      <button type="button" onClick={() => setAllReceipts((v) => !v)} aria-expanded={allReceipts}
+                        className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-semibold text-accent transition-colors hover:bg-accent-soft">
+                        {allReceipts ? "Show fewer" : <>+{wb.sources.length - RECEIPTS_SHOWN} more <span className="font-normal tabular text-muted">{compactMoney(wb.sources.slice(RECEIPTS_SHOWN).reduce((n, x) => n + cents(x.amount), 0) / 100)}</span></>}
+                        <ChevronDown className={cn("size-3.5 transition-transform", allReceipts && "rotate-180")} />
+                      </button>
+                    ) : null}
                     {armedSource ? (
                       <span className="ml-auto inline-flex items-center gap-1.5 text-[12px] text-accent-ink">
                         <MousePointerClick className="size-3.5" />Click invoices to pay from {armedSource.receiptNo ?? "it"}
@@ -538,12 +550,13 @@ function Row({ idx, inv, line, focused, armed, lit, sources, onToggle, onAmount,
         </div>
         <p className="ml-[28px] flex flex-wrap items-center gap-x-2 truncate text-[11.5px] text-faint">
           {inv.orders.length ? <span className="truncate">{inv.orders.join(", ")}</span> : null}
-          {sources.map((s) => (
+          {sources.slice(0, 2).map((s) => (
             <span key={s.key} className="inline-flex items-center gap-1" title={s.no}>
               <span className="size-2 rounded-full" style={{ background: s.key.startsWith(OTHER) || s.index < 0 ? "var(--faint)" : sourceColour(s.index) }} />
               <span className="font-mono">{s.no.replace(/^.*-(\d+)$/, "…$1")}</span>
             </span>
           ))}
+          {sources.length > 2 ? <span className="font-medium" title={sources.slice(2).map((s) => s.no).join(", ")}>+{sources.length - 2} more</span> : null}
         </p>
       </div>
       <div className="hidden min-w-0 sm:block">
